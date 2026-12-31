@@ -5593,10 +5593,10 @@ certificate it is refused with <code>already holds the agent</code>, so nobody e
 </thead>
 <tbody>
 <tr>
-<td>The session key, which signs the login and each refresh</td>
-<td><code>9a</code>, or <code>9e</code> with <code>--session-slot 9e</code></td>
+<td>The sign-in key, which signs the login and each refresh</td>
+<td><code>9a</code>, or <code>9e</code> with <code>--sign-in-slot 9e</code></td>
 <td>PIN once, touch never</td>
-<td><a href="../../reference/config/client/#issued_key"><code>issued_key</code></a></td>
+<td><a href="../../reference/config/client/#sign_in_key"><code>sign_in_key</code></a></td>
 </tr>
 <tr>
 <td>The touch key, which signs a challenge for each device that asks</td>
@@ -5610,15 +5610,15 @@ certificate it is refused with <code>already holds the agent</code>, so nobody e
 <code>roots: --roots &lt;file&gt;</code>; at a terminal, on the <code>Roots:</code> line under <code>Security key:</code>. A wrong <code>--roots</code> file can make <code>status</code> say ready for a key the broker refuses, or the reverse. It can't grant
 anything, because the broker applies its own roots.</p>
 <ul>
-<li>The checks are <code>session_slot</code>, <code>touch_slot</code>, <code>attestation_roots</code>, <code>session_attested</code>, <code>touch_attested</code>, <code>touch_policy</code> and
-  <code>same_token</code>. <code>status</code> alone adds <code>config_issued_key</code>, <code>config_touch_key</code>, <code>issued_certificate</code>, <code>certificate_expiry</code> and <code>agent</code>.</li>
+<li>The checks are <code>sign_in_slot</code>, <code>touch_slot</code>, <code>attestation_roots</code>, <code>sign_in_attested</code>, <code>touch_attested</code>, <code>touch_policy</code> and
+  <code>same_token</code>. <code>status</code> alone adds <code>config_sign_in_key</code>, <code>config_touch_key</code>, <code>issued_certificate</code>, <code>certificate_expiry</code> and <code>agent</code>.</li>
 <li>If the roots can't be fetched, it exits 2: the broker is unreachable, its certificate isn't from the configured CA (a trust failure:
   find out why before you use <code>--roots</code>), or it serves no roots because
   <a href="../../reference/config/port49d/#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"><code>attestation_roots_file</code></a>
   isn't set.</li>
-<li><code>setup</code> asks before it replaces an <a href="../../reference/config/client/#issued_key"><code>issued_key</code></a> or <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> that names another key. With no terminal it changes nothing and exits</li>
+<li><code>setup</code> asks before it replaces a <a href="../../reference/config/client/#sign_in_key"><code>sign_in_key</code></a> or <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> that names another key. With no terminal it changes nothing and exits</li>
 <li>It reports a key from <code>/etc/port49/config.yaml</code> and doesn't edit it. With several tokens it lists them and exits 2: use
-  <code>--token N</code>. A session key in the TPM, a file or the Secure Enclave is reported as not on a token.</li>
+  <code>--security-key N</code>. A sign-in key in the TPM, a file or the Secure Enclave is reported as not on a token.</li>
 <li>The PKCS#11 module is the <code>--module</code> flag, else the <a href="../../reference/config/client/#module-path"><code>module-path</code></a> of a key in the config, else a probe: <code>libykcs11.so.2</code> and
   <code>libykcs11.so</code> under <code>/usr/lib/&lt;multiarch&gt;/</code>, and <code>/usr/lib64/libykcs11.so.2</code>. On macOS nothing is probed. A module that another user
   could replace is refused. On macOS the <code>admin</code> group may write it, because it owns Homebrew's prefix.</li>

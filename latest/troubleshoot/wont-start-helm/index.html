@@ -5926,7 +5926,7 @@ No copy of the CA left: <a href="https://blanketfish.github.io/port49/latest/ope
 <li><strong>A name holds a character that is unsafe in a shell.</strong> Use letters, digits, <code>-</code>, <code>_</code> and <code>.</code>.</li>
 </ol>
 <h2 id="etcds-roles-are-not-in-force">etcd's roles are not in force<a class="headerlink" href="#etcds-roles-are-not-in-force" title="Permanent link">&para;</a></h2>
-<div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
+<div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>stores.directory.etcd.port49d: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
 </code></pre></div>
 <p>While etcd's login check is off, any certificate can read and write everything, so port49d doesn't start. <a href="https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles">Give port49 its roles</a>.</p>
 <h2 id="no-pod-is-ever-created">No pod is ever created<a class="headerlink" href="#no-pod-is-ever-created" title="Permanent link">&para;</a></h2>

@@ -5651,7 +5651,7 @@ port49-broker COMMAND [FLAGS]
 <p>Run it on: the broker server.</p>
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker export-enrollments [--config FILE] [--out FILE]
 </code></pre></div>
-<p>Restore it with <a href="../../../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a>. It opens only with the encryption key the broker has now, so keep that key too.</p>
+<p>Restore it with <a href="../../../../reference/commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>. It opens only with the encryption key the broker has now, so keep that key too.</p>
 <table>
 <thead>
 <tr>
@@ -5820,12 +5820,12 @@ port49-broker COMMAND [FLAGS]
 <h2 id="port49-broker-revoke">port49-broker revoke<a class="headerlink" href="#port49-broker-revoke" title="Permanent link">&para;</a></h2>
 <p>Lock someone out, or undo that, while every broker is down.</p>
 <p>Run it on: the broker server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker revoke --offline [--config FILE] [--undo] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
 port49-broker revoke --offline [--config FILE] --list
 </code></pre></div>
 <p>While a broker is running, use <a href="../../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a> instead. It writes to the etcd store, and port49d follows it from there. Run it as the user the broker runs as.</p>
-<p>It locks the person or certificate out until someone lifts it, and that includes your own.</p>
-<p>After --lift, another host's broker can put the revocation back when it starts. Once a broker is running, lift it again with <a href="../../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift</code></a>.</p>
+<p>It locks the person or certificate out until someone undoes it, and that includes your own.</p>
+<p>After --undo, another host's broker can put the revocation back when it starts. Once a broker is running, undo it again with <a href="../../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo</code></a>.</p>
 <table>
 <thead>
 <tr>
@@ -5851,11 +5851,6 @@ port49-broker revoke --offline [--config FILE] --list
 <td>The config file port49-broker starts with. Default: /etc/port49/port49-broker.yaml.</td>
 </tr>
 <tr>
-<td><code>--lift</code></td>
-<td>nothing</td>
-<td>Undo a revocation instead.</td>
-</tr>
-<tr>
 <td><code>--list</code></td>
 <td>nothing</td>
 <td>List the revocations in force, and where each came from.</td>
@@ -5869,6 +5864,11 @@ port49-broker revoke --offline [--config FILE] --list
 <td><code>--principal</code></td>
 <td><code>PRINCIPAL</code></td>
 <td>The person or workload to lock out, named as the log does, such as user:alice@example.com.</td>
+</tr>
+<tr>
+<td><code>--undo</code></td>
+<td>nothing</td>
+<td>Undo a revocation instead.</td>
 </tr>
 </tbody>
 </table>
@@ -5918,7 +5918,7 @@ port49-broker revoke --offline [--config FILE] --list
 <h2 id="port49-broker-store-status">port49-broker store-status<a class="headerlink" href="#port49-broker-store-status" title="Permanent link">&para;</a></h2>
 <p>Show whether a running broker can reach its stores.</p>
 <p>Run it on: the broker server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker store-status [--metrics HOST:PORT]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker store-status [--config FILE]
 </code></pre></div>
 <p>It asks the broker that is running on this host.</p>
 <table>
@@ -5931,9 +5931,9 @@ port49-broker revoke --offline [--config FILE] --list
 </thead>
 <tbody>
 <tr>
-<td><code>--metrics</code></td>
-<td><code>HOST:PORT</code></td>
-<td>The address to ask. Set it if metrics_listen in the config is not the default. Default: 127.0.0.1:9050.</td>
+<td><code>--config</code></td>
+<td><code>FILE</code></td>
+<td>The config file port49-broker starts with. Only its metrics_listen is read, for the address to ask. Default: /etc/port49/port49-broker.yaml.</td>
 </tr>
 </tbody>
 </table>

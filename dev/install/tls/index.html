@@ -5700,7 +5700,8 @@ because port49d answers only devices in its inventory.</p>
   alerts watch it: <a href="../../reference/alerts/#port49_tls_server_certificate_renewal_late">late</a> and
   <a href="../../reference/alerts/#port49_tls_server_certificate_expired">expired</a>.</li>
 <li><strong>The CA of the devices' certificates:</strong> put the old and the new CA in <code>device-ca.pem</code>, give each device its new certificate, then take the old CA out. If you
-  use <code>crls</code>, add the new CA's list first. Nothing warns you before this CA ends.</li>
+  use <code>crls</code>, add the new CA's list first. The alert <a href="../../reference/alerts/#port49_trusted_ca_expiring"><code>port49_trusted_ca_expiring</code></a>
+  opens a ticket 90 days before this CA ends.</li>
 </ul>
 <p><a id="leaked"></a><strong>If port49d's private key leaked,</strong> a new certificate from the same CA doesn't shut the old one out: we don't know whether devices check for a revoked one. Get the new
 certificate from another CA, and take the old CA off the devices.</p>

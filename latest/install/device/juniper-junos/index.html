@@ -5775,7 +5775,7 @@ virtual devices took 375, so a test on one proves nothing.</p>
 <li>
 <p>Run <a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> with your Junos devices in the inventory.</p>
 <p>On <strong>your computer</strong>:</p>
-<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--config<span class="w"> </span>port49d.yaml
+<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--port49d-config<span class="w"> </span>port49d.yaml
 </code></pre></div>
 </li>
 <li>
@@ -5933,19 +5933,19 @@ commit
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>On <strong>your computer</strong>:</p>
-<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>platform<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--classes<span class="w"> </span>--config<span class="w"> </span>port49d.yaml<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>juniper_junos
+<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>platform<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--classes<span class="w"> </span>--port49d-config<span class="w"> </span>port49d.yaml<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>juniper_junos
 </code></pre></div>
 </div>
 <div class="tabbed-block">
 <p>In <strong>the Compose folder</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>port49d<span class="w"> </span>port49<span class="w"> </span>platform<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--classes<span class="w"> </span>--config<span class="w"> </span>/etc/port49/port49d.yaml<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>port49d<span class="w"> </span>port49<span class="w"> </span>platform<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--classes<span class="w"> </span>--port49d-config<span class="w"> </span>/etc/port49/port49d.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy<span class="w"> </span>/etc/port49/policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>/dev/stdin<span class="w"> </span>juniper_junos<span class="w"> </span>&lt;<span class="w"> </span>inventory.yaml
 </code></pre></div>
 </div>
 <div class="tabbed-block">
 <p>Changed the policy just now? First <a href="../../../operate/policy/put-in-place/">check that the pod has it</a>.</p>
 <p><strong>Where you run kubectl and helm</strong>:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>port49-port49d-0<span class="w"> </span>--<span class="w"> </span>port49<span class="w"> </span>platform<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--classes<span class="w"> </span>--config<span class="w"> </span>/etc/port49/config/port49d.yaml<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>port49-port49d-0<span class="w"> </span>--<span class="w"> </span>port49<span class="w"> </span>platform<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--classes<span class="w"> </span>--port49d-config<span class="w"> </span>/etc/port49/config/port49d.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--policy<span class="w"> </span>/etc/port49/config/policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>/dev/stdin<span class="w"> </span>juniper_junos<span class="w"> </span>&lt;<span class="w"> </span>inventory.yaml
 </code></pre></div>
 </div>

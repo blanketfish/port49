@@ -5614,7 +5614,7 @@ show system aaa authentication session
 <p>A revocation never ends by itself.</p>
 <h2 id="lifting">Give someone their access back<a class="headerlink" href="#lifting" title="Permanent link">&para;</a></h2>
 <p>Use this after you took someone's access away, for example because their laptop was lost and they now have a new one. It undoes <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a> for that
-person: they can sign in and log in again. You need the <a href="../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a> right.</p>
+person: they can sign in and log in again. You need the <a href="../../../reference/config/policy/#subjects-api-undo_revocations"><code>undo_revocations</code></a> right.</p>
 <ol>
 <li>
 <p>Make sure that the old laptop can't sign in. A certificate that is still valid on it would work again too.</p>
@@ -5627,14 +5627,14 @@ person: they can sign in and log in again. You need the <a href="../../../refere
 </li>
 <li>
 <p>On <strong>your computer</strong>, give the access back:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--lift<span class="w"> </span>--principal<span class="w"> </span>user:alice@example.com
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--undo<span class="w"> </span>--principal<span class="w"> </span>user:alice@example.com
 </code></pre></div>
 </li>
 <li>
 <p>Have the person run <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> on the new laptop. Sessions that you ended stay ended.</p>
 </li>
 </ol>
-<p>If the list says <code>crl</code> or <code>ocsp</code> beside a certificate, your CA revoked it. Lifting that doesn't help, because port49 asks the CA again. Give the person a
+<p>If the list says <code>crl</code> or <code>ocsp</code> beside a certificate, your CA revoked it. Undoing that doesn't help, because port49 asks the CA again. Give the person a
 new certificate.</p>
 <h2 id="one-certificate">End less than everything<a class="headerlink" href="#one-certificate" title="Permanent link">&para;</a></h2>
 <table>
@@ -5713,7 +5713,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>start<span class="w
 </div>
 <p><a href="../../../reference/commands/port49-broker/#port49-broker-revoke"><code>port49-broker revoke</code></a> prints which sessions to close on the devices, and the log record. Save that
 record: it isn't in the broker's log. <code>--list</code> shows what is in force.</p>
-<p><code>--lift</code> gives access back. With several brokers, lift it once more with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift</code></a> when they run: another broker may have put it back.</p>
+<p><code>--undo</code> gives access back. With several brokers, undo it once more with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo</code></a> when they run: another broker may have put it back.</p>
 <p>Next: <a href="../../../start/background/revocation/">what a revocation can't do</a>.</p>
 
 

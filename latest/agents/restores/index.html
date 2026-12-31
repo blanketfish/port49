@@ -5483,7 +5483,7 @@
 <a href="../../operate/servers/restore/">Restore from a backup</a>, called "Restoring etcd from a snapshot" in log messages.</p>
 <p>A restore puts the store back to the moment of its snapshot. Two things follow, and the steps undo them:</p>
 <ul>
-<li><strong>Revocations made since the snapshot are gone, and lifts made since are undone.</strong> A revoked principal or
+<li><strong>Revocations made since the snapshot are gone, and undos made since are lost: those revocations are in force again.</strong> A revoked principal or
   certificate is admitted again until the revocation is put back.</li>
 <li><strong>Every single-use token redeemed since the snapshot is back, unspent.</strong> It can be redeemed again until it
   expires (a token lives at most 15 minutes).</li>
@@ -5517,9 +5517,9 @@ re-issued before any broker starts, and port49d starts after the first broker.</
 <td>Revoke it again.</td>
 </tr>
 <tr>
-<td>A lifted revocation</td>
+<td>An undone revocation</td>
 <td>in force again</td>
-<td><a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift</code></a> again.</td>
+<td><a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo</code></a> again.</td>
 </tr>
 <tr>
 <td><a href="../../reference/commands/port49/#port49-directory-forget"><code>port49 directory forget</code></a></td>

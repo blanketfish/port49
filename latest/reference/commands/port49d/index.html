@@ -4858,10 +4858,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49d-key-sealing" class="md-nav__link">
+  <a href="#port49d-key-encryption" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49d key sealing
+        port49d key encryption
       
     </span>
   </a>
@@ -4884,6 +4884,17 @@
     <span class="md-ellipsis">
       
         port49d key inventory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d-key-diagnose" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key diagnose
       
     </span>
   </a>
@@ -4939,17 +4950,6 @@
     <span class="md-ellipsis">
       
         port49d key issuing-ca finish
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#port49d-keys-diagnose" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        port49d keys-diagnose
       
     </span>
   </a>
@@ -5819,10 +5819,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49d-key-sealing" class="md-nav__link">
+  <a href="#port49d-key-encryption" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49d key sealing
+        port49d key encryption
       
     </span>
   </a>
@@ -5845,6 +5845,17 @@
     <span class="md-ellipsis">
       
         port49d key inventory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d-key-diagnose" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key diagnose
       
     </span>
   </a>
@@ -5900,17 +5911,6 @@
     <span class="md-ellipsis">
       
         port49d key issuing-ca finish
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#port49d-keys-diagnose" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        port49d keys-diagnose
       
     </span>
   </a>
@@ -6034,7 +6034,7 @@
 <td>Make the key files port49 needs. It prints no key.</td>
 </tr>
 <tr>
-<td><a href="#port49d-key-sealing"><code>port49d key sealing</code></a></td>
+<td><a href="#port49d-key-encryption"><code>port49d key encryption</code></a></td>
 <td>Make the key that port49d and the broker encrypt their stored records with.</td>
 </tr>
 <tr>
@@ -6044,6 +6044,10 @@
 <tr>
 <td><a href="#port49d-key-inventory"><code>port49d key inventory</code></a></td>
 <td>Make the key pair the inventory service signs its inventory with.</td>
+</tr>
+<tr>
+<td><a href="#port49d-key-diagnose"><code>port49d key diagnose</code></a></td>
+<td>Find which TACACS+ key a device is using, from a packet capture.</td>
 </tr>
 <tr>
 <td><a href="#port49d-key-issuing-ca"><code>port49d key issuing-ca</code></a></td>
@@ -6064,10 +6068,6 @@
 <tr>
 <td><a href="#port49d-key-issuing-ca-finish"><code>port49d key issuing-ca finish</code></a></td>
 <td>Drop the previous issuing CA from the Secret that comes in, and print the result.</td>
-</tr>
-<tr>
-<td><a href="#port49d-keys-diagnose"><code>port49d keys-diagnose</code></a></td>
-<td>Find which TACACS+ key a device is using, from a packet capture.</td>
 </tr>
 <tr>
 <td><a href="#port49d-revoke"><code>port49d revoke</code></a></td>
@@ -6160,7 +6160,7 @@ port49d COMMAND [FLAGS]
 <p>Run it on: the port49d server.</p>
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d export-enrollments [--config FILE] [--out FILE]
 </code></pre></div>
-<p>Restore it with <a href="../port49/#port49-directory-import"><code>port49 directory import</code></a>. It opens only with the encryption key port49d has now, so keep that key too.</p>
+<p>Restore it with <a href="../port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>. It opens only with the encryption key port49d has now, so keep that key too.</p>
 <table>
 <thead>
 <tr>
@@ -6388,14 +6388,14 @@ port49d COMMAND [FLAGS]
 <h2 id="port49d-key">port49d key<a class="headerlink" href="#port49d-key" title="Permanent link">&para;</a></h2>
 <p>Make the key files port49 needs. It prints no key.</p>
 <p>Run it on: the port49d server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key sealing|device|inventory [FLAGS]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key encryption|device|inventory [FLAGS]
 </code></pre></div>
 <p>Each command refuses to replace a file that is already there.</p>
-<h2 id="port49d-key-sealing">port49d key sealing<a class="headerlink" href="#port49d-key-sealing" title="Permanent link">&para;</a></h2>
+<h2 id="port49d-key-encryption">port49d key encryption<a class="headerlink" href="#port49d-key-encryption" title="Permanent link">&para;</a></h2>
 <p>Make the key that port49d and the broker encrypt their stored records with.</p>
 <p>Run it on: the port49d server (the broker server, and every other host that uses the same store, with --import; the machine where you run kubectl and helm, for a Helm install).</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]
-                    [--daemon-user USER] [--broker-user USER]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key encryption [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]
+                    [--port49d-user USER] [--broker-user USER]
 </code></pre></div>
 <p>It writes the same key to two files, one for port49d and one for the broker. Every host that uses the same store needs the same key, so run this on one host and --import the file on the others.</p>
 <p>Records made with one key can't be read with another. Keep a safe copy, and don't make a new key to replace a lost one until you have looked for the copy. It never replaces a file, and needs root to give the files to their users.</p>
@@ -6416,12 +6416,7 @@ port49d COMMAND [FLAGS]
 <tr>
 <td><code>--broker-user</code></td>
 <td><code>USER</code></td>
-<td>The user the broker runs as, who will own broker-encryption.key. A number works as in --daemon-user. Default: port49-broker.</td>
-</tr>
-<tr>
-<td><code>--daemon-user</code></td>
-<td><code>USER</code></td>
-<td>The user port49d runs as, who will own encryption.key. A number is used as both the user and the group ID. Default: port49d.</td>
+<td>The user the broker runs as, who will own broker-encryption.key. A number works as in --port49d-user. Default: port49-broker.</td>
 </tr>
 <tr>
 <td><code>--dir</code></td>
@@ -6438,10 +6433,15 @@ port49d COMMAND [FLAGS]
 <td><code>FILE</code></td>
 <td>Use the key in this file, copied from another host, instead of making a new one. Delete the copy afterward.</td>
 </tr>
+<tr>
+<td><code>--port49d-user</code></td>
+<td><code>USER</code></td>
+<td>The user port49d runs as, who will own encryption.key. A number is used as both the user and the group ID. Default: port49d.</td>
+</tr>
 </tbody>
 </table>
 <p>Example:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>sealing
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>encryption
 </code></pre></div>
 <p>Exit codes:</p>
 <ul>
@@ -6452,7 +6452,7 @@ port49d COMMAND [FLAGS]
 <h2 id="port49d-key-device">port49d key device<a class="headerlink" href="#port49d-key-device" title="Permanent link">&para;</a></h2>
 <p>Make a TACACS+ key for your devices, in a file of its own.</p>
 <p>Run it on: the port49d server (the machine where you run kubectl and helm, for a Helm install).</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key device NAME [--dir DIR] [--owner USER] [--group GROUP]
 </code></pre></div>
 <p>NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). port49d reads keys only from the directory that key_secret_refs.file_dir names in port49d.yaml, or /etc/port49/keys if it names none. This command writes to --dir, by default /etc/port49/keys, which the shipped systemd config names.</p>
 <p>It never replaces a file, and needs root to give the file to its owner.</p>
@@ -6466,19 +6466,19 @@ port49d COMMAND [FLAGS]
 </thead>
 <tbody>
 <tr>
-<td><code>--device-group</code></td>
+<td><code>--dir</code></td>
+<td><code>DIR</code></td>
+<td>The directory to write the file to. It must exist. Default: /etc/port49/keys.</td>
+</tr>
+<tr>
+<td><code>--group</code></td>
 <td><code>GROUP</code></td>
 <td>The group that may read the file, by name or number. port49d must be in it. Default: port49d.</td>
 </tr>
 <tr>
-<td><code>--device-owner</code></td>
+<td><code>--owner</code></td>
 <td><code>USER</code></td>
 <td>The user who will own the file, by name or number. Default: root.</td>
-</tr>
-<tr>
-<td><code>--dir</code></td>
-<td><code>DIR</code></td>
-<td>The directory to write the file to. It must exist. Default: /etc/port49/keys.</td>
 </tr>
 </tbody>
 </table>
@@ -6521,6 +6521,47 @@ port49d COMMAND [FLAGS]
 <ul>
 <li><code>0</code>: done</li>
 <li><code>1</code>: nothing was made, and it says why</li>
+<li><code>2</code>: the flags are wrong.</li>
+</ul>
+<h2 id="port49d-key-diagnose">port49d key diagnose<a class="headerlink" href="#port49d-key-diagnose" title="Permanent link">&para;</a></h2>
+<p>Find which TACACS+ key a device is using, from a packet capture.</p>
+<p>Run it on: the port49d server.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key diagnose --device NAME --capture FILE|- [--config FILE]
+</code></pre></div>
+<p>Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49'. It prints the key's name and version, never the key or the packet.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--capture</code></td>
+<td><code>FILE\|-</code></td>
+<td>The capture file, as tcpdump -w writes it, or - for standard input. pcapng files are refused.</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td><code>FILE</code></td>
+<td>The config file port49d starts with. Every key its policy names is tried, old versions too. Default: /etc/port49/port49d.yaml.</td>
+</tr>
+<tr>
+<td><code>--device</code></td>
+<td><code>NAME</code></td>
+<td>The device that sent the packet, by its name in the inventory file (inventory_file).</td>
+</tr>
+</tbody>
+</table>
+<p>Example:</p>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>diagnose<span class="w"> </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--capture<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>leaf1.pcap
+</code></pre></div>
+<p>Exit codes:</p>
+<ul>
+<li><code>0</code>: a key matches</li>
+<li><code>1</code>: none does, or the capture has no packet from the device</li>
 <li><code>2</code>: the flags are wrong.</li>
 </ul>
 <h2 id="port49d-key-issuing-ca">port49d key issuing-ca<a class="headerlink" href="#port49d-key-issuing-ca" title="Permanent link">&para;</a></h2>
@@ -6620,55 +6661,14 @@ port49d COMMAND [FLAGS]
 <li><code>1</code>: nothing was printed, and it says why</li>
 <li><code>2</code>: the flags are wrong.</li>
 </ul>
-<h2 id="port49d-keys-diagnose">port49d keys-diagnose<a class="headerlink" href="#port49d-keys-diagnose" title="Permanent link">&para;</a></h2>
-<p>Find which TACACS+ key a device is using, from a packet capture.</p>
-<p>Run it on: the port49d server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]
-</code></pre></div>
-<p>Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49'. It prints the key's name and version, never the key or the packet.</p>
-<table>
-<thead>
-<tr>
-<th>Flag</th>
-<th>Takes</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--capture</code></td>
-<td><code>FILE\|-</code></td>
-<td>The capture file, as tcpdump -w writes it, or - for standard input. pcapng files are refused.</td>
-</tr>
-<tr>
-<td><code>--config</code></td>
-<td><code>FILE</code></td>
-<td>The config file port49d starts with. Every key its policy names is tried, old versions too. Default: /etc/port49/port49d.yaml.</td>
-</tr>
-<tr>
-<td><code>--device</code></td>
-<td><code>NAME</code></td>
-<td>The device that sent the packet, by its name in the inventory file (inventory_file).</td>
-</tr>
-</tbody>
-</table>
-<p>Example:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>keys-diagnose<span class="w"> </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--capture<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>leaf1.pcap
-</code></pre></div>
-<p>Exit codes:</p>
-<ul>
-<li><code>0</code>: a key matches</li>
-<li><code>1</code>: none does, or the capture has no packet from the device</li>
-<li><code>2</code>: the flags are wrong.</li>
-</ul>
 <h2 id="port49d-revoke">port49d revoke<a class="headerlink" href="#port49d-revoke" title="Permanent link">&para;</a></h2>
 <p>Lock someone out, or undo that, while port49d is stopped.</p>
 <p>Run it on: the port49d server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d revoke --offline [--config FILE] [--undo] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
 port49d revoke --offline [--config FILE] --list
 </code></pre></div>
 <p>For a port49d that runs the broker itself. While it is running, use <a href="../port49/#port49-revoke"><code>port49 revoke</code></a> instead: this command refuses. Run it as the user port49d runs as, then start port49d, which loads the change before it answers a device.</p>
-<p>It locks the person or certificate out until someone lifts it, and that includes your own.</p>
+<p>It locks the person or certificate out until someone undoes it, and that includes your own.</p>
 <table>
 <thead>
 <tr>
@@ -6694,11 +6694,6 @@ port49d revoke --offline [--config FILE] --list
 <td>The config file port49d starts with. Default: /etc/port49/port49d.yaml.</td>
 </tr>
 <tr>
-<td><code>--lift</code></td>
-<td>nothing</td>
-<td>Undo a revocation instead.</td>
-</tr>
-<tr>
 <td><code>--list</code></td>
 <td>nothing</td>
 <td>List the revocations in force, and where each came from.</td>
@@ -6712,6 +6707,11 @@ port49d revoke --offline [--config FILE] --list
 <td><code>--principal</code></td>
 <td><code>PRINCIPAL</code></td>
 <td>The person or workload to lock out, named as the log does, such as user:alice@example.com.</td>
+</tr>
+<tr>
+<td><code>--undo</code></td>
+<td>nothing</td>
+<td>Undo a revocation instead.</td>
 </tr>
 </tbody>
 </table>
@@ -6791,7 +6791,7 @@ port49d revoke --offline [--config FILE] --list
 <h2 id="port49d-store-status">port49d store-status<a class="headerlink" href="#port49d-store-status" title="Permanent link">&para;</a></h2>
 <p>Show whether a running port49d can reach its stores.</p>
 <p>Run it on: the port49d server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d store-status [--metrics HOST:PORT]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d store-status [--config FILE]
 </code></pre></div>
 <p>It asks the port49d that is running on this host.</p>
 <table>
@@ -6804,9 +6804,9 @@ port49d revoke --offline [--config FILE] --list
 </thead>
 <tbody>
 <tr>
-<td><code>--metrics</code></td>
-<td><code>HOST:PORT</code></td>
-<td>The address to ask. Set it if metrics_listen in the config is not the default. Default: 127.0.0.1:9049.</td>
+<td><code>--config</code></td>
+<td><code>FILE</code></td>
+<td>The config file port49d starts with. Only its metrics_listen is read, for the address to ask. Default: /etc/port49/port49d.yaml.</td>
 </tr>
 </tbody>
 </table>

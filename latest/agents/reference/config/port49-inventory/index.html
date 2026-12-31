@@ -5538,7 +5538,7 @@
 <td>How long one sync may run before the service stops it. Default <code>5m</code>; <code>10s</code> to <code>1h</code>.</td>
 </tr>
 <tr>
-<td><a id="policy_file"></a><a href="../../../../reference/config/port49-inventory/#policy_file"><code>policy_file</code></a></td>
+<td><a id="policy_file"></a><code>policy_file</code></td>
 <td>string</td>
 <td>The policy file. Default <code>/etc/port49/policy.yaml</code>; without that file the service does not start and says so. The service checks each new inventory against it before it publishes it.</td>
 </tr>
@@ -5713,7 +5713,7 @@
 <tr>
 <td><a id="sync-platform_aliases"></a><a href="../../../../reference/config/port49-inventory/#sync-platform_aliases"><code>sync.[].platform_aliases</code></a></td>
 <td>map of string</td>
-<td>Maps the product's platform slug to the platform name the policy uses, <code>slug: platform_name</code>. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept as the platform name. If your policy file has no such platform either, the device gets port49's generic platform settings.<br><br><code>port49_inventory_generic_platform_devices</code> counts these devices: if it is not 0, add the missing slugs here or the platform to your policy file.</td>
+<td>Maps the product's platform slug to the platform name the policy uses, <code>slug: platform_name</code>. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept as the platform name. If your policy file has no such platform either, the device gets port49's generic platform settings.<br><br><code>port49_inventory_devices_generic_platform</code> counts these devices: if it is not 0, add the missing slugs here or the platform to your policy file.</td>
 </tr>
 <tr>
 <td><a id="sync-transport"></a><a href="../../../../reference/config/port49-inventory/#sync-transport"><code>sync.[].transport</code></a></td>

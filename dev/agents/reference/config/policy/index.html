@@ -5550,7 +5550,7 @@
 <p>The policy file says who may do what on which devices. <a href="../../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> loads it the way <code>port49d</code> does and runs its <code>tests:</code>.</p>
 <p>It is one YAML document. An unknown key, a second document (a <code>---</code> separator) or a key this build does not read is refused, and the error names the key or the line.</p>
 <p>Paths below use <code>[]</code> for an item of a list and <code>&lt;name&gt;</code> for a name you choose. A key that holds a block has no entry of its own; look at the keys under it. Durations need a unit, for example <code>60s</code>.</p>
-<p>An adapter is port49's settings for one platform. A platform set is a numbered version of all the adapters port49 ships. Most policies set nothing under <code>platforms:</code>.</p>
+<p>port49 has settings for each platform it knows. A platform set is a numbered version of all the platform settings port49 ships. Most policies set nothing under <code>platforms:</code>.</p>
 <p>A session-only platform here is one that gets all its command rules at login and never asks about a single command. Junos is one: it gets your <code>permit</code> and <code>deny</code> rules at login.</p>
 <p>Rules are written as words: <code>*</code> for one word, <code>**</code> for any number, and <code>/regex/</code> or <code>@class</code> for a term. See the policy guide for the grammar. Rules are never quoted in an error: a refusal names the list and the position.</p>
 <h2 id="top-level-keys">Top-level keys<a class="headerlink" href="#top-level-keys" title="Permanent link">&para;</a></h2>
@@ -5569,7 +5569,7 @@
 <tr>
 <td><a id="platform_set"></a><a href="../../../../reference/config/policy/#platform_set"><code>platform_set</code></a></td>
 <td>string</td>
-<td>Required. The version of the platform set this policy uses, for example <code>1.4.0</code>, the newest. An upgrade of port49 keeps using it, so the adapters change only when you change this. A policy with no <a href="../../../../reference/config/policy/#platform_set"><code>platform_set</code></a> is refused, and the error names the line to write.<br><br>If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships.</td>
+<td>Required. The version of the platform set this policy uses, for example <code>1.4.0</code>, the newest. An upgrade of port49 keeps using it, so the platform settings change only when you change this. A policy with no <a href="../../../../reference/config/policy/#platform_set"><code>platform_set</code></a> is refused, and the error names the line to write.<br><br>If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships.</td>
 </tr>
 </tbody>
 </table>
@@ -5698,7 +5698,7 @@
 <tr>
 <td><a id="platforms-name-device_config"></a><a href="../../../../reference/config/policy/#platforms-name-device_config"><code>platforms.&lt;name&gt;.device_config</code></a></td>
 <td>list of string</td>
-<td>The configuration a device needs for this adapter to work, one printable ASCII line per item. <a href="../../../../reference/commands/port49/#port49-platform-show"><code>port49 platform show</code></a> prints it.</td>
+<td>The configuration a device needs for these settings to work, one printable ASCII line per item. <a href="../../../../reference/commands/port49/#port49-platform-show"><code>port49 platform show</code></a> prints it.</td>
 </tr>
 <tr>
 <td><a id="platforms-name-redact-match"></a><a href="../../../../reference/config/policy/#platforms-name-redact-match"><code>platforms.&lt;name&gt;.redact.[].match</code></a></td>
@@ -5718,7 +5718,7 @@
 <tr>
 <td><a id="platforms-name-verified"></a><a href="../../../../reference/config/policy/#platforms-name-verified"><code>platforms.&lt;name&gt;.verified</code></a></td>
 <td>string</td>
-<td>Says how far port49 has tested a shipped adapter in its lab. Not allowed in a policy file, because port49 has not tested an adapter you write.</td>
+<td>Says how far port49 has tested the shipped settings in its lab. Not allowed in a policy file, because port49 has not tested settings you write.</td>
 </tr>
 <tr>
 <td><a id="platforms-name-unreachable"></a><a href="../../../../reference/config/policy/#platforms-name-unreachable"><code>platforms.&lt;name&gt;.unreachable</code></a></td>
@@ -5798,7 +5798,7 @@
 <tr>
 <td><a id="platforms-name-replace"></a><a href="../../../../reference/config/policy/#platforms-name-replace"><code>platforms.&lt;name&gt;.replace</code></a></td>
 <td>boolean</td>
-<td>Set <code>true</code> to discard the shipped adapter of this name and start from the generic adapter. The shipped <code>unreachable</code> and <code>fallback</code> stay, and so do the limits on what you may change. Not with <code>based_on</code>.</td>
+<td>Set <code>true</code> to discard the shipped settings of this name and start from the generic ones. The shipped <code>unreachable</code> and <code>fallback</code> stay, and so do the limits on what you may change. Not with <code>based_on</code>.</td>
 </tr>
 <tr>
 <td><a id="platforms-name-based_on"></a><a href="../../../../reference/config/policy/#platforms-name-based_on"><code>platforms.&lt;name&gt;.based_on</code></a></td>
@@ -5994,22 +5994,22 @@
 <tr>
 <td><a id="subjects-group"></a><a href="../../../../reference/config/policy/#subjects-group"><code>subjects.[].group</code></a></td>
 <td>string</td>
-<td>A directory group of people, as a DN or a group name. Give <code>group</code> or <code>identity</code> (or <code>machine_group</code>), exactly one. The usernames come from the directory; do not set <code>username</code>.</td>
+<td>A directory group of people, as a DN or a group name. Give <code>group</code> or <code>principal</code> (or <code>machine_group</code>), exactly one. The usernames come from the directory; do not set <code>username</code>.</td>
 </tr>
 <tr>
 <td><a id="subjects-machine_group"></a><a href="../../../../reference/config/policy/#subjects-machine_group"><code>subjects.[].machine_group</code></a></td>
 <td>string</td>
-<td>A directory group of workloads, which needs a <code>directory</code> block on the broker's <code>x509</code> machines verifier. Not with <code>group</code>. Do not set <code>username</code>.</td>
+<td>A directory group of workloads, which needs a <code>directory</code> block on the broker's <code>certificate</code> machines verifier. Not with <code>group</code>. Do not set <code>username</code>.</td>
 </tr>
 <tr>
-<td><a id="subjects-identity"></a><a href="../../../../reference/config/policy/#subjects-identity"><code>subjects.[].identity</code></a></td>
+<td><a id="subjects-principal"></a><a href="../../../../reference/config/policy/#subjects-principal"><code>subjects.[].principal</code></a></td>
 <td>string or list of string</td>
 <td>A list of principals: <code>user:&lt;email&gt;</code> (lowercase), a SPIFFE ID, <code>system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code> or <code>app:&lt;client_id&gt;</code>. Do not mix people and machines in one subject; a principal belongs to one subject.</td>
 </tr>
 <tr>
 <td><a id="subjects-username"></a><a href="../../../../reference/config/policy/#subjects-username"><code>subjects.[].username</code></a></td>
 <td>string</td>
-<td>The username the device sends, for an <code>identity</code> subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no <code>DOMAIN\</code> prefix, no <code>@suffix</code>), unique across subjects, and never <code>remote</code>, <code>p49-*</code> or a platform system user.</td>
+<td>The username the device sends, for a <code>principal</code> subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no <code>DOMAIN\</code> prefix, no <code>@suffix</code>), unique across subjects, and never <code>remote</code>, <code>p49-*</code> or a platform system user.</td>
 </tr>
 <tr>
 <td><a id="subjects-enable"></a><a href="../../../../reference/config/policy/#subjects-enable"><code>subjects.[].enable</code></a></td>
@@ -6024,12 +6024,12 @@
 <tr>
 <td><a id="subjects-api"></a><a href="../../../../reference/config/policy/#subjects-api"><code>subjects.[].api</code></a></td>
 <td>list of string</td>
-<td>The broker API rights the subject holds, a list from <a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a>, <a href="../../../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a>, <a href="../../../../reference/config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a>, <a href="../../../../reference/config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a>, <a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a>, <a href="../../../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a> and <a href="../../../../reference/config/policy/#subjects-api-read_key_status"><code>read_key_status</code></a>.</td>
+<td>The broker API rights the subject holds, a list from <a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-undo_revocations"><code>undo_revocations</code></a>, <a href="../../../../reference/config/policy/#subjects-api-forget_principal"><code>forget_principal</code></a>, <a href="../../../../reference/config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a>, <a href="../../../../reference/config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a>, <a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a>, <a href="../../../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a> and <a href="../../../../reference/config/policy/#subjects-api-read_key_status"><code>read_key_status</code></a>.</td>
 </tr>
 <tr>
 <td><a id="subjects-api-revoke_others"></a><a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a></td>
 <td>right in <code>api</code></td>
-<td>Lets the subject end other people's access with <a href="../../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a>: a person's, a certificate's or one session's. It also lists revocations (<code>--list</code>). Each change needs a press of the person's security key. Everyone can end their own sessions (<code>--mine</code>) with no right. It does not undo a revocation: that is <a href="../../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a>.</td>
+<td>Lets the subject end other people's access with <a href="../../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a>: a person's, a certificate's or one session's. It also lists revocations (<code>--list</code>). Each change needs a press of the person's security key. Everyone can end their own sessions (<code>--mine</code>) with no right. It does not undo a revocation: that is <a href="../../../../reference/config/policy/#subjects-api-undo_revocations"><code>undo_revocations</code></a>.</td>
 </tr>
 <tr>
 <td><a id="subjects-api-explain_others"></a><a href="../../../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a></td>
@@ -6037,12 +6037,12 @@
 <td>Lets the subject ask the broker <a href="../../../../reference/commands/port49/#port49-explain"><code>port49 explain --principal</code></a> about another person. Without it, a subject can only ask about themself. It needs no press of the security key.</td>
 </tr>
 <tr>
-<td><a id="subjects-api-lift_revocations"></a><a href="../../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a></td>
+<td><a id="subjects-api-undo_revocations"></a><a href="../../../../reference/config/policy/#subjects-api-undo_revocations"><code>undo_revocations</code></a></td>
 <td>right in <code>api</code></td>
-<td>Lets the subject undo a revocation with <a href="../../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift</code></a>, and list revocations with <code>--list</code>. Each lift needs a press of the person's security key. It is a right of its own because lifting is the one call that gives access back.</td>
+<td>Lets the subject undo a revocation with <a href="../../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo</code></a>, and list revocations with <code>--list</code>. Each undo needs a press of the person's security key. It is a right of its own because undoing is the one call that gives access back.</td>
 </tr>
 <tr>
-<td><a id="subjects-api-forget_principals"></a><a href="../../../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a></td>
+<td><a id="subjects-api-forget_principal"></a><a href="../../../../reference/config/policy/#subjects-api-forget_principal"><code>forget_principal</code></a></td>
 <td>right in <code>api</code></td>
 <td>Lets the subject run <a href="../../../../reference/commands/port49/#port49-directory-forget"><code>port49 directory forget</code></a>, which makes port49 forget which directory entry belongs to a person or workload. Needs a press of the person's security key.</td>
 </tr>
@@ -6059,7 +6059,7 @@
 <tr>
 <td><a id="subjects-api-import_enrollments"></a><a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a></td>
 <td>right in <code>api</code></td>
-<td>Lets the subject run <a href="../../../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a>, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key.</td>
+<td>Lets the subject run <a href="../../../../reference/commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key.</td>
 </tr>
 <tr>
 <td><a id="subjects-api-sync_inventory"></a><a href="../../../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a></td>
@@ -6146,7 +6146,7 @@
 <tr>
 <td><a id="tests-principal"></a><a href="../../../../reference/config/policy/#tests-principal"><code>tests.[].principal</code></a></td>
 <td>string</td>
-<td>A principal identity the test runs as, in any form <code>identity</code> takes.</td>
+<td>A principal identity the test runs as, in any form <code>principal</code> takes.</td>
 </tr>
 <tr>
 <td><a id="tests-device"></a><a href="../../../../reference/config/policy/#tests-device"><code>tests.[].device</code></a></td>
@@ -6169,7 +6169,7 @@
 <td>Optional, with a command. The reason code the decision must carry for the test to pass, on a permit or a deny: for example <code>no_grants_matched</code> or <code>permit_dominates</code>. A code that is not on the reason codes page is refused at load. Not allowed on a session test.</td>
 </tr>
 <tr>
-<td><a id="tests-level"></a><a href="../../../../reference/config/policy/#tests-level"><code>tests.[].level</code></a></td>
+<td><a id="tests-privilege"></a><a href="../../../../reference/config/policy/#tests-privilege"><code>tests.[].privilege</code></a></td>
 <td>string</td>
 <td>Session test: the privilege level the subject's token must have.</td>
 </tr>
@@ -6235,12 +6235,12 @@
 <tr>
 <td><a id="acknowledge-platform"></a><a href="../../../../reference/config/policy/#acknowledge-platform"><code>acknowledge.[].platform</code></a></td>
 <td>string</td>
-<td>Names an adapter edit by its platform. Give <code>platform</code>, <code>field</code> and <code>sha256</code> together.</td>
+<td>Names a change of a platform's settings by its platform. Give <code>platform</code>, <code>field</code> and <code>sha256</code> together.</td>
 </tr>
 <tr>
 <td><a id="acknowledge-field"></a><a href="../../../../reference/config/policy/#acknowledge-field"><code>acknowledge.[].field</code></a></td>
 <td>string</td>
-<td>The adapter key the edit changed.</td>
+<td>The key under <code>platforms.&lt;name&gt;</code> that changed.</td>
 </tr>
 <tr>
 <td><a id="acknowledge-sha256"></a><a href="../../../../reference/config/policy/#acknowledge-sha256"><code>acknowledge.[].sha256</code></a></td>

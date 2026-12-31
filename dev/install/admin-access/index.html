@@ -5567,13 +5567,13 @@ second factor. This doesn't give them admin rights on your switches.</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49_admins</span>
 <span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=port49-admins,ou=groups,dc=example,dc=com"</span>
-<span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">lift_revocations</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">reset_second_factor</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">unlock_sign_in</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">sync_inventory</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">read_key_status</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">undo_revocations</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">reset_second_factor</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">unlock_sign_in</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">sync_inventory</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">read_key_status</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <p>No <a href="../sign-in/groups/">directory</a>, or do you want to name people one by one? List them in one subject:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49_admins</span>
-<span class="w">    </span><span class="nt">identity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user:alice@example.com"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"user:bob@example.com"</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">lift_revocations</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">principal</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user:alice@example.com"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"user:bob@example.com"</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">undo_revocations</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -5588,7 +5588,7 @@ second factor. This doesn't give them admin rights on your switches.</p>
 <td>end someone's access</td>
 </tr>
 <tr>
-<td><a href="../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a></td>
+<td><a href="../../reference/config/policy/#subjects-api-undo_revocations"><code>undo_revocations</code></a></td>
 <td>give it back</td>
 </tr>
 <tr>
@@ -5633,8 +5633,8 @@ port49<span class="w"> </span>login
 <a href="../../reference/config/client/#key"><code>key</code></a> and <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> yourself, as
 <a href="../../use/hardware-keys/">Hardware keys</a> shows, then run <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a>.</p>
 <h2 id="3-check-it">3. Check it<a class="headerlink" href="#3-check-it" title="Permanent link">&para;</a></h2>
-<p>Each admin lifts a revocation that doesn't exist. It needs the right and a touch, and changes nothing:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--lift<span class="w"> </span>--principal<span class="w"> </span>user:nobody@example.com
+<p>Each admin undoes a revocation that doesn't exist. It needs the right and a touch, and changes nothing:</p>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--undo<span class="w"> </span>--principal<span class="w"> </span>user:nobody@example.com
 </code></pre></div>
 <p><a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a> should answer <code>no such revocation is in force</code>. If you see anything else, go to
 <a href="../../troubleshoot/admin-command-refused/">An admin command is refused</a>.</p>

@@ -5696,7 +5696,7 @@ ykman<span class="w"> </span>piv<span class="w"> </span>info
 <li><strong><code>PIV</code> is <code>Disabled</code> for USB:</strong> port49 can't find the YubiKey. Turn it on with <code>ykman config usb --enable PIV</code>. If someone else manages your
   YubiKey, ask them first.</li>
 <li><strong>Slot <code>9a</code> or <code>9c</code> already holds a key:</strong> something else may use it. Leave it alone. Step 2 finds another slot for the touch key. For the sign-in key, add
-  <code>--session-slot 9e</code> to <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a>.</li>
+  <code>--sign-in-slot 9e</code> to <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a>.</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Change the factory PIN, PUK and management key first</p>
@@ -5715,7 +5715,7 @@ YubiKey:</p>
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>hwkey<span class="w"> </span>setup
 </code></pre></div>
 <ul>
-<li><strong>If both keys are there,</strong> it writes them to your config file, as <a href="../../reference/config/client/#issued_key"><code>issued_key</code></a> and
+<li><strong>If both keys are there,</strong> it writes them to your config file, as <a href="../../reference/config/client/#sign_in_key"><code>sign_in_key</code></a> and
   <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a>.</li>
 <li><strong>If a key is missing,</strong> it prints the <code>ykman</code> commands that make it. Touch the YubiKey each time it blinks. Run them once, then run
   <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> again. Plug in one YubiKey only.</li>

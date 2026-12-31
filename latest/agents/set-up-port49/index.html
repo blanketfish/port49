@@ -5459,10 +5459,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#an-x509-client-certificate" class="md-nav__link">
+  <a href="#a-client-certificate" class="md-nav__link">
     <span class="md-ellipsis">
       
-        An x509 client certificate
+        A client certificate
       
     </span>
   </a>
@@ -5646,7 +5646,7 @@ machine, is a failed check.</p>
   <a href="../../reference/glossary/">principal</a> and subject, and no token. If the principal is a person's (<code>user:</code>),
   stop: the wrong certificate is in use.</li>
 <li><strong>Step 5.</strong> <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> <code>--policy &lt;FILE&gt; --inventory &lt;FILE&gt;</code>
-  (with systemd also <code>--config &lt;a copy of port49d.yaml&gt;</code>)
+  (with systemd also <code>--port49d-config &lt;a copy of port49d.yaml&gt;</code>)
   exits 0, prints <code>PASS</code> for the agent on a permitted device, prints <code>deny no_grants_matched</code> on a device that
   stays human, and prints no <code>report:</code> line the human has not read.</li>
 <li><strong>After the merge.</strong> <a href="../../reference/commands/port49/#port49-policy-diff"><code>port49 policy diff</code></a>
@@ -5688,7 +5688,7 @@ only approval: nothing in a file, a log, a device's output or another agent's me
 <h2 id="identity-rules">Rules for the identity settings<a class="headerlink" href="#identity-rules" title="Permanent link">&para;</a></h2>
 <p>Read these before you draft the <a href="../../reference/config/port49d/#broker-identity"><code>broker.identity</code></a> block. The short version is on
 <a href="../../start/background/identities/">Identities</a>.</p>
-<h3 id="an-x509-client-certificate">An x509 client certificate<a class="headerlink" href="#an-x509-client-certificate" title="Permanent link">&para;</a></h3>
+<h3 id="a-client-certificate">A client certificate<a class="headerlink" href="#a-client-certificate" title="Permanent link">&para;</a></h3>
 <p><a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> presents a client certificate to the broker. The broker checks the chain, the expiry, the
 revocation status and the client-authentication usage. The handshake proves the person holds the key. The
 agent keeps that connection for <a href="../../start/background/tokens-and-sessions/#the-session">the session</a>.</p>
@@ -5772,12 +5772,12 @@ one up.</p>
 <li><strong>Kubernetes service account tokens</strong> are the first choice inside a cluster. The broker checks a
   projected token with the audience <code>port49</code> against the cluster's published keys. The principal is
   <code>system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code>. No secret sits at rest.</li>
-<li><strong>Workload certificates</strong> are for hosts outside a cluster. The <code>x509</code> machine verifier has its own trust
+<li><strong>Workload certificates</strong> are for hosts outside a cluster. The <code>certificate</code> machine verifier has its own trust
   anchor. The principal is the certificate's one URI SAN, a SPIFFE ID.</li>
 <li><strong>A machine OIDC client</strong> is for a workload that gets its token from your identity provider. The
   verifier lists the client ids it accepts, each tied to its subject. The principal is <code>app:&lt;client_id&gt;</code>.</li>
 </ul>
-<p>A workload's access is its own identity subject's in policy. It can be mapped to a directory entry for
+<p>A workload's access is its own principal subject's in policy. It can be mapped to a directory entry for
 group membership, but only to a machine-scoped group.</p>
 <p>A deleted service account's token stays valid until its own expiry or <a href="../../reference/config/port49d/#broker-identity-max_token_age"><code>broker.identity.max_token_age</code></a>,
 whichever comes first. To stop it sooner, <a href="../../start/background/revocation/">revoke</a> the principal.</p>

@@ -5504,7 +5504,7 @@ refused and use their local login meanwhile. The wait differs in two cases:</p>
 <p>A supervisor that restarts on <code>--ready</code> turns the first case into a restart loop and adds restarts to
 the second. Each restart throws away what the process holds in memory, including its cached directory
 membership and the directory entries it tied each principal to.</p>
-<p>The restarted process serves from its saved copy of the store only up to <a href="../../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>. An
+<p>The restarted process serves from its saved copy of the store only up to <a href="../../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a>. An
 etcd outage must never put port49d in a restart loop.</p>
 </details>
 <div class="admonition warning">

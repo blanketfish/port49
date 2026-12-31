@@ -5709,7 +5709,7 @@
 </tr>
 <tr>
 <td><code>REVOKE_FLAGS</code></td>
-<td>Everything after <code>--</code> goes to <a href="../commands/port49-broker/#port49-broker-revoke"><code>port49-broker revoke</code></a>, which the script runs with <code>--offline</code>. You give <code>--principal NAME</code> or a certificate, with <code>--lift</code> to undo, or <code>--list</code>. It can't be empty.</td>
+<td>Everything after <code>--</code> goes to <a href="../commands/port49-broker/#port49-broker-revoke"><code>port49-broker revoke</code></a>, which the script runs with <code>--offline</code>. You give <code>--principal NAME</code> or a certificate, with <code>--undo</code> to undo, or <code>--list</code>. It can't be empty.</td>
 </tr>
 </tbody>
 </table>
@@ -6189,7 +6189,7 @@
 <td>The text of <code>signing.pub</code>, passed with <code>--set-file inventoryService.signingPublicKey=signing.pub</code>. port49d and the brokers use it to check the inventory. The chart refuses text that is a private key.</td>
 </tr>
 <tr>
-<td><a id="value-inventoryService-backupSigningPublicKey"></a><code>inventoryService.backupSigningPublicKey</code></td>
+<td><a id="value-inventoryService-previousSigningPublicKey"></a><code>inventoryService.previousSigningPublicKey</code></td>
 <td><code>""</code></td>
 <td>The text of the <code>signing.pub</code> from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it.</td>
 </tr>

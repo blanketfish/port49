@@ -5608,7 +5608,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>restart<span class=
 24 hours (<a href="../../../operate/people/reset-second-factor/">how</a>).</p>
 <h2 id="the-enrollment-store">Keep the enrollment store safe<a class="headerlink" href="#the-enrollment-store" title="Permanent link">&para;</a></h2>
 <p>If the store is lost, nobody can sign in with a password (<code>enrollment_store_lost</code>). <a href="../../backups/#what-to-back-up">Back it up</a>, and restore it with
-<a href="../../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a>.</p>
+<a href="../../../reference/commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Don't start with <code>reset-second-factor --all</code></p>
 <p>It throws away every authenticator that port49 can't read, for good, and lets everyone enroll again with the password alone. If the broker's log says that a key is missing, put

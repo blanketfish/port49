@@ -5787,8 +5787,8 @@ already. We haven't tested SPIRE.</p>
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x509</span>
-<span class="w">        </span><span class="nt">trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
+<span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">certificate_status</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">crls</span><span class="p">:</span>
@@ -5797,7 +5797,7 @@ already. We haven't tested SPIRE.</p>
 <span class="w">        </span><span class="nt">issuer_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
 </code></pre></div>
 <ul>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-trust_anchor_file"><code>trust_anchor_file</code></a>: the CA that signs these certificates.</li>
+<li><a href="../../reference/config/port49d/#broker-identity-machines-client_ca_file"><code>client_ca_file</code></a>: the CA that signs these certificates.</li>
 <li><a href="../../reference/config/port49d/#broker-identity-machines-spiffe_trust_domains"><code>spiffe_trust_domains</code></a>: the domain in the names.</li>
 <li><a href="../../reference/config/port49d/#broker-certificate_status-crls-url"><code>crls</code></a>: the list of certificates that this CA revoked. If people sign in with
   certificates too, <a href="../sign-in/client-certificate/#2-say-how-port49-learns-that-a-certificate-was-revoked">their CA</a> must be covered as well, or they are all
@@ -5859,7 +5859,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>restart<span class=
 <a href="../../reference/config/policy/#subjects-username"><code>username</code></a>:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">svc_backup</span>
-<span class="w">    </span><span class="nt">identity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"spiffe://example.com/host/backup-01"</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">principal</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"spiffe://example.com/host/backup-01"</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">svc-backup</span>
 <span class="w">    </span><span class="nt">token_ttl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5m</span>
 </code></pre></div>
@@ -5883,8 +5883,8 @@ If it makes backups, <a href="../../operate/policy/examples/#a-backup-account-th
 <p>To stop a job, run <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal</code></a> with its name
 (<a href="../../operate/people/revoke/">how</a>). Deleting the service account or the certificate alone isn't immediate.</p>
 <h2 id="replace-the-ca">Replace the CA of these certificates<a class="headerlink" href="#replace-the-ca" title="Permanent link">&para;</a></h2>
-<p>The broker trusts one CA for each entry under <code>machines</code>. At the restart, every script with a certificate from the old CA is refused, and nothing warns
-you before the CA ends.</p>
+<p>The broker trusts one CA for each entry under <code>machines</code>. At the restart, every script with a certificate from the old CA is refused.
+<a href="../../reference/alerts/#port49_trusted_ca_expiring"><code>port49_trusted_ca_expiring</code></a> warns 90 days before the CA ends.</p>
 <ol>
 <li>Give each script a certificate from the new CA, but leave the old one in use.</li>
 <li>On <strong>every broker server</strong>, put the new CA in place of the old one, and restart the broker as in step 2.</li>

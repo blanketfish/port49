@@ -5343,6 +5343,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#a-revocation-of-an-unknown-kind" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A revocation of an unknown kind
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5729,6 +5740,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#a-revocation-of-an-unknown-kind" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A revocation of an unknown kind
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5805,6 +5827,10 @@ anchor.</p>
 <td><code>port49_revocations_file_failed</code> at 1</td>
 <td><a href="#revocations-file-failed">Revocations file failed</a></td>
 </tr>
+<tr>
+<td><code>this port49 doesn't know what the revocation &lt;key&gt; ends ...</code></td>
+<td><a href="#a-revocation-of-an-unknown-kind">A revocation of an unknown kind</a></td>
+</tr>
 </tbody>
 </table>
 <h2 id="shedding">Shedding<a class="headerlink" href="#shedding" title="Permanent link">&para;</a></h2>
@@ -5857,7 +5883,7 @@ file, or a folder above it (<a href="../../install/secret-managers/#the-secret-f
 <p><strong>Don't:</strong></p>
 <ul>
 <li>Think that a revoked person is still revoked, until you have made the revocations again.</li>
-<li>Restart port49d or lift a revocation before the steps say so.</li>
+<li>Restart port49d or undo a revocation before the steps say so.</li>
 </ul>
 <p>Other signs of a restore:</p>
 <table>
@@ -5878,14 +5904,14 @@ file, or a folder above it (<a href="../../install/secret-managers/#the-secret-f
 </tr>
 <tr>
 <td><code>revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back</code></td>
-<td>The broker repaired them. Lift again those that you had lifted before the restore.</td>
+<td>The broker repaired them. Undo again those that you had undone before the restore.</td>
 </tr>
 <tr>
 <td><code>broker.state_dir had no marks.json at this start</code></td>
 <td>This broker put nothing back. If no broker has its copy, make every revocation since the snapshot again.</td>
 </tr>
 <tr>
-<td><a href="../commands/port49/#port49-token"><code>port49 token</code></a> fails with <code>store_unavailable</code>, and <a href="../alerts/#port49_broker_mint_gate_closed">port49_broker_mint_gate_closed</a> fires</td>
+<td><a href="../commands/port49/#port49-token"><code>port49 token</code></a> fails with <code>store_unavailable</code>, and <a href="../alerts/#port49_broker_minting_paused">port49_broker_minting_paused</a> fires</td>
 <td>The broker is deleting old tokens. Wait a minute. If it goes on, read the brokers' logs for the error.</td>
 </tr>
 <tr>
@@ -5909,7 +5935,7 @@ the store.</p>
 <h2 id="a-directory-pin-is-not-re-sealed-or-does-not-open">A saved directory entry does not open<a class="headerlink" href="#a-directory-pin-is-not-re-sealed-or-does-not-open" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>directory store: &lt;principal&gt;'s pin does not open</code></p>
 <p><strong>It means:</strong> port49 remembers which directory entry belongs to each person, and encrypts that. It can't decrypt it for this person, so
-they can't sign in or get a token. The alert <a href="../alerts/#port49_directory_pins_unopenable">port49_directory_pins_unopenable</a> fires.</p>
+they can't sign in or get a token. The alert <a href="../alerts/#port49_directory_entries_unreadable">port49_directory_entries_unreadable</a> fires.</p>
 <p><strong>Do this:</strong></p>
 <table>
 <thead>
@@ -5933,8 +5959,8 @@ they can't sign in or get a token. The alert <a href="../alerts/#port49_director
 </tr>
 </tbody>
 </table>
-<p>You need the <a href="../config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a> right, and your own entry must open.</p>
-<p><strong>Don't:</strong> remove <a href="../config/port49d/#encryption-previous"><code>encryption.previous</code></a> while <code>port49_directory_pins_sealed_previous</code> is above 0
+<p>You need the <a href="../config/policy/#subjects-api-forget_principal"><code>forget_principal</code></a> right, and your own entry must open.</p>
+<p><strong>Don't:</strong> remove <a href="../config/port49d/#encryption-previous"><code>encryption.previous</code></a> while <code>port49_directory_entries_under_previous_key</code> is above 0
 (<a href="../../operate/keys/encryption-key/#the-encryption-key">Replace the encryption key</a>).</p>
 <h2 id="two-identity-entries-accept-one-token">Two identity entries accept one token<a class="headerlink" href="#two-identity-entries-accept-one-token" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>this token matches two of the configured identity sources for &lt;iss&gt;, so port49 can't tell which one issued it and accepts neither. Check that no two sources share an issuer and audience</code></p>
@@ -5953,7 +5979,7 @@ they can't sign in or get a token. The alert <a href="../alerts/#port49_director
 <p><strong>It means:</strong> your identity provider reported that someone logged out, and the broker could not save it because etcd was down. The provider
 may try again. If it doesn't, the person's open sessions go on.</p>
 <p><strong>Do this:</strong> look in the <a href="../decision-log/">decision log</a> for a <code>revoke</code> record for this person, with the origin <code>backchannel_logout</code>, just before the
-line. You need the <a href="../config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a> and <a href="../config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a> rights (<a href="../../operate/people/revoke/">Someone left the company or lost a laptop</a>).</p>
+line. You need the <a href="../config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a> and <a href="../config/policy/#subjects-api-undo_revocations"><code>undo_revocations</code></a> rights (<a href="../../operate/people/revoke/">Someone left the company or lost a laptop</a>).</p>
 <table>
 <thead>
 <tr>
@@ -5964,16 +5990,16 @@ line. You need the <a href="../config/policy/#subjects-api-revoke_others"><code>
 <tbody>
 <tr>
 <td>There is one</td>
-<td>1. Run <a href="../commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a>.<br>2. Run <a href="../commands/port49/#port49-revoke"><code>port49 revoke --lift --principal &lt;principal&gt;</code></a>.<br>3. Check with <a href="../commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> that it is gone.</td>
+<td>1. Run <a href="../commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a>.<br>2. Run <a href="../commands/port49/#port49-revoke"><code>port49 revoke --undo --principal &lt;principal&gt;</code></a>.<br>3. Check with <a href="../commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> that it is gone.</td>
 </tr>
 <tr>
 <td>There is none</td>
-<td>1. Run <a href="../commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a>.<br>2. Lift it only <strong>after the time in the line</strong>.</td>
+<td>1. Run <a href="../commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a>.<br>2. Undo it only <strong>after the time in the line</strong>.</td>
 </tr>
 </tbody>
 </table>
-<p>If the line offers a command with <code>--sid</code>, use that one. It ends one session, and there is nothing to lift.</p>
-<p><strong>Don't:</strong> lift the second kind early. The person's old sign-in could then still get tokens.</p>
+<p>If the line offers a command with <code>--sid</code>, use that one. It ends one session, and there is nothing to undo.</p>
+<p><strong>Don't:</strong> undo the second kind early. The person's old sign-in could then still get tokens.</p>
 <h2 id="the-logout-queue-is-full">The logout queue is full<a class="headerlink" href="#the-logout-queue-is-full" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>the logout queue is full; a pass over the whole logout set follows</code></p>
 <p><strong>It means:</strong> many logouts came from another region at once. None is lost.</p>
@@ -5988,7 +6014,7 @@ ends the sessions of everyone from the directory.</p>
 <p><strong>Don't:</strong></p>
 <ul>
 <li>Restart a broker or change the policy when the directory has been down for nearly 24 hours.</li>
-<li>Raise <a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>. It doesn't help here.</li>
+<li>Raise <a href="../config/port49d/#session-stale_after"><code>session.stale_after</code></a>. It doesn't help here.</li>
 </ul>
 <h2 id="revocations-file-failed">Revocations file failed<a class="headerlink" href="#revocations-file-failed" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>port49_revocations_file_failed</code> at 1.</p>
@@ -6001,6 +6027,11 @@ revocation works now, but a restart would forget it.</p>
    by itself.</li>
 </ol>
 <p><strong>Don't:</strong> restart the broker or port49d while the metric is 1.</p>
+<h2 id="a-revocation-of-an-unknown-kind">A revocation of an unknown kind<a class="headerlink" href="#a-revocation-of-an-unknown-kind" title="Permanent link">&para;</a></h2>
+<p><strong>You see:</strong> <code>this port49 doesn't know what the revocation &lt;key&gt; ends (its kind is &lt;kind&gt;), so it does not act on it</code>, or <code>unknown kind</code> in
+<a href="../commands/port49/#port49-revoke"><code>port49 revoke --list</code></a>.</p>
+<p><strong>It means:</strong> another version of port49 wrote that revocation. This port49 does not act on it, so the person or certificate it was meant for still has access. <a href="../alerts/#port49_revocations_unknown_kind">port49_revocations_unknown_kind</a> fires.</p>
+<p><strong>Do this:</strong> if a newer port49 wrote it, upgrade this one. Otherwise run <a href="../commands/port49/#port49-revoke"><code>port49 revoke</code></a> again for the same person or certificate, then remove the entry: run <a href="../commands/port49/#port49-revoke"><code>port49 revoke --undo --unknown-kind KIND --unknown-key KEY</code></a> with the kind and key that <a href="../commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> prints for it (the log line has the command written out). The alert ends when no entry is left. If the log line or <a href="../commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> says the entry's name can't be typed (it holds a line break or another control character), remove the entry in etcd by hand, after you ended the access again with <a href="../commands/port49/#port49-revoke"><code>port49 revoke</code></a>. On a host with etcdctl and the broker's etcd client certificate, list the keys with <code>etcdctl get --prefix /port49/v1/rv/ --keys-only</code>. Use your <a href="../config/port49d/#stores-directory-etcd-prefix"><code>prefix</code></a> in place of <code>/port49/</code> (the directory store's, if you keep two stores). Find the one key whose kind and key match the entry (a line break is <code>%0A</code>, a space <code>%20</code>, a slash <code>%2F</code>; most names stand there as they are), then delete that one key with <code>etcdctl del KEY</code>.</p>
 
 
 

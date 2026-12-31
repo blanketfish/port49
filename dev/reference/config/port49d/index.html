@@ -4910,6 +4910,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#read-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What port49 reads again while it runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#checking-a-config-before-a-restart" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5145,17 +5156,6 @@
     <span class="md-ellipsis">
       
         stores.session
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#policy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        policy
       
     </span>
   </a>
@@ -5729,6 +5729,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#read-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What port49 reads again while it runs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#checking-a-config-before-a-restart" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5971,17 +5982,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#policy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        policy
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#key_secret_refs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6027,13 +6027,51 @@
 
 <h1 id="port49d-and-the-broker">port49d and the broker<a class="headerlink" href="#port49d-and-the-broker" title="Permanent link">&para;</a></h1>
 <p>port49d reads <code>port49d.yaml</code>, and the broker reads <code>port49-broker.yaml</code>. Both have the settings on this page.</p>
-<p><strong>A change needs a restart</strong>, unless the entry says otherwise. These are re-read while port49d runs: the policy file, the inventory file, the <code>tls_listener</code> certificate files, and what says "SIGHUP re-reads it".</p>
+<p><strong>A change needs a restart</strong>, unless the entry says otherwise. What port49d and the broker <a href="#read-again">read again while they run</a> is below.</p>
 <ul>
 <li><strong>Times</strong> need a unit: <code>30s</code>, <code>15m</code>, <code>12h</code>.</li>
 <li><strong>Secrets</strong> are never in the file. A <code>secret_ref</code> says where one is.</li>
 <li><strong>A TACACS+ key is read once.</strong> To change one, put the new secret in a new file under a new version.</li>
 <li><strong>An unknown key</strong> stops the start. The error names its line.</li>
 </ul>
+<h2 id="read-again">What port49 reads again while it runs<a class="headerlink" href="#read-again" title="Permanent link">&para;</a></h2>
+<p>A change of these files needs no restart. A reload with systemd (<code>sudo systemctl reload port49d port49-broker</code>) makes port49 look at once.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Read again</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the policy, the inventory file</td>
+<td>every <a href="#policy_watch_interval"><code>policy_watch_interval</code></a></td>
+</tr>
+<tr>
+<td>the certificate for etcd and its key</td>
+<td>every minute</td>
+</tr>
+<tr>
+<td>the broker's HTTPS certificate, its key and <a href="#broker-tls_ca_bundle_file"><code>tls_ca_bundle_file</code></a></td>
+<td>every minute</td>
+</tr>
+<tr>
+<td>the broker's password, keytab or certificate for the directory</td>
+<td>every minute</td>
+</tr>
+<tr>
+<td>the CA of the directory</td>
+<td>at each new connection to it</td>
+</tr>
+<tr>
+<td>the certificate, key and CAs of <code>tls_listener</code></td>
+<td>every <a href="#tls_listener-reload_interval"><code>reload_interval</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>A changed file is used once it is whole and works. Until then port49 goes on with the old one, and the log says why.</p>
+<p><strong>Read only at the start:</strong> the CA of etcd (<code>ca_file</code>), the CAs of people's and scripts' certificates, the CA of the identity provider, the issuing CA and the encryption keys.</p>
 <h2 id="checking-a-config-before-a-restart">Checking a config before a restart<a class="headerlink" href="#checking-a-config-before-a-restart" title="Permanent link">&para;</a></h2>
 <p>After every edit, run <a href="../../commands/port49d/#port49d-check-config"><code>port49d check-config</code></a> or <a href="../../commands/port49-broker/#port49-broker-check-config"><code>port49-broker check-config</code></a>, as the service's user:</p>
 <div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config<span class="w"> </span>--config<span class="w"> </span>/etc/port49/port49d.yaml
@@ -6074,7 +6112,7 @@
 <td><a id="inventory_file"></a><code>inventory_file</code></td>
 <td>string</td>
 <td><code>/etc/port49/inventory.yaml</code></td>
-<td>The file that lists your devices. Set this or <code>inventory.service</code>. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a <code>broker:</code> or <code>policy:</code> block it reads the file only at start.</td>
+<td>The file that lists your devices. Set this or <code>inventory.service</code>. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a <code>broker:</code> block or <code>policy_file</code> it reads the file only at start.</td>
 </tr>
 <tr>
 <td><a id="receipt_idle_ttl"></a><code>receipt_idle_ttl</code></td>
@@ -6093,6 +6131,18 @@
 <td>duration</td>
 <td><code>12h</code></td>
 <td>How long port49d keeps the record of an open session that does nothing.</td>
+</tr>
+<tr>
+<td><a id="policy_file"></a><code>policy_file</code></td>
+<td>string</td>
+<td><code>/etc/port49/policy.yaml</code></td>
+<td>The policy file. port49d and the broker load a changed file by themselves, and keep the old policy if the new one doesn't load.</td>
+</tr>
+<tr>
+<td><a id="policy_watch_interval"></a><code>policy_watch_interval</code></td>
+<td>duration</td>
+<td><code>5s</code></td>
+<td>How often the policy file is read for a change, <code>1s</code> to <code>5m</code>. SIGHUP does it at once. Replace the file in one step (<code>mv</code>), so it is never read half-written.</td>
 </tr>
 </tbody>
 </table>
@@ -6349,7 +6399,7 @@
 </thead>
 <tbody>
 <tr>
-<td><a id="limits-per_nas_connections"></a><code>limits.per_nas_connections</code></td>
+<td><a id="limits-max_connections_per_device"></a><code>limits.max_connections_per_device</code></td>
 <td>integer</td>
 <td><code>32</code></td>
 <td>The most connections one device address may have open.</td>
@@ -6539,7 +6589,7 @@
 <p>How long sessions last (<a href="../../../start/background/tokens-and-sessions/">how a session works</a>).</p>
 <div class="highlight"><span class="filename">port49d.yaml</span><pre><span></span><code><span class="nt">session</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">max_session_age_default</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">12h</span>
-<span class="w">  </span><span class="nt">ceiling_warning</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30m</span>
+<span class="w">  </span><span class="nt">end_warning</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30m</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6558,7 +6608,7 @@
 <td>After a session ends, how long <a href="../../commands/port49/#port49-refresh"><code>port49 refresh</code></a> can still bring it back. Commands are denied meanwhile.</td>
 </tr>
 <tr>
-<td><a id="session-ceiling_warning_platforms"></a><code>session.ceiling_warning_platforms</code></td>
+<td><a id="session-end_warning_platforms"></a><code>session.end_warning_platforms</code></td>
 <td>list of string</td>
 <td></td>
 <td>More platforms that show people a warning before their session ends.</td>
@@ -6570,13 +6620,13 @@
 <td>How long a session may last when the policy sets no <code>max_session_age</code>.</td>
 </tr>
 <tr>
-<td><a id="session-ceiling_warning"></a><code>session.ceiling_warning</code></td>
+<td><a id="session-end_warning"></a><code>session.end_warning</code></td>
 <td>duration</td>
 <td><code>30m</code></td>
 <td>How long before the end port49 starts to warn the person. <code>0s</code> turns the warning off; at most <code>24h</code>.</td>
 </tr>
 <tr>
-<td><a id="session-staleness_ceiling"></a><code>session.staleness_ceiling</code></td>
+<td><a id="session-stale_after"></a><code>session.stale_after</code></td>
 <td>duration</td>
 <td><code>4h</code></td>
 <td>How long port49d serves an open session that the broker could not re-check. After that its commands are denied (<code>context_stale</code>). <code>0s</code> turns the check off; otherwise at least <code>1m</code>.</td>
@@ -6605,11 +6655,11 @@
 </table>
 <h2 id="broker"><code>broker</code><a class="headerlink" href="#broker" title="Permanent link">&para;</a></h2>
 <p>The broker signs people in and gives out tokens.</p>
-<div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
+<div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">policy_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/policy.yaml</span>
+<span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">listen</span><span class="p">:</span><span class="w"> </span><span class="s">":8443"</span>
 <span class="w">  </span><span class="nt">tls_cert_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/broker.pem</span>
 <span class="w">  </span><span class="nt">tls_key_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/broker-key.pem</span>
-<span class="w">  </span><span class="nt">policy_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/policy.yaml</span>
 <span class="w">  </span><span class="nt">state_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/var/lib/port49-broker</span>
 </code></pre></div>
 <table>
@@ -6647,28 +6697,10 @@
 <td>The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it.</td>
 </tr>
 <tr>
-<td><a id="broker-client_ca_file"></a><code>broker.client_ca_file</code></td>
-<td>string</td>
-<td></td>
-<td>The one CA that signs people's client certificates. A short form of an <code>x509</code> entry under <a href="./#broker-identity-humans"><code>broker.identity.humans</code></a>; don't set both.</td>
-</tr>
-<tr>
-<td><a id="broker-policy_file"></a><code>broker.policy_file</code></td>
-<td>string</td>
-<td><code>/etc/port49/policy.yaml</code></td>
-<td>The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load.</td>
-</tr>
-<tr>
 <td><a id="broker-batch_max"></a><code>broker.batch_max</code></td>
 <td>integer</td>
 <td><code>100</code></td>
 <td>The most devices one token request may name, <code>1</code> to <code>1000</code>.</td>
-</tr>
-<tr>
-<td><a id="broker-policy_watch_interval"></a><code>broker.policy_watch_interval</code></td>
-<td>duration</td>
-<td><code>5s</code></td>
-<td>How often the broker looks for a changed policy, <code>1s</code> to <code>5m</code>. SIGHUP does it at once. Replace the file in one step (<code>mv</code>), so it is never read half-written.</td>
 </tr>
 <tr>
 <td><a id="broker-revocations_file"></a><code>broker.revocations_file</code></td>
@@ -6677,13 +6709,13 @@
 <td>Only in <code>port49d.yaml</code>, with the memory store: where port49d saves revocations, so that a restart keeps them. Make the file once with <a href="../../commands/port49d/#port49d-init-revocations"><code>port49d init-revocations</code></a>.</td>
 </tr>
 <tr>
-<td><a id="broker-max_conns_per_principal"></a><code>broker.max_conns_per_principal</code></td>
+<td><a id="broker-max_connections_per_principal"></a><code>broker.max_connections_per_principal</code></td>
 <td>integer</td>
 <td><code>4</code></td>
 <td>The most connections to the broker one person or workload may have, <code>1</code> to <code>64</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-max_pending_conns_per_source"></a><code>broker.max_pending_conns_per_source</code></td>
+<td><a id="broker-max_pending_connections_per_source"></a><code>broker.max_pending_connections_per_source</code></td>
 <td>integer</td>
 <td><code>16</code></td>
 <td>The most connections one address may open before the broker knows who is calling, <code>1</code> to <code>256</code>.</td>
@@ -6808,19 +6840,19 @@
 <td><a id="broker-identity-humans"></a><code>broker.identity.humans</code></td>
 <td>block</td>
 <td></td>
-<td>How people sign in: <code>x509</code> (certificate), <code>oidc</code> (identity provider) or <code>directory_password</code>. One entry for each way.</td>
+<td>How people sign in: <code>certificate</code> (certificate), <code>oidc</code> (identity provider) or <code>directory_password</code>. One entry for each way.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-type"></a><code>broker.identity.humans.[].type</code></td>
 <td>string</td>
 <td></td>
-<td>The way to sign in: <code>x509</code>, <code>oidc</code> or <code>directory_password</code>.</td>
+<td>The way to sign in: <code>certificate</code>, <code>oidc</code> or <code>directory_password</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-humans-trust_anchor_file"></a><code>broker.identity.humans.[].trust_anchor_file</code></td>
+<td><a id="broker-identity-humans-client_ca_file"></a><code>broker.identity.humans.[].client_ca_file</code></td>
 <td>string</td>
 <td></td>
-<td><code>x509</code>: the one CA certificate that signs people's certificates.</td>
+<td><code>certificate</code>: the one CA certificate that signs people's certificates.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-issuer"></a><code>broker.identity.humans.[].issuer</code></td>
@@ -6925,8 +6957,8 @@
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x509</span>
-<span class="w">        </span><span class="nt">trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
+<span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">example.com</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <table>
@@ -6943,25 +6975,25 @@
 <td><a id="broker-identity-machines"></a><code>broker.identity.machines</code></td>
 <td>block</td>
 <td></td>
-<td>How scripts and workloads sign in: <code>x509</code> (certificate), <code>oidc</code> (client credentials) or <code>k8s</code> (service account token).</td>
+<td>How scripts and workloads sign in: <code>certificate</code> (certificate), <code>oidc</code> (client credentials) or <code>k8s</code> (service account token).</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-type"></a><code>broker.identity.machines.[].type</code></td>
 <td>string</td>
 <td></td>
-<td>The way to sign in: <code>x509</code>, <code>oidc</code> or <code>k8s</code>.</td>
+<td>The way to sign in: <code>certificate</code>, <code>oidc</code> or <code>k8s</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-trust_anchor_file"></a><code>broker.identity.machines.[].trust_anchor_file</code></td>
+<td><a id="broker-identity-machines-client_ca_file"></a><code>broker.identity.machines.[].client_ca_file</code></td>
 <td>string</td>
 <td></td>
-<td><code>x509</code>: the one CA certificate that signs workload certificates. Not the same file as under <code>humans</code>.</td>
+<td><code>certificate</code>: the one CA certificate that signs workload certificates. Not the same file as under <code>humans</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-spiffe_trust_domains"></a><code>broker.identity.machines.[].spiffe_trust_domains</code></td>
 <td>list of string</td>
 <td></td>
-<td><code>x509</code>, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ.</td>
+<td><code>certificate</code>, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-issuer"></a><code>broker.identity.machines.[].issuer</code></td>
@@ -7021,31 +7053,31 @@
 <td><a id="broker-identity-machines-directory-kind"></a><code>broker.identity.machines.[].directory.kind</code></td>
 <td>string</td>
 <td></td>
-<td><code>x509</code>: how a workload finds its directory entry. Must be <code>spiffe_id</code>.</td>
+<td><code>certificate</code>: how a workload finds its directory entry. Must be <code>spiffe_id</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-directory-attribute"></a><code>broker.identity.machines.[].directory.attribute</code></td>
 <td>string</td>
 <td></td>
-<td><code>x509</code>, required: the directory attribute that holds the SPIFFE ID.</td>
+<td><code>certificate</code>, required: the directory attribute that holds the SPIFFE ID.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-directory-allow_weak"></a><code>broker.identity.machines.[].directory.allow_weak</code></td>
 <td>boolean</td>
 <td></td>
-<td><code>x509</code>: must be <code>true</code>. You accept that port49 trusts the name the CA wrote in the certificate.</td>
+<td><code>certificate</code>: must be <code>true</code>. You accept that port49 trusts the name the CA wrote in the certificate.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-directory-issuers"></a><code>broker.identity.machines.[].directory.issuers</code></td>
 <td>list of string</td>
 <td></td>
-<td><code>x509</code>, required: the CAs a workload certificate may come from, each as an issuer DN.</td>
+<td><code>certificate</code>, required: the CAs a workload certificate may come from, each as an issuer DN.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-machines-directory-user_filter"></a><code>broker.identity.machines.[].directory.user_filter</code></td>
 <td>string</td>
 <td><a href="./#broker-directory-user_filter"><code>broker.directory.user_filter</code></a></td>
-<td><code>x509</code>: the LDAP filter for a workload's entry. Without it, <a href="./#broker-directory-user_filter"><code>broker.directory.user_filter</code></a>.</td>
+<td><code>certificate</code>: the LDAP filter for a workload's entry. Without it, <a href="./#broker-directory-user_filter"><code>broker.directory.user_filter</code></a>.</td>
 </tr>
 </tbody>
 </table>
@@ -7289,7 +7321,7 @@
 <td><a id="broker-directory-certificate_mapping-kind"></a><code>broker.directory.certificate_mapping.kind</code></td>
 <td>string</td>
 <td></td>
-<td>How a client certificate finds its directory entry: <code>issuer_serial</code>, <code>sid</code>, <code>san_upn</code>, <code>san_email</code>, <code>subject_dn</code> or <code>cn</code>. Needed when people sign in with <code>x509</code>. All but the first two are weak: they need <code>allow_weak</code> and <code>issuers</code>.</td>
+<td>How a client certificate finds its directory entry: <code>issuer_serial</code>, <code>sid</code>, <code>san_upn</code>, <code>san_email</code>, <code>subject_dn</code> or <code>cn</code>. Needed when people sign in with <code>certificate</code>. All but the first two are weak: they need <code>allow_weak</code> and <code>issuers</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-certificate_mapping-attribute"></a><code>broker.directory.certificate_mapping.attribute</code></td>
@@ -7608,13 +7640,13 @@
 <td>What the name of every port49 record in etcd starts with.</td>
 </tr>
 <tr>
-<td><a id="stores-directory-etcd-daemon-cert_file"></a><code>stores.directory.etcd.daemon.cert_file</code></td>
+<td><a id="stores-directory-etcd-port49d-cert_file"></a><code>stores.directory.etcd.port49d.cert_file</code></td>
 <td>string</td>
 <td><code>/etc/port49/etcd/port49d.pem</code></td>
 <td>port49d's client certificate for etcd. Only in <code>port49d.yaml</code>. Its CN is the etcd user, and <code>root</code> is refused.</td>
 </tr>
 <tr>
-<td><a id="stores-directory-etcd-daemon-key_file"></a><code>stores.directory.etcd.daemon.key_file</code></td>
+<td><a id="stores-directory-etcd-port49d-key_file"></a><code>stores.directory.etcd.port49d.key_file</code></td>
 <td>string</td>
 <td><code>/etc/port49/etcd/port49d-key.pem</code></td>
 <td>Its key. Only port49's user or root may own it, and nobody else may read it.</td>
@@ -7635,7 +7667,7 @@
 <td><a id="stores-directory-etcd-roles"></a><code>stores.directory.etcd.roles</code></td>
 <td>string</td>
 <td><code>enforced</code></td>
-<td><code>enforced</code> stops port49d from starting when its etcd user has too many rights. <code>unenforced</code> is for a trial only: whoever steals port49d's etcd key can then lift revocations.</td>
+<td><code>enforced</code> stops port49d from starting when its etcd user has too many rights. <code>unenforced</code> is for a trial only: whoever steals port49d's etcd key can then undo revocations.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-call_timeout"></a><code>stores.directory.etcd.call_timeout</code></td>
@@ -7784,16 +7816,16 @@
 <td>As <a href="#stores-directory-etcd-prefix"><code>stores.directory.etcd.prefix</code></a>.</td>
 </tr>
 <tr>
-<td><a id="stores-session-etcd-daemon-cert_file"></a><code>stores.session.etcd.daemon.cert_file</code></td>
+<td><a id="stores-session-etcd-port49d-cert_file"></a><code>stores.session.etcd.port49d.cert_file</code></td>
 <td>string</td>
 <td><code>/etc/port49/etcd/port49d.pem</code></td>
-<td>As <a href="#stores-directory-etcd-daemon-cert_file"><code>stores.directory.etcd.daemon.cert_file</code></a>.</td>
+<td>As <a href="#stores-directory-etcd-port49d-cert_file"><code>stores.directory.etcd.port49d.cert_file</code></a>.</td>
 </tr>
 <tr>
-<td><a id="stores-session-etcd-daemon-key_file"></a><code>stores.session.etcd.daemon.key_file</code></td>
+<td><a id="stores-session-etcd-port49d-key_file"></a><code>stores.session.etcd.port49d.key_file</code></td>
 <td>string</td>
 <td><code>/etc/port49/etcd/port49d-key.pem</code></td>
-<td>As <a href="#stores-directory-etcd-daemon-key_file"><code>stores.directory.etcd.daemon.key_file</code></a>.</td>
+<td>As <a href="#stores-directory-etcd-port49d-key_file"><code>stores.directory.etcd.port49d.key_file</code></a>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-broker-cert_file"></a><code>stores.session.etcd.broker.cert_file</code></td>
@@ -7911,35 +7943,6 @@
 </tr>
 </tbody>
 </table>
-<h2 id="policy"><code>policy</code><a class="headerlink" href="#policy" title="Permanent link">&para;</a></h2>
-<p>For a port49d with a broker of its own beside it, which is the usual install.</p>
-<div class="highlight"><span class="filename">port49d.yaml</span><pre><span></span><code><span class="nt">policy</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/policy.yaml</span>
-</code></pre></div>
-<table>
-<thead>
-<tr>
-<th>Key</th>
-<th>Type</th>
-<th>Default</th>
-<th>What it is for</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a id="policy-file"></a><code>policy.file</code></td>
-<td>string</td>
-<td><code>/etc/port49/policy.yaml</code></td>
-<td>The policy file, for a port49d with no <code>broker:</code> block. port49d loads a changed file by itself.</td>
-</tr>
-<tr>
-<td><a id="policy-watch_interval"></a><code>policy.watch_interval</code></td>
-<td>duration</td>
-<td><code>5s</code></td>
-<td>How often port49d looks for a changed policy, <code>1s</code> to <code>5m</code>.</td>
-</tr>
-</tbody>
-</table>
 <h2 id="key_secret_refs"><code>key_secret_refs</code><a class="headerlink" href="#key_secret_refs" title="Permanent link">&para;</a></h2>
 <p>Which secrets of the host the policy may use as TACACS+ keys.</p>
 <div class="highlight"><span class="filename">port49d.yaml</span><pre><span></span><code><span class="nt">key_secret_refs</span><span class="p">:</span>
@@ -8020,20 +8023,16 @@
 <td>session services are port49d's</td>
 </tr>
 <tr>
-<td><code>policy</code></td>
-<td>port49-broker's policy is broker.policy_file</td>
-</tr>
-<tr>
 <td><code>broker.revocations_file</code></td>
 <td>on etcd the store keeps the revocations</td>
 </tr>
 <tr>
-<td><code>stores.directory.etcd.daemon</code></td>
-<td>the daemon's etcd identity is port49d's alone</td>
+<td><code>stores.directory.etcd.port49d</code></td>
+<td>port49d's etcd identity is port49d's alone</td>
 </tr>
 <tr>
-<td><code>stores.session.etcd.daemon</code></td>
-<td>the daemon's etcd identity is port49d's alone</td>
+<td><code>stores.session.etcd.port49d</code></td>
+<td>port49d's etcd identity is port49d's alone</td>
 </tr>
 <tr>
 <td><code>lab.fault_file</code></td>

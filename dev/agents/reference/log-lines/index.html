@@ -5513,6 +5513,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-revocation-of-an-unknown-kind" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A revocation of an unknown kind
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-happens-at-the-connection-limit" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5599,6 +5610,10 @@ port49 writes it, with <code>&lt;…&gt;</code> for the part that varies.</p>
 <td><code>port49_revocations_file_failed</code> at 1</td>
 <td><a href="#revocations-file-failed">Revocations file failed</a></td>
 </tr>
+<tr>
+<td><code>this port49 doesn't know what the revocation &lt;key&gt; ends ...</code></td>
+<td><a href="#a-revocation-of-an-unknown-kind">A revocation of an unknown kind</a></td>
+</tr>
 </tbody>
 </table>
 <h2 id="cached-directory-membership">Cached directory membership<a class="headerlink" href="#cached-directory-membership" title="Permanent link">&para;</a></h2>
@@ -5636,7 +5651,7 @@ that found the queue full.</p>
 <p><strong>It means:</strong> an identity provider's back-channel logout reached the broker while its store was down. The
 broker answered 503 so the provider may retry, and the provider's event log shows the 503. If the provider
 does not retry, the line ends with the commands to run, in one of two forms.</p>
-<p><strong>Do this:</strong> both forms run through your agent and need the <a href="../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a> and <a href="../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a> rights
+<p><strong>Do this:</strong> both forms run through your agent and need the <a href="../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a> and <a href="../../../reference/config/policy/#subjects-api-undo_revocations"><code>undo_revocations</code></a> rights
 (<a href="../../../operate/people/revoke/">Someone left the company or lost a laptop</a>).</p>
 <table>
 <thead>
@@ -5650,31 +5665,31 @@ does not retry, the line ends with the commands to run, in one of two forms.</p>
 <tr>
 <td>1</td>
 <td>The decision log has a <code>revoke</code> record with origin <code>backchannel_logout</code> for the principal just before the line. The logout wrote its record and a later step failed.</td>
-<td>1. <a href="../commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a> ends its contexts. 2. <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift --principal &lt;principal&gt;</code></a>. 3. <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> shows no mark for it.</td>
+<td>1. <a href="../commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a> ends its contexts. 2. <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo --principal &lt;principal&gt;</code></a>. 3. <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> shows no mark for it.</td>
 </tr>
 <tr>
 <td>2</td>
 <td>No such record. Nothing was written, so nothing refuses the held ID token or issued certificate.</td>
-<td>1. <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a>. 2. Lift it only after the time the line prints, when that token or certificate has expired.</td>
+<td>1. <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a>. 2. Undo it only after the time the line prints, when that token or certificate has expired.</td>
 </tr>
 </tbody>
 </table>
 <p>For a token that names only a <code>sid</code>, the line first offers <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --sid &lt;sid&gt; --sid-issuer &lt;issuer&gt;</code></a>.
-That ends the one session and leaves no mark to lift.</p>
-<p><strong>Don't:</strong> lift a Form 2 revocation early. The held token can mint again.</p>
+That ends the one session and leaves no mark to undo.</p>
+<p><strong>Don't:</strong> undo a Form 2 revocation early. The held token can mint again.</p>
 <h2 id="the-session-store-was-restored-from-a-snapshot">The session store was restored from a snapshot<a class="headerlink" href="#the-session-store-was-restored-from-a-snapshot" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>the session store was restored from a snapshot</code></p>
 <p><strong>It means:</strong> port49d compared its record of the store (<code>meta/witness</code>) with the store and found that the store went back to an earlier moment. The full line
 names the floor revision.</p>
 <ul>
 <li>Tokens minted before the restore are refused <code>token_spent</code> once, and users mint again.</li>
-<li>Revocations and lifts made after the snapshot are lost.</li>
+<li>Revocations and undos made after the snapshot are lost.</li>
 </ul>
 <p><strong>Do this:</strong> follow <a href="../../../operate/servers/restore/">backup and restore</a>, from the revocations step. Users run
 <a href="../commands/port49/#port49-token"><code>port49 token</code></a> again.</p>
 <p><strong>Don't:</strong></p>
 <ul>
-<li>Restart port49d to clear the line, or lift anything, before the runbook says to.</li>
+<li>Restart port49d to clear the line, or undo anything, before the runbook says to.</li>
 <li>Assume a revoked person is still revoked until the revocations are re-issued.</li>
 </ul>
 <p>Other signs of a restore. Each row is one case:</p>
@@ -5705,7 +5720,7 @@ names the floor revision.</p>
 <tr>
 <td>A broker says <code>revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back</code></td>
 <td>The broker put back revocations from its own copy.</td>
-<td>Lift again, with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift</code></a>, any that were lifted on purpose before the snapshot.</td>
+<td>Undo again, with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo</code></a>, any that were undone on purpose before the snapshot.</td>
 </tr>
 <tr>
 <td>A broker says <code>broker.state_dir had no marks.json at this start</code></td>
@@ -5713,14 +5728,14 @@ names the floor revision.</p>
 <td>If no broker's <a href="../../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> survived, re-issue every revocation made since the snapshot (step 4 of the steps).</td>
 </tr>
 <tr>
-<td><code>port49_broker_mint_gate_closed</code> is 1, and <a href="../../../reference/commands/port49/#port49-token"><code>port49 token</code></a> fails with <code>store_unavailable</code></td>
+<td><code>port49_broker_minting_paused</code> is 1, and <a href="../../../reference/commands/port49/#port49-token"><code>port49 token</code></a> fails with <code>store_unavailable</code></td>
 <td>A broker owes the purge and mints nothing until it is done.</td>
-<td>Wait. If it stays at 1 for more than a minute (<a href="../alerts/#port49_broker_mint_gate_closed">alert</a>), check that exactly one broker holds the region's records (<code>port49_store_keyspace_held</code> summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again.</td>
+<td>Wait. If it stays at 1 for more than a minute (<a href="../alerts/#port49_broker_minting_paused">alert</a>), check that exactly one broker holds the region's records (<code>port49_store_upkeep_held</code> summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again.</td>
 </tr>
 <tr>
 <td><code>port49_redemption_restore_unjudged</code> is 1, and port49d says <code>reading meta/witness, to tell whether the store was restored</code></td>
 <td>port49d cannot read its record of the store, so it refuses every token login. <a href="../alerts/#port49_redemption_restore_unjudged">The alert</a> pages after 2 minutes.</td>
-<td>Fix the store, or the daemon role's read of <code>meta/witness</code>. Do not delete <code>restore.json</code> to clear it.</td>
+<td>Fix the store, or the right of port49d's role to read <code>meta/witness</code>. Do not delete <code>restore.json</code> to clear it.</td>
 </tr>
 </tbody>
 </table>
@@ -5762,8 +5777,8 @@ alerts are under <a href="../alerts/#connections">Connections</a>.</p>
 <p><strong>Don't:</strong> treat it as an outage. Devices are sent to their next server on purpose.</p>
 <h2 id="a-directory-pin-is-not-re-sealed-or-does-not-open">A saved directory entry does not open<a class="headerlink" href="#a-directory-pin-is-not-re-sealed-or-does-not-open" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>directory store: &lt;principal&gt;'s pin does not open</code> and the alert
-<a href="../alerts/#port49_directory_pins_unopenable">port49_directory_pins_unopenable</a>, on the one
-broker that owns the store's records for its region (<code>port49_store_keyspace_held</code> 1).</p>
+<a href="../alerts/#port49_directory_entries_unreadable">port49_directory_entries_unreadable</a>, on the one
+broker that owns the store's records for its region (<code>port49_store_upkeep_held</code> 1).</p>
 <p><strong>It means:</strong> port49 ties each principal to the directory entry it first saw (its "pin"). It stores that
 entry encrypted under the <code>encryption:</code> key. The broker could not open the stored entry for this principal.
 Sign-in, mint and refresh fail for that principal.</p>
@@ -5790,14 +5805,14 @@ Sign-in, mint and refresh fail for that principal.</p>
 </tr>
 </tbody>
 </table>
-<p>Any admin with <a href="../../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a> whose own pin opens can run <code>forget</code>. There is no offline forget on
+<p>Any admin with <a href="../../../reference/config/policy/#subjects-api-forget_principal"><code>forget_principal</code></a> whose own pin opens can run <code>forget</code>. There is no offline forget on
 <code>port49-broker</code>.</p>
-<p><strong>Don't:</strong> remove <a href="../../../reference/config/port49d/#encryption-previous"><code>encryption.previous</code></a> while <code>port49_directory_pins_sealed_previous</code> is above 0
+<p><strong>Don't:</strong> remove <a href="../../../reference/config/port49d/#encryption-previous"><code>encryption.previous</code></a> while <code>port49_directory_entries_under_previous_key</code> is above 0
 (<a href="../../../operate/keys/encryption-key/#the-encryption-key">Rotate the encryption key</a>).</p>
 <details class="info">
 <summary>How the re-seal pass works</summary>
 <p>From the code (we haven't tested it), sessions already open are denied <code>context_stale</code> once
-<a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> has passed. Each pass tries the pin again, so
+<a href="../config/port49d/#session-stale_after"><code>session.stale_after</code></a> has passed. Each pass tries the pin again, so
 <code>port49_crypt_open_failures_total{record="membership"}</code> rises at least once per pass for each such pin. The
 pass never deletes or rewrites it. It says the line once an hour for at most 20 principals a pass
 (the first 20 in sorted order). The count's line says how many more are not named.</p>
@@ -5808,7 +5823,7 @@ pass never deletes or rewrites it. It says the line once an hour for at most 20 
 <li><code>directory store: the re-seal of pins stopped: &lt;error&gt;; the next pass starts again</code>: the directory store
   stopped answering or refused the broker's identity.</li>
 <li><code>directory store: &lt;principal&gt;'s pin could not be written under the current key (...)</code>: that pin is
-  counted in <code>port49_directory_pins_sealed_previous</code>, and the pass goes on.</li>
+  counted in <code>port49_directory_entries_under_previous_key</code>, and the pass goes on.</li>
 <li><code>directory store: the re-seal of pins ran out of its &lt;budget&gt; budget after sealing N pins (M did not open); the next pass goes on from there</code>.</li>
 </ul>
 </details>
@@ -5849,12 +5864,12 @@ directory outage.</p>
 <p><strong>It means:</strong> a person's directory membership is stored for 24 hours from its last check
 (<a href="../../../reference/config/port49d/#broker-directory-grace"><code>broker.directory.grace</code></a> cannot exceed 24 hours), and nothing renews it during an outage. Past 24 hours, a
 broker restart or any policy reload finds no membership and ends every directory session, whatever
-<a href="../config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> is, including <code>0s</code>. Before 24 hours, sessions continue until the ceiling.</p>
+<a href="../config/port49d/#session-stale_after"><code>session.stale_after</code></a> is, including <code>0s</code>. Before 24 hours, <a href="../../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> decides how long they go on.</p>
 <p><strong>Do this:</strong> bring the directory back before 24 hours. Once it is back, people sign in again.</p>
 <p><strong>Don't:</strong></p>
 <ul>
 <li>Restart a broker or edit the policy during a directory outage that is approaching 24 hours.</li>
-<li>Raise <code>staleness_ceiling</code>. It does not help.</li>
+<li>Raise <code>stale_after</code>. It does not help.</li>
 </ul>
 <h2 id="revocations-file-failed">Revocations file failed<a class="headerlink" href="#revocations-file-failed" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>port49_revocations_file_failed</code> at 1.</p>
@@ -5865,11 +5880,16 @@ file does not hold. <a href="../commands/port49/#port49-revoke"><code>port49 rev
 <ol>
 <li>Fix the disk or mount the file lives on.</li>
 <li>Run the revoke again. It rewrites the file with every mark in force, and the gauge falls to 0. Only a
-   revoke or a lift writes the file, so nothing retries on its own.</li>
+   revoke or an undo writes the file, so nothing retries on its own.</li>
 </ol>
 <p>After a hung mount returns, the write in flight may finish the catch-up itself. Run the revoke anyway if the
 gauge has not fallen.</p>
 <p><strong>Don't:</strong> restart the broker or port49d while it is at 1.</p>
+<h2 id="a-revocation-of-an-unknown-kind">A revocation of an unknown kind<a class="headerlink" href="#a-revocation-of-an-unknown-kind" title="Permanent link">&para;</a></h2>
+<p><strong>You see:</strong> <code>this port49 doesn't know what the revocation &lt;key&gt; ends (its kind is &lt;kind&gt;), so it does not act on it</code>, or <code>unknown kind</code> in
+<a href="../commands/port49/#port49-revoke"><code>port49 revoke --list</code></a>.</p>
+<p><strong>It means:</strong> another version of port49 wrote that revocation. This port49 does not act on it, so the person or certificate it was meant for still has access. <a href="../alerts/#port49_revocations_unknown_kind">port49_revocations_unknown_kind</a> fires.</p>
+<p><strong>Do this:</strong> if a newer port49 wrote it, upgrade this one. Otherwise run <a href="../commands/port49/#port49-revoke"><code>port49 revoke</code></a> again for the same person or certificate, then remove the entry: run <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo --unknown-kind KIND --unknown-key KEY</code></a> with the kind and key that <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> prints for it (the log line has the command written out). The alert ends when no entry is left. If the log line or <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> says the entry's name can't be typed (it holds a line break or another control character), remove the entry in etcd by hand, after you ended the access again with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a>. On a host with etcdctl and the broker's etcd client certificate, list the keys with <code>etcdctl get --prefix /port49/v1/rv/ --keys-only</code>. Use your <a href="../config/port49d/#stores-directory-etcd-prefix"><code>prefix</code></a> in place of <code>/port49/</code> (the directory store's, if you keep two stores). Find the one key whose kind and key match the entry (a line break is <code>%0A</code>, a space <code>%20</code>, a slash <code>%2F</code>; most names stand there as they are), then delete that one key with <code>etcdctl del KEY</code>.</p>
 <h2 id="what-happens-at-the-connection-limit">What happens at the connection limit<a class="headerlink" href="#what-happens-at-the-connection-limit" title="Permanent link">&para;</a></h2>
 <p>This page explains what port49d does when it has no free connection slot. It has no steps. The two alerts that watch it say what to do.</p>
 <p>port49d holds one pool of connection slots across both TACACS+ listeners, <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>. When it is unset, port49d sizes the pool from the open-file limit at start. When the pool is full:</p>

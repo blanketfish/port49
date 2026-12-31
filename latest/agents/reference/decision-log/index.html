@@ -5590,12 +5590,12 @@
 <tr>
 <td><code>refresh</code></td>
 <td>port49-broker</td>
-<td>Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After <a href="../../../reference/commands/port49/#port49-refresh"><code>port49 refresh</code></a>, the session is extended or not; if it is, <code>session.auth_time</code> and <code>session.session_expires</code> hold the new times.</td>
+<td>Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After <a href="../../../reference/commands/port49/#port49-refresh"><code>port49 refresh</code></a>, the session is extended or not; if it is, <code>session.auth_time</code> and <code>session.session_expires_at</code> hold the new times.</td>
 </tr>
 <tr>
 <td><code>revoke</code></td>
 <td>port49-broker</td>
-<td>A revocation, of a person or workload, a certificate, the caller's own sessions (<code>by: self</code>) or one username on one device (<code>by: key</code>). It says what the revocation reached and which open sessions it could not reach. Lifting a revocation is also written here.</td>
+<td>A revocation, of a person or workload, a certificate, the caller's own sessions (<code>by: self</code>) or one username on one device (<code>by: key</code>). It says what the revocation reached and which open sessions it could not reach. Undoing a revocation is also written here.</td>
 </tr>
 <tr>
 <td><code>identity</code></td>
@@ -5676,24 +5676,24 @@
 <td>A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The <code>change</code> block says what changed, and the <code>device</code> block says on which device. <code>port49_inventory_changes_total{kind}</code> counts them, except for the scopes of a new or a removed device.</td>
 </tr>
 <tr>
-<td><code>directory_forget</code></td>
+<td><a href="../../../reference/config/policy/#subjects-api-forget_principal"><code>forget_principal</code></a></td>
 <td>port49-broker</td>
 <td>An operator ran <a href="../../../reference/commands/port49/#port49-directory-forget"><code>port49 directory forget</code></a> for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The <code>forget</code> block names that entry.</td>
 </tr>
 <tr>
-<td><code>second_factor_reset</code></td>
+<td><a href="../../../reference/config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a></td>
 <td>port49-broker</td>
-<td>An operator reset a person's second factor (<a href="../../../reference/commands/port49/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a>), or <a href="../../../reference/commands/port49-broker/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> created the enrollment store. The <code>second_factor_reset</code> block holds the cleared enrollment.</td>
+<td>An operator reset a person's second factor (<a href="../../../reference/commands/port49/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a>), or <a href="../../../reference/commands/port49-broker/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> created the enrollment store. The <a href="../../../reference/config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a> block holds the cleared enrollment.</td>
 </tr>
 <tr>
-<td><code>sign_in_unlock</code></td>
+<td><a href="../../../reference/config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a></td>
 <td>port49-broker</td>
-<td>An operator cleared a principal's failed-attempt count (<a href="../../../reference/commands/port49/#port49-directory-unlock"><code>port49 directory unlock</code></a>). The <code>sign_in_unlock</code> block holds the count the broker held.</td>
+<td>An operator cleared a principal's failed-attempt count (<a href="../../../reference/commands/port49/#port49-directory-unlock"><code>port49 directory unlock</code></a>). The <a href="../../../reference/config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a> block holds the count the broker held.</td>
 </tr>
 <tr>
-<td><code>enrollments_import</code></td>
+<td><a href="../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a></td>
 <td>port49-broker</td>
-<td>An operator ran <a href="../../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a>, which filled or replaced the enrollment store. The <code>enrollments_import</code> block holds the record count and the export time.</td>
+<td>An operator ran <a href="../../../reference/commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>, which filled or replaced the enrollment store. The <a href="../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a> block holds the record count and the export time.</td>
 </tr>
 <tr>
 <td><code>generic_platform</code></td>
@@ -5863,7 +5863,7 @@
 <td>A SHA-256 of the directory entry that signed in. Never the password or the code.</td>
 </tr>
 <tr>
-<td><code>device.nas</code></td>
+<td><code>device.address</code></td>
 <td>string</td>
 <td>The device's address as port49 saw it.</td>
 </tr>
@@ -5893,9 +5893,9 @@
 <td><code>tls</code> on a record from the TACACS+ over TLS (RFC 9887) listener. Absent on the RFC 8907 listener's records.</td>
 </tr>
 <tr>
-<td><code>device.cert_sha256</code></td>
+<td><code>device.cert_fingerprint</code></td>
 <td>string</td>
-<td>On a TLS record, the SHA-256 of the device's verified leaf certificate.</td>
+<td>On a TLS record, the fingerprint of the device's verified leaf certificate: <code>sha256:</code> and the hex digest.</td>
 </tr>
 <tr>
 <td><code>session.ctx_id</code></td>
@@ -5933,12 +5933,12 @@
 <td>On a <code>redeem</code> refused <code>credential_revoked</code>, when the revocation that refused it was made.</td>
 </tr>
 <tr>
-<td><code>session.privilege_clamped.from</code></td>
+<td><code>session.priv_lvl_clamped.from</code></td>
 <td>integer</td>
 <td>The privilege level the session had before a second login by the same person lowered it.</td>
 </tr>
 <tr>
-<td><code>session.privilege_clamped.to</code></td>
+<td><code>session.priv_lvl_clamped.to</code></td>
 <td>integer</td>
 <td>The level it was lowered to, which is the highest the newest login allows. In the person's other windows, a command above this level is then denied with <code>privilege_exceeded</code>.</td>
 </tr>
@@ -5948,7 +5948,7 @@
 <td>On a <code>refresh</code> record that changed it, the new time the person authenticated.</td>
 </tr>
 <tr>
-<td><code>session.session_expires</code></td>
+<td><code>session.session_expires_at</code></td>
 <td>string</td>
 <td>When the session ends. On a <code>refresh</code> record that changed it, the new time. On a <code>redeem</code> refused with <code>session_expired</code>, the time that had already passed.</td>
 </tr>
@@ -5968,14 +5968,14 @@
 <td>The remote address the device reported on this exchange.</td>
 </tr>
 <tr>
-<td><code>session.privilege</code></td>
+<td><code>session.priv_lvl</code></td>
 <td>integer</td>
 <td>On <code>authorize_session</code> and <code>authorize_command</code>, the privilege level in the request's header, which is the level the device asked at. On <code>refresh</code>, the session's level. On <code>redeem</code>, the level the login starts at.</td>
 </tr>
 <tr>
-<td><code>session.held_privilege</code></td>
+<td><code>session.held_priv_lvl</code></td>
 <td>integer</td>
-<td>The privilege level the session had when the request arrived. On <code>authorize_session</code> and <code>authorize_command</code> records where port49 found the session, denials included. Compare it with <code>session.privilege</code>, the level the device asked at.</td>
+<td>The privilege level the session had when the request arrived. On <code>authorize_session</code> and <code>authorize_command</code> records where port49 found the session, denials included. Compare it with <code>session.priv_lvl</code>, the level the device asked at.</td>
 </tr>
 <tr>
 <td><code>request.service</code></td>
@@ -6233,9 +6233,9 @@
 <td>More about the cause, on a record from the TLS listener. On a <code>transport_mismatch</code> record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body.</td>
 </tr>
 <tr>
-<td><code>unvalidated.cert_sha256</code></td>
+<td><code>unvalidated.cert_fingerprint</code></td>
 <td>string</td>
-<td>On a record with <code>diagnosis: tls_refused</code>, the SHA-256 of the certificate the device sent, where it sent one.</td>
+<td>On a record with <code>diagnosis: tls_refused</code>, the fingerprint of the certificate the device sent (<code>sha256:</code> and the hex digest), where it sent one.</td>
 </tr>
 <tr>
 <td><code>server_msg</code></td>
@@ -6293,27 +6293,27 @@
 <td>The policy version after it.</td>
 </tr>
 <tr>
-<td><code>forget.entry_id</code></td>
+<td><code>forget_principal.entry_id</code></td>
 <td>string</td>
 <td>The id of the directory entry port49 had on record for the principal.</td>
 </tr>
 <tr>
-<td><code>forget.dn</code></td>
+<td><code>forget_principal.dn</code></td>
 <td>string</td>
 <td>The distinguished name of that entry.</td>
 </tr>
 <tr>
-<td><code>forget.verified_at</code></td>
+<td><code>forget_principal.verified_at</code></td>
 <td>string</td>
 <td>When the entry was last verified or refused.</td>
 </tr>
 <tr>
-<td><code>forget.refused</code></td>
+<td><code>forget_principal.refused</code></td>
 <td>boolean</td>
 <td><code>true</code> when the last answer for the entry was a refusal.</td>
 </tr>
 <tr>
-<td><code>forget.origin</code></td>
+<td><code>forget_principal.origin</code></td>
 <td>string</td>
 <td>Who asked for the principal to be forgotten.</td>
 </tr>
@@ -6346,6 +6346,16 @@
 <td><code>revocation.by</code></td>
 <td>string</td>
 <td>What the revocation was made by, such as a principal or a certificate.</td>
+</tr>
+<tr>
+<td><code>revocation.kind</code></td>
+<td>string</td>
+<td>The kind of an entry this port49 does not know, undone with <code>by: unknown</code>, as <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> printed it.</td>
+</tr>
+<tr>
+<td><code>revocation.key</code></td>
+<td>string</td>
+<td>The key of an entry this port49 does not know, undone with <code>by: unknown</code>, as <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> printed it.</td>
 </tr>
 <tr>
 <td><code>revocation.issuer</code></td>
@@ -6513,9 +6523,9 @@
 <td>On a <code>per_login_mfa</code> record, the SHA-256 of the challenge. The challenge itself is never logged.</td>
 </tr>
 <tr>
-<td><code>certificate_touch.why</code></td>
+<td><code>issue_touch.why</code></td>
 <td>string</td>
-<td>On an <code>issue_touch_refused</code> record, why the proof did not verify, as one fixed word: <code>malformed_proof</code> (the proof is not a signature and three attestations), <code>no_exporter</code>, <code>touch_slot_chain</code> or <code>session_slot_chain</code> (an attestation does not chain to your <code>attestation_roots_file</code>), <code>device_mismatch</code> (the two slots are not one device's), <code>touch_policy</code> (the touch key does not need a touch each time), <code>session_key</code> (the session slot's key is not the new certificate's key) or <code>bad_signature</code> (not signed for this request and connection).<br><br>The signature and attestations are never logged.</td>
+<td>On an <code>issue_touch_refused</code> record, why the proof did not verify, as one fixed word: <code>malformed_proof</code> (the proof is not a signature and three attestations), <code>no_exporter</code>, <code>touch_slot_chain</code> or <code>sign_in_slot_chain</code> (an attestation does not chain to your <code>attestation_roots_file</code>), <code>device_mismatch</code> (the two slots are not one device's), <code>touch_policy</code> (the touch key does not need a touch each time), <a href="../../../reference/config/client/#sign_in_key"><code>sign_in_key</code></a> (the sign-in slot's key is not the new certificate's key) or <code>bad_signature</code> (not signed for this request and connection).<br><br>The signature and attestations are never logged.</td>
 </tr>
 <tr>
 <td><code>admin.operation</code></td>
@@ -6563,32 +6573,32 @@
 <td>The directory's diagnostic data, on a refusal that has one. Never the name typed, the password or the code.</td>
 </tr>
 <tr>
-<td><code>second_factor_reset.enrolled_at</code></td>
+<td><code>reset_second_factor.enrolled_at</code></td>
 <td>string</td>
 <td>When the enrollment that was cleared was made.</td>
 </tr>
 <tr>
-<td><code>second_factor_reset.enrolled_from</code></td>
+<td><code>reset_second_factor.enrolled_from</code></td>
 <td>string</td>
 <td>Where it was made from.</td>
 </tr>
 <tr>
-<td><code>second_factor_reset.reopen_until</code></td>
+<td><code>reset_second_factor.reopen_until</code></td>
 <td>string</td>
 <td>Until when enrollment is open again. Absent on a store creation.</td>
 </tr>
 <tr>
-<td><code>second_factor_reset.all</code></td>
+<td><code>reset_second_factor.all</code></td>
 <td>boolean</td>
 <td><code>true</code> for a reset of every enrollment.</td>
 </tr>
 <tr>
-<td><code>second_factor_reset.created</code></td>
+<td><code>reset_second_factor.created</code></td>
 <td>boolean</td>
 <td><code>true</code> when the record is the creation of the enrollment store.</td>
 </tr>
 <tr>
-<td><code>second_factor_reset.origin</code></td>
+<td><code>reset_second_factor.origin</code></td>
 <td>string</td>
 <td>Who made the reset.</td>
 </tr>
@@ -6618,32 +6628,32 @@
 <td>The number that port49-inventory gave the run; its log has the same number. Absent when the request was sent and no answer came: the run may have started, so look in port49-inventory's log.</td>
 </tr>
 <tr>
-<td><code>sign_in_unlock.failures</code></td>
+<td><code>unlock_sign_in.failures</code></td>
 <td>integer</td>
 <td>How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known.</td>
 </tr>
 <tr>
-<td><code>sign_in_unlock.origin</code></td>
+<td><code>unlock_sign_in.origin</code></td>
 <td>string</td>
 <td>Who cleared the count.</td>
 </tr>
 <tr>
-<td><code>enrollments_import.records</code></td>
+<td><code>import_enrollments.records</code></td>
 <td>integer</td>
 <td>How many enrollment records the import wrote.</td>
 </tr>
 <tr>
-<td><code>enrollments_import.exported_at</code></td>
+<td><code>import_enrollments.exported_at</code></td>
 <td>string</td>
 <td>When the imported export was made.</td>
 </tr>
 <tr>
-<td><code>enrollments_import.replaced</code></td>
+<td><code>import_enrollments.replaced</code></td>
 <td>boolean</td>
 <td><code>true</code> when the import replaced an existing store.</td>
 </tr>
 <tr>
-<td><code>enrollments_import.origin</code></td>
+<td><code>import_enrollments.origin</code></td>
 <td>string</td>
 <td>Who ran the import.</td>
 </tr>
@@ -6737,15 +6747,13 @@
 <p>A record for an unvalidated packet has no <code>packet_fields</code>; it has the <code>unvalidated</code> block, which holds only cleartext header fields.</p>
 <h2 id="accounting-at-least-once">Accounting records can repeat<a class="headerlink" href="#accounting-at-least-once" title="Permanent link">&para;</a></h2>
 <p>port49d writes each accounting record to its spool and forwards it to the decision log. The log can hold the same <code>account</code> record twice: a crash between forwarding a record and removing it from the spool forwards it again at the next start, and a record the log refuses is offered again.</p>
-<p><strong>Dedupe on <code>task_id</code> together with <code>device.nas</code>, <code>flags</code> and <code>record.raw</code>.</strong> <code>task_id</code> alone is not unique, because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is the only per-record counter the device sends). <code>record.raw</code> keeps a start, a stop and a watchdog update of one task distinct.</p>
+<p><strong>Dedupe on <code>task_id</code> together with <code>device.address</code>, <code>flags</code> and <code>record.raw</code>.</strong> <code>task_id</code> alone is not unique, because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is the only per-record counter the device sends). <code>record.raw</code> keeps a start, a stop and a watchdog update of one task distinct.</p>
 <p>Never drop a record because its <code>task_id</code> was seen once before.</p>
 <p><code>port49_accounting_spool_drops_total</code> is different: it counts records port49d discarded, the <code>stage</code> label says where, and any rise pages (<a href="../alerts/#port49_accounting_spool_drops">port49_accounting_spool_drops</a>).</p>
 <h2 id="what-the-log-never-holds">What the log never holds<a class="headerlink" href="#what-the-log-never-holds" title="Permanent link">&para;</a></h2>
 <p>The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as <code>credential_sha256</code>. The body of an unvalidated packet is never logged, nor a hash of it. A token typed as a username is left out, and <code>session.username_redacted</code> is <code>true</code>.</p>
 <p><code>credential_sha256</code> is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has <code>credential_unrecognized: true</code> instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged.</p>
 <p>If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.</p>
-<p><strong>If you ran a build of <code>main</code> from before this change (December 2026):</strong> port49d wrote the hash of every password typed at a login or an <code>enable</code> to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too.</p>
-<p>Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.</p>
 <h3 id="usernames-port49d-doesnt-know">Usernames port49d doesn't know<a class="headerlink" href="#usernames-port49d-doesnt-know" title="Permanent link">&para;</a></h3>
 <p>People sometimes type their password at the username prompt. So port49d leaves a username it doesn't know out of the log, and the record has <code>session.username_unknown: true</code> instead. The time, the device, the source address and the reason are still there.</p>
 <p>port49d knows a username if:</p>
@@ -6764,7 +6772,6 @@
 <li><strong>A command.</strong> If somebody types a password as a command, it is in <code>request</code> or <code>record</code>.</li>
 <li><strong>etcd's own log.</strong> The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow requests. Protect etcd's log like the decision log.</li>
 <li><strong>The device's own log.</strong></li>
-<li><strong>Logs written before this change (December 2026)</strong>, under <code>session.username</code>.</li>
 </ul>
 <p>If that happens:</p>
 <ol>

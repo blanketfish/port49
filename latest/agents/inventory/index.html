@@ -5707,14 +5707,14 @@ a second list with requests of their own.</p>
 <td>read the list</td>
 </tr>
 <tr>
+<td>port49-broker</td>
+<td>the same, with its name under <a href="../../reference/config/port49-inventory/#brokers"><code>brokers</code></a></td>
+<td>read the list, start a sync in a person's name, and ask about it</td>
+</tr>
+<tr>
 <td>root and the service's own user, on its host</td>
 <td>none</td>
 <td>start a sync, approve what waits</td>
-</tr>
-<tr>
-<td>port49-broker</td>
-<td>the same, with its name under <a href="../../reference/config/port49-inventory/#brokers"><code>brokers</code></a></td>
-<td>start a sync in a person's name, and ask about it</td>
 </tr>
 <tr>
 <td>A person</td>
@@ -5884,7 +5884,7 @@ and devices can get another TACACS+ key, so that their logins fail. The same goe
 <li>
 <p>Check the copy before you use it:</p>
 <div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span>diff<span class="w"> </span>--old<span class="w"> </span>policy.yaml<span class="w"> </span>--new<span class="w"> </span>policy-new.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
-port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--new-policy<span class="w"> </span>policy-new.yaml<span class="w"> </span>inventory.yaml<span class="w"> </span>inventory.yaml
+port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--new-policy<span class="w"> </span>policy-new.yaml<span class="w"> </span>--old<span class="w"> </span>inventory.yaml<span class="w"> </span>--new<span class="w"> </span>inventory.yaml
 </code></pre></div>
 <p>The first lists who gains or loses access. A site is wider than a room, so people can gain devices. Read the lines that begin with <code>access:</code>, because a
 gain there doesn't make the command fail. The second must not say <code>key_ref_changed</code>: such a device would get another TACACS+ key.</p>
@@ -6103,7 +6103,7 @@ listener's certificate is valid.</p>
 <li><strong>Why the order differs if both leaked.</strong> With systemd and containers the old signing key is out at once. Helm needs a sync for that, and the new name doesn't.</li>
 <li><strong>What was already delivered stays</strong> until the service signs a newer list.</li>
 <li>With systemd, if <code>signing-2</code> and <code>signing-3</code> exist, count on: the old key is the one with the highest number.</li>
-<li>Only the service accepts a key from its own <a href="../../reference/config/port49-inventory/#verify_key_files"><code>verify_key_files</code></a> or from <code>backupSigningPublicKey</code>. Once it has published a new list, you can take it out.</li>
+<li>Only the service accepts a key from its own <a href="../../reference/config/port49-inventory/#verify_key_files"><code>verify_key_files</code></a> or from <code>previousSigningPublicKey</code>. Once it has published a new list, you can take it out.</li>
 </ul>
 <h3 id="helm-new-name">A new name with Helm<a class="headerlink" href="#helm-new-name" title="Permanent link">&para;</a></h3>
 <p>The steps use <code>port49-inventory.port49.svc.cluster.local</code>, which leads to the same Service as the short name. If the old certificate has that name or a wildcard that covers

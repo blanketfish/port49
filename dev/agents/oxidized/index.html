@@ -5620,8 +5620,8 @@ per certificate a day. Alert on its increase.</p>
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x509</span>
-<span class="w">        </span><span class="nt">trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/workload-ca.pem</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
+<span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">corp.example.com</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <p>The anchor is the CA that issues the workload certificates (on step-ca, its intermediate, <a href="../lab-register/#l48">L48</a>).</p>
@@ -5861,10 +5861,10 @@ chase etcd.</p>
 <li><a href="../../reference/commands/port49/#port49-token"><code>port49 token</code></a> retries it for up to 30 seconds. If it still fails, run it again.</li>
 </ul>
 <p>The broker's stderr says <code>mints wait for a takeover to judge bundle ...</code> and then
-<code>mints open: ...</code>, and <code>port49_broker_mint_gate_closed</code> reads 1 meanwhile. <code>/readyz</code> stays
+<code>mints open: ...</code>, and <code>port49_broker_minting_paused</code> reads 1 meanwhile. <code>/readyz</code> stays
 200. A rolling restart on the same policy is never held.</p>
 <p>A broker whose policy file differs from that of the broker holding the region's records stays held until the files agree (its
-<code>port49_policy_bundle_matches_runner</code> is 0). When that broker took over and could not check
+<code>port49_policy_matches_upkeep_broker</code> is 0). When that broker took over and could not check
 every context (the directory or the IdP unreachable), it says <code>N live context(s)
 left unjudged at the takeover</code>. Its own broker mints, and the other replicas stay held
 until its settle pass records the bundle.

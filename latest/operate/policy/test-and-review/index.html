@@ -5674,7 +5674,7 @@ widens: bob on core1: "clear counters" was no_rule_matched, now permitted by "cl
 </code></pre></div>
 <p>Pick one device of each kind. For one person or job, write <a href="../../../reference/config/policy/#tests-principal"><code>principal</code></a> in place of <code>subject</code>:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">tests</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">principal</span><span class="p">:</span><span class="w"> </span><span class="s">"user:bob@example.com"</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">core1</span><span class="p p-Indicator">,</span><span class="nt"> level</span><span class="p">:</span><span class="w"> </span><span class="nv">readonly</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">principal</span><span class="p">:</span><span class="w"> </span><span class="s">"user:bob@example.com"</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">core1</span><span class="p p-Indicator">,</span><span class="nt"> privilege</span><span class="p">:</span><span class="w"> </span><span class="nv">readonly</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p>A test is about that group alone, and it doesn't ask your directory who is in it. Someone in two groups gets the access of both together: the highest privilege, the
 shortest session, and every permit and deny.</p>
@@ -5683,7 +5683,7 @@ you mean.</p>
 <h2 id="when-the-diff-fails">When the diff fails<a class="headerlink" href="#when-the-diff-fails" title="Permanent link">&para;</a></h2>
 <p>It fails until you show that you mean the change. Mostly you do that with a test. For example, Bob's role goes from <code>readonly</code> to
 <code>operator</code>, and the diff prints the test to add:</p>
-<div class="highlight"><span class="filename">You should see</span><pre><span></span><code>RAISES: bob on core1: level readonly -&gt; operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, level: operator}
+<div class="highlight"><span class="filename">You should see</span><pre><span></span><code>RAISES: bob on core1: privilege readonly -&gt; operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, privilege: operator}
 </code></pre></div>
 <p>If the change is right, put that line under <code>tests:</code> and run both commands again.</p>
 <table>
@@ -5731,7 +5731,7 @@ you mean.</p>
 <td>add a test with a command it now allows, or <a href="#acknowledge">acknowledge it</a></td>
 </tr>
 <tr>
-<td><code>ADAPTER</code></td>
+<td><code>PLATFORM</code></td>
 <td>port49's settings for a platform changed</td>
 <td><a href="#acknowledge">acknowledge it</a></td>
 </tr>

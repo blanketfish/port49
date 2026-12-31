@@ -5749,10 +5749,10 @@ cp<span class="w"> </span>~/port49-pki/etcd-ca.pem<span class="w"> </span>local/
 cp<span class="w"> </span>~/port49-pki/broker.pem<span class="w"> </span>~/port49-pki/broker-key.pem<span class="w"> </span>local/broker/
 </code></pre></div>
 <p>If people sign in with a certificate, copy <code>client-ca.pem</code> to <code>local/broker/</code> too.
-2. Make the encryption key with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing"><code>port49d key sealing</code></a>. It encrypts what port49
+2. Make the encryption key with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption"><code>port49d key encryption</code></a>. It encrypts what port49
    keeps in etcd. The command writes one copy for port49d and one for the broker:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/local/secrets:/s"</span><span class="w"> </span>--entrypoint<span class="w"> </span>port49d<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>key<span class="w"> </span>sealing<span class="w"> </span>--dir<span class="w"> </span>/s<span class="w"> </span>--daemon-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">"</span>
+<span class="w">  </span>key<span class="w"> </span>encryption<span class="w"> </span>--dir<span class="w"> </span>/s<span class="w"> </span>--port49d-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Copy <code>local/secrets/encryption.key</code> to offline storage now</p>
@@ -5765,7 +5765,7 @@ can read everything.</p>
    the starting policy:</li>
 </ol>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/local/keys:/k"</span><span class="w"> </span>--entrypoint<span class="w"> </span>port49d<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>key<span class="w"> </span>device<span class="w"> </span>tacacs_v1<span class="w"> </span>--dir<span class="w"> </span>/k<span class="w"> </span>--device-owner<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--device-group<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-g<span class="k">)</span><span class="s2">"</span>
+<span class="w">  </span>key<span class="w"> </span>device<span class="w"> </span>tacacs_v1<span class="w"> </span>--dir<span class="w"> </span>/k<span class="w"> </span>--owner<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--group<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-g<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <p>You type this key into each device later. <code>cat local/keys/tacacs_v1</code> shows it: do that where nobody else sees your screen.</p>
 </li>
@@ -5801,7 +5801,7 @@ chain. We haven't tested this.</p>
 <h3 id="how-people-sign-in">How people sign in<a class="headerlink" href="#how-people-sign-in" title="Permanent link">&para;</a></h3>
 <p>Set up one of these in <code>config/port49-broker.yaml</code> now: the broker doesn't start with a half-made choice. Not sure? See
 <a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/">Which one is yours?</a></p>
-<p><strong>Client certificates.</strong> Keep the <code>x509</code> entry, and replace the <code>certificate_status</code> line with <code>ocsp: {use_aia: true}</code> under
+<p><strong>Client certificates.</strong> Keep the <code>certificate</code> entry, and replace the <code>certificate_status</code> line with <code>ocsp: {use_aia: true}</code> under
 <code>certificate_status:</code>. That is right if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
 and step-ca among them. Then use <code>crls:</code>, or every sign-in is refused (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/">how</a>).</p>
 <div class="admonition warning">
@@ -5842,7 +5842,7 @@ certificate. Everyone needs a YubiKey first (<a href="https://blanketfish.github
 <span class="w">        </span><span class="nt">principal_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">issuance</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
-<p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. While the <code>x509</code> entry stays, keep <code>client-ca.pem</code> and set
+<p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. While the <code>certificate</code> entry stays, keep <code>client-ca.pem</code> and set
 <code>certificate_status</code> as for client certificates.</p>
 <h2 id="5-give-port49-its-etcd-roles">5. Give port49 its etcd roles<a class="headerlink" href="#5-give-port49-its-etcd-roles" title="Permanent link">&para;</a></h2>
 <p>etcd's roles limit what each program may do. A stolen port49d certificate, for example, can't undo a revocation. The stack does this for

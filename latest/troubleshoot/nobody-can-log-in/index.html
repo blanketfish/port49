@@ -5753,7 +5753,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 2. If that takes too long, use <a href="../break-glass/#no-token-way-in">a way in with break-glass</a>.</p>
 </li>
 </ol>
-<p>Open sessions keep working at first. After <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>
+<p>Open sessions keep working at first. After <a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a>
 (4 hours by default) port49 denies their commands with <code>context_stale</code>.</p>
 <h2 id="slow-logins">Logins are slow<a class="headerlink" href="#slow-logins" title="Permanent link">&para;</a></h2>
 <p>If logins work but take seconds, one port49d in the device's list probably gives no answer at all: its machine is off, or a

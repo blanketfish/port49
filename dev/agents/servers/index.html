@@ -5550,7 +5550,7 @@ whole mount, so a <code>subPath</code> mount of a Secret never changes in place.
   TACACS+ key.</li>
 <li>port49d refuses a policy's <code>secret_ref</code> outside <a href="../../reference/config/port49d/#key_secret_refs"><code>key_secret_refs</code></a> before it reads anything. Changing
   that setting needs a restart, and <code>port49-broker</code> refuses it.
-  <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test --config port49d.yaml</code></a> checks a policy against it.</li>
+  <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test --port49d-config port49d.yaml</code></a> checks a policy against it.</li>
 </ul>
 <h2 id="why-a-secret-agent-passes-or-fails">Why a secret agent passes or fails<a class="headerlink" href="#why-a-secret-agent-passes-or-fails" title="Permanent link">&para;</a></h2>
 <p>The steps are on <a href="../../install/secret-managers/">Secrets in a secrets manager</a>.</p>

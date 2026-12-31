@@ -5660,7 +5660,7 @@
 <p>The client asks for the scope <code>openid</code> and whatever <a href="../../reference/config/port49d/#broker-identity-humans-scopes"><code>scopes</code></a> adds. It uses the
 authorization code flow with PKCE (<code>S256</code>) and <code>prompt=login</code>, and listens on <code>http://127.0.0.1:&lt;port&gt;/callback</code>. With
 <a href="../../reference/config/client/#oidc_redirect_port"><code>oidc_redirect_port</code></a> unset it takes port 18749, and stops with an error if that port is in use. <code>0</code> takes a free port.</p>
-<p>The config refuses an <code>oidc</code> entry under <code>humans</code> with no <code>issuance</code>, unless an <code>x509</code> entry and <code>per_login_mfa.idp_mfa</code> are both there.</p>
+<p>The config refuses an <code>oidc</code> entry under <code>humans</code> with no <code>issuance</code>, unless a <code>certificate</code> entry and <code>per_login_mfa.idp_mfa</code> are both there.</p>
 <p>A refused token is one line in the broker's log an hour at most for each kind, such as
 <code>identity: a bearer token was refused (identity_unmapped): ...</code>.</p>
 <p>A machine client's <code>sub</code> comes from the provider: in Keycloak the user id under the client's "Service account roles", in Entra ID the service principal's object id.</p>
@@ -5757,9 +5757,9 @@ broker there. With two brokers, <code>&lt;broker&gt;</code> is the name both bro
   <code>max(max_token_age, 24h)</code> plus twice <code>clock_skew</code>.</li>
 <li>If the broker can't write the record, it answers 503 so that the provider may retry. Keycloak doesn't retry.
   <a href="../../reference/log-lines/#a-logout-did-not-land">A logout did not land</a> has the two forms of the log line. Recover with
-  <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a> and then <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift --principal &lt;principal&gt;</code></a>:<ul>
-<li>If the decision log shows the <code>backchannel_logout</code> record, lift at once.</li>
-<li>If the logout wrote nothing, lift only after the time the line prints. Lifting early lets the held token mint again.</li>
+  <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a> and then <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo --principal &lt;principal&gt;</code></a>:<ul>
+<li>If the decision log shows the <code>backchannel_logout</code> record, undo at once.</li>
+<li>If the logout wrote nothing, undo only after the time the line prints. Undoing early lets the held token mint again.</li>
 </ul>
 </li>
 </ul>
@@ -5770,10 +5770,8 @@ and the token forms and the missing retry in <a href="https://github.com/blanket
 <li>The name is the one <code>rfc822Name</code> in the subject alternative names, in lower case. No address, or two, is refused. A certificate that lists extended key
   usages must list client authentication.</li>
 <li>With <a href="#directory"><code>broker.directory</code></a> on, the directory entry gives the name, through <a href="#certificate-mapping">the mapping</a>.</li>
-<li><a href="../../reference/config/port49d/#broker-identity-humans-trust_anchor_file"><code>trust_anchor_file</code></a> holds one certificate, and it must be a CA's. An old version 1
+<li><a href="../../reference/config/port49d/#broker-identity-humans-client_ca_file"><code>client_ca_file</code></a> holds one certificate, and it must be a CA's. An old version 1
   certificate can't say whether it is a CA, so it is refused.</li>
-<li>A config with no <code>identity:</code> block can set <a href="../../reference/config/port49d/#broker-client_ca_file"><code>broker.client_ca_file</code></a> instead. It means the same, takes no
-  OIDC, and can't be used together with <code>identity:</code>.</li>
 <li><code>certificate_status</code> is required wherever a client certificate verifier is configured, in the broker block and in the <code>tls_listener</code> block. Without one, it is refused.</li>
 <li><code>disabled: true</code> takes no other key, and port49d says at every start
   <code>certificate status checking is disabled (broker.certificate_status.disabled): a certificate revoked at its CA keeps minting until `port49 revoke --cert`</code>.</li>
@@ -5824,7 +5822,7 @@ down, or an issuer has no source at all:</p>
 <p>A certificate that a CRL or OCSP lists as revoked, or one under a revoked issuing CA, is refused with <code>credential_revoked</code> at login and at every mint.
 If it holds a connection, a device session or an unspent token, port49 also marks it as
 <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --cert</code></a> would, with the origin <code>crl &lt;name&gt;</code> or <code>ocsp &lt;responder&gt;</code>. A revoked issuing CA
-is refused and not marked. <a href="../../operate/people/revoke/#lifting">Lifting</a> says why lifting such a mark doesn't help.</p>
+is refused and not marked. <a href="../../operate/people/revoke/#lifting">Undoing</a> says why undoing such a mark doesn't help.</p>
 <p>Freshness follows the broker's clock, so a clock step forward can make a fresh list stale. Keep time synchronized.</p>
 <p>Watch <code>time() - port49_crl_next_update_timestamp_seconds &gt; -3600</code>, <code>port49_cert_status_unavailable_total</code> and <code>port49_crl_loads_total</code>. All carry a
 <code>component</code> label of <code>broker</code> or <code>tls_listener</code>. The alerts that ship cover both: <code>port49_tls_cert_status_unavailable</code> and
@@ -5873,7 +5871,7 @@ went missing must not reopen enrollment for everyone. If the store is missing or
 <ol>
 <li>Password sign-in is refused with 503 <code>enrollment_store_lost</code>. Every other sign-in keeps working. <code>port49_directory_enrollment_store_ok</code> is 0.</li>
 <li>If the log says a key is missing, put it back as <a href="../../reference/config/port49d/#encryption-previous"><code>encryption.previous</code></a> and restart the broker. Otherwise restore from a backup with
-   <a href="../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a>. With no backup, run
+   <a href="../../reference/commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>. With no backup, run
    <a href="../../reference/commands/port49/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor --all</code></a> and let everyone enroll again.</li>
 <li><a href="../../reference/commands/port49-broker/#port49-broker-export-enrollments"><code>port49-broker export-enrollments</code></a> writes the copy for the backup.</li>
 </ol>
@@ -5917,12 +5915,12 @@ went missing must not reopen enrollment for everyone. If the store is missing or
 </tbody>
 </table>
 <ul>
-<li><code>simple</code> reads its password from <code>file:/path</code> when the directory opens. Don't use <code>env:NAME</code>: a container's <code>docker inspect</code> shows it.</li>
+<li><code>simple</code> reads its password from <code>file:/path</code>. Don't use <code>env:NAME</code>: a container's <code>docker inspect</code> shows it.</li>
 <li>A keytab that can't be read, or holds no key for the principal, stops the start, and the log names the key.</li>
 <li>A refused bind sets <code>port49_directory_server_up</code> to 0 for that server, and counts in <code>port49_directory_queries_total{outcome="refused"}</code>, as does a refused offer of a changed password, keytab or certificate. The password, keytab and certificate files are read again each minute and at SIGHUP: a changed one is tried with one bind, and the old one stays in use until the directory accepts the new one.</li>
 <li>Two entries claiming one principal are refused with <code>identity_ambiguous</code>, and a username that two entries claim with <code>username_collision</code>. The attributes need a case-insensitive matching rule.</li>
 <li>port49 ties a principal to the entry it first saw, by <code>entryUUID</code> or <code>objectGUID</code>, so a rename is followed.
-  <a href="../../reference/commands/port49/#port49-directory-forget"><code>port49 directory forget &lt;principal&gt;</code></a> releases the tie. It needs <a href="../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a> and a touch.</li>
+  <a href="../../reference/commands/port49/#port49-directory-forget"><code>port49 directory forget &lt;principal&gt;</code></a> releases the tie. It needs <a href="../../reference/config/policy/#subjects-api-forget_principal"><code>forget_principal</code></a> and a touch.</li>
 <li>A disabled account still matches the default <a href="../../reference/config/port49d/#broker-directory-user_filter"><code>user_filter</code></a>, <code>(objectClass=person)</code>. With a filter that leaves
   it out, the next refresh (<a href="../../reference/config/port49d/#broker-refresh_interval"><code>broker.refresh_interval</code></a>, 5m) finds no entry, revokes the person's device sessions, and new requests are refused with <code>identity_unmapped</code>.
   This is read in the code; no lab run disabled an account.</li>
@@ -5932,7 +5930,7 @@ went missing must not reopen enrollment for everyone. If the store is missing or
 <ol>
 <li>For <a href="../../reference/config/port49d/#broker-directory-grace"><code>grace</code></a> (4h), port49 uses the membership it saved.</li>
 <li>Past <code>grace</code>, a mint or refresh is refused with <code>directory_unavailable</code>.</li>
-<li>Past <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4h), a command is denied with <code>context_stale</code>.</li>
+<li>Past <a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> (4h), a command is denied with <code>context_stale</code>.</li>
 </ol>
 <p>A connection that a firewall dropped silently costs each query <a href="../../reference/config/port49d/#broker-directory-query_timeout"><code>query_timeout</code></a>, and then the broker dials
 again. You see a short burst of slow mints with <code>port49_directory_server_up</code> still 1, counted by <code>port49_directory_queries_total{outcome="fault"}</code>. After
@@ -6014,15 +6012,15 @@ person's password and computer but not their key gets no certificate, and cannot
    the roots the proof is judged by. With no roots in force it issues nothing: <code>503 issuance_unavailable</code>, unrecorded,
    nothing spent. Only a start without usable roots leaves none: a reload with a file that does not load keeps the roots the broker has.</li>
 <li><code>GET /v1/config</code> says <code>issuance.hardware_key_touch_required: true</code>, and nothing when it is off. <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> reads it, and before any browser or password it
-   checks, with no PIN, that <a href="../../reference/config/client/#issued_key"><code>issued_key</code></a> and <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> are on one security key that the served roots accept, and that the key is there and its PIN is not blocked.
+   checks, with no PIN, that <a href="../../reference/config/client/#sign_in_key"><code>sign_in_key</code></a> and <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> are on one security key that the served roots accept, and that the key is there and its PIN is not blocked.
    Otherwise it stops and says <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a>. It then asks the name, password and code (or opens the browser), and the key's PIN last, before the request opens.
    A wrong PIN sends nothing, so no attempt or code is spent, and the PIN is asked at most twice per run, at a terminal and only for a YubiKey, never a second time when the refusal says the next wrong PIN would lock it; with no terminal or another token it is asked once.</li>
 <li>The client makes the touch last, on the request's own connection. It sends the <code>POST</code> with its headers first and a chunked body, reads that connection's exporter
    value (label <code>EXPORTER-port49-issue</code>), and the touch key signs it with the SHA-256 of the CSR; the body then follows on the same connection, with the proof in a
-   <code>touch</code> object: <code>signature</code> and <code>attestation</code>, the touch slot's, the device's and the session slot's, each base64url DER. The broker closes a connection that showed no
+   <code>touch</code> object: <code>signature</code> and <code>attestation</code>, the touch slot's, the device's and the sign-in slot's, each base64url DER. The broker closes a connection that showed no
    client certificate after one answer, so the exporter value cannot come from an earlier request, and the broker's idle and close rules are not changed for the touch
    (its <code>ReadHeaderTimeout</code> is met by the headers, and its whole-request limit is longer than a touch). A client sends nothing more if the touch is not made. An enrollment takes two touches, one for <code>/v1/sign-in</code> and one for <code>/v1/sign-in/confirm</code>.</li>
-<li>The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the session slot's key is the
+<li>The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the sign-in slot's key is the
    CSR's key; and the signature is over this CSR and this connection. There is no challenge: the exporter value is new for each connection. A proof made for a per-login
    or admin call, another request or another connection does not verify, and an issue proof is none of those.</li>
 <li>The proof is judged before the ID token is spent, before any attempt is counted, before the directory is asked and before a code's step is taken, so a caller without a key
@@ -6044,7 +6042,7 @@ person's password and computer but not their key gets no certificate, and cannot
 </tr>
 <tr>
 <td><code>401 issue_touch_refused</code></td>
-<td><code>issue</code> or <code>enroll</code> deny <code>issue_touch_refused</code>, with <code>certificate_touch.why</code></td>
+<td><code>issue</code> or <code>enroll</code> deny <code>issue_touch_refused</code>, with <code>issue_touch.why</code></td>
 <td>the proof does not verify. The answer says why. <strong>Alert on a run of these.</strong> With OIDC the record names the person, whose sign-in is real. With a directory password the proof is judged before the name or password, so anyone who can reach the broker can cause the record: it names nobody and proves nothing about the password, and <code>sign_in.source</code> is the thing to look at.</td>
 </tr>
 <tr>
@@ -6061,13 +6059,13 @@ because the key is newer than the broker's list. Tell whoever runs port49 to upd
 <code>port49_issue_touch_attestation_refused</code> is not for them: it is for requests from something other than <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a>, or a key that is not a YubiKey. Update
 the file only from Yubico's own published roots: install the roots file of a newer port49 release over <code>attestation_roots_file</code> (the package and the tarball
 carry Yubico's current one), then reload the broker (SIGHUP). A reload that finds a bad file keeps the roots it has.</p>
-<p>Each login holds one of its address's <a href="../../reference/config/port49d/#broker-max_pending_conns_per_source"><code>broker.max_pending_conns_per_source</code></a> connection slots
-(<a href="../../reference/config/port49d/#broker-max_pending_conns_per_source">setting</a>) while the person touches the key, because the broker does not yet know
+<p>Each login holds one of its address's <a href="../../reference/config/port49d/#broker-max_pending_connections_per_source"><code>broker.max_pending_connections_per_source</code></a> connection slots
+(<a href="../../reference/config/port49d/#broker-max_pending_connections_per_source">setting</a>) while the person touches the key, because the broker does not yet know
 who is calling. Behind one shared address (an office), more logins than that setting at the same moment are reset: raise it there.</p>
 <p>Turn it on at every broker. One without it still issues certificates the others accept (brokers that share an issuing CA, as in
 <a href="../../install/scaling/">a second server</a>, trust each other's certificates).</p>
 <p><strong>What it does not do.</strong> The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
-keys are registered to people (planned after <code>v0.1.0</code>). A certificate from your own CA (<code>x509</code> under <code>humans</code>) is not port49's to issue, so the setting does not reach
+keys are registered to people (planned after <code>v0.1.0</code>). A certificate from your own CA (<code>certificate</code> under <code>humans</code>) is not port49's to issue, so the setting does not reach
 it, and <code>check-config</code> says so when both are set. A certificate issued before you turned it on lasts until it expires.</p>
 <p>A touch does not limit a stolen CA key: the touch is checked when the broker signs, and whoever holds <code>issuing-ca.key</code> signs without the broker. With Helm that is whoever may read the
 Secret <code>port49-issuing-ca</code>.</p>
@@ -6091,18 +6089,18 @@ Secret <code>port49-issuing-ca</code>.</p>
 at all. It carried <code>[pwd otp]</code> with the AMR mapper on the client and reference values on both steps of the sign-in flow, which port49 refuses. It carried
 <code>[pwd mfa]</code>, which port49 accepts, once the reference value of the one-time-code step was <code>mfa</code>. <code>acr_values</code> changed nothing.</p>
 <h2 id="workload-directory">The workload directory<a class="headerlink" href="#workload-directory" title="Permanent link">&para;</a></h2>
-<p>By default a workload's access comes from a subject that names it in <code>identity:</code>. With a directory group, adding a host to <code>cn=ci-runners</code> grants it what the
-group has. A <code>machine_group:</code> subject matches workloads only, takes no <code>username:</code> and never sits beside <code>group:</code> or <code>identity:</code>:</p>
+<p>By default a workload's access comes from a subject that names it in <code>principal:</code>. With a directory group, adding a host to <code>cn=ci-runners</code> grants it what the
+group has. A <code>machine_group:</code> subject matches workloads only, takes no <code>username:</code> and never sits beside <code>group:</code> or <code>principal:</code>:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ci_runners</span>
 <span class="w">    </span><span class="nt">machine_group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=ci-runners,ou=groups,dc=example,dc=com"</span>
 </code></pre></div>
-<p>The broker finds the entry through a <code>directory:</code> block on the <code>x509</code> machine verifier, beside <a href="#directory"><code>broker.directory</code></a>. All four keys are required:</p>
+<p>The broker finds the entry through a <code>directory:</code> block on the <code>certificate</code> machine verifier, beside <a href="#directory"><code>broker.directory</code></a>. All four keys are required:</p>
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x509</span>
-<span class="w">        </span><span class="nt">trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/workload-ca.pem</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
+<span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
 <span class="w">        </span><span class="nt">directory</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">spiffe_id</span>
@@ -6119,7 +6117,7 @@ group has. A <code>machine_group:</code> subject matches workloads only, takes n
   <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-samba_ad.md">Samba note</a>). port49d says so at start.</li>
 <li>Only directory administrators may write <code>attribute</code>. Alert on writes: Windows event 5136 or 4662, and on Samba <code>dsdb_json_audit</code> at level 5.</li>
 </ul>
-<p>Every workload this verifier accepts then needs exactly one entry, also those that a subject names in <code>identity:</code>. The username comes from the subject, else from the
+<p>Every workload this verifier accepts then needs exactly one entry, also those that a subject names in <code>principal:</code>. The username comes from the subject, else from the
 entry's <code>username_attribute</code>.</p>
 <table>
 <thead>
@@ -6146,7 +6144,7 @@ entry's <code>username_attribute</code>.</p>
 <td>restore the directory. Keep pre-warm on: it carries mapped workloads through a short outage</td>
 </tr>
 <tr>
-<td>The directory is down longer than <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a></td>
+<td>The directory is down longer than <a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a></td>
 <td>live device sessions deny <code>context_stale</code></td>
 <td>the same</td>
 </tr>

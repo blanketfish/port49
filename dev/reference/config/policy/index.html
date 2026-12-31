@@ -6260,7 +6260,7 @@
 <td><a id="subjects-group"></a><code>subjects.[].group</code></td>
 <td>string</td>
 <td></td>
-<td>A directory group of people, as a DN or a name. Set <code>group</code>, <code>machine_group</code> or <code>identity</code>, one of them.</td>
+<td>A directory group of people, as a DN or a name. Set <code>group</code>, <code>machine_group</code> or <code>principal</code>, one of them.</td>
 </tr>
 <tr>
 <td><a id="subjects-machine_group"></a><code>subjects.[].machine_group</code></td>
@@ -6269,7 +6269,7 @@
 <td>A directory group of workloads.</td>
 </tr>
 <tr>
-<td><a id="subjects-identity"></a><code>subjects.[].identity</code></td>
+<td><a id="subjects-principal"></a><code>subjects.[].principal</code></td>
 <td>string or list of string</td>
 <td></td>
 <td>People or workloads by name: <code>user:&lt;email&gt;</code>, a SPIFFE ID, <code>system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code> or <code>app:&lt;client_id&gt;</code>. Don't mix people and workloads.</td>
@@ -6278,7 +6278,7 @@
 <td><a id="subjects-username"></a><code>subjects.[].username</code></td>
 <td>string</td>
 <td></td>
-<td>The username the device sees, for an <code>identity</code> with no directory. Lowercase, and used by nobody else.</td>
+<td>The username the device sees, for a <code>principal</code> with no directory. Lowercase, and used by nobody else.</td>
 </tr>
 <tr>
 <td><a id="subjects-enable"></a><code>subjects.[].enable</code></td>
@@ -6311,13 +6311,13 @@
 <td>Ask <a href="../../commands/port49/#port49-explain"><code>port49 explain</code></a> about someone else.</td>
 </tr>
 <tr>
-<td><a id="subjects-api-lift_revocations"></a><code>lift_revocations</code></td>
+<td><a id="subjects-api-undo_revocations"></a><code>undo_revocations</code></td>
 <td>right in <code>api</code></td>
 <td></td>
-<td>Undo a revocation with <a href="../../commands/port49/#port49-revoke"><code>port49 revoke --lift</code></a>. This gives access back.</td>
+<td>Undo a revocation with <a href="../../commands/port49/#port49-revoke"><code>port49 revoke --undo</code></a>. This gives access back.</td>
 </tr>
 <tr>
-<td><a id="subjects-api-forget_principals"></a><code>forget_principals</code></td>
+<td><a id="subjects-api-forget_principal"></a><code>forget_principal</code></td>
 <td>right in <code>api</code></td>
 <td></td>
 <td>Run <a href="../../commands/port49/#port49-directory-forget"><code>port49 directory forget</code></a>.</td>
@@ -6338,7 +6338,7 @@
 <td><a id="subjects-api-import_enrollments"></a><code>import_enrollments</code></td>
 <td>right in <code>api</code></td>
 <td></td>
-<td>Run <a href="../../commands/port49/#port49-directory-import"><code>port49 directory import</code></a>, which replaces everyone's second factors.</td>
+<td>Run <a href="../../commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>, which replaces everyone's second factors.</td>
 </tr>
 <tr>
 <td><a id="subjects-api-sync_inventory"></a><code>sync_inventory</code></td>
@@ -6437,7 +6437,7 @@
 <td><a id="tests-principal"></a><code>tests.[].principal</code></td>
 <td>string</td>
 <td></td>
-<td>One person or workload the test is about, as in <code>identity</code>.</td>
+<td>One person or workload the test is about, as in <code>principal</code>.</td>
 </tr>
 <tr>
 <td><a id="tests-device"></a><code>tests.[].device</code></td>
@@ -6464,7 +6464,7 @@
 <td>With a command: the <a href="../../reason-codes/">reason code</a> the answer must have, for example <code>no_grants_matched</code>.</td>
 </tr>
 <tr>
-<td><a id="tests-level"></a><code>tests.[].level</code></td>
+<td><a id="tests-privilege"></a><code>tests.[].privilege</code></td>
 <td>string</td>
 <td></td>
 <td>Session: the privilege level the token must have.</td>

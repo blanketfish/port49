@@ -5765,7 +5765,7 @@
 <td>The device's name in your inventory.</td>
 </tr>
 <tr>
-<td><code>device.nas</code></td>
+<td><code>device.address</code></td>
 <td>The device's address as port49 saw it.</td>
 </tr>
 <tr>
@@ -5785,7 +5785,7 @@
 <td>Where the person connected from, as the device says.</td>
 </tr>
 <tr>
-<td><code>session.privilege</code></td>
+<td><code>session.priv_lvl</code></td>
 <td>The privilege level the device asked at.</td>
 </tr>
 <tr>
@@ -5934,20 +5934,20 @@
 <td>A change of policy or inventory that can affect who gets access to a device.</td>
 </tr>
 <tr>
-<td><code>directory_forget</code></td>
+<td><a href="../config/policy/#subjects-api-forget_principal"><code>forget_principal</code></a></td>
 <td>Someone ran <a href="../commands/port49/#port49-directory-forget"><code>port49 directory forget</code></a>.</td>
 </tr>
 <tr>
-<td><code>second_factor_reset</code></td>
+<td><a href="../config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a></td>
 <td>Someone reset a person's second factor, or created the store for them.</td>
 </tr>
 <tr>
-<td><code>sign_in_unlock</code></td>
+<td><a href="../config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a></td>
 <td>Someone ran <a href="../commands/port49/#port49-directory-unlock"><code>port49 directory unlock</code></a>.</td>
 </tr>
 <tr>
-<td><code>enrollments_import</code></td>
-<td>Someone ran <a href="../commands/port49/#port49-directory-import"><code>port49 directory import</code></a>.</td>
+<td><a href="../config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a></td>
+<td>Someone ran <a href="../commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>.</td>
 </tr>
 <tr>
 <td><code>generic_platform</code></td>
@@ -6017,15 +6017,10 @@
 </table>
 <p><code>ok</code> and <code>resumed</code> are in the metric only: the device was let in.</p>
 <h2 id="accounting-at-least-once">Accounting records can repeat<a class="headerlink" href="#accounting-at-least-once" title="Permanent link">&para;</a></h2>
-<p>The same <code>account</code> record can be in the log twice, for example after a crash. To drop repeats, compare <code>task_id</code>, <code>device.nas</code>, <code>flags</code> and <code>record.raw</code> together. <code>task_id</code> alone is not enough: a device starts again at 1 with each login.</p>
+<p>The same <code>account</code> record can be in the log twice, for example after a crash. To drop repeats, compare <code>task_id</code>, <code>device.address</code>, <code>flags</code> and <code>record.raw</code> together. <code>task_id</code> alone is not enough: a device starts again at 1 with each login.</p>
 <h2 id="what-the-log-never-holds">What the log never holds<a class="headerlink" href="#what-the-log-never-holds" title="Permanent link">&para;</a></h2>
 <p>The log never has a token, a challenge, or what a person types at a password prompt. A token appears only as its hash, <code>credential_sha256</code>.</p>
 <p>There is one exception. A password of exactly 30 letters and digits looks like a token, so its hash is logged. For a random password that is no problem. If you made one up yourself, such as for break-glass, choose another length.</p>
-<div class="admonition warning">
-<p class="admonition-title">If you ran a build of port49 from before December 2026</p>
-<p>Those builds logged the hash of every password typed at a login or <code>enable</code>, your break-glass password included. etcd's
-own log can have it too. Change the break-glass password, and keep the old logs secret wherever they were sent.</p>
-</div>
 <h3 id="usernames-port49d-doesnt-know">Usernames port49d doesn't know<a class="headerlink" href="#usernames-port49d-doesnt-know" title="Permanent link">&para;</a></h3>
 <p>People sometimes type their password at the username prompt. So port49d leaves out a username it doesn't know, and the record says <code>session.username_unknown: true</code>. It does know:</p>
 <ul>

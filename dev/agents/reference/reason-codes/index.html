@@ -5456,7 +5456,7 @@
 </tr>
 <tr>
 <td><a id="directory_unavailable"></a><code>directory_unavailable</code></td>
-<td>No directory server answered in time, and the saved group membership is missing, is older than <a href="../../../reference/config/port49d/#broker-directory-grace"><code>broker.directory.grace</code></a>, or records a refusal. Nothing is issued or extended. The API answers 503 and the client can try again. Open sessions keep working until <a href="../../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>, and are then denied with <code>context_stale</code>.<br><br>A password sign-in always needs the directory, so it is refused at once. It is also refused this way when the directory rejects the broker's own search: check the broker's bind account and <code>base_dn</code>.</td>
+<td>No directory server answered in time, and the saved group membership is missing, is older than <a href="../../../reference/config/port49d/#broker-directory-grace"><code>broker.directory.grace</code></a>, or records a refusal. Nothing is issued or extended. The API answers 503 and the client can try again. Open sessions keep working until <a href="../../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a>, and are then denied with <code>context_stale</code>.<br><br>A password sign-in always needs the directory, so it is refused at once. It is also refused this way when the directory rejects the broker's own search: check the broker's bind account and <code>base_dn</code>.</td>
 <td>Get a directory server working. If they do work, check the broker's bind account and <code>base_dn</code>.</td>
 </tr>
 <tr>
@@ -5501,7 +5501,7 @@
 </tr>
 <tr>
 <td><a id="store_unavailable"></a><code>store_unavailable</code></td>
-<td>port49 could not get an answer from the store, so it refuses. The device gets an error for a login or an accounting record, and a denial for a command, even from a break-glass account. On etcd, port49d then closes its listeners, after about 5 seconds by default, so that devices use their local login.<br><br>See <a href="../../../troubleshoot/etcd/#when-the-session-store-is-the-one-that-is-down">when the session store is down</a> and <a href="../../../troubleshoot/break-glass/">break-glass does not work</a>. On <code>mint</code> it can also mean that a broker issues no tokens for a short time after it starts or its policy changes (<code>port49_broker_mint_gate_closed</code> is 1). The store is fine then, and clients can try again.<br><br>On <code>redeem</code> or <code>escalate</code> it can also mean that port49d can't tell whether the store was restored from a backup (<code>port49_redemption_restore_unjudged</code> is 1). On <code>mint</code>, when a call to the store failed, the record's <code>store_call</code> and <code>store_outcome</code> say which call and how it ended: see <a href="../../../troubleshoot/etcd/#a-login-was-refused-with-store_unavailable">A login was refused with store_unavailable</a>.</td>
+<td>port49 could not get an answer from the store, so it refuses. The device gets an error for a login or an accounting record, and a denial for a command, even from a break-glass account. On etcd, port49d then closes its listeners, after about 5 seconds by default, so that devices use their local login.<br><br>See <a href="../../../troubleshoot/etcd/#when-the-session-store-is-the-one-that-is-down">when the session store is down</a> and <a href="../../../troubleshoot/break-glass/">break-glass does not work</a>. On <code>mint</code> it can also mean that a broker issues no tokens for a short time after it starts or its policy changes (<code>port49_broker_minting_paused</code> is 1). The store is fine then, and clients can try again.<br><br>On <code>redeem</code> or <code>escalate</code> it can also mean that port49d can't tell whether the store was restored from a backup (<code>port49_redemption_restore_unjudged</code> is 1). On <code>mint</code>, when a call to the store failed, the record's <code>store_call</code> and <code>store_outcome</code> say which call and how it ended: see <a href="../../../troubleshoot/etcd/#a-login-was-refused-with-store_unavailable">A login was refused with store_unavailable</a>.</td>
 <td>See <a href="../../../troubleshoot/etcd/#when-the-session-store-is-the-one-that-is-down">when the session store is down</a>. If the store is fine, wait a minute and try again: a broker issues no tokens just after a start.</td>
 </tr>
 <tr>
@@ -5535,7 +5535,7 @@
 <td>Change <code>enable</code>, if they should have it.</td>
 </tr>
 <tr>
-<td><a id="ceiling_exceeded"></a><code>ceiling_exceeded</code></td>
+<td><a id="max_privilege_exceeded"></a><code>max_privilege_exceeded</code></td>
 <td>The person asked enable for a higher privilege level than their grants allow (<code>max_privilege</code>).</td>
 <td>Change the grant, if they should have it.</td>
 </tr>
@@ -5566,8 +5566,8 @@
 </tr>
 <tr>
 <td><a id="privilege_exceeded"></a><code>privilege_exceeded</code></td>
-<td>The command was run at a higher privilege level than the session has. <code>session.privilege</code> in the record is the level asked for, and <code>session.held_privilege</code> is the level the session has.</td>
-<td>Compare <code>session.privilege</code> with <code>session.held_privilege</code> in the record.</td>
+<td>The command was run at a higher privilege level than the session has. <code>session.priv_lvl</code> in the record is the level asked for, and <code>session.held_priv_lvl</code> is the level the session has.</td>
+<td>Compare <code>session.priv_lvl</code> with <code>session.held_priv_lvl</code> in the record.</td>
 </tr>
 <tr>
 <td><a id="session_expired"></a><code>session_expired</code></td>
@@ -5576,13 +5576,13 @@
 </tr>
 <tr>
 <td><a id="context_stale"></a><code>context_stale</code></td>
-<td>The broker has not re-checked this session for longer than <a href="../../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4 hours by default). Either the brokers are down or the directory does not answer. Commands are denied until a re-check works. The session is kept.</td>
+<td>The broker has not re-checked this session for longer than <a href="../../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> (4 hours by default). Either the brokers are down or the directory does not answer. Commands are denied until a re-check works. The session is kept.</td>
 <td>Get the brokers and the directory working. Commands work again after a re-check.</td>
 </tr>
 <tr>
 <td><a id="credential_revoked"></a><code>credential_revoked</code></td>
 <td>The session, the person or the certificate was revoked. An operator may have run <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a>, the certificate may be on a revocation list, the identity provider may have logged the person out, or the person may have lost their last grant on the device or their directory entry. The <code>refresh</code> or <code>revoke</code> record before it says which.<br><br>Nothing is issued or extended. On a <code>revoke</code> event, this is the record of the revocation itself.</td>
-<td>Look at the <code>refresh</code> or <code>revoke</code> record before it. Undo a revocation with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift</code></a>.</td>
+<td>Look at the <code>refresh</code> or <code>revoke</code> record before it. Undo a revocation with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo</code></a>.</td>
 </tr>
 <tr>
 <td><a id="device_unknown"></a><code>device_unknown</code></td>
@@ -5615,8 +5615,8 @@
 <td>Run <a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a>, which names the rules.</td>
 </tr>
 <tr>
-<td><a id="revocation_lifted"></a><code>revocation_lifted</code></td>
-<td>An operator lifted a revocation. The person or certificate can get tokens again. Sessions that were revoked stay revoked until the person logs in again with a new token.</td>
+<td><a id="revocation_undone"></a><code>revocation_undone</code></td>
+<td>An operator undid a revocation. The person or certificate can get tokens again. Sessions that were revoked stay revoked until the person logs in again with a new token.</td>
 <td>Nothing. The person logs in again.</td>
 </tr>
 <tr>
@@ -5676,8 +5676,8 @@
 </tr>
 <tr>
 <td><a id="issue_touch_refused"></a><code>issue_touch_refused</code></td>
-<td>The broker has <code>require_hardware_key_touch</code> on, and the touch proof sent with a certificate request did not verify: it was made for another request or connection, the key is not a genuine one under the broker's roots, its policy is not always-touch, or it is not the key that holds the new certificate's private key.<br><br>Nothing was issued and nothing was spent. The record's <code>certificate_touch.why</code> says why, as one fixed word. The API answers 401 with the cause. What a run of these means depends on the way in. With an OIDC sign-in the record names the person, whose sign-in is real: they have no key, or one that does not work.<br><br>With a directory password the touch is judged before the name or the password, so anyone who can reach the broker can cause this record. It says nothing about the password, names nobody and carries only <code>sign_in.source</code>: look at where it came from.<br><br>A run of <code>touch_slot_chain</code> or <code>session_slot_chain</code> most likely means something other than <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> is sending requests, or someone is trying a key that is not a YubiKey: <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> stops a person whose key is newer than your roots before it sends anything, and they will tell you.</td>
-<td>Alert on a run of them. With OIDC the record names the person: ask them. With a password, look at <code>sign_in.source</code>, and at <code>certificate_touch.why</code>: two words about a chain mean something other than <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> is sending requests, or a key that is not a YubiKey.</td>
+<td>The broker has <code>require_hardware_key_touch</code> on, and the touch proof sent with a certificate request did not verify: it was made for another request or connection, the key is not a genuine one under the broker's roots, its policy is not always-touch, or it is not the key that holds the new certificate's private key.<br><br>Nothing was issued and nothing was spent. The record's <code>issue_touch.why</code> says why, as one fixed word. The API answers 401 with the cause. What a run of these means depends on the way in. With an OIDC sign-in the record names the person, whose sign-in is real: they have no key, or one that does not work.<br><br>With a directory password the touch is judged before the name or the password, so anyone who can reach the broker can cause this record. It says nothing about the password, names nobody and carries only <code>sign_in.source</code>: look at where it came from.<br><br>A run of <code>touch_slot_chain</code> or <code>sign_in_slot_chain</code> most likely means something other than <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> is sending requests, or someone is trying a key that is not a YubiKey: <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> stops a person whose key is newer than your roots before it sends anything, and they will tell you.</td>
+<td>Alert on a run of them. With OIDC the record names the person: ask them. With a password, look at <code>sign_in.source</code>, and at <code>issue_touch.why</code>: two words about a chain mean something other than <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> is sending requests, or a key that is not a YubiKey.</td>
 </tr>
 <tr>
 <td><a id="sign_in_refused"></a><code>sign_in_refused</code></td>
@@ -5696,7 +5696,7 @@
 </tr>
 <tr>
 <td><a id="enrollment_store_lost"></a><code>enrollment_store_lost</code></td>
-<td>The broker can't read the store that holds people's authenticators, so nobody can sign in with a password. Certificates already issued, tokens and sign-in at an identity provider still work. <code>port49_directory_enrollment_store_ok</code> is 0, so alert on that. On a new install, run <a href="../../../reference/commands/port49-broker/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a>. Otherwise restore the file or the etcd snapshot (<a href="../../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a>).<br><br><a href="../../../reference/commands/port49/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor --all</code></a> is the last choice: everyone must enroll again.</td>
+<td>The broker can't read the store that holds people's authenticators, so nobody can sign in with a password. Certificates already issued, tokens and sign-in at an identity provider still work. <code>port49_directory_enrollment_store_ok</code> is 0, so alert on that. On a new install, run <a href="../../../reference/commands/port49-broker/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a>. Otherwise restore the file or the etcd snapshot (<a href="../../../reference/commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a>).<br><br><a href="../../../reference/commands/port49/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor --all</code></a> is the last choice: everyone must enroll again.</td>
 <td>On a new install, run <a href="../../../reference/commands/port49-broker/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a>. Otherwise <a href="../../../operate/servers/restore/">restore it</a>: <code>init-enrollments</code> would make everyone enroll again.</td>
 </tr>
 <tr>

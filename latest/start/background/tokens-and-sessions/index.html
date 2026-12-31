@@ -5633,7 +5633,7 @@ A device never says who typed a command, only the username, so port49d answers e
 <li><strong>The broker checks it again</strong> every 5 minutes. If your access is gone from the policy or the directory, your next command is
   refused.</li>
 <li><strong>If the broker can't check it for 4 hours,</strong> port49d refuses commands with <code>context_stale</code>
-  (<a href="../../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>). They work again when the broker is
+  (<a href="../../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a>). They work again when the broker is
   back, without a new login.</li>
 </ul>
 <div class="admonition warning">

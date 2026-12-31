@@ -5606,7 +5606,7 @@ install<span class="w"> </span>-m<span class="w"> </span><span class="m">600</sp
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">~/.port49/config.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://broker.example.com:8443</span><span class="w">    </span><span class="c1"># the name in the broker's certificate</span>
 <span class="nt">broker_ca</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker-ca.pem</span><span class="w">                   </span><span class="c1"># the CA that signed that certificate</span>
-<span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x509</span>
+<span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
 <span class="nt">cert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~/.port49/alice.pem</span>
 <span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~/.port49/alice-key.pem</span>
 </code></pre></div>
@@ -5614,7 +5614,7 @@ install<span class="w"> </span>-m<span class="w"> </span><span class="m">600</sp
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">~/.port49/config.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://broker.example.com:8443</span><span class="w">    </span><span class="c1"># the name in the broker's certificate</span>
 <span class="nt">broker_ca</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker-ca.pem</span><span class="w">                   </span><span class="c1"># the CA that signed that certificate</span>
-<span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">directory</span>
+<span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">directory_password</span>
 </code></pre></div>
 </div>
 </div>
@@ -5641,7 +5641,7 @@ install<span class="w"> </span>-m<span class="w"> </span><span class="m">600</sp
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">config.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://broker.example.com:8443</span>
 <span class="nt">broker_ca</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker-ca.pem</span>
-<span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x509</span>
+<span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
 <span class="nt">cert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~/.port49/cert.pem</span><span class="w">       </span><span class="c1"># where each person keeps their own certificate</span>
 <span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~/.port49/key.pem</span>
 </code></pre></div>
@@ -5649,7 +5649,7 @@ install<span class="w"> </span>-m<span class="w"> </span><span class="m">600</sp
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">config.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://broker.example.com:8443</span>
 <span class="nt">broker_ca</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker-ca.pem</span>
-<span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">directory</span>
+<span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">directory_password</span>
 </code></pre></div>
 </div>
 </div>

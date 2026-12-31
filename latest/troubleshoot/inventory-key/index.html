@@ -5744,7 +5744,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 added. Without it the command can take the file out, and port49-inventory doesn't start.</p>
 <p>Then, in <code>values.yaml</code>, under <code>inventoryService:</code>, add the text of <code>~/port49-inventory/old.pub</code>:</p>
 <div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">inventoryService</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">backupSigningPublicKey</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span><span class="w">      </span><span class="c1"># the old key, while you replace it</span>
+<span class="w">  </span><span class="nt">previousSigningPublicKey</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span><span class="w">      </span><span class="c1"># the old key, while you replace it</span>
 <span class="w">    </span><span class="no">&lt;the three lines of old.pub&gt;</span>
 </code></pre></div>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>-f<span class="w"> </span>values.yaml
@@ -5769,7 +5769,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </code></pre></div>
 </li>
 <li>
-<p>Take <code>backupSigningPublicKey</code> out of <code>values.yaml</code> again. Put the new key in the old one's place, and <a href="../../install/devices/netbox-nautobot/#4-start-it">save it</a>:</p>
+<p>Take <code>previousSigningPublicKey</code> out of <code>values.yaml</code> again. Put the new key in the old one's place, and <a href="../../install/devices/netbox-nautobot/#4-start-it">save it</a>:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>-f<span class="w"> </span>values.yaml
 <span class="o">[</span><span class="w"> </span>-d<span class="w"> </span>~/port49-inventory/signing-new<span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>rm<span class="w"> </span>-r<span class="w"> </span>~/port49-inventory/signing<span class="w"> </span><span class="o">&amp;&amp;</span>
 <span class="w">  </span>mv<span class="w"> </span>~/port49-inventory/signing-new<span class="w"> </span>~/port49-inventory/signing<span class="w"> </span><span class="o">&amp;&amp;</span>
@@ -5888,7 +5888,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> 
 <div class="tabbed-block">
 <p><strong>Where you run kubectl and helm</strong>:</p>
 <div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">inventoryService</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">backupSigningPublicKey</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span><span class="w">      </span><span class="c1"># the old signing.pub</span>
+<span class="w">  </span><span class="nt">previousSigningPublicKey</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span><span class="w">      </span><span class="c1"># the old signing.pub</span>
 <span class="w">    </span><span class="no">&lt;the three lines of the old signing.pub&gt;</span>
 </code></pre></div>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>-f<span class="w"> </span>values.yaml

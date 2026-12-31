@@ -5565,30 +5565,30 @@
 <li>Without <code>security_log</code>, one case is still logged: a device that port49 already knew joins a scope that gives access. The
   <a href="../../reference/alerts/#port49_inventory_privilege_changes">alert</a> covers both.</li>
 <li>A scope with <code>per_login_mfa</code> and a match key other than <code>name</code> must say <code>security_log: true</code>.</li>
-<li><code>scope_value_absent</code> compares each value in a list, and an <code>re:</code> pattern. It doesn't compare a comparison such as <code>lt</code>. It names up to ten values, the
-  nearest spellings first. A device name that isn't in the inventory is reported as <code>pin_absent</code>, with the three nearest names. <a href="../../reference/commands/port49d/#port49d-check-config"><code>port49d check-config</code></a> and
+<li><code>scope_value_absent</code> compares each value in a list, and a <code>re:</code> pattern. It doesn't compare a comparison such as <code>lt</code>. It names up to ten values, the
+  nearest spellings first. A device name that isn't in the inventory is reported as <code>scope_name_absent</code>, with the three nearest names. <a href="../../reference/commands/port49d/#port49d-check-config"><code>port49d check-config</code></a> and
   <a href="../../reference/commands/port49-broker/#port49-broker-check-config"><code>port49-broker check-config</code></a> print both as a warning, for scopes that deliver a deny or ask for a second factor. A start and a reload don't.</li>
 </ul>
 <h2 id="subjects-and-grants">Subjects and grants<a class="headerlink" href="#subjects-and-grants" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A subject with both <code>group:</code> and <code>machine_group:</code>, or either with <code>identity:</code>, is refused. <code>attached_roles.machines</code> reaches workloads alone.</li>
+<li>A subject with both <code>group:</code> and <code>machine_group:</code>, or either with <code>principal:</code>, is refused. <code>attached_roles.machines</code> reaches workloads alone.</li>
 <li>The broker resolves a <code>machine_group:</code> through <code>broker.identity.machines[].directory</code>. With no mapping the subject mints for no one, and port49d's start
-  says so. Members take the username their own entry gives, or the one an <code>identity:</code> subject listing the same SPIFFE ID declares.</li>
-<li>A literal machine identity declares a <code>username:</code>: lowercase printable ASCII, never <code>remote</code>, a <code>p49-</code> name or a platform's system user. A subject whose
+  says so. Members take the username their own entry gives, or the one a <code>principal:</code> subject listing the same SPIFFE ID declares.</li>
+<li>A subject that names a workload in <code>principal:</code> declares a <code>username:</code>: lowercase printable ASCII, never <code>remote</code>, a <code>p49-</code> name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> reports <code>workload_no_username</code>.</li>
-<li>An admin is a subject of people (<code>identity: user:...</code> or <code>group:</code>) with <a href="../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a> in <code>api:</code>. A workload doesn't count. With no admin,
-  <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> fails with <code>no_admin</code>, and the daemons start anyway, log it once and set <code>port49_policy_no_admin</code> to 1. With one admin named by
-  <code>identity:</code> and no group holding the right, <code>policy test</code> and both <code>check-config</code> commands warn with <code>one_admin_person</code>. A group is enough, since port49
+<li>An admin is a subject of people (<code>principal: user:...</code> or <code>group:</code>) with <a href="../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a> in <code>api:</code>. A workload doesn't count. With no admin,
+  <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> fails with <code>no_admin</code>, and port49d and the broker start anyway, log it once and set <code>port49_policy_no_admin</code> to 1. With one admin named by
+  <code>principal:</code> and no group holding the right, <code>policy test</code> and both <code>check-config</code> commands warn with <code>one_admin_person</code>. A group is enough, since port49
   can't count its members, so a group counts even where the broker has no <code>broker.directory</code>: the broker logs then that the group mints for no one.
   While a broker is held at start by a refused policy, <code>port49_policy_no_admin</code> shows the policy on disk, which isn't in force yet.</li>
 <li>When one person matches several subjects, the grants compose, and reordering them never changes a decision. Roles are the union, the level is the
-  highest of the roles, the <code>max_privilege</code> ceiling is the highest across the grants, and <code>max_session_age</code> is the least. One exception for <code>max_privilege</code>:
+  highest of the roles, <code>max_privilege</code> is the highest across the grants, and <code>max_session_age</code> is the least. One exception for <code>max_privilege</code>:
   if one of the subjects may use <code>enable</code> and another has <code>enable: none</code>, the second one's <code>max_privilege</code> counts only up to the level its own roles give.</li>
-<li><code>max_privilege</code> is a ceiling on the level a token from the grant may carry, which is how far <code>enable</code> may take the session. The subject's <code>enable</code> is
+<li><code>max_privilege</code> is the highest privilege a token from the grant may carry, which is how far <code>enable</code> may take the session. The subject's <code>enable</code> is
   <code>none</code> (the default), <code>auto</code> or <code>token</code>. With <code>none</code>, nothing escalates to it.</li>
 <li><code>privilege_levels:</code> may add levels with a <code>parent:</code>, the level a platform renders the new one as where it has no rendering. A level comes after its parent in
   the list, and <code>readonly</code>, <code>operator</code> and <code>admin</code> stay in it in that order.</li>
-<li>To offboard a machine subject or a literal identity, run <a href="../../reference/commands/port49/#port49-grants-remove"><code>port49 grants remove</code></a>. It prints the new policy;
+<li>To offboard a workload, or a person whom a subject names in <code>principal:</code>, run <a href="../../reference/commands/port49/#port49-grants-remove"><code>port49 grants remove</code></a>. It prints the new policy;
   <code>--write</code> changes the file and <code>--pr</code> opens a pull request. If the policy without the subject doesn't load against the inventory, nothing is written. People in a directory group are offboarded in the directory.</li>
 </ul>
 <h3 id="session-length">Session length<a class="headerlink" href="#session-length" title="Permanent link">&para;</a></h3>
@@ -5615,12 +5615,12 @@
 </tr>
 <tr>
 <td><code>max_session_age never (every role says never)</code></td>
-<td>no ceiling</td>
+<td>the session has no end</td>
 </tr>
 </tbody>
 </table>
 <p>Shortening a role shortens live sessions at the broker's next policy refresh. Lengthening it, or <code>never</code>, reaches a person's sessions only when they run
-<a href="../../reference/commands/port49/#port49-refresh"><code>port49 refresh</code></a> or log in again. <code>policy diff</code> prints a <code>session ceiling:</code> line, which doesn't fail the run: a longer session is not a wider permission.
+<a href="../../reference/commands/port49/#port49-refresh"><code>port49 refresh</code></a> or log in again. <code>policy diff</code> prints a <code>longest session:</code> line, which doesn't fail the run: a longer session is not a wider permission.
 A raise of <code>max_privilege</code> is a <code>RAISES</code> and fails.</p>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
 <p>A test is answered as the broker answers a request for a token:</p>
@@ -5655,7 +5655,7 @@ quarantined (now or at a later grant expiry), a projection gives a refusing repl
 one. A key that a move to a newer platform set changes, on a platform no device in the inventory has, needs no entry. An entry that matches nothing is reported as <code>acknowledge_stale</code>; delete it. Don't use an entry for an ordinary expansion: a test clears those.</p>
 <p>For a move of devices to another TACACS+ key: the entry counts only in the edit that adds it. For a later move between the same keys, change the entry, for
 example its reason. An entry that stays in the file does no harm; delete it only once every port49d has the edit. The limit without an entry is 3 devices, or
-<a href="../../reference/config/port49d/#inventory-max_connection_changes"><code>inventory.max_connection_changes</code></a> of the file given with <code>--config</code>. port49d refuses the policy above that limit too.
+<a href="../../reference/config/port49d/#inventory-max_connection_changes"><code>inventory.max_connection_changes</code></a> of the file given with <code>--port49d-config</code>. port49d refuses the policy above that limit too.
 An edit that undoes one of the last 24 hours needs no entry in port49d; <code>policy diff</code> can't know that and still fails.
 <code>policy diff</code> also prints a <code>keys:</code> line if a key set stops accepting its current version at once. That doesn't fail the run, because it is right after a leak.
 A <code>REFUSED: keys:</code> line means that an existing key version points to another secret. Add a new version instead.</p>
@@ -5665,7 +5665,7 @@ policy blob each record carries. It checks that this build decides as the build 
 <p>It prints each record that diverged or couldn't be checked, and <code>replayed N records: A agree, D diverge, U unverifiable; S not replayed</code>. A record denied before policy ran is counted
 and not replayed. It exits 1 if any record diverged or is unverifiable. <code>--policy</code> and <code>--inventory</code> rebuild a blob that a redacted record hid.</p>
 <h2 id="changes-and-open-sessions">Changes and open sessions<a class="headerlink" href="#changes-and-open-sessions" title="Permanent link">&para;</a></h2>
-<p>On a platform that authorizes sessions only, a session ceiling, a revocation, a username change and the ceiling warning act at the next authorization request. On
+<p>On a platform that authorizes sessions only, the end of a session, the warning before it, a revocation and a username change act at the next authorization request. On
 Junos the device makes one after login only if <code>authorization-time-interval</code> is set (<a href="../platforms/juniper-junos/#sessions-classes-and-replies">Junos</a>). Junos asks
 once, one interval after login, so a change made after that first check doesn't reach the session. On any other session-only platform the device isn't known to make
 one. After a revocation, <a href="../../operate/people/revoke/">end the session on the device</a>.</p>
@@ -5673,7 +5673,7 @@ one. After a revocation, <a href="../../operate/people/revoke/">end the session 
 <h2 id="platform-upgrade">What <code>port49 platform upgrade</code> prints<a class="headerlink" href="#platform-upgrade" title="Permanent link">&para;</a></h2>
 <p>The steps are on <a href="../../operate/policy/platform-sets/">Move to a newer platform set</a>. The report has:</p>
 <ul>
-<li>each adapter key that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;</li>
+<li>each key of a platform's settings that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;</li>
 <li>the <code>acknowledge:</code> entry each key marked <code>gated</code> needs;</li>
 <li>how many devices of each platform the inventory has, when something needs no entry because no device has the platform;</li>
 <li>each key a <code>platforms:</code> block keeps its own value for;</li>

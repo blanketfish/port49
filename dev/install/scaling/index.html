@@ -5570,7 +5570,7 @@ last device list. etcd has three members of its own.</p>
 <p>You need a working <a href="../systemd/">first server</a> and a new Linux server. For a third or fourth server, do these steps again.</p>
 <div class="admonition warning">
 <p class="admonition-title">Never make new keys on the new server</p>
-<p>Don't run <a href="../../reference/commands/port49d/#port49d-key-sealing"><code>port49d key sealing</code></a> or <a href="../../reference/commands/port49-broker/#port49-broker-init-issuing-ca"><code>port49-broker init-issuing-ca</code></a> there. With other keys the servers can't read each other's records.</p>
+<p>Don't run <a href="../../reference/commands/port49d/#port49d-key-encryption"><code>port49d key encryption</code></a> or <a href="../../reference/commands/port49-broker/#port49-broker-init-issuing-ca"><code>port49-broker init-issuing-ca</code></a> there. With other keys the servers can't read each other's records.</p>
 </div>
 <p>Don't add a server while you <a href="../../operate/keys/issuing-ca/">rotate the issuing CA</a>. Finish the rotation first.</p>
 <ol>

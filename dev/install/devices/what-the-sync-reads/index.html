@@ -5864,8 +5864,26 @@ docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">ex
 <p>Don't want the change? Undo it in the file, and run the <code>setup</code> line again. Otherwise the next restart uses it.</p>
 </div>
 <div class="tabbed-block">
-<p>You can't try a change first, because <code>helm upgrade</code> restarts the service. If many devices would go or change, port49
-<a href="../../../operate/devices/held-changes/">asks you</a> before it does that.</p>
+<ol>
+<li>
+<p><strong>Where you run kubectl and helm</strong>, edit <code>values.yaml</code>, and give the running service the file. Nothing restarts. This also puts in the <code>policy</code> of
+   <code>values.yaml</code>, so finish or undo an edit there first:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>template<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>-f<span class="w"> </span>values.yaml<span class="w"> </span>--show-only<span class="w"> </span>templates/configmaps.yaml<span class="w"> </span><span class="p">|</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>--server-side<span class="w"> </span>--force-conflicts<span class="w"> </span>--field-manager<span class="o">=</span>helm<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>inventory<span class="w"> </span>-f<span class="w"> </span>-
+</code></pre></div>
+</li>
+<li>
+<p>Wait two minutes, then see what it would do:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory-0<span class="w"> </span>--<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
+</code></pre></div>
+</li>
+<li>
+<p>If that is what you want, restart the service:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>-f<span class="w"> </span>values.yaml
+</code></pre></div>
+</li>
+</ol>
+<p>Don't want the change? Undo it in <code>values.yaml</code>, and run step 1 again. Otherwise the next restart uses it.</p>
 </div>
 </div>
 </div>
@@ -6041,7 +6059,7 @@ served yet. The log and <code>sync --dry-run</code> say which of these it is:</p
 <span class="w">    </span><span class="c1"># ... the lines you have ...</span>
 <span class="w">    </span><span class="nt">virtual_machines</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
-<p>Leave ordinary servers out: with many of them, the <a href="../../../operate/devices/remove-many/">limit on removed devices</a> no longer protects your network devices.
+<p>Leave ordinary servers out: with many of them, the <a href="../../../operate/devices/held-changes/">limit on removed devices</a> no longer protects your network devices.
 Each machine needs a name, a platform and a primary IP, as a device does. To use another tag, write
 <a href="../../../reference/config/port49-inventory/#sync-virtual_machines-filter-tags"><code>virtual_machines: {filter: {tags: [firewall]}}</code></a>. In Nautobot, the tag must allow virtual machines among its content types.</p>
 <h2 id="stacks-and-pairs">Switch stacks and firewall pairs<a class="headerlink" href="#stacks-and-pairs" title="Permanent link">&para;</a></h2>

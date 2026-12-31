@@ -5769,9 +5769,9 @@ etcdctl<span class="w"> </span>endpoint<span class="w"> </span>health<span class
 <a href="https://blanketfish.github.io/port49/latest/install/secret-managers/#the-secret-file-rule">owner and mode port49 asks for</a>.</p>
 <ol>
 <li>
-<p>Make the encryption key with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing"><code>port49d key sealing</code></a>. It encrypts what port49
+<p>Make the encryption key with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption"><code>port49d key encryption</code></a>. It encrypts what port49
    keeps in etcd. On <strong>the port49d server</strong>, it writes one copy for port49d and one for the broker:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>sealing
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>encryption
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Copy <code>/etc/port49/secrets/encryption.key</code> to offline storage now</p>
@@ -5887,7 +5887,7 @@ certificate. Everyone needs a YubiKey first (<a href="https://blanketfish.github
 <span class="w">        </span><span class="nt">principal_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">issuance</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
-<p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. While the <code>x509</code> entry stays, keep <code>certificate_status</code> and <code>client-ca.pem</code>.</p>
+<p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. While the <code>certificate</code> entry stays, keep <code>certificate_status</code> and <code>client-ca.pem</code>.</p>
 <h2 id="5-give-port49-its-etcd-roles">5. Give port49 its etcd roles<a class="headerlink" href="#5-give-port49-its-etcd-roles" title="Permanent link">&para;</a></h2>
 <p>etcd's roles limit what each program may do. A stolen port49d certificate, for example, can't undo a revocation. port49d doesn't start
 until the roles are in and etcd's login check is on.</p>
@@ -5911,7 +5911,7 @@ etcdctl<span class="w"> </span>auth<span class="w"> </span><span class="nb">enab
 <div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>etcdctl<span class="w"> </span>role<span class="w"> </span>list
 etcdctl<span class="w"> </span>auth<span class="w"> </span>status
 </code></pre></div>
-<p><strong>You should see:</strong> <code>port49_broker</code>, <code>port49_daemon</code> and <code>root</code>, then <code>Authentication Status: true</code>.</p>
+<p><strong>You should see:</strong> <code>port49_broker</code>, <code>port49_daemon</code> (port49d's role) and <code>root</code>, then <code>Authentication Status: true</code>.</p>
 <h2 id="6-start-port49">6. Start port49<a class="headerlink" href="#6-start-port49" title="Permanent link">&para;</a></h2>
 <ol>
 <li>

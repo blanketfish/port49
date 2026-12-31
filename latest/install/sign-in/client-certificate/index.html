@@ -5592,9 +5592,9 @@ The CA must publish which certificates it has revoked.</p>
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">x509</span><span class="p p-Indicator">,</span><span class="nt"> trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="nv">/etc/port49/broker/client-ca.pem</span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">certificate</span><span class="p p-Indicator">,</span><span class="nt"> client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="nv">/etc/port49/broker/client-ca.pem</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<p><a href="../../../reference/config/port49d/#broker-identity-humans-trust_anchor_file"><code>trust_anchor_file</code></a> holds one CA certificate. This is how port49
+<p><a href="../../../reference/config/port49d/#broker-identity-humans-client_ca_file"><code>client_ca_file</code></a> holds one CA certificate. This is how port49
 ships, so with systemd and containers you only need the file in place. With Helm it is the key <code>people-ca.pem</code> of the Secret
 <code>port49-sign-in-ca</code>, named by <code>broker.signInCASecret</code>, and the path is <code>/etc/port49/sign-in-ca/people-ca.pem</code>.</p>
 <h2 id="2-say-how-port49-learns-that-a-certificate-was-revoked">2. Say how port49 learns that a certificate was revoked<a class="headerlink" href="#2-say-how-port49-learns-that-a-certificate-was-revoked" title="Permanent link">&para;</a></h2>
@@ -5683,10 +5683,8 @@ then get in too, so set it back afterwards.</p>
 <li>Run <a href="../../../reference/commands/port49-broker/#port49-broker-check-config"><code>port49-broker check-config</code></a>, and restart every broker as in step 3 above.</li>
 <li>People run <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> with their new certificate.</li>
 </ol>
-<div class="admonition warning">
-<p class="admonition-title">Nothing warns you before this CA ends</p>
-<p>Put the date in your calendar. When it ends, everyone with a certificate is refused.</p>
-</div>
+<p>When this CA ends, everyone with a certificate is refused. The alert <a href="../../../reference/alerts/#port49_trusted_ca_expiring"><code>port49_trusted_ca_expiring</code></a>
+opens a ticket 90 days before.</p>
 <p>We ran this with containers. We haven't tested it with systemd or Helm.</p>
 <p>Next: <a href="../../your-client/">Set up your own client</a>, and sign in.</p>
 <p>When you need it: <a href="../../../agents/sign-in/#certificates">every case</a>.</p>

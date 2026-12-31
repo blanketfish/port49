@@ -5682,7 +5682,7 @@ name at an old address. That is expected here.</p>
 </li>
 </ol>
 <p>To see what a file would change before you use it, on <strong>your computer</strong>:</p>
-<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>old.yaml<span class="w"> </span>new.yaml
+<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--old<span class="w"> </span>old.yaml<span class="w"> </span>--new<span class="w"> </span>new.yaml
 </code></pre></div>
 <p>A line that starts with <code>!</code> needs your attention, and the last line says whether port49d would take the file. For NetBox or Nautobot, use
 the sync's <code>--dry-run</code>. Reference: <a href="../../../reference/commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a>.</p>

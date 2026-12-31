@@ -5601,7 +5601,7 @@ who may log in and at which level, and its own roles decide which commands that 
 <li><strong>port49d is down, or has lost its database.</strong> Devices use their own local account, called
   <a href="../../reference/glossary/">break-glass</a>.</li>
 <li><strong>Only the broker is down.</strong> Nobody gets a new token. People who are logged in keep working, for up to 4 hours
-  (<a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>). Devices still refuse break-glass, because
+  (<a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a>). Devices still refuse break-glass, because
   port49d still answers them. <a href="../../troubleshoot/nobody-can-log-in/#nobody-can-get-a-token">Nobody can log in</a> says how to get in.</li>
 </ul>
 <p>Every refusal is in the log with a <a href="../../reference/reason-codes/">reason code</a> that says which check said no.</p>

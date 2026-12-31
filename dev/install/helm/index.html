@@ -5839,9 +5839,9 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class=
 <p>Make a folder for the two keys, outside the repository:</p>
 <p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>mkdir<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>-p<span class="w"> </span>~/port49-secrets
 </code></pre></div>
-2. Make the encryption key with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing"><code>port49d key sealing</code></a>. It encrypts what port49
+2. Make the encryption key with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption"><code>port49d key encryption</code></a>. It encrypts what port49
    keeps in etcd:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>sealing<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--daemon-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>encryption<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--port49d-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Copy <code>~/port49-secrets/encryption.key</code> to offline storage now</p>
@@ -5852,7 +5852,7 @@ can read everything.</p>
 <li>Make the TACACS+ key, the shared secret between your devices and port49d, with
    <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-device"><code>port49d key device</code></a>. A group of devices can share one:</li>
 </ol>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>device<span class="w"> </span>core_v1<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--device-owner<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--device-group<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-gn<span class="k">)</span><span class="s2">"</span>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>device<span class="w"> </span>core_v1<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--owner<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--group<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-gn<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <p>You type this key into each device later. <code>cat ~/port49-secrets/core_v1</code> shows it: do that where nobody else sees your screen.</p>
 </li>
@@ -5997,7 +5997,7 @@ subject, because the directory supplies the names.</p>
 <span class="w">        </span><span class="nt">issuance</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
 <p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. For certificates that is
-<code>- {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}</code>, with <code>signInCASecret</code> and <code>certificate_status</code> as above.</p>
+<code>- {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}</code>, with <code>signInCASecret</code> and <code>certificate_status</code> as above.</p>
 <h2 id="5-give-port49-its-etcd-roles">5. Give port49 its etcd roles<a class="headerlink" href="#5-give-port49-its-etcd-roles" title="Permanent link">&para;</a></h2>
 <p>etcd's roles limit what each program may do. A stolen port49d certificate, for example, can't undo a revocation. port49d doesn't start
 until the roles are in and etcd's login check is on.</p>
@@ -6012,7 +6012,7 @@ until the roles are in and etcd's login check is on.</p>
 <span class="s">    etcd:</span>
 <span class="s">      endpoints: [https://etcd-0.etcd.port49-etcd.svc:2379]</span>
 <span class="s">      ca_file: $HOME/port49-pki/etcd-ca.pem</span>
-<span class="s">      daemon: {cert_file: $HOME/port49-pki/port49d.pem, key_file: $HOME/port49-pki/port49d-key.pem}</span>
+<span class="s">      port49d: {cert_file: $HOME/port49-pki/port49d.pem, key_file: $HOME/port49-pki/port49d-key.pem}</span>
 <span class="s">      broker: {cert_file: $HOME/port49-pki/port49-broker.pem, key_file: $HOME/port49-pki/port49-broker-key.pem}</span>
 <span class="s">EOF</span>
 port49d<span class="w"> </span>store-roles<span class="w"> </span>--config<span class="w"> </span>stores.yaml<span class="w"> </span>&gt;<span class="w"> </span>roles.sh

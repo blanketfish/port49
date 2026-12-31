@@ -5646,7 +5646,6 @@ helm<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </s
 </code></pre></div>
 <h2 id="3-apply-the-etcd-roles-when-the-release-notes-say-so">3. Apply the etcd roles when the release notes say so<a class="headerlink" href="#3-apply-the-etcd-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p>Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. The chart doesn't apply them for you.</p>
-<p>A release that stores which key version each device used adds one grant to the <code>port49_daemon</code> role (read-write on <code>ku/</code>). Without it port49d starts and serves logins, and <code>port49 keys status</code> can't answer; port49d's log prints the one <code>etcdctl</code> command that is missing, and <code>store-roles</code> prints it with the others.</p>
 <ol>
 <li>Install the new <code>port49d</code> where you run <code>kubectl</code>, and make <code>roles.sh</code> with
    <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a>, as in point 1 of

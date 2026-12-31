@@ -5648,21 +5648,21 @@ config.</p>
 </ol>
 <h2 id="step-1-add-the-new-key">Step 1: add the new key<a class="headerlink" href="#step-1-add-the-new-key" title="Permanent link">&para;</a></h2>
 <p>The new key goes in as <code>previous</code>, so that everything can read it before anything writes with it.
-<a href="../../../reference/commands/port49d/#port49d-key-sealing"><code>port49d key sealing</code></a> makes it.</p>
+<a href="../../../reference/commands/port49d/#port49d-key-encryption"><code>port49d key encryption</code></a> makes it.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>On <strong>the port49d server</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>sealing<span class="w"> </span>--id<span class="w"> </span>e2
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>encryption<span class="w"> </span>--id<span class="w"> </span>e2
 sudo<span class="w"> </span>cat<span class="w"> </span>/etc/port49/secrets/encryption-e2.key<span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>host<span class="w"> </span><span class="s1">'umask 077; cat &gt; encryption-e2.key'</span>
-ssh<span class="w"> </span>-t<span class="w"> </span>host<span class="w"> </span><span class="s1">'sudo port49d key sealing --id e2 --import encryption-e2.key &amp;&amp; shred -u encryption-e2.key'</span>
+ssh<span class="w"> </span>-t<span class="w"> </span>host<span class="w"> </span><span class="s1">'sudo port49d key encryption --id e2 --import encryption-e2.key &amp;&amp; shred -u encryption-e2.key'</span>
 </code></pre></div>
 <p>Make the encryption key on one server only, and copy it to every other port49d and broker server.</p>
 </div>
 <div class="tabbed-block">
 <p>In <strong>the Compose folder</strong>:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_port49d-etc:/e<span class="w"> </span>-v<span class="w"> </span>port49_broker-etc:/b<span class="w"> </span>--entrypoint<span class="w"> </span>port49d<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>key<span class="w"> </span>sealing<span class="w"> </span>--id<span class="w"> </span>e2<span class="w"> </span>--dir<span class="w"> </span>/e/secrets<span class="w"> </span>--broker-dir<span class="w"> </span>/b/secrets<span class="w"> </span>--daemon-user<span class="w"> </span><span class="m">65532</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="m">65532</span>
+<span class="w">  </span>key<span class="w"> </span>encryption<span class="w"> </span>--id<span class="w"> </span>e2<span class="w"> </span>--dir<span class="w"> </span>/e/secrets<span class="w"> </span>--broker-dir<span class="w"> </span>/b/secrets<span class="w"> </span>--port49d-user<span class="w"> </span><span class="m">65532</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="m">65532</span>
 mkdir<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>-p<span class="w"> </span>~/port49-secrets
 <span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>cp<span class="w"> </span>port49d:/etc/port49/secrets/encryption-e2.key<span class="w"> </span>-<span class="w"> </span>&gt;<span class="w"> </span>~/port49-secrets/encryption-e2.tar<span class="o">)</span>
 </code></pre></div>
@@ -5672,7 +5672,7 @@ mkdir<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</spa
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>get<span class="w"> </span>values<span class="w"> </span>port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--all<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">6</span><span class="w"> </span><span class="s1">'^encryption:'</span>
 </code></pre></div>
 <p>Put your saved <code>~/port49-secrets</code> back, and make the key there:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>sealing<span class="w"> </span>--id<span class="w"> </span>e2<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--daemon-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>encryption<span class="w"> </span>--id<span class="w"> </span>e2<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--port49d-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <p><strong>With External Secrets,</strong> save it in Vault:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>base64<span class="w"> </span>-w0<span class="w"> </span>~/port49-secrets/encryption-e2.key<span class="w"> </span><span class="p">|</span><span class="w"> </span>vault<span class="w"> </span>kv<span class="w"> </span>put<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>-cas<span class="o">=</span><span class="m">0</span><span class="w"> </span>port49/encryption/e2<span class="w"> </span><span class="nv">value</span><span class="o">=</span>-
@@ -5767,24 +5767,25 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </div>
 <h2 id="before-step-3">Before you remove the old encryption key<a class="headerlink" href="#before-step-3" title="Permanent link">&para;</a></h2>
 <div class="admonition danger">
-<p class="admonition-title">Step 3 is the only step that loses data</p>
+<p class="admonition-title">Only step 3 loses data</p>
 <p>Done too early, people lose their sessions, and can't sign in with a password.</p>
 </div>
 <p>Go on only when all three are true:</p>
 <ol>
 <li><strong>24 hours have passed</strong> since the last restart of step 2. If you raised
    <a href="../../../reference/config/port49d/#session-max_session_age_default"><code>session.max_session_age_default</code></a> or
-   <a href="../../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> to 24 hours or more, wait that long plus 10 minutes
+   <a href="../../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> to 24 hours or more, wait that long plus 10 minutes
    (<a href="../../../agents/operate/#rotation-waits">every record's time</a>).</li>
 <li><strong>The broker's <a href="../../../troubleshoot/#read-the-log">log</a></strong> has no <code>the re-seal could not open ... second factors</code> and no
    <code>the re-seal of second factors stopped</code> since step 2.</li>
 <li>
 <p><strong>With a <a href="../../../reference/config/port49d/#stores-session"><code>stores.session</code></a> block in your config,</strong> no directory entry is under the old key. On <strong>the broker server</strong>, ask the brokers of one region (with Helm, through
    <a href="../../check-health/"><code>kubectl get --raw</code></a>):</p>
-<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span><span class="m">127</span>.0.0.1:9050/metrics<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'pins_|port49_store_keyspace_held'</span>
+<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span><span class="m">127</span>.0.0.1:9050/metrics<span class="w"> </span><span class="p">|</span>
+<span class="w">  </span>grep<span class="w"> </span>-e<span class="w"> </span><span class="s1">'^port49_store_upkeep_held'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'^port49_directory_entries_under_previous_key'</span><span class="w"> </span>-e<span class="w"> </span><span class="s1">'^port49_directory_entries_reencrypt_last_complete_timestamp_seconds'</span>
 </code></pre></div>
-<p>On the broker with <code>port49_store_keyspace_held 1</code>, <code>port49_directory_pins_sealed_previous</code> must be 0, and
-<code>port49_directory_pins_reseal_last_complete_timestamp_seconds</code> later than step 2's last restart.</p>
+<p>On the broker with <code>port49_store_upkeep_held 1</code>, <code>port49_directory_entries_under_previous_key</code> must be 0, and
+<code>port49_directory_entries_reencrypt_last_complete_timestamp_seconds</code> later than step 2's last restart.</p>
 </li>
 </ol>
 <h2 id="step-3-remove-the-old-key">Step 3: remove the old key<a class="headerlink" href="#step-3-remove-the-old-key" title="Permanent link">&para;</a></h2>
@@ -5843,7 +5844,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 mkdir<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>-p<span class="w"> </span>~/port49-secrets/restore
 tar<span class="w"> </span>-C<span class="w"> </span>~/port49-secrets/restore<span class="w"> </span>-xf<span class="w"> </span>~/port49-secrets/encryption-e2.tar
 docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/restore:/r:ro"</span><span class="w"> </span>-v<span class="w"> </span>port49_port49d-etc:/e<span class="w"> </span>-v<span class="w"> </span>port49_broker-etc:/b<span class="w"> </span>--entrypoint<span class="w"> </span>port49d<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>key<span class="w"> </span>sealing<span class="w"> </span>--id<span class="w"> </span>e2<span class="w"> </span>--import<span class="w"> </span>/r/encryption-e2.key<span class="w"> </span>--dir<span class="w"> </span>/e/secrets<span class="w"> </span>--broker-dir<span class="w"> </span>/b/secrets<span class="w"> </span>--daemon-user<span class="w"> </span><span class="m">65532</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="m">65532</span>
+<span class="w">  </span>key<span class="w"> </span>encryption<span class="w"> </span>--id<span class="w"> </span>e2<span class="w"> </span>--import<span class="w"> </span>/r/encryption-e2.key<span class="w"> </span>--dir<span class="w"> </span>/e/secrets<span class="w"> </span>--broker-dir<span class="w"> </span>/b/secrets<span class="w"> </span>--port49d-user<span class="w"> </span><span class="m">65532</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="m">65532</span>
 rm<span class="w"> </span>-rf<span class="w"> </span>~/port49-secrets/restore
 </code></pre></div>
 <p>For the key of the install, put <code>encryption.key</code> in <code>local/secrets/</code>, and a copy of it there as <code>broker-encryption.key</code>. Then run <code>docker compose run --rm setup</code>.</p>

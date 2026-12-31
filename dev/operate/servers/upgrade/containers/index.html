@@ -5626,7 +5626,6 @@ cp<span class="w"> </span>-a<span class="w"> </span>.env<span class="w"> </span>
 <h2 id="3-apply-the-etcd-roles-when-the-release-notes-say-so">3. Apply the etcd roles when the release notes say so<a class="headerlink" href="#3-apply-the-etcd-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p>Do this before the containers restart: a new port49d can refuse to start for a grant the old roles lack. The stack applies the roles only once, at the
 install.</p>
-<p>A release that stores which key version each device used adds one grant to the <code>port49_daemon</code> role (read-write on <code>ku/</code>). Without it port49d starts and serves logins, and <code>port49 keys status</code> can't answer; port49d's log prints the one <code>etcdctl</code> command that is missing, and <code>store-roles</code> prints it with the others.</p>
 <p>The first two commands build the new version and print its roles with
 <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a>. The third applies them as etcd's root. <code>already exists</code> errors are normal.</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>build

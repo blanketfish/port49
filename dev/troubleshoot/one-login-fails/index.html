@@ -5640,21 +5640,21 @@ by the person. The third lists the addresses port49 doesn't know, and how often 
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>On <strong>the port49d server</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>-b<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'</span>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>-b<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.address == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'</span>
 sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>-b<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "user:alice@example.com")'</span>
 sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>-b<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-rR<span class="w"> </span><span class="s1">'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span><span class="p">|</span><span class="w"> </span>uniq<span class="w"> </span>-c
 </code></pre></div>
 </div>
 <div class="tabbed-block">
 <p>In <strong>the Compose folder</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--no-log-prefix<span class="w"> </span>port49d<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'</span>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--no-log-prefix<span class="w"> </span>port49d<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.address == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'</span>
 docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--no-log-prefix<span class="w"> </span>port49d<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "user:alice@example.com")'</span>
 docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--no-log-prefix<span class="w"> </span>port49d<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-rR<span class="w"> </span><span class="s1">'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span><span class="p">|</span><span class="w"> </span>uniq<span class="w"> </span>-c
 </code></pre></div>
 </div>
 <div class="tabbed-block">
 <p><strong>Where you run kubectl and helm</strong>. This searches every port49d pod:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>--tail<span class="o">=</span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'</span>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>--tail<span class="o">=</span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.address == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'</span>
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>--tail<span class="o">=</span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "user:alice@example.com")'</span>
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>--tail<span class="o">=</span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-rR<span class="w"> </span><span class="s1">'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span><span class="p">|</span><span class="w"> </span>uniq<span class="w"> </span>-c
 </code></pre></div>
@@ -5757,25 +5757,25 @@ last <code>refresh</code> or <code>revoke</code> record.</p>
 <td>Read the record. It says who, or why.</td>
 </tr>
 <tr>
-<td><code>context_stale</code>: port49 couldn't re-check them for 4 hours (<a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>).</td>
+<td><code>context_stale</code>: port49 couldn't re-check them for 4 hours (<a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a>).</td>
 <td>Bring the broker or the directory back. Don't set this limit to <code>0s</code>: that removes it.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="it-says-the-principal-was-revoked-at">"The principal was revoked"<a class="headerlink" href="#it-says-the-principal-was-revoked-at" title="Permanent link">&para;</a></h2>
-<p><code>port49</code> prints <code>this principal was revoked at &lt;time&gt;</code>. Nobody gets a token until an admin lifts it.</p>
+<p><code>port49</code> prints <code>this principal was revoked at &lt;time&gt;</code>. Nobody gets a token until an admin undoes it.</p>
 <ol>
 <li>
 <p>On <strong>your computer</strong>, list the revocations with <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a>:</p>
 <p><div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--list
 </code></pre></div>
-2. Find out why it was made, before you lift it.
-3. If it was a mistake, <a href="../../operate/people/revoke/">lift it</a>:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--principal<span class="w"> </span>user:alice@example.com<span class="w"> </span>--lift
+2. Find out why it was made, before you undo it.
+3. If it was a mistake, <a href="../../operate/people/revoke/">undo it</a>:</p>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--principal<span class="w"> </span>user:alice@example.com<span class="w"> </span>--undo
 </code></pre></div>
 </li>
 </ol>
-<p>If the message says <code>this certificate was revoked at its CA</code>, a lift doesn't help. The person needs a new certificate.</p>
+<p>If the message says <code>this certificate was revoked at its CA</code>, an undo doesn't help. The person needs a new certificate.</p>
 <h2 id="port49-ssh-sends-an-empty-password"><code>port49 ssh</code> sends an empty password<a class="headerlink" href="#port49-ssh-sends-an-empty-password" title="Permanent link">&para;</a></h2>
 <p><code>ssh</code> can't run <code>port49</code> as its password helper if the program is setgid or has file capabilities. On <strong>your computer</strong>, check it:</p>
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>ls<span class="w"> </span>-l<span class="w"> </span><span class="k">$(</span><span class="nb">command</span><span class="w"> </span>-v<span class="w"> </span>port49<span class="k">)</span>
@@ -5791,22 +5791,22 @@ password in a script instead.</p>
 </code></pre></div>
 </li>
 <li>
-<p>Ask <a href="../../reference/commands/port49d/#port49d-keys-diagnose"><code>port49d keys-diagnose</code></a> which key the device uses:</p>
+<p>Ask <a href="../../reference/commands/port49d/#port49d-key-diagnose"><code>port49d key diagnose</code></a> which key the device uses:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>On <strong>the port49d server</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>keys-diagnose<span class="w"> </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--capture<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>leaf1.pcap
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>diagnose<span class="w"> </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--capture<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>leaf1.pcap
 </code></pre></div>
 </div>
 <div class="tabbed-block">
 <p>In <strong>the Compose folder</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>keys-diagnose<span class="w"> </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--capture<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>leaf1.pcap
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>diagnose<span class="w"> </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--capture<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>leaf1.pcap
 </code></pre></div>
 </div>
 <div class="tabbed-block">
 <p><strong>Where you run kubectl and helm</strong>:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>port49-port49d-0<span class="w"> </span>--<span class="w"> </span>port49d<span class="w"> </span>keys-diagnose<span class="w"> </span>--config<span class="w"> </span>/etc/port49/config/port49d.yaml<span class="w"> </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--capture<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>leaf1.pcap
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>port49-port49d-0<span class="w"> </span>--<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>diagnose<span class="w"> </span>--config<span class="w"> </span>/etc/port49/config/port49d.yaml<span class="w"> </span>--device<span class="w"> </span>leaf1<span class="w"> </span>--capture<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>leaf1.pcap
 </code></pre></div>
 </div>
 </div>

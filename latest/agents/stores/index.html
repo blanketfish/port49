@@ -5531,10 +5531,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#revoking-a-certificate-also-deletes-tokens-from-her-other-certificate" class="md-nav__link">
+  <a href="#revoking-a-certificate-also-deletes-tokens-from-the-persons-other-certificate" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Revoking a certificate also deletes tokens from her other certificate
+        Revoking a certificate also deletes tokens from the person's other certificate
       
     </span>
   </a>
@@ -5625,7 +5625,7 @@ serving.</p>
   failed checks in a row, so devices use their local login. It opens them again by itself. The broker never
   closes anything: it answers 503 <code>store_unavailable</code>.</li>
 <li><strong>A region loses the directory store.</strong> Devices notice nothing. port49 serves from the copy it last read,
-  for at most <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4 hours).</li>
+  for at most <a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> (4 hours).</li>
 <li><strong>etcd answers reads and takes no writes.</strong> A token login fails at its write, so port49d closes its
   listeners as for a store that is down.</li>
 </ul>
@@ -5651,7 +5651,7 @@ prefix under different names are refused at start. There is no migration of sess
 <li><strong>Revocations stay in force</strong> when the install's etcd becomes the directory store.</li>
 <li><strong>Open sessions and tokens are not copied.</strong> An open session's next command is refused (<code>context_missing</code>).</li>
 <li><strong>The single-site role is too wide.</strong> port49d refuses to start while its etcd user can write the directory store: <code>a store identity
-  reaches past its role</code>. Delete <code>port49_daemon</code> before you run the directory section of <code>store-roles</code>, because a grant that isn't printed stays in force.</li>
+  reaches past its role</code>. Delete <code>port49_daemon</code>, port49d's role, before you run the directory section of <code>store-roles</code>, because a grant that isn't printed stays in force.</li>
 <li><strong>The new session store looks like a restored one.</strong> port49d logs <code>the session store was restored from a snapshot</code>, the alert
   <code>port49_store_restore_detected</code> fires, and the broker purges the unspent tokens. Mints answer 503 until a broker has taken over the store's records. While the
   new store's revision is below the old one, a new token is refused <code>token_spent</code> for up to 5 minutes.</li>
@@ -5707,8 +5707,7 @@ for being idle.</p>
 <code>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code> (a stand-in, not a value). It carries no claims. The identity, the groups
 and the device it is valid for live in the store, so deleting a token ends it at once.</p>
 <ul>
-<li><strong>One device.</strong> The token is stored under <code>(nas, username)</code>: the device (the NAS, in TACACS+ terms) and
-  the device-facing username. port49d names the device from the connection's source address, through the
+<li><strong>One device.</strong> The token is stored under <code>(device, username)</code>: the device and the device-facing username. port49d names the device from the connection's source address, through the
   inventory, never from anything the device sends. A token minted for another device is refused as
   <code>device_mismatch</code>. That does not happen in normal operation, so alert on it.</li>
 <li><strong>One use.</strong> Redemption is an atomic match-and-delete. A cap on the set of tokens
@@ -5725,7 +5724,7 @@ and the device it is valid for live in the store, so deleting a token ends it at
 single use, and they share a TTL.</p>
 <h3 id="the-receipt">The receipt<a class="headerlink" href="#the-receipt" title="Permanent link">&para;</a></h3>
 <p>Devices retry. So when port49d redeems a token, it leaves a receipt: the decision and the context it
-created, keyed by <code>(nas, username, credential_sha256)</code>. The key holds a hash of what was presented: the
+created, keyed by <code>(device, username, credential_sha256)</code>. The key holds a hash of what was presented: the
 token for PAP and ASCII, the exchange for CHAP. A byte-identical retransmission gets the stored decision
 (<code>receipt_replayed</code>) and the same context. A different password for the same user is judged on its own.</p>
 <p>A receipt works as a window that a reused token keeps open:</p>
@@ -5740,7 +5739,7 @@ token for PAP and ASCII, the exchange for CHAP. A byte-identical retransmission 
 </ol>
 <div class="admonition warning">
 <p class="admonition-title">A copied token works until the window closes</p>
-<p>The window covers the whole device, not one line (<code>port49</code>'s <code>port</code>). A copied token that was already
+<p>The window covers the whole device, not one line (tty) of it. A copied token that was already
 used works on that device over any transport until the window closes. Keep both settings short. They
 are in the <a href="../../reference/config/port49d/">port49d configuration reference</a>.</p>
 </div>
@@ -5758,7 +5757,7 @@ size <a href="../../reference/config/port49d/#receipt_idle_ttl"><code>receipt_id
 </div>
 <h3 id="the-login-context">The login context<a class="headerlink" href="#the-login-context" title="Permanent link">&para;</a></h3>
 <p>A context is "this principal's authorization on this device". port49d creates it only when a token is
-redeemed successfully, keyed <code>(nas, username)</code>. A session port49 did not authenticate has no context, so it
+redeemed successfully, keyed <code>(device, username)</code>. A session port49 did not authenticate has no context, so it
 is denied.</p>
 <p>It records:</p>
 <ul>
@@ -5778,8 +5777,8 @@ talking to.</p>
 <li><strong>It belongs to one principal.</strong> A login by anyone else under that username starts a fresh context and
   logs the replacement (<code>session.replaced_ctx_id</code>). Usernames are unique per subject, so this happens only
   if that check was bypassed.</li>
-<li><strong>It is sealed.</strong> Every field the authorizer trusts is encrypted and bound to its <code>(nas, username)</code> key.
-  A store write cannot raise a privilege, lift a revocation or move a record to another device.</li>
+<li><strong>It is sealed.</strong> Every field the authorizer trusts is encrypted and bound to its <code>(device, username)</code> key.
+  A store write cannot raise a privilege, undo a revocation or move a record to another device.</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Protect write access to the store</p>
@@ -5791,7 +5790,7 @@ talking to.</p>
 <li>It sits idle past <a href="../../reference/config/port49d/#context_idle_ttl"><code>context_idle_ttl</code></a>.</li>
 <li>It is <a href="../../start/background/revocation/">revoked</a>.</li>
 </ol>
-<p>Past <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4 hours) a context does not end. It means the broker has been unreachable
+<p>Past <a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> (4 hours) a context does not end. It means the broker has been unreachable
 that long, or it could not check the person's directory membership that long. Then:</p>
 <ol>
 <li>port49d refuses the request, and the log says <code>context_stale</code>.</li>
@@ -5824,10 +5823,10 @@ or a revocation reaches a context nobody reads there. Junos is one, unless its
 </ul>
 <p>Each revocation is one <code>revoke</code> record in the <a href="../../reference/decision-log/">decision log</a>. It names what
 the revoke reached and which live contexts it could not.</p>
-<h3 id="revoking-a-certificate-also-deletes-tokens-from-her-other-certificate">Revoking a certificate also deletes tokens from her other certificate<a class="headerlink" href="#revoking-a-certificate-also-deletes-tokens-from-her-other-certificate" title="Permanent link">&para;</a></h3>
+<h3 id="revoking-a-certificate-also-deletes-tokens-from-the-persons-other-certificate">Revoking a certificate also deletes tokens from the person's other certificate<a class="headerlink" href="#revoking-a-certificate-also-deletes-tokens-from-the-persons-other-certificate" title="Permanent link">&para;</a></h3>
 <p>A certificate revocation deletes the person's unspent tokens by certificate. Say Alice has a laptop
-certificate and a desktop certificate. Revoking the laptop's also deletes her unspent tokens from the
-desktop certificate for the same device and username. She mints again. port49 errs toward denying.</p>
+certificate and a desktop certificate. Revoking the laptop's also deletes the unspent tokens from the
+desktop certificate for the same device and username. Alice mints again. port49 errs toward denying.</p>
 <h3 id="other-things-that-revoke">Other things that revoke<a class="headerlink" href="#other-things-that-revoke" title="Permanent link">&para;</a></h3>
 <p>Each of these marks the live context revoked. Its next authorization is denied <code>credential_revoked</code>. The
 <code>refresh</code> record before the denial says which one it was.</p>

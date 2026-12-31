@@ -5526,7 +5526,7 @@
   <a href="../../reference/config/inventory/">reserved</a>.</li>
 </ul>
 <h3 id="what-port49-keys-status-cant-tell">What <code>port49 keys status</code> can't tell<a class="headerlink" href="#what-port49-keys-status-cant-tell" title="Permanent link">&para;</a></h3>
-<p>Run on your workstation, <a href="../../reference/commands/port49/#port49-keys-status"><code>port49 keys status</code></a> asks the broker. port49d stores the version each device used in etcd, so a restart doesn't clear it, and a device counts after its next login. Times can be 10 minutes behind. It needs the <a href="../../reference/config/policy/#subjects-api-read_key_status"><code>read_key_status</code></a> right. It says "can go" only with proof, and a device it has not seen is "not seen yet". An old version is held back while a device has not used the current version from an address, or used the old one after the current one at the same port49d, or at another port49d long after the first new use (a device with a key for each port49d that was changed at one only, two devices behind one address). Each reason names the device, the address when it has several, the port49d and how long ago, and says what ends it: give the device the new version and log in once through that port49d, take an address that is no longer used out of the inventory, wait until a time 24 hours after the use, or ask again in a few minutes. A device that has changed is counted as "changed, waiting", not as still using the version. An ordinary change is "can go" within about 15 minutes of the last device's first use of the new key. After 24 hours a use that was only doubtful is let go, and "can go" says "Check leaf-01 first" for each (five at most, all of them in <code>--devices</code>, <code>--json</code> and <code>--csv</code>). "Can go" also says which addresses port49 has never seen a device use; they do not hold it back. A port49d that the device has not used since the change can't be seen: give the device the new key for every port49d it knows. A use in the last day from an address the inventory doesn't give the device, or by a name it lacks or has under another key, holds it back too: the broker's inventory may be behind. A port49d that stopped cleanly and starts again unable to reach etcd still shows as stopped. With one port49d on the memory store a restart empties it, and with a session store for each region it covers one region: run it in each. For those cases and a broker that is down, the report below reads the logs.</p>
+<p>Run on your computer, <a href="../../reference/commands/port49/#port49-keys-status"><code>port49 keys status</code></a> asks the broker. port49d stores the version each device used in etcd, so a restart doesn't clear it, and a device counts after its next login. Times can be 10 minutes behind. It needs the <a href="../../reference/config/policy/#subjects-api-read_key_status"><code>read_key_status</code></a> right. It says "can go" only with proof, and a device it has not seen is "not seen yet". An old version is held back while a device has not used the current version from an address, or used the old one after the current one at the same port49d, or at another port49d long after the first new use (a device with a key for each port49d that was changed at one only, two devices behind one address). Each reason names the device, the address when it has several, the port49d and how long ago, and says what ends it: give the device the new version and log in once through that port49d, take an address that is no longer used out of the inventory, wait until a time 24 hours after the use, or ask again in a few minutes. A device that has changed is counted as "changed, waiting", not as still using the version. An ordinary change is "can go" within about 15 minutes of the last device's first use of the new key. After 24 hours a use that was only doubtful is let go, and "can go" says "Check leaf-01 first" for each (five at most, all of them in <code>--devices</code>, <code>--json</code> and <code>--csv</code>). "Can go" also says which addresses port49 has never seen a device use; they do not hold it back. A port49d that the device has not used since the change can't be seen: give the device the new key for every port49d it knows. A use in the last day from an address the inventory doesn't give the device, or by a name it lacks or has under another key, holds it back too: the broker's inventory may be behind. A port49d that stopped cleanly and starts again unable to reach etcd still shows as stopped. With one port49d on the memory store a restart empties it, and with a session store for each region it covers one region: run it in each. For those cases and a broker that is down, the report below reads the logs.</p>
 <p><a href="../../reference/commands/port49/#port49-keys-status">The log report</a> takes the version from each device's last valid login. It needs every port49d's log
 since before the rotation, rotated files too, and it stops at a compressed file.</p>
 <ul>
@@ -5638,7 +5638,7 @@ list leaves out devices known to have the old key and devices port49d refuses, s
 </tr>
 <tr>
 <td>Each process's copy of the directory</td>
-<td><a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a>, 4 hours</td>
+<td><a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a>, 4 hours</td>
 </tr>
 <tr>
 <td>Sessions (contexts)</td>
@@ -5659,14 +5659,14 @@ list leaves out devices known to have the old key and devices port49d refuses, s
 </tbody>
 </table>
 <p>The longest of these is the wait before step 3. The times are the defaults.</p>
-<p>The broker that runs the store's upkeep (<code>port49_store_keyspace_held</code> is 1) reports the pins:</p>
+<p>The broker that runs the store's upkeep (<code>port49_store_upkeep_held</code> is 1) reports the pins:</p>
 <ul>
 <li>The metrics are absent until the first complete pass after a start, and always on a single shared store. A broker that handed the work to another
   one keeps its last values until it restarts.</li>
-<li><code>port49_directory_pins_sealed_previous</code>: pins still under the old key after the last complete pass. It must be 0 before step 3.</li>
-<li><code>port49_directory_pins_reseal_last_complete_timestamp_seconds</code>: when that pass ended. A pass that ended before step 2's last restart proves nothing.</li>
-<li><code>port49_directory_pins_unopenable</code>: pins that neither key opens. Those people can't sign in
-  (<a href="../../reference/alerts/#port49_directory_pins_unopenable">alert</a>, <a href="../../reference/log-lines/#a-directory-pin-is-not-re-sealed-or-does-not-open">what to do</a>).</li>
+<li><code>port49_directory_entries_under_previous_key</code>: pins still under the old key after the last complete pass. It must be 0 before step 3.</li>
+<li><code>port49_directory_entries_reencrypt_last_complete_timestamp_seconds</code>: when that pass ended. A pass that ended before step 2's last restart proves nothing.</li>
+<li><code>port49_directory_entries_unreadable</code>: pins that neither key opens. Those people can't sign in
+  (<a href="../../reference/alerts/#port49_directory_entries_unreadable">alert</a>, <a href="../../reference/log-lines/#a-directory-pin-is-not-re-sealed-or-does-not-open">what to do</a>).</li>
 </ul>
 <p>While step 2 rolls out, regions with different <code>current</code> keys write the pins back and forth, so finish step 2 promptly.</p>
 <p>If step 3 comes too early, tokens under the old key are dropped (<code>port49_crypt_open_failures_total{record="token"}</code>), sessions are denied
@@ -5727,8 +5727,12 @@ the keys of the Secret <code>port49-issuing-ca</code>, which every broker reads 
 <td>at a restart</td>
 </tr>
 <tr>
-<td>port49d and the broker, certificate, key and CA for etcd</td>
-<td>at a restart. An expired certificate, or an expired CA in the file, refuses the start.</td>
+<td>port49d and the broker, certificate and key for etcd</td>
+<td>every minute, and at SIGHUP (<a href="../../reference/config/port49d/#read-again">all such files</a>). An expired certificate refuses the start.</td>
+</tr>
+<tr>
+<td>port49d and the broker, <code>ca_file</code> for etcd</td>
+<td>at a restart. An expired CA in the file refuses the start.</td>
 </tr>
 <tr>
 <td>port49-inventory, certificate and key</td>

@@ -5526,7 +5526,7 @@
 <h1 id="metrics-every-case">Metrics: every case<a class="headerlink" href="#metrics-every-case" title="Permanent link">&para;</a></h1>
 <p>The complete entries of <a href="../../../reference/metrics/">Metrics</a>, under the same anchors.</p>
 <p>Every metric port49d, port49-broker and port49-inventory export on <code>/metrics</code>. The last column links each shipped <a href="../alerts/">alert</a> that uses the metric. No metric has a label that names a device.</p>
-<p>Some rows mention the broker that runs the store's upkeep. One broker at a time does this work: it removes expired records, applies policy changes and revocations to open sessions, and looks people up in the directory again on a schedule. If it stops, another broker takes over. <code>port49_store_keyspace_held</code> shows which one it is.</p>
+<p>Some rows mention the broker that runs the store's upkeep. One broker at a time does this work: it removes expired records, applies policy changes and revocations to open sessions, and looks people up in the directory again on a schedule. If it stops, another broker takes over. <code>port49_store_upkeep_held</code> shows which one it is.</p>
 <h2 id="connections-and-requests">Connections and requests<a class="headerlink" href="#connections-and-requests" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -5624,13 +5624,6 @@
 <td></td>
 </tr>
 <tr>
-<td><a id="port49_ceiling_warnings_total"></a><code>port49_ceiling_warnings_total</code></td>
-<td>counter</td>
-<td></td>
-<td>Permitted replies that carried the warning that the session is about to end (session.ceiling_warning).</td>
-<td></td>
-</tr>
-<tr>
 <td><a id="port49_context_cache_entries"></a><code>port49_context_cache_entries</code></td>
 <td>gauge</td>
 <td></td>
@@ -5673,6 +5666,13 @@
 <td></td>
 </tr>
 <tr>
+<td><a id="port49_end_warnings_total"></a><code>port49_end_warnings_total</code></td>
+<td>counter</td>
+<td></td>
+<td>Permitted replies that carried the warning that the session is about to end (session.end_warning).</td>
+<td></td>
+</tr>
+<tr>
 <td><a id="port49_per_login_mfa_total"></a><code>port49_per_login_mfa_total</code></td>
 <td>counter</td>
 <td><code>method</code>, <code>outcome</code></td>
@@ -5680,25 +5680,18 @@
 <td><a href="../alerts/#port49_per_login_mfa_refused">port49_per_login_mfa_refused</a></td>
 </tr>
 <tr>
-<td><a id="port49_policy_bundle_matches_runner"></a><code>port49_policy_bundle_matches_runner</code></td>
-<td>gauge</td>
-<td></td>
-<td>1 while this process has the same policy as the broker that runs the store's upkeep. 0 on a broker: its policy file differs, so the tokens it issues and their sessions carry another policy until it reloads. If it stays 0 on a port49d after a policy change, that port49d's policy file differs from the brokers'.<br><br>This affects the devices it accepts or quarantines and what it hides in the log.</td>
-<td><a href="../alerts/#port49_policy_bundle_mismatch">port49_policy_bundle_mismatch</a></td>
-</tr>
-<tr>
-<td><a id="port49_policy_fail_closed_compositions"></a><code>port49_policy_fail_closed_compositions</code></td>
-<td>gauge</td>
-<td></td>
-<td>Combinations of roles whose rules port49 can't send in full to a device that takes them at login (Junos). Those users can run only the commands port49 is sure their roles allow. <a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> names them.</td>
-<td><a href="../alerts/#port49_policy_fail_closed_compositions">port49_policy_fail_closed_compositions</a></td>
-</tr>
-<tr>
 <td><a id="port49_policy_file_refused"></a><code>port49_policy_file_refused</code></td>
 <td>gauge</td>
 <td></td>
 <td>1 while port49 is using an older policy, because it refused the policy file on disk or the file keeps changing.</td>
 <td><a href="../alerts/#port49_policy_file_refused">port49_policy_file_refused</a></td>
+</tr>
+<tr>
+<td><a id="port49_policy_matches_upkeep_broker"></a><code>port49_policy_matches_upkeep_broker</code></td>
+<td>gauge</td>
+<td></td>
+<td>1 while this process has the same policy as the broker that runs the store's upkeep. 0 on a broker: its policy file differs, so the tokens it issues and their sessions carry another policy until it reloads. If it stays 0 on a port49d after a policy change, that port49d's policy file differs from the brokers'.<br><br>This affects the devices it accepts or quarantines and what it hides in the log.</td>
+<td><a href="../alerts/#port49_policy_bundle_mismatch">port49_policy_bundle_mismatch</a></td>
 </tr>
 <tr>
 <td><a id="port49_policy_no_admin"></a><code>port49_policy_no_admin</code></td>
@@ -5722,6 +5715,13 @@
 <td></td>
 </tr>
 <tr>
+<td><a id="port49_policy_role_sets_restricted"></a><code>port49_policy_role_sets_restricted</code></td>
+<td>gauge</td>
+<td></td>
+<td>Combinations of roles whose rules port49 can't send in full to a device that takes them at login (Junos). Those users can run only the commands port49 is sure their roles allow. <a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> names them.</td>
+<td><a href="../alerts/#port49_policy_role_sets_restricted">port49_policy_role_sets_restricted</a></td>
+</tr>
+<tr>
 <td><a id="port49_revocations_file_failed"></a><code>port49_revocations_file_failed</code></td>
 <td>gauge</td>
 <td></td>
@@ -5732,15 +5732,29 @@
 <td><a id="port49_revocations_in_force"></a><code>port49_revocations_in_force</code></td>
 <td>gauge</td>
 <td><code>by</code></td>
-<td>Revocations in force now, by what was revoked.</td>
-<td></td>
+<td>Revocations in force now, by what was revoked: principal, certificate, or unknown (a revocation of a kind this port49 does not know: it locks nobody out).</td>
+<td><a href="../alerts/#port49_revocations_unknown_kind">port49_revocations_unknown_kind</a></td>
 </tr>
 <tr>
 <td><a id="port49_revocations_total"></a><code>port49_revocations_total</code></td>
 <td>counter</td>
 <td><code>by</code>, <code>outcome</code></td>
-<td>Revocations, by what was revoked and outcome: principal (a person or workload), cert (a certificate), self (someone's own sessions) or key (one username on one device).</td>
+<td>Revocations, by what was revoked and outcome: principal (a person or workload), certificate, self (someone's own sessions) or key (one username on one device).</td>
 <td></td>
+</tr>
+<tr>
+<td><a id="port49_session_changes_behind"></a><code>port49_session_changes_behind</code></td>
+<td>gauge</td>
+<td></td>
+<td>1 while the broker that keeps the ledger (the saved list of session versions) is not receiving session changes from the store. The ledger then misses logins made elsewhere, even if port49_session_changes_unsaved is 0.</td>
+<td><a href="../alerts/#port49_session_changes_behind">port49_session_changes_behind</a></td>
+</tr>
+<tr>
+<td><a id="port49_session_changes_unsaved"></a><code>port49_session_changes_unsaved</code></td>
+<td>gauge</td>
+<td></td>
+<td>Sessions missing from the ledger, the saved list of session versions port49 uses to reject an old copy of a session put back into the store. If it stays above 0 for a minute, a restarted port49 could accept an old copy.</td>
+<td><a href="../alerts/#port49_session_changes_unsaved">port49_session_changes_unsaved</a></td>
 </tr>
 <tr>
 <td><a id="port49_session_refreshes_total"></a><code>port49_session_refreshes_total</code></td>
@@ -5799,14 +5813,14 @@
 <td></td>
 </tr>
 <tr>
-<td><a id="port49_broker_mint_gate_closed"></a><code>port49_broker_mint_gate_closed</code></td>
+<td><a id="port49_broker_minting_paused"></a><code>port49_broker_minting_paused</code></td>
 <td>gauge</td>
 <td></td>
 <td>1 while this broker issues no tokens. That is normal for a moment after a start or a policy change, until the store's upkeep has caught up with this broker's policy, and while old tokens are cleared after a store restore.<br><br>Longer than a minute means the store does not answer or refuses the broker's write, or no broker is doing the upkeep with this policy.</td>
-<td><a href="../alerts/#port49_broker_mint_gate_closed">port49_broker_mint_gate_closed</a></td>
+<td><a href="../alerts/#port49_broker_minting_paused">port49_broker_minting_paused</a></td>
 </tr>
 <tr>
-<td><a id="port49_broker_tls_certificate_expiry_timestamp_seconds"></a><code>port49_broker_tls_certificate_expiry_timestamp_seconds</code></td>
+<td><a id="port49_broker_server_cert_expiry_timestamp_seconds"></a><code>port49_broker_server_cert_expiry_timestamp_seconds</code></td>
 <td>gauge</td>
 <td></td>
 <td>When the broker's own HTTPS certificate (broker.tls_cert_file) expires, in Unix seconds: the one in use now. A renewed file shows here within two minutes. Absent where no broker runs.</td>
@@ -5830,7 +5844,7 @@
 <td><a id="port49_issue_touch_total"></a><code>port49_issue_touch_total</code></td>
 <td>counter</td>
 <td><code>outcome</code>, <code>why</code></td>
-<td>Security key touches that certificate requests carry, when require_hardware_key_touch is on, by outcome (proved, required, refused, unavailable, abandoned) and why (none, except on refused: malformed_proof, no_exporter, touch_slot_chain, session_slot_chain, device_mismatch, touch_policy, session_key, bad_signature). Alert on a run of refused with touch_slot_chain or session_slot_chain.</td>
+<td>Security key touches that certificate requests carry, when require_hardware_key_touch is on, by outcome (proved, required, refused, unavailable, abandoned) and why (none, except on refused: malformed_proof, no_exporter, touch_slot_chain, sign_in_slot_chain, device_mismatch, touch_policy, sign_in_key, bad_signature). Alert on a run of refused with touch_slot_chain or sign_in_slot_chain.</td>
 <td><a href="../alerts/#port49_issue_touch_attestation_refused">port49_issue_touch_attestation_refused</a></td>
 </tr>
 <tr>
@@ -5939,6 +5953,13 @@
 <td></td>
 </tr>
 <tr>
+<td><a id="port49_inventory_devices_generic_platform"></a><code>port49_inventory_devices_generic_platform</code></td>
+<td>gauge</td>
+<td></td>
+<td>Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings.</td>
+<td></td>
+</tr>
+<tr>
 <td><a id="port49_inventory_devices_held"></a><code>port49_inventory_devices_held</code></td>
 <td>gauge</td>
 <td></td>
@@ -5979,13 +6000,6 @@
 <td></td>
 <td>1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing.</td>
 <td><a href="../alerts/#port49_inventory_file_refused">port49_inventory_file_refused</a></td>
-</tr>
-<tr>
-<td><a id="port49_inventory_generic_platform_devices"></a><code>port49_inventory_generic_platform_devices</code></td>
-<td>gauge</td>
-<td></td>
-<td>Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings.</td>
-<td></td>
 </tr>
 <tr>
 <td><a id="port49_inventory_held_addresses_claimed"></a><code>port49_inventory_held_addresses_claimed</code></td>
@@ -6163,17 +6177,17 @@
 <td><a href="../alerts/#port49_crypt_store_key_unknown">port49_crypt_store_key_unknown</a></td>
 </tr>
 <tr>
-<td><a id="port49_issuing_ca_configured"></a><code>port49_issuing_ca_configured</code></td>
-<td>gauge</td>
-<td></td>
-<td>1 when this broker is configured to issue certificates. Alert on port49_issuing_ca_not_after_timestamp_seconds &lt;= time() where this is 1.</td>
-<td><a href="../alerts/#port49_issuing_ca_missing">port49_issuing_ca_missing</a>, <a href="../alerts/#port49_issuing_ca_expiring">port49_issuing_ca_expiring</a></td>
-</tr>
-<tr>
-<td><a id="port49_issuing_ca_not_after_timestamp_seconds"></a><code>port49_issuing_ca_not_after_timestamp_seconds</code></td>
+<td><a id="port49_issuing_ca_cert_expiry_timestamp_seconds"></a><code>port49_issuing_ca_cert_expiry_timestamp_seconds</code></td>
 <td>gauge</td>
 <td></td>
 <td>The Unix time the CA that issues port49's certificates expires. 0 when none is loaded.</td>
+<td><a href="../alerts/#port49_issuing_ca_missing">port49_issuing_ca_missing</a>, <a href="../alerts/#port49_issuing_ca_expiring">port49_issuing_ca_expiring</a></td>
+</tr>
+<tr>
+<td><a id="port49_issuing_ca_configured"></a><code>port49_issuing_ca_configured</code></td>
+<td>gauge</td>
+<td></td>
+<td>1 when this broker is configured to issue certificates. Alert on port49_issuing_ca_cert_expiry_timestamp_seconds &lt;= time() where this is 1.</td>
 <td><a href="../alerts/#port49_issuing_ca_missing">port49_issuing_ca_missing</a>, <a href="../alerts/#port49_issuing_ca_expiring">port49_issuing_ca_expiring</a></td>
 </tr>
 <tr>
@@ -6218,20 +6232,6 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><a id="port49_ledger_behind"></a><code>port49_ledger_behind</code></td>
-<td>gauge</td>
-<td></td>
-<td>1 while the broker that keeps the ledger (the saved list of session versions) is not receiving session changes from the store. The ledger then misses logins made elsewhere, even if port49_ledger_pending is 0.</td>
-<td><a href="../alerts/#port49_ledger_behind">port49_ledger_behind</a></td>
-</tr>
-<tr>
-<td><a id="port49_ledger_pending"></a><code>port49_ledger_pending</code></td>
-<td>gauge</td>
-<td></td>
-<td>Sessions missing from the ledger, the saved list of session versions port49 uses to reject an old copy of a session put back into the store. If it stays above 0 for a minute, a restarted port49 could accept an old copy.</td>
-<td><a href="../alerts/#port49_ledger_pending">port49_ledger_pending</a></td>
-</tr>
 <tr>
 <td><a id="port49_redemption_restore_unjudged"></a><code>port49_redemption_restore_unjudged</code></td>
 <td>gauge</td>
@@ -6320,8 +6320,8 @@
 <td><a id="port49_store_feed_up"></a><code>port49_store_feed_up</code></td>
 <td>gauge</td>
 <td><code>feed</code></td>
-<td>1 while this process is receiving changes from the store, by what it watches (feed): contexts, marks (revocations), pins (directory entries) or logouts.</td>
-<td><a href="../alerts/#port49_store_marks_feed_down">port49_store_marks_feed_down</a>, <a href="../alerts/#port49_store_feed_down">port49_store_feed_down</a></td>
+<td>1 while this process is receiving changes from the store, by what it watches (feed): contexts, revocations, directory_entries or logouts.</td>
+<td><a href="../alerts/#port49_store_revocations_feed_down">port49_store_revocations_feed_down</a>, <a href="../alerts/#port49_store_feed_down">port49_store_feed_down</a></td>
 </tr>
 <tr>
 <td><a id="port49_store_fence_timeouts_total"></a><code>port49_store_fence_timeouts_total</code></td>
@@ -6359,13 +6359,6 @@
 <td></td>
 </tr>
 <tr>
-<td><a id="port49_store_keyspace_held"></a><code>port49_store_keyspace_held</code></td>
-<td>gauge</td>
-<td></td>
-<td>1 on the broker that runs the store's upkeep, 0 on the other brokers. Absent with the memory store, which needs no upkeep.</td>
-<td><a href="../alerts/#port49_store_keyspace_unheld">port49_store_keyspace_unheld</a>, <a href="../alerts/#port49_directory_pins_unopenable">port49_directory_pins_unopenable</a></td>
-</tr>
-<tr>
 <td><a id="port49_store_logouts_pending"></a><code>port49_store_logouts_pending</code></td>
 <td>gauge</td>
 <td></td>
@@ -6399,6 +6392,13 @@
 <td></td>
 <td>The Unix time this port49d last found that its session store had been restored from a snapshot. 0 if never. It can tell because the store's revision, or the record port49 keeps in meta/witness, went backwards.</td>
 <td><a href="../alerts/#port49_store_restore_detected">port49_store_restore_detected</a></td>
+</tr>
+<tr>
+<td><a id="port49_store_upkeep_held"></a><code>port49_store_upkeep_held</code></td>
+<td>gauge</td>
+<td></td>
+<td>1 on the broker that runs the store's upkeep, 0 on the other brokers. Absent with the memory store, which needs no upkeep.</td>
+<td><a href="../alerts/#port49_store_upkeep_stopped">port49_store_upkeep_stopped</a>, <a href="../alerts/#port49_directory_entries_unreadable">port49_directory_entries_unreadable</a></td>
 </tr>
 <tr>
 <td><a id="port49_store_writable"></a><code>port49_store_writable</code></td>
@@ -6443,6 +6443,27 @@
 <td><a href="../alerts/#port49_directory_enrollment_store_lost">port49_directory_enrollment_store_lost</a></td>
 </tr>
 <tr>
+<td><a id="port49_directory_entries_reencrypt_last_complete_timestamp_seconds"></a><code>port49_directory_entries_reencrypt_last_complete_timestamp_seconds</code></td>
+<td>gauge</td>
+<td></td>
+<td>The Unix time the last complete pass that re-encrypts the directory pins ended. Absent before the first one.</td>
+<td></td>
+</tr>
+<tr>
+<td><a id="port49_directory_entries_under_previous_key"></a><code>port49_directory_entries_under_previous_key</code></td>
+<td>gauge</td>
+<td></td>
+<td>Pins (records that tie a principal to its directory entry) still encrypted with encryption.previous after the last complete re-encryption pass. Remove encryption.previous only when this is 0. Read it on the broker that runs the store's upkeep, from a pass that ended after the last restart of step 2 of the rotation.<br><br>Absent until a pass completes, and where the store holds no pins.</td>
+<td></td>
+</tr>
+<tr>
+<td><a id="port49_directory_entries_unreadable"></a><code>port49_directory_entries_unreadable</code></td>
+<td>gauge</td>
+<td></td>
+<td>Pins (records that tie a principal to its directory entry) that neither encryption key could open in the last complete re-encryption pass. Those people and workloads can't sign in, get a token or refresh. Alert above 0 where port49_store_upkeep_held is 1.</td>
+<td><a href="../alerts/#port49_directory_entries_unreadable">port49_directory_entries_unreadable</a></td>
+</tr>
+<tr>
 <td><a id="port49_directory_group_names_ambiguous"></a><code>port49_directory_group_names_ambiguous</code></td>
 <td>gauge</td>
 <td></td>
@@ -6462,27 +6483,6 @@
 <td></td>
 <td>1 when this broker offers password sign-in (a directory_password verifier). Alert on port49_directory_enrollment_store_ok being 0 or absent where this is 1.</td>
 <td><a href="../alerts/#port49_directory_enrollment_store_lost">port49_directory_enrollment_store_lost</a></td>
-</tr>
-<tr>
-<td><a id="port49_directory_pins_reseal_last_complete_timestamp_seconds"></a><code>port49_directory_pins_reseal_last_complete_timestamp_seconds</code></td>
-<td>gauge</td>
-<td></td>
-<td>The Unix time the last complete pass that re-encrypts the directory pins ended. Absent before the first one.</td>
-<td></td>
-</tr>
-<tr>
-<td><a id="port49_directory_pins_sealed_previous"></a><code>port49_directory_pins_sealed_previous</code></td>
-<td>gauge</td>
-<td></td>
-<td>Pins (records that tie a principal to its directory entry) still encrypted with encryption.previous after the last complete re-encryption pass. Remove encryption.previous only when this is 0. Read it on the broker that runs the store's upkeep, from a pass that ended after the last restart of step 2 of the rotation.<br><br>Absent until a pass completes, and where the store holds no pins.</td>
-<td></td>
-</tr>
-<tr>
-<td><a id="port49_directory_pins_unopenable"></a><code>port49_directory_pins_unopenable</code></td>
-<td>gauge</td>
-<td></td>
-<td>Pins (records that tie a principal to its directory entry) that neither encryption key could open in the last complete re-encryption pass. Those people and workloads can't sign in, get a token or refresh. Alert above 0 where port49_store_keyspace_held is 1.</td>
-<td><a href="../alerts/#port49_directory_pins_unopenable">port49_directory_pins_unopenable</a></td>
 </tr>
 <tr>
 <td><a id="port49_directory_prewarm_last_success_timestamp_seconds"></a><code>port49_directory_prewarm_last_success_timestamp_seconds</code></td>
@@ -6510,7 +6510,7 @@
 <td>gauge</td>
 <td></td>
 <td>The Unix time of the last scheduled refresh (broker.refresh_interval) that checked everyone against the directory. 0 before the first one, absent where no scheduled refresh runs.</td>
-<td><a href="../alerts/#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="../alerts/#port49_directory_refresh_half_ceiling">port49_directory_refresh_half_ceiling</a></td>
+<td><a href="../alerts/#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="../alerts/#port49_directory_refresh_stale_soon">port49_directory_refresh_stale_soon</a></td>
 </tr>
 <tr>
 <td><a id="port49_directory_selected"></a><code>port49_directory_selected</code></td>
@@ -6718,7 +6718,7 @@
 </tbody>
 </table>
 <h2 id="process">Process<a class="headerlink" href="#process" title="Permanent link">&para;</a></h2>
-<p>The standard Prometheus process collector adds the <code>process_*</code> series (CPU time, open file descriptors, memory, start time). These alerts use <code>process_start_time_seconds</code> to allow for a process that has just started: <a href="../alerts/#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="../alerts/#port49_directory_refresh_half_ceiling">port49_directory_refresh_half_ceiling</a>, <a href="../alerts/#port49_inventory_privilege_changes">port49_inventory_privilege_changes</a>, <a href="../alerts/#port49_inventory_address_moved">port49_inventory_address_moved</a> and <a href="../alerts/#port49_inventory_served_device_lost">port49_inventory_served_device_lost</a>.</p>
+<p>The standard Prometheus process collector adds the <code>process_*</code> series (CPU time, open file descriptors, memory, start time). These alerts use <code>process_start_time_seconds</code> to allow for a process that has just started: <a href="../alerts/#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="../alerts/#port49_directory_refresh_stale_soon">port49_directory_refresh_stale_soon</a>, <a href="../alerts/#port49_inventory_privilege_changes">port49_inventory_privilege_changes</a>, <a href="../alerts/#port49_inventory_address_moved">port49_inventory_address_moved</a> and <a href="../alerts/#port49_inventory_served_device_lost">port49_inventory_served_device_lost</a>.</p>
 
 
 

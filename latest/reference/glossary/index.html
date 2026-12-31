@@ -5458,7 +5458,7 @@
 </tr>
 <tr>
 <td>device</td>
-<td>A router, switch or firewall. port49d knows it by the address it connects from. In logs it is also called <code>nas</code>.</td>
+<td>A router, switch or firewall. port49d knows it by the address it connects from.</td>
 </tr>
 <tr>
 <td>directory</td>
@@ -5470,7 +5470,7 @@
 </tr>
 <tr>
 <td>encryption key</td>
-<td>The key that encrypts what port49 keeps in etcd. Every port49d and broker has the same one. You make it once, with <a href="../commands/port49d/#port49d-key-sealing"><code>port49d key sealing</code></a>.</td>
+<td>The key that encrypts what port49 keeps in etcd. Every port49d and broker has the same one. You make it once, with <a href="../commands/port49d/#port49d-key-encryption"><code>port49d key encryption</code></a>.</td>
 </tr>
 <tr>
 <td>enrollment store</td>
@@ -5537,8 +5537,8 @@
 <td>port49d's note that a token was used. For a while, the same token gets in again on the same device, because devices send a login twice. <a href="../../start/background/tokens-and-sessions/#why-a-used-token-still-works-for-a-while">How long</a>.</td>
 </tr>
 <tr>
-<td>revoke, lift</td>
-<td>To end access someone already has. To lift is to undo that.</td>
+<td>revoke, undo</td>
+<td>To end access someone already has. To undo is to take that back.</td>
 </tr>
 <tr>
 <td>role</td>

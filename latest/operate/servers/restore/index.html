@@ -5892,7 +5892,7 @@ those that were made while every broker was down. If you lost every broker's <a 
 <div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span>--since<span class="w"> </span><span class="s2">"&lt;time of the snapshot&gt;"</span><span class="w"> </span><span class="p">|</span>
 <span class="w">  </span>jq<span class="w"> </span>-R<span class="w"> </span>-c<span class="w"> </span><span class="s1">'fromjson? | select(.event=="revoke") | {ts, reason, principal, revocation}'</span>
 </code></pre></div>
-<p>With containers, read <code>docker compose logs --no-log-prefix port49-broker</code> instead. <code>revocation_lifted</code> means that access was given back.</p>
+<p>With containers, read <code>docker compose logs --no-log-prefix port49-broker</code> instead. <code>revocation_undone</code> means that access was given back.</p>
 </li>
 <li>
 <p>Revoke each one that the brokers can't know, while they are all still stopped. Doing one twice does no harm. For a certificate, use <code>--cert-issuer</code> and
@@ -5920,7 +5920,7 @@ those that were made while every broker was down. If you lost every broker's <a 
 </ol>
 <h2 id="5-start-port49">5. Start port49<a class="headerlink" href="#5-start-port49" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Check the policy file (<a href="../../../reference/config/port49d/#broker-policy_file"><code>policy_file</code></a>) <strong>on every broker host</strong> before any broker starts. At this one start, port49
+<li>Check the policy file (<a href="../../../reference/config/port49d/#policy_file"><code>policy_file</code></a>) <strong>on every broker host</strong> before any broker starts. At this one start, port49
    doesn't compare it with the last policy, and logs <code>no bundle has been judged on this keyspace</code>.</li>
 <li><strong>If you changed the encryption key after this snapshot,</strong> with Helm you did this in step 1. With systemd and containers, put the old key's file back and name it as
    <a href="../../../reference/config/port49d/#encryption-previous"><code>encryption.previous</code></a>, on every port49d and broker, before you start anything. <code>current</code> stays the new key. Without
@@ -5995,8 +5995,8 @@ docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w">
 </ol>
 <h2 id="6-bring-back-what-changed-since-the-snapshot">6. Bring back what changed since the snapshot<a class="headerlink" href="#6-bring-back-what-changed-since-the-snapshot" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Access you had given back:</strong> if the broker put an old revocation back, lift it again with
-  <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --lift</code></a>.</li>
+<li><strong>Access you had given back:</strong> if the broker put an old revocation back, undo it again with
+  <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo</code></a>.</li>
 <li><strong>Single sessions you had ended,</strong> with <code>--device</code>, <code>--mine</code> or a logout: they are open again. End them again.</li>
 <li><strong>Re-created directory entries:</strong> run <a href="../../../reference/commands/port49/#port49-directory-forget"><code>port49 directory forget</code></a> again for each.</li>
 <li><strong>Helm:</strong> resume the GitOps controller. Without one, a <code>helm upgrade</code> brings back a deleted autoscaler.</li>
@@ -6009,9 +6009,9 @@ Helm steps for a changed policy or encryption key.</p>
 <p>Use this only if people sign in with a directory password, their second factors are lost, and you have an export from
 <a href="../../../reference/commands/port49-broker/#port49-broker-export-enrollments"><code>port49-broker export-enrollments</code></a>.</p>
 <p>On <strong>your computer</strong>:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>directory<span class="w"> </span>import<span class="w"> </span>&lt;<span class="w"> </span>enrollments-&lt;date&gt;.json
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>directory<span class="w"> </span>import-enrollments<span class="w"> </span>&lt;<span class="w"> </span>enrollments-&lt;date&gt;.json
 </code></pre></div>
-<p><a href="../../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a> needs admin rights and your security key. It refuses if someone enrolled or was reset after the
+<p><a href="../../../reference/commands/port49/#port49-directory-import-enrollments"><code>port49 directory import-enrollments</code></a> needs admin rights and your security key. It refuses if someone enrolled or was reset after the
 export. <code>--replace</code> imports anyway: those changes are lost, and an authenticator you had reset works again.</p>
 <p>If it lacks the export's encryption key, the message names it. Set that key as <a href="../../../reference/config/port49d/#encryption-previous"><code>encryption.previous</code></a>.</p>
 <div class="admonition warning">

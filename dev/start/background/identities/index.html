@@ -5641,7 +5641,7 @@ small CA of its own. No device ever sees it.</p>
   CA's key is in it. Don't trust this CA anywhere else.</li>
 <li><strong>On the person's computer:</strong> a key kept in a file can be copied, and the copy works until the certificate ends. A key in
   a TPM or a <a href="../../../use/hardware-keys/">hardware key</a> can't be copied.
-  <a href="../../../reference/config/client/#issued_key_store"><code>issued_key_store</code></a> says where it is kept.</li>
+  <a href="../../../reference/config/client/#sign_in_key_store"><code>sign_in_key_store</code></a> says where it is kept.</li>
 </ul>
 <p><strong>Wrong passwords.</strong> Your directory's own lockout rules apply: a wrong password at <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> counts there, as it does anywhere else. port49 also makes you wait after 5 wrong tries, for 1 minute at first and up to 1 hour. An admin can clear that with <a href="../../../reference/commands/port49/#port49-directory-unlock"><code>port49 directory unlock</code></a>. Logging in to a device never uses your directory password.</p>
 <h2 id="trust-domains">People and scripts stay apart<a class="headerlink" href="#trust-domains" title="Permanent link">&para;</a></h2>
@@ -5650,10 +5650,10 @@ decides by the list in the broker's config that accepted the credential:</p>
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">x509</span><span class="p p-Indicator">,</span><span class="nt"> trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="nv">/etc/port49/broker/client-ca.pem</span><span class="p p-Indicator">}</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">certificate</span><span class="p p-Indicator">,</span><span class="nt"> client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="nv">/etc/port49/broker/client-ca.pem</span><span class="p p-Indicator">}</span>
 <span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x509</span>
-<span class="w">        </span><span class="nt">trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
+<span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">example.com</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <p>A credential that neither list accepts is refused with <code>trust_domain_unresolved</code>. To keep the two apart:</p>

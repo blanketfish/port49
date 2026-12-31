@@ -5447,8 +5447,8 @@
 
 
 <h1 id="what-you-have-and-when-it-expires">What you have and when it expires<a class="headerlink" href="#what-you-have-and-when-it-expires" title="Permanent link">&para;</a></h1>
-<p>Every key and certificate that port49 uses, and what happens when one runs out. Put the dates marked "nothing" in
-your calendar: port49 doesn't warn about those.</p>
+<p>Every key and certificate that port49 uses, and what happens when one runs out. The alerts work only if you
+<a href="../../install/monitoring/">turned on monitoring</a>. Put the dates marked "nothing" in your calendar.</p>
 <p>Run the commands on <strong>the port49d server</strong>.</p>
 <p>The paths are those of a systemd install. With containers, the files are under <code>local/</code>. With Helm, they are in the Secrets that <code>values.yaml</code> names.</p>
 <h2 id="certificates">Certificates<a class="headerlink" href="#certificates" title="Permanent link">&para;</a></h2>
@@ -5467,35 +5467,35 @@ your calendar: port49 doesn't warn about those.</p>
 <td>port49d's and the broker's, for etcd</td>
 <td><code>/etc/port49/etcd/</code></td>
 <td>Open connections go on. When port49 can't connect again, nobody can log in</td>
-<td><a href="../../reference/alerts/#port49_store_client_cert_expiring">an alert, 30 days before</a></td>
+<td><a href="../../reference/alerts/#port49_store_client_cert_expiring"><code>port49_store_client_cert_expiring</code></a>, 30 days before</td>
 <td><a href="etcd-certificates/#renew">Renew</a>. <a href="etcd-certificates/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>etcd's three members</td>
 <td><code>/etc/etcd/pki/</code></td>
 <td>The same</td>
-<td><a href="../../reference/alerts/#port49_store_member_cert_expiring">an alert, 30 days before</a></td>
+<td><a href="../../reference/alerts/#port49_store_member_cert_expiring"><code>port49_store_member_cert_expiring</code></a>, 30 days before</td>
 <td><a href="etcd-certificates/#renew">Renew</a>. <a href="etcd-certificates/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>etcd's <code>root</code></td>
 <td>where the backup job runs</td>
 <td>The etcd backups stop</td>
-<td><strong>nothing</strong>. The failed backup raises an alert with <a href="../../reference/alerts/#port49_backup_unit_failed">systemd</a> and <a href="../../reference/alerts/#port49_backup_job_failed">Helm</a>, and none with containers</td>
+<td><strong>nothing</strong>. The failed backup raises <a href="../../reference/alerts/#port49_backup_unit_failed"><code>port49_backup_unit_failed</code></a> with systemd and <a href="../../reference/alerts/#port49_backup_job_failed"><code>port49_backup_job_failed</code></a> with Helm, and no alert with containers</td>
 <td><a href="etcd-certificates/#renew">Renew</a>. <a href="etcd-certificates/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>etcd's CA</td>
 <td><code>ca.pem</code> beside each of these</td>
-<td>port49d and the broker don't start</td>
-<td><a href="../../reference/alerts/#port49_store_ca_cert_expiring">an alert, 90 days before</a></td>
+<td>The same, and port49d and the broker don't start</td>
+<td><a href="../../reference/alerts/#port49_store_ca_cert_expiring"><code>port49_store_ca_cert_expiring</code></a>, 90 days before</td>
 <td><a href="etcd-certificates/#replace-the-ca">Replace the CA</a>. <a href="etcd-certificates/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>The broker's HTTPS certificate</td>
 <td><code>/etc/port49/broker/broker.pem</code></td>
 <td>Everyone's session ends, and nobody gets a login token</td>
-<td><a href="../../reference/alerts/#port49_broker_tls_certificate_expiring">an alert, 30 days before</a></td>
+<td><a href="../../reference/alerts/#port49_broker_tls_certificate_expiring"><code>port49_broker_tls_certificate_expiring</code></a>, 30 days before</td>
 <td><a href="broker-certificate/">Replace it</a>. <a href="broker-certificate/#leaked">If it leaked</a></td>
 </tr>
 <tr>
@@ -5509,75 +5509,103 @@ your calendar: port49 doesn't warn about those.</p>
 <td>The issuing CA, for sign-in with OIDC or a directory password</td>
 <td><code>/var/lib/port49-broker/</code>, or with Helm the Secret <code>port49-issuing-ca</code></td>
 <td>The broker starts, but refuses these sign-ins</td>
-<td><a href="../../reference/alerts/#port49_issuing_ca_expiring">an alert, 90 days before</a></td>
+<td><a href="../../reference/alerts/#port49_issuing_ca_expiring"><code>port49_issuing_ca_expiring</code></a>, 90 days before. <a href="../../reference/alerts/#port49_issuing_ca_missing"><code>port49_issuing_ca_missing</code></a>, once it ended or its files are gone</td>
 <td><a href="issuing-ca/">Rotate the issuing CA</a>. <a href="issuing-ca/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>The CA of people's certificates</td>
 <td><code>/etc/port49/broker/client-ca.pem</code></td>
 <td>Everyone with a certificate is refused</td>
-<td><strong>nothing</strong></td>
+<td><a href="../../reference/alerts/#port49_trusted_ca_expiring"><code>port49_trusted_ca_expiring</code></a>, 90 days before</td>
 <td><a href="../../install/sign-in/client-certificate/#replace-the-ca">Replace the CA</a></td>
 </tr>
 <tr>
 <td>The CA of scripts' certificates</td>
 <td><code>/etc/port49/broker/workload-ca.pem</code></td>
 <td>Every script with a certificate is refused</td>
-<td><strong>nothing</strong></td>
+<td><a href="../../reference/alerts/#port49_trusted_ca_expiring"><code>port49_trusted_ca_expiring</code></a>, 90 days before</td>
 <td><a href="../../install/script-identities/#replace-the-ca">Replace the CA</a></td>
 </tr>
 <tr>
 <td>The CA of the directory (LDAP or AD)</td>
 <td><code>/etc/port49/directory/ca.pem</code></td>
 <td>Password sign-ins fail. Other logins use saved groups for 4 hours</td>
-<td><a href="../../reference/alerts/#port49_directory_server_down">an alert</a></td>
+<td><a href="../../reference/alerts/#port49_directory_server_down"><code>port49_directory_server_down</code></a>, 10 minutes after port49 lost the directory</td>
 <td><a href="../../install/sign-in/groups/#change-the-password">Change it</a></td>
 </tr>
 <tr>
 <td>The CA of your identity provider</td>
 <td><code>/etc/port49/idp-ca.pem</code></td>
 <td>OIDC sign-ins fail</td>
-<td><a href="../../reference/alerts/#port49_oidc_keys_stale">an alert</a></td>
+<td><a href="../../reference/alerts/#port49_oidc_keys_stale"><code>port49_oidc_keys_stale</code></a>, 12 hours after port49 last reached the provider</td>
 <td><a href="../../install/sign-in/oidc/">Change it</a></td>
 </tr>
 <tr>
 <td>port49d's, for TLS devices</td>
 <td><code>/etc/port49/tls/server.pem</code></td>
 <td>Devices on TLS can't connect</td>
-<td><a href="../../reference/alerts/#port49_tls_server_certificate_renewal_late">an alert, at a third of its life</a></td>
+<td><a href="../../reference/alerts/#port49_tls_server_certificate_renewal_late"><code>port49_tls_server_certificate_renewal_late</code></a>, when a third of its life is left. <a href="../../reference/alerts/#port49_tls_server_certificate_expired"><code>port49_tls_server_certificate_expired</code></a>, once it ended</td>
 <td><a href="../../install/tls/#replace">Replace it</a>. <a href="../../install/tls/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>The CA of the devices' certificates</td>
 <td><code>/etc/port49/tls/device-ca.pem</code></td>
 <td>Devices on TLS are refused</td>
-<td><strong>nothing</strong></td>
+<td><a href="../../reference/alerts/#port49_trusted_ca_expiring"><code>port49_trusted_ca_expiring</code></a>, 90 days before</td>
 <td><a href="../../install/tls/#replace">Replace it</a></td>
+</tr>
+<tr>
+<td>Each device's own, for TLS</td>
+<td>on the device</td>
+<td>port49 logins on that device fail</td>
+<td><a href="../../reference/alerts/#port49_tls_device_certificate_renewal_late"><code>port49_tls_device_certificate_renewal_late</code></a>, when a third of its life is left</td>
+<td><a href="../../install/tls/#replace">Give it a new one</a></td>
+</tr>
+<tr>
+<td>Each person's own</td>
+<td>on their computer or security key</td>
+<td>They can't sign in</td>
+<td><strong>nothing</strong></td>
+<td>Your CA gives them a new one</td>
+</tr>
+<tr>
+<td>Each script's own</td>
+<td>where the script runs</td>
+<td>The script gets no tokens</td>
+<td><a href="../../reference/alerts/#port49_workload_certificates_renewal_late"><code>port49_workload_certificates_renewal_late</code></a>, when the script uses it with a quarter of its life left</td>
+<td><a href="../../install/script-identities/">Script and machine identities</a></td>
 </tr>
 <tr>
 <td>port49-inventory's</td>
 <td><code>/etc/port49-inventory/</code></td>
 <td>port49 gets no new device list, and goes on with the one it has</td>
-<td><a href="../../reference/alerts/#port49_inventory_server_cert_expiring">an alert, 30 days before</a></td>
+<td><a href="../../reference/alerts/#port49_inventory_server_cert_expiring"><code>port49_inventory_server_cert_expiring</code></a>, 30 days before</td>
 <td><a href="etcd-certificates/#renew">Renew</a>. <a href="../../troubleshoot/inventory-key/#new-name">If it leaked</a></td>
 </tr>
 <tr>
-<td>The CA of NetBox or Nautobot, and the webhook's certificate</td>
+<td>The webhook's, if you gave it one of its own</td>
 <td><code>/etc/port49-inventory/</code></td>
-<td>Syncs or webhooks fail</td>
-<td><a href="../../reference/alerts/#port49_inventory_sync_failing">an alert</a> for syncs, <strong>nothing</strong> for webhooks</td>
-<td><a href="source-token/#certificates">Replace them</a>. <a href="source-token/#certificates">If it leaked</a></td>
+<td>Changes arrive only with the next planned sync</td>
+<td><a href="../../reference/alerts/#port49_inventory_server_cert_expiring"><code>port49_inventory_server_cert_expiring</code></a>, 30 days before</td>
+<td><a href="source-token/#certificates">Replace it</a>. <a href="source-token/#certificates">If it leaked</a></td>
+</tr>
+<tr>
+<td>The CA of NetBox or Nautobot</td>
+<td><code>/etc/port49-inventory/</code></td>
+<td>Syncs fail, and logins go on</td>
+<td><a href="../../reference/alerts/#port49_inventory_sync_failing"><code>port49_inventory_sync_failing</code></a>, 10 minutes after the first failed sync</td>
+<td><a href="source-token/#certificates">Replace it</a>. <a href="source-token/#certificates">If it leaked</a></td>
 </tr>
 <tr>
 <td>Yubico's certificates, which prove that a YubiKey is genuine</td>
 <td><code>/usr/share/port49/</code></td>
-<td>Admin commands and touches are refused</td>
-<td><a href="../../reference/alerts/#port49_issue_touch_attestation_refused">an alert</a></td>
-<td><a href="../../agents/sign-in/#attestation-roots">Get them again</a></td>
+<td>The shipped ones last until 2052. Without the file, admin commands are refused with <code>no attestation roots are loaded</code></td>
+<td><strong>nothing</strong></td>
+<td><a href="../../troubleshoot/admin-command-refused/#attestation-roots">Put the file back</a></td>
 </tr>
 </tbody>
 </table>
-<p>The alerts work only if you <a href="../../install/monitoring/">turned on monitoring</a>. To read a certificate's end date:</p>
+<p>To read a certificate's end date:</p>
 <div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>openssl<span class="w"> </span>x509<span class="w"> </span>-in<span class="w"> </span>/etc/port49/etcd/port49d.pem<span class="w"> </span>-noout<span class="w"> </span>-enddate
 </code></pre></div>
 <h2 id="keys-and-passwords">Keys and passwords<a class="headerlink" href="#keys-and-passwords" title="Permanent link">&para;</a></h2>
@@ -5597,28 +5625,28 @@ your calendar: port49 doesn't warn about those.</p>
 <td>TACACS+ keys, shared with your devices</td>
 <td><code>/etc/port49/keys/</code></td>
 <td>Devices with another key can't log anyone in through port49</td>
-<td><a href="../../reference/alerts/#port49_key_secret_files_changed">an alert</a></td>
+<td><a href="../../reference/alerts/#port49_key_secret_files_changed"><code>port49_key_secret_files_changed</code></a>, 10 minutes after a key's file was changed or removed</td>
 <td><a href="device-key/">Rotate a TACACS+ key</a>. <a href="device-key/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>Encryption key, for what port49 stores in etcd</td>
 <td><code>/etc/port49/secrets/</code></td>
 <td>Stored records can't be read</td>
-<td><a href="../../reference/alerts/#port49_crypt_store_key_unknown">an alert</a></td>
+<td><a href="../../reference/alerts/#port49_crypt_store_key_unknown"><code>port49_crypt_store_key_unknown</code></a></td>
 <td><a href="encryption-key/">Rotate the encryption key</a>. <a href="encryption-key/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>Inventory signing key</td>
 <td><code>/etc/port49-inventory/signing/</code></td>
 <td>port49 refuses new device lists</td>
-<td><a href="../../reference/alerts/#port49_inventory_bundle_refused">an alert</a></td>
+<td><a href="../../reference/alerts/#port49_inventory_bundle_refused"><code>port49_inventory_bundle_refused</code></a>, after 5 minutes</td>
 <td><a href="inventory-signing-key/">Rotate the inventory signing key</a>. <a href="inventory-signing-key/#leaked">If it leaked</a></td>
 </tr>
 <tr>
 <td>Token for NetBox or Nautobot</td>
 <td><code>/etc/port49-inventory/source-token</code></td>
 <td>Syncs fail, and logins go on</td>
-<td><a href="../../reference/alerts/#port49_inventory_sync_failing">an alert</a></td>
+<td><a href="../../reference/alerts/#port49_inventory_sync_failing"><code>port49_inventory_sync_failing</code></a>, after 10 minutes</td>
 <td><a href="source-token/">Replace the token</a>. <a href="source-token/#leaked">If it leaked</a></td>
 </tr>
 <tr>
@@ -5632,7 +5660,7 @@ your calendar: port49 doesn't warn about those.</p>
 <td>The broker's password, keytab or certificate for the directory</td>
 <td><code>/etc/port49/directory/</code></td>
 <td>Password sign-ins fail. Other logins use saved groups for 4 hours</td>
-<td><strong>nothing</strong> at once</td>
+<td>For a certificate, <a href="../../reference/alerts/#port49_directory_client_cert_expiring"><code>port49_directory_client_cert_expiring</code></a>, 30 days before. For a password that stopped working, <a href="../../reference/alerts/#port49_directory_server_down"><code>port49_directory_server_down</code></a>, 10 minutes after the directory refused it</td>
 <td><a href="../../install/sign-in/groups/#change-the-password">Change it</a></td>
 </tr>
 <tr>
@@ -5651,8 +5679,10 @@ your calendar: port49 doesn't warn about those.</p>
 </tr>
 </tbody>
 </table>
-<p>An old TACACS+ key can have a last day, which you set yourself (<code>retire_after</code>). Two
-<a href="../../reference/alerts/#port49_key_retirement_within_7d">alerts</a> warn before it.</p>
+<p>An old TACACS+ key can have a last day, which you set yourself (<code>retire_after</code>). Two alerts
+warn before it if a device still uses the key: <a href="../../reference/alerts/#port49_key_retirement_within_7d"><code>port49_key_retirement_within_7d</code></a> and <a href="../../reference/alerts/#port49_key_retirement_within_1d"><code>port49_key_retirement_within_1d</code></a>.</p>
+<p><strong>You replaced a file, and port49 doesn't use the new one?</strong> For the certificates for etcd, the broker's HTTPS certificate and the login to the directory,
+<a href="../../reference/alerts/#port49_changed_file_not_in_use"><code>port49_changed_file_not_in_use</code></a> tells you after 10 minutes. port49 goes on with the old one meanwhile.</p>
 <div class="admonition warning">
 <p class="admonition-title">Keep each page's order, and finish one before you start the next</p>
 <p>Done in another order, these changes can lock people out or make stored records unreadable.</p>

@@ -5825,7 +5825,7 @@ revoked people get back in.</p>
 <li>Restore the link. Revocations made meanwhile arrive when it is back.</li>
 <li>Run <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a> and <code>port49 directory</code> from a region that reaches the directory.</li>
 <li>Don't restart port49 there. A restarted process serves logins only while its copy is younger than
-   <a href="../../reference/config/port49d/#session-staleness_ceiling"><code>session.staleness_ceiling</code></a> (4 hours).</li>
+   <a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> (4 hours).</li>
 </ol>
 <div class="admonition warning">
 <p class="admonition-title">A person revoked elsewhere still gets in here</p>

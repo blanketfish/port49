@@ -5535,7 +5535,7 @@ before. Do <a href="../../../install/device/juniper-junos/#junos-classes-first">
 3. Copy <code>policy.yaml</code> to <code>old-policy.yaml</code>. In <code>policy.yaml</code>, change <a href="../../../reference/config/policy/#platform_set"><code>platform_set</code></a>, and add each line that says <code>gated: add</code> under
    <a href="../test-and-review/#acknowledge"><code>acknowledge:</code></a>, with your reason.
 4. Test it, and compare the two:</p>
-<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--config<span class="w"> </span>port49d.yaml
+<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--port49d-config<span class="w"> </span>port49d.yaml
 port49<span class="w"> </span>policy<span class="w"> </span>diff<span class="w"> </span>--old<span class="w"> </span>old-policy.yaml<span class="w"> </span>--new<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
 </code></pre></div>
 <p>You should see <code>0 failed</code> from <a href="../../../reference/commands/port49/#port49-policy-test"><code>policy test</code></a>, and exit code 0 from both. If

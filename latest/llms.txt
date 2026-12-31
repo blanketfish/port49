@@ -85,7 +85,7 @@
 - [Cisco IOS XR](https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xr/): Set up a Cisco IOS XR router so people log in through port49, and what to do when you are locked out partway.
 - [Juniper Junos](https://blanketfish.github.io/port49/latest/install/device/juniper-junos/): Set up a Juniper Junos device so people log in through port49, and what to do when you are locked out partway.
 - [Nokia SR Linux](https://blanketfish.github.io/port49/latest/install/device/nokia-sr-linux/): Set up a Nokia SR Linux device so people log in through port49, and what it does not send.
-- [Other platforms](https://blanketfish.github.io/port49/latest/install/device/other-platforms/): What to expect from a TACACS+ client port49 has not been qualified against, and how the generic adapter serves it.
+- [Other platforms](https://blanketfish.github.io/port49/latest/install/device/other-platforms/): What to expect from a TACACS+ client port49 has not been qualified against, and how port49's generic settings serve it.
 - [Test a new platform](https://blanketfish.github.io/port49/latest/install/device/test-a-platform/): Check with one spare device whether a platform works with port49, and report what you saw so others can use it.
 - [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/): Choose at least two people who may run port49 revoke and port49 directory, give them the right, and set up their YubiKeys.
 - [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/): Schedule the etcd and enrollment backups, and keep the other things a restore needs, for systemd, containers and Helm.
