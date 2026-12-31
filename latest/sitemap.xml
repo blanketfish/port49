@@ -17,6 +17,10 @@
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/etcd-access/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
          <loc>https://blanketfish.github.io/port49/latest/agents/failure-matrix/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
@@ -466,6 +470,10 @@
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/requirements/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/reference/threat-model/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>

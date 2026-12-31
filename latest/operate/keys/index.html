@@ -4480,6 +4480,8 @@
         
       
         
+      
+        
           
         
       
@@ -5292,6 +5294,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/versions/" class="md-nav__link">
         
   
@@ -5536,7 +5566,7 @@
 <tr>
 <td>The CA of your identity provider</td>
 <td><code>/etc/port49/idp-ca.pem</code></td>
-<td>OIDC sign-ins fail</td>
+<td>OIDC sign-ins fail once the provider's signing keys that port49 saved are 24 hours old (<a href="../../reference/config/port49d/#broker-identity-jwks_max_age"><code>jwks_max_age</code></a>)</td>
 <td><a href="../../reference/alerts/#port49_oidc_keys_stale"><code>port49_oidc_keys_stale</code></a>, 12 hours after port49 last reached the provider</td>
 <td><a href="../../install/sign-in/oidc/">Change it</a></td>
 </tr>
