@@ -661,6 +661,24 @@ bin/goreleaser-$(GORELEASER_VERSION):
 	mv bin/goreleaser bin/goreleaser-$(GORELEASER_VERSION)
 	rm bin/goreleaser.tar.gz
 
+# syft writes the list of components (SBOM) for each archive. Pinned by sha256 like GoReleaser, which finds it on the PATH.
+SYFT_VERSION := 1.58.0
+SYFT_ARCH = $(subst x86_64,amd64,$(GORELEASER_ARCH))
+SYFT_SHA256_amd64 = 8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8
+SYFT_SHA256_arm64 = 3d9c44f7ce58599d3bd81461dfec1db79d0df5590485376831b079896448b1e2
+
+bin/syft-$(SYFT_VERSION)/syft:
+	@test "$$(uname -s)" = Linux -a -n "$(SYFT_SHA256_$(SYFT_ARCH))" || { echo "install syft $(SYFT_VERSION) yourself and put it at bin/syft-$(SYFT_VERSION)/syft"; exit 2; }
+	mkdir -p bin/syft-$(SYFT_VERSION)
+	curl -fsSL -o bin/syft.tar.gz https://github.com/anchore/syft/releases/download/v$(SYFT_VERSION)/syft_$(SYFT_VERSION)_linux_$(SYFT_ARCH).tar.gz
+	echo "$(SYFT_SHA256_$(SYFT_ARCH))  bin/syft.tar.gz" | sha256sum -c -
+	tar -xzf bin/syft.tar.gz -C bin/syft-$(SYFT_VERSION) syft
+	touch $@
+	rm bin/syft.tar.gz
+
+packages release-packages: export PATH := $(CURDIR)/bin/syft-$(SYFT_VERSION):$(PATH)
+packages release-packages: bin/syft-$(SYFT_VERSION)/syft
+
 packages: bin/goreleaser-$(GORELEASER_VERSION)
 	bin/goreleaser-$(GORELEASER_VERSION) release --snapshot --clean --skip=publish,sign
 
