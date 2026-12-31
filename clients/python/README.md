@@ -14,7 +14,7 @@ the `.rpm`, install it with pip, in the version that `port49 --version` prints:
 pip install 'port49[netmiko]==<version>'
 ```
 
-Leave out `[netmiko]` if you don't use Netmiko. Before the first release, install `./clients/python` from a checkout of the repository.
+Leave out `[netmiko]` if you don't use Netmiko.
 
 ## Run a command on a device
 
