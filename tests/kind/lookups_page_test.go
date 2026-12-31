@@ -69,13 +69,17 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 	// Cell device_key: the blocks of the device key page's Helm tab and of the page "Put a policy in place" that it runs, and the policy it reads.
 	keyPage := readFile(t, filepath.Join(root, "docs", "site", "operate", "keys", "device-key.md"))
 	keyHelm := pageBlocks(nestedHelm(t, keyPage))
-	for text, n := range map[string]int{"key device core_v2": 1, "create secret generic port49-device-keys": 1, "get pods -l app.kubernetes.io/component=port49d": 1, `"op": "remove"`: 1, "vault kv put -mount=secret -cas=0 port49/devices/core-v2": 1, "apply -f external-secret.yaml": 1} {
+	for text, n := range map[string]int{"key device core_v2": 1, "create secret generic port49-device-keys": 1, `"op": "remove"`: 1, "vault kv put -mount=secret -cas=0 port49/devices/core-v2": 1, "apply -f external-secret.yaml": 1} {
 		if got := blocksWith(keyHelm, text); got != n {
 			t.Errorf("the device key page's Helm tab has %d blocks with %q, want %d", got, text, n)
 		}
 	}
-	if got := blocksWith(pageBlocks(keyPage), "port49 keys status"); got != 1 {
-		t.Errorf("the device key page has %d blocks with `port49 keys status`, want one", got)
+	fromLogs := readFile(t, filepath.Join(root, "docs", "site", "agents", "operate.md"))
+	if got := blocksWith(pageBlocks(nestedHelm(t, fromLogs)), "get pods -l app.kubernetes.io/component=port49d"); got != 1 {
+		t.Errorf("the detail page's Helm tab has %d blocks that save the logs, want one", got)
+	}
+	if got := blocksWith(pageBlocks(fromLogs), "port49 keys status --policy"); got != 1 {
+		t.Errorf("the detail page has %d blocks with `port49 keys status --policy`, want one", got)
 	}
 	var entry bool
 	for _, b := range docblocks.Lang(nestedHelm(t, keyPage), "yaml") {

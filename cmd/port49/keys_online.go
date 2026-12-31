@@ -278,7 +278,13 @@ func dash(s string) string {
 	return s
 }
 
+// neverSeen begins the reason of a device that has an address nobody has seen it use.
+const neverSeen = "port49 has never seen "
+
+const shownNeverSeen = 5
+
 func keyStatusDevices(st api.KeyStatus, stdout, stderr io.Writer) {
+	never := 0
 	rows := [][]string{{"DEVICE", "KEY", "VERSION", "STATE", "LAST USED", "PORT49D"}}
 	for _, d := range orderedDevices(st) {
 		ver, last := "-", "-"
@@ -289,9 +295,20 @@ func keyStatusDevices(st api.KeyStatus, stdout, stderr io.Writer) {
 			last = d.LastUsed.UTC().Format("2006-01-02 15:04 UTC")
 		}
 		rows = append(rows, []string{keyLine(d.Device), keyLine(d.KeyRef), ver, keyLine(d.State), last, dash(keyLine(d.Server))})
-		if d.Reason != "" {
-			fmt.Fprintf(stderr, "port49 keys status: %s: %s\n", keyLine(d.Device), keyLine(d.Reason))
+		if d.Reason == "" {
+			continue
 		}
+		// Addresses that were never seen can be thousands in a fleet with IPv4 and IPv6: five lines here,
+		// all of them in --json and --csv.
+		if strings.HasPrefix(d.Reason, neverSeen) {
+			if never++; never > shownNeverSeen {
+				continue
+			}
+		}
+		fmt.Fprintf(stderr, "port49 keys status: %s: %s\n", keyLine(d.Device), keyLine(d.Reason))
+	}
+	if never > shownNeverSeen {
+		fmt.Fprintf(stderr, "port49 keys status: And %d more addresses never seen. --json and --csv have all of them.\n", never-shownNeverSeen)
 	}
 	width := make([]int, 6)
 	for _, r := range rows {

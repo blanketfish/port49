@@ -347,6 +347,11 @@ func TestWithTheBrokerDownNoSyncWasAskedFor(t *testing.T) {
 	l := newSyncLab(t)
 	l.stop()
 	code, so, se := cli("inventory", "sync")
+	// The agent may not have noticed yet that its open connection is gone. Then the request was sent on it, and the command says what it
+	// knows: the sync may have started. The next one finds no broker.
+	if se == "port49 inventory sync: the broker did not answer, and the sync may have started. Run the command again to see the result\n" {
+		code, so, se = cli("inventory", "sync")
+	}
 	want := "port49 inventory sync: the broker at " + l.url + " is unreachable. No sync was asked for. Root can do the same on the " +
 		"port49-inventory server: sudo port49-inventory sync\n"
 	if code != 1 || so != "" || se != want {

@@ -145,6 +145,9 @@ func TestTheEncryptionPageHasTheCellsBlocks(t *testing.T) {
 
 const deviceKeyPage = "operate/keys/device-key.md"
 
+// keysFromLogsPage has the way to see who still has the old key without the broker.
+const keysFromLogsPage = "agents/operate.md"
+
 // keysBlockRE is the policy's keys: block, which the cell replaces with the page's.
 var keysBlockRE = regexp.MustCompile(`(?m)^keys:\n(  .*\n)+`)
 
@@ -161,7 +164,7 @@ func TestTheDeviceKeyPageHasTheCellsBlocks(t *testing.T) {
 			t.Errorf("step 2's policy block lacks %q:\n%s", w, y)
 		}
 	}
-	five, _ := systemdBlocks(t, page, "## 5. See who")
+	five, _ := systemdBlocks(t, docPage(t, keysFromLogsPage), "## Who still has an old TACACS+ key")
 	if len(five) != 1 || !strings.Contains(five[0], "journalctl -u port49d") {
 		t.Errorf("step 5's systemd tab has the blocks:\n%s", strings.Join(five, "\n--\n"))
 	}

@@ -32,7 +32,7 @@ var commandPurposes = map[string]string{
 	"platform upgrade":              "Show what a newer platform set would change, and switch to it with --write.",
 	"devices check-config":          "Check a device's saved configuration against what port49 needs on it.",
 	"devices capabilities":          "Find devices whose logs contradict what the inventory says they support.",
-	"keys status":                   "Show how far the change to a new TACACS+ key is.",
+	"keys status":                   "Show how many devices still use an old TACACS+ key.",
 	"keys show":                     "Show which TACACS+ key, and which version, to put on a device.",
 	"hwkey setup":                   "Check your security key, and save its two keys in your config file.",
 	"hwkey status":                  "Check that your security key is ready for port49. It changes nothing.",

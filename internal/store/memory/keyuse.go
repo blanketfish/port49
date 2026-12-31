@@ -36,11 +36,15 @@ func (s *Store) PutKeyUses(_ context.Context, us []store.KeyUse) error {
 	return nil
 }
 
-func (s *Store) PutKeyReporter(_ context.Context, r store.KeyReporter) error {
+func (s *Store) PutKeyReporter(_ context.Context, r store.KeyReporter) (*store.KeyReporter, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var replaced *store.KeyReporter
+	if old, ok := s.keyReporters[r.Server]; ok {
+		replaced = &old
+	}
 	s.keyReporters[r.Server] = r
-	return nil
+	return replaced, nil
 }
 
 func (s *Store) DropKeyVersion(_ context.Context, keyRef string, version int) error {

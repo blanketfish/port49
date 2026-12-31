@@ -51,6 +51,61 @@ version counts as in use, and the report says why:
 Log in once to each device it names, then run it again with the new log. It names ten at most. `--list` prints every one, one a line, for a script. That
 list leaves out devices known to have the old key and devices port49d refuses, so an empty list doesn't mean that the rotation is done.
 
+## Who still has an old TACACS+ key, from the logs {#keys-from-logs}
+
+`port49 keys status` also reads port49d's logs. Use that when the broker is down.
+
+1. On every port49d server, save the log since before step 3. Get older logs from your log system.
+
+    === "systemd"
+
+        On **the port49d server**:
+
+        ```sh title="On the port49d server"
+        sudo journalctl -u port49d -o cat | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
+        ```
+
+    === "Containers"
+
+        In **the Compose folder**:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose logs --no-log-prefix port49d | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
+        ```
+
+    === "Helm"
+
+        **Where you run kubectl and helm**. This writes one file for each port49d pod, such as `port49d-0.log`:
+
+        ```sh title="Where you run kubectl and helm"
+        for pod in $(kubectl -n port49 get pods -l app.kubernetes.io/component=port49d -o name); do
+          kubectl -n port49 logs "$pod" | jq -R -c 'fromjson? | select(has("event"))' > "port49d-${pod##*-}.log"
+        done
+        ```
+
+2. Copy all the files to your policy folder, each with a name of its own, such as `port49d-b.log` for the second server. Give them to
+   [`port49 keys status`](../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
+   [export the inventory](../install/devices/move-from-a-file.md#export) first.
+
+    On **your computer**:
+
+    ```sh title="On your computer, in your policy folder"
+    port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-*.log
+    ```
+
+It lists the version that each device used last:
+
+| Beside a device | What to do |
+|---|---|
+| the old version | Give it the new key, for every port49d server it uses. |
+| `(never seen in the log)` | It may have the old key. Log in to it once, then run the report again. |
+| `refused by port49d` | Nobody can log in there through port49. Fix the reason shown, then run the report again. |
+| `(set to TLS in the inventory)` | Check that it has logged in over TLS, or give it the new key. |
+| `(not in the inventory)` | Nothing, if you removed it. |
+
+!!! warning "Don't go on with an incomplete report"
+    If it says that it couldn't read a line or place a record, a device with the old key may be hidden there ([every case](#device-keys)).
+
 ## The encryption key: what still needs the old one {#rotation-waits}
 
 The steps are on [Rotate the encryption key](../operate/keys/encryption-key.md).

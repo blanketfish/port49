@@ -128,56 +128,29 @@ Read the new TACACS+ key from its file, and set it on each device ([device pages
 
 ## 5. See who still has the old key {#phase-out-the-old-version}
 
-1. On every port49d server, save the log since before step 3. Get older logs from your log system.
+On **your computer**. Run [`port49 login`](../../reference/commands/port49.md#port49-login) first. You need the right [`read_key_status`](../../install/admin-access.md) in the policy.
 
-    === "systemd"
+```sh title="On your computer"
+port49 keys status
+```
 
-        On **the port49d server**:
+It shows how many devices use each version, and says whether the old key can go:
 
-        ```sh title="On the port49d server"
-        sudo journalctl -u port49d -o cat | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
-        ```
+```text title="Example"
+example, a TACACS+ key, 6 devices
+  version 2, current  5   last used 2 minutes ago
+  version 1, old      1   last used 4 minutes ago, works until 2027-01-31
+Keep version 1: 1 device still uses it.
+  leaf-04 used version 1 at aaa-1 4 minutes ago, and hasn't used version 2 yet. Give it version 2, then log in to it once through aaa-1.
+```
 
-    === "Containers"
+- **Keep:** do what the lines below it say, then ask again. A device counts after its next login. After the last one, the answer can take 15 minutes, and sometimes
+  a day. The command then says until when.
+- **Can go:** first check the devices it names, if any. port49 can't see a server that a device hasn't used since the change, so make sure that each device has the new key for every port49d server.
 
-        In **the Compose folder**:
+`port49 keys status --devices` lists every device, and `--csv` gives you a file for a spreadsheet. With several regions, ask a broker in each region.
 
-        ```sh title="On the port49d server, in the Compose folder"
-        docker compose logs --no-log-prefix port49d | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
-        ```
-
-    === "Helm"
-
-        **Where you run kubectl and helm**. This writes one file for each port49d pod, such as `port49d-0.log`:
-
-        ```sh title="Where you run kubectl and helm"
-        for pod in $(kubectl -n port49 get pods -l app.kubernetes.io/component=port49d -o name); do
-          kubectl -n port49 logs "$pod" | jq -R -c 'fromjson? | select(has("event"))' > "port49d-${pod##*-}.log"
-        done
-        ```
-
-2. Copy all the files to your policy folder, each with a name of its own, such as `port49d-b.log` for the second server. Give them to
-   [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
-   [export the inventory](../../install/devices/move-from-a-file.md#export) first.
-
-    On **your computer**:
-
-    ```sh title="On your computer, in your policy folder"
-    port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-*.log
-    ```
-
-It lists the version that each device used last:
-
-| Beside a device | What to do |
-|---|---|
-| the old version | Give it the new key, for every port49d server it uses. |
-| `(never seen in the log)` | It may have the old key. Log in to it once, then run the report again. |
-| `refused by port49d` | Nobody can log in there through port49. Fix the reason shown, then run the report again. |
-| `(set to TLS in the inventory)` | Check that it has logged in over TLS, or give it the new key. |
-| `(not in the inventory)` | Nothing, if you removed it. |
-
-!!! warning "Don't go on with an incomplete report"
-    If it says that it couldn't read a line or place a record, a device with the old key may be hidden there ([every case](../../agents/operate.md#device-keys)).
+**If the broker can't answer,** port49 can also [read it from port49d's logs](../../agents/operate.md#keys-from-logs).
 
 ## 6. Take the old key away
 

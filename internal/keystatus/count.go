@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/keyuse"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -206,16 +207,20 @@ func servers(in *Input, out *api.KeyStatus) []string {
 		switch {
 		case r.At.After(in.Now.Add(Ahead)):
 			s.State = "clock_ahead"
-			problems = append(problems, fmt.Sprintf("port49d on %s has a clock that is %s ahead. Set it right.", name, span(-age)))
+			problems = append(problems, fmt.Sprintf("%s has a clock that is %s ahead. Set it right.", onServer(name), span(-age)))
 		case r.Stopped:
 			s.State = "stopped"
 		case age > Silent:
 			s.State = "silent"
-			problems = append(problems, fmt.Sprintf("port49d on %s last reported %s ago. Start it, or check that it reaches etcd. "+
-				"If you removed it for good, it stops counting 7 days after that report.", name, span(age)))
+			problems = append(problems, fmt.Sprintf("%s last reported %s ago. Start it, or check that it reaches etcd. "+
+				"If you removed it for good, it stops counting 7 days after that report.", onServer(name), span(age)))
 		default:
 			s.State = "reporting"
 			running = append(running, name)
+		}
+		if !r.Doubled.IsZero() && in.Now.Sub(r.Doubled) <= unknownFor {
+			problems = append(problems, fmt.Sprintf("Two port49d servers use the name %s, so port49 can't tell them apart. "+
+				"Give each its own hostname, then restart them "+advice.StoreFirst+". port49 is sure again a day after that.", name))
 		}
 		out.Servers = append(out.Servers, s)
 	}
@@ -234,9 +239,9 @@ func servers(in *Input, out *api.KeyStatus) []string {
 	}
 	slices.Sort(absent)
 	for _, name := range absent {
-		problems = append(problems, fmt.Sprintf("port49d on %s has stored uses and no record of its own, so port49 can't tell whether "+
+		problems = append(problems, fmt.Sprintf("%s has stored uses and no record of its own, so port49 can't tell whether "+
 			"it is running. Start the current port49d there. If you removed it for good, it stops counting 7 days after its last use.",
-			printsafe.Line(name, 80)))
+			onServer(printsafe.Line(name, 80))))
 	}
 	switch {
 	case last == nil:
@@ -318,8 +323,12 @@ func useLine(in Input, d Device, u store.KeyUse, why, current int) string {
 func waivedLine(in Input, d Device, u store.KeyUse, why, current int) string {
 	line := fmt.Sprintf("Check %s first: it used version %d at %s %s ago", printsafe.Line(d.Name, 80), u.Version,
 		printsafe.Line(u.Server, 80), span(in.Now.Sub(u.At)))
-	if why == whyWent {
+	switch why {
+	case whyWent:
 		return line + fmt.Sprintf(", after it had used version %d.", current)
+	case whyAddress:
+		return fmt.Sprintf("Check %s first: it used version %d from %s at %s %s ago, and this broker's inventory doesn't have that address for it.",
+			printsafe.Line(d.Name, 80), u.Version, u.Addr, printsafe.Line(u.Server, 80), span(in.Now.Sub(u.At)))
 	}
 	return line + fmt.Sprintf(", and port49 can't tell whether that was before or after it first used version %d.", current)
 }
@@ -335,11 +344,14 @@ func classify(in Input, u store.KeyUse, first, firstHere, lastHere time.Time) (w
 	started, known := in.started[u.Server]
 	lost := known && started.After(u.At) && minTime(started, u.At.Add(Lag)).After(first.Add(-Skew))
 	if lastHere.After(u.At) { // this port49d saw the new version later: one clock
-		if u.At.After(firstHere) || u.At.After(first.Add(Skew)) {
-			if day {
+		wentBack := u.At.After(firstHere)
+		if wentBack || u.At.After(first.Add(Skew)) {
+			switch {
+			case day:
 				return whyWent, whyNone
+			case wentBack: // after a day only a device that went back at this port49d is named
+				return whyNone, whyWent
 			}
-			return whyNone, whyWent
 		}
 		return whyNone, whyNone
 	}
@@ -376,7 +388,7 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 			continue
 		}
 		if !slices.Contains(d.Addresses, u.Addr) {
-			if k.state(u.Version) == "old" && in.Now.Sub(u.At) < unknownFor {
+			if k.state(u.Version) == "old" {
 				if o, ok := foreign[u.Version]; !ok || u.At.After(o.At) {
 					foreign[u.Version] = u
 				}
@@ -418,8 +430,10 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 		if p.blocks == nil {
 			p.blocks = map[int]block{}
 		}
-		if o, ok := p.blocks[u.Version]; !ok || u.At.After(o.use.At) {
-			p.blocks[u.Version] = block{u, useLine(in, d, u, why, k.current), why}
+		b := block{u, useLine(in, d, u, why, k.current), why}
+		// a block that means "still uses it" is shown before one that only waits; otherwise the newest
+		if o, ok := p.blocks[u.Version]; !ok || (b.stillUses() && !o.stillUses()) || (b.stillUses() == o.stillUses() && u.At.After(o.use.At)) {
+			p.blocks[u.Version] = b
 		}
 	}
 	for _, u := range kept {
@@ -447,16 +461,38 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 		}
 	}
 	for _, u := range foreign {
-		setBlock(u, whyAddress)
+		if in.Now.Sub(u.At) < unknownFor {
+			setBlock(u, whyAddress)
+			continue
+		}
+		if p.waived == nil {
+			p.waived = map[int]string{}
+		}
+		if o, ok := waivedAt[u.Version]; !ok || u.At.After(o) {
+			waivedAt[u.Version] = u.At
+			p.waived[u.Version] = waivedLine(in, d, u, whyAddress, k.current)
+		}
 	}
 	for v := range p.blocks {
 		p.holds = append(p.holds, v)
 	}
 	slices.Sort(p.holds)
+	stillUses := false
+	for _, b := range p.blocks {
+		stillUses = stillUses || b.stillUses()
+	}
 	switch {
-	case len(p.holds) > 0:
+	case len(p.holds) > 0 && (stillUses || newest == nil):
 		b := p.blocks[p.holds[0]]
+		for _, v := range p.holds { // the lowest version among those that still use it
+			if p.blocks[v].stillUses() {
+				b = p.blocks[v]
+				break
+			}
+		}
 		p.use, p.state, p.reason = &b.use, "old", b.line
+	case len(p.holds) > 0: // changed and only waiting: counted under the version it uses now; the sentence names it
+		p.use, p.state, p.reason = newest, k.state(newest.Version), p.blocks[p.holds[0]].line
 	case newest != nil:
 		p.use, p.state = newest, k.state(newest.Version)
 	}
@@ -670,12 +706,12 @@ func judge(v *api.KeyVersion, k *keyInfo, pr api.KeyProgress, holders, waiting i
 		sentence = fmt.Sprintf("Keep version %d for now: no device is known to use it, but port49 can't be sure.", v.Version)
 	default:
 		v.Answer = "can_go"
-		who := fmt.Sprintf("port49d on %s is reporting", running[0])
+		who := onServer(running[0]) + " is reporting"
 		if len(running) > 1 {
 			who = fmt.Sprintf("these port49d servers are reporting: %s", joinNames(running))
 		}
-		sentence = fmt.Sprintf("Version %d can go: every device has used version %d (the current one) or a later one from every address it has, and %s. A server that a device "+
-			"has not used since the change can't be seen, so check that each device has version %d for every port49d server it knows. "+
+		sentence = fmt.Sprintf("Version %d can go: every device has used version %d (the current one) or a later one, from every address port49 has seen it use, and %s. A server that a device "+
+			"has not used since the change can't be seen, so check that each device has version %d for every port49d server it knows, and at every address. "+
 			"Then take version %d out of `accept` in the policy, put the policy in place, and delete its key file.",
 			v.Version, k.current, who, k.current, v.Version)
 		slices.Sort(checks)
@@ -714,6 +750,14 @@ func joinNames(names []string) string {
 		return strings.Join(names, " and ")
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+}
+
+// onServer is "port49d on aaa-1", or "port49d" when the server is named that.
+func onServer(name string) string {
+	if name == "port49d" {
+		return "port49d"
+	}
+	return "port49d on " + name
 }
 
 func s(n int) string {

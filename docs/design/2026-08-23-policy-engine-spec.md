@@ -5699,7 +5699,12 @@ Known and accepted, named in the answer where there is anything to name:
   says "Check leaf-01 first: it used version 2 at aaa-1 25 hours ago, after it had used version 3." (at most five,
   then "And N more"; every one is in `--devices`, `--json` and `--csv`). The records can't tell a device that went
   back and changed again from a second device behind the same address that still has the old key, and to block for ever
-  would be wrong.
+  would be wrong. For case 0 the line says "Check leaf-01 first: it used version 2 from 192.0.2.77 at aaa-1 25 hours
+  ago, and this broker's inventory doesn't have that address for it." Rule 2's second clause alone (the device never
+  went back at that port49d) is not listed after the day: it is a change made one port49d after the other. A device
+  that the inventory lacks, or has under another key, is not listed after its 24 hours either; most of those were
+  removed on purpose. A device that has changed and only waits is counted in the table under the version it uses now,
+  and a device with several blocks shows one that means "still uses it" before one that only waits.
 - A port49d that the device has not used since the change can't be seen: the answer says to give each device the new
   key for every port49d it knows.
 - An old use that a crash lost, when the same port49d has seen the new key from that address since (two devices
@@ -5716,7 +5721,7 @@ Known and accepted, named in the answer where there is anything to name:
   key at a port49d.
 - An address in the inventory that has never sent anything (a standby member). It does not block, because many
   devices have addresses they never send from. When a device has several addresses and one has never been seen while
-  another has, "can go" adds "port49 has never seen fw-1 use 192.0.2.22." (at most five, then "And N more").
+  another has, "can go" adds "port49 has never seen fw-1 use 192.0.2.22." (at most five, then "And N more"; `--devices` prints five of them and "And N more", `--json` and `--csv` have all).
 
 Rule 2 is why a polled fleet is "can go" within 15 minutes of its last change and not a day later: each device used
 the old key just before its own change, at the port49d that then saw the new key.
@@ -14039,7 +14044,7 @@ Beyond those already listed in the design document's §14:
 store or hears its error. The map has one entry for each device, key, version and source address, so it is bounded by the inventory's addresses and the declared versions; an entry unused for 90 days is dropped. One
 goroutine per port49d writes every 30 seconds, and once before the listeners open: a new entry at once, one already written when the use stored is 10 minutes old (so a use stored late, after failed passes, is written again at the next pass), then this port49d's own record, timed from before the pass. Each
 record holds the time of the last use and of the first, and the store keeps the earlier first of two writes. Each store call has its own timeout, not the pass. A clean stop writes the latest use of every entry, the ones whose version changed first and in batches as big as etcd allows, even one written a minute before, within 2 seconds,
-and then marks its own record stopped; it does not delete it. A stop that could not write everything logs one line with the number left and does not mark the record stopped, so the answer stays on the safe side. A port49d's name is its host name: the shipped Compose files set a fixed `hostname` for each port49d, so a container made again keeps its name. Ruling 2 (what counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a
+and then marks its own record stopped; it does not delete it. A stop that could not write everything logs one line with the number left and does not mark the record stopped, so the answer stays on the safe side. A port49d's name is its host name: the shipped Compose files set a fixed `hostname` for each port49d, so a container made again keeps its name. Two port49d servers with one name on one etcd would share a record, and one of them dead would hide its uses: port49d finds that itself. A write of its own record returns the record it replaces; when that one has another start time and was written after this port49d started, on two passes in a row, the record gets a `doubled` time, which later writes carry. A restart, a crash and a short overlap show that at most once, so they never set it. While the time is under 24 hours old, the answer is "not sure" with one problem line ("Two port49d servers use the name N, so port49 can't tell them apart. Give each its own hostname, then restart them after checking that the store is reachable, because a start waits for it. port49 is sure again a day after that."), and port49d logs the same, without the last sentence, once per run. It costs no extra read. Ruling 2 (what counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a
 retired one, is never recorded. A device counts by the addresses the inventory gives it now, and by its present `key_ref`; a device on TLS is no part of a key's tally. A device that port49d refuses, or has in
 quarantine, is counted apart and blocks "can go". Ruling 3 (when the answer is "can go"): the rule of §10, which replaces "the newest use wins" and the 12 minutes that another port49d's older use counted: a version is
 current, next or old, and an old use O blocks by cases 1, 2 and 3a to 3e of §10 (no new use from the address; a later new use at the same

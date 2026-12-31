@@ -24,6 +24,10 @@ type KeyReporter struct {
 	Server      string
 	At, Started time.Time
 	Stopped     bool
+	// Doubled is when two port49d servers were last found to use this name
+	// on one store: a port49d that wrote its record and got back one with
+	// another start time, written after it started. Zero when never.
+	Doubled time.Time
 }
 
 // KeyUses is which key version each device used, as each port49d reports it.
@@ -33,7 +37,10 @@ type KeyUses interface {
 	// same device, key, version and address, and keeping the earlier First of
 	// the two. A zero First is At.
 	PutKeyUses(ctx context.Context, us []KeyUse) error
-	PutKeyReporter(ctx context.Context, r KeyReporter) error
+	// PutKeyReporter stores a port49d's own record and returns the one it
+	// replaces, nil when there was none. The store hands it back in the same
+	// call: no extra read.
+	PutKeyReporter(ctx context.Context, r KeyReporter) (replaced *KeyReporter, err error)
 	// DropKeyVersion deletes every use of one version of one key.
 	DropKeyVersion(ctx context.Context, keyRef string, version int) error
 	// DropKeyUses deletes every use and no reporter: after a restore.

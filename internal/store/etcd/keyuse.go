@@ -43,6 +43,7 @@ type keyReporterRec struct {
 	At      time.Time `json:"at"`
 	Started time.Time `json:"started"`
 	Stopped bool      `json:"stopped,omitempty"`
+	Doubled time.Time `json:"doubled,omitzero"`
 }
 
 // keyUseErr is unavailable for a report: a refusal means a missing grant, so
@@ -56,12 +57,12 @@ func keyUseErr(err error) error {
 	return unavailable(err)
 }
 
-// afterKeyUsePutRead runs between a put's read and its guarded write, for a
-// test that changes a record there.
 // keyUseBatch is how many uses one read and one guarded write carry: etcd's default
 // limit of operations in a transaction is 128 in each of compares, writes and reads.
 const keyUseBatch = 128
 
+// afterKeyUsePutRead runs between a put's read and its guarded write, for a
+// test that changes a record there.
 var afterKeyUsePutRead func()
 
 // keyUsePutTries is how often a put reads again after another write got in
@@ -143,13 +144,23 @@ func (s *Store) putKeyUses(ctx context.Context, us []store.KeyUse) error {
 	return keyUseErr(errors.New("key-use records changed under the write three times"))
 }
 
-func (s *Store) PutKeyReporter(ctx context.Context, r store.KeyReporter) error {
-	body, err := json.Marshal(keyReporterRec{At: r.At, Started: r.Started, Stopped: r.Stopped})
+func (s *Store) PutKeyReporter(ctx context.Context, r store.KeyReporter) (*store.KeyReporter, error) {
+	body, err := json.Marshal(keyReporterRec{At: r.At, Started: r.Started, Stopped: r.Stopped, Doubled: r.Doubled})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err = s.tok.Put(probing(ctx), s.k.keyReporter(r.Server), string(body))
-	return keyUseErr(err)
+	resp, err := s.tok.Put(probing(ctx), s.k.keyReporter(r.Server), string(body), clientv3.WithPrevKV())
+	if err != nil {
+		return nil, keyUseErr(err)
+	}
+	if resp.PrevKv == nil {
+		return nil, nil
+	}
+	var old keyReporterRec
+	if json.Unmarshal(resp.PrevKv.Value, &old) != nil {
+		return nil, nil // a record that does not parse is no evidence
+	}
+	return &store.KeyReporter{Server: r.Server, At: old.At, Started: old.Started, Stopped: old.Stopped, Doubled: old.Doubled}, nil
 }
 
 func (s *Store) DropKeyVersion(ctx context.Context, keyRef string, version int) error {
@@ -222,7 +233,7 @@ func (s *Store) keyReporterOf(kv *mvccpb.KeyValue) (store.KeyReporter, bool) {
 	if err != nil || name == "" || json.Unmarshal(kv.Value, &rec) != nil {
 		return store.KeyReporter{}, false
 	}
-	return store.KeyReporter{Server: name, At: rec.At, Started: rec.Started, Stopped: rec.Stopped}, true
+	return store.KeyReporter{Server: name, At: rec.At, Started: rec.Started, Stopped: rec.Stopped, Doubled: rec.Doubled}, true
 }
 
 // KeyUses reads the reporters and the uses at one revision. A record that does

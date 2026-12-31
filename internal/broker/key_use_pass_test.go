@@ -47,7 +47,7 @@ func TestTheDailyPassDeletesAt90And7Days(t *testing.T) {
 			t.Fatal(err)
 		}
 		for name, age := range map[string]time.Duration{"gone": keystatus.KeepReporters + time.Minute, "silent": time.Hour} {
-			if err := f.st.PutKeyReporter(ctx, store.KeyReporter{Server: name, At: f.now.Add(-age), Started: f.now.Add(-age)}); err != nil {
+			if _, err := f.st.PutKeyReporter(ctx, store.KeyReporter{Server: name, At: f.now.Add(-age), Started: f.now.Add(-age)}); err != nil {
 				t.Fatal(err)
 			}
 		}

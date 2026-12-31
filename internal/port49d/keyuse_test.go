@@ -51,8 +51,8 @@ func (s *slowKeyUses) KeyUses(context.Context) ([]store.KeyUse, []store.KeyRepor
 func (s *slowKeyUses) PruneKeyUses(context.Context, time.Time, time.Time) (int, error) { return 0, nil }
 
 func (s *slowKeyUses) PutKeyUses(ctx context.Context, _ []store.KeyUse) error { return s.wait(ctx) }
-func (s *slowKeyUses) PutKeyReporter(ctx context.Context, _ store.KeyReporter) error {
-	return s.wait(ctx)
+func (s *slowKeyUses) PutKeyReporter(ctx context.Context, _ store.KeyReporter) (*store.KeyReporter, error) {
+	return nil, s.wait(ctx)
 }
 func (s *slowKeyUses) DropKeyVersion(_ context.Context, ref string, v int) error {
 	s.mu.Lock()
@@ -138,8 +138,10 @@ func TestAReloadWithdrawsOnlyVersionsThatAreGone(t *testing.T) {
 // dropsOnly is a store that takes every call and keeps the drops.
 type dropsOnly struct{ *slowKeyUses }
 
-func (d *dropsOnly) PutKeyUses(context.Context, []store.KeyUse) error        { return nil }
-func (d *dropsOnly) PutKeyReporter(context.Context, store.KeyReporter) error { return nil }
+func (d *dropsOnly) PutKeyUses(context.Context, []store.KeyUse) error { return nil }
+func (d *dropsOnly) PutKeyReporter(context.Context, store.KeyReporter) (*store.KeyReporter, error) {
+	return nil, nil
+}
 
 func TestACleanStopMarksTheReportStoppedAndKeepsTheUses(t *testing.T) {
 	mem := memory.New(time.Now)
@@ -253,5 +255,33 @@ func TestAnOldEtcdRoleStartsServesAndSaysTheGrant(t *testing.T) {
 			t.Fatal("no use of a key reached etcd")
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func TestTwoPort49dWithOneNameAreSaidOnceInTheLog(t *testing.T) {
+	var mu sync.Mutex
+	now := time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC)
+	clk := func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	tick := func(d time.Duration) { mu.Lock(); now = now.Add(d); mu.Unlock() }
+	mem := memory.New(clk)
+	ctx := context.Background()
+	one := keyuse.New("aaa-1", clk)
+	tick(time.Minute)
+	two := keyuse.New("aaa-1", clk)
+	var out syncBuffer
+	tick(time.Second)
+	_ = one.Save(ctx, mem)
+	tick(time.Second)
+	run := startKeyUse(ctx, two, mem, time.Second, "port49d", &out, nil)
+	defer run.join()
+	for range 4 {
+		tick(30 * time.Second)
+		_ = one.Save(ctx, mem)
+		tick(time.Second)
+		_ = two.Save(ctx, mem)
+	}
+	want := "port49d: Two port49d servers use the name aaa-1, so `port49 keys status` can't tell them apart. Give each its own hostname, then restart them after checking that the store is reachable, because a start waits for it.\n"
+	if got := out.String(); strings.Count(got, want) != 1 {
+		t.Fatalf("log = %q, want the line once", got)
 	}
 }

@@ -92,9 +92,9 @@ func TestEveryoneOnTheNewVersionIsCanGo(t *testing.T) {
 	if v.State != "old" || v.Devices != 0 || v.LastDay != "2027-01-31" {
 		t.Fatalf("%+v", v)
 	}
-	want := "Version 2 can go: every device has used version 3 (the current one) or a later one from every address it has, and these port49d servers are reporting: aaa-1 and aaa-2. " +
+	want := "Version 2 can go: every device has used version 3 (the current one) or a later one, from every address port49 has seen it use, and these port49d servers are reporting: aaa-1 and aaa-2. " +
 		"A server that a device has not used since the change can't be seen, so check that each device has version 3 for every " +
-		"port49d server it knows. Then take version 2 out of `accept` in the policy, put the policy in place, and delete its key file."
+		"port49d server it knows, and at every address. Then take version 2 out of `accept` in the policy, put the policy in place, and delete its key file."
 	if v.Why[0] != want {
 		t.Fatalf("got %q", v.Why[0])
 	}
@@ -259,10 +259,6 @@ func TestWhatBlocksAnOldVersion(t *testing.T) {
 			in.Reporters[1].Started = cNow.Add(-c.started)
 		}
 		s := Count(in)
-		d := cDevice(t, s, "leaf-01")
-		if got := d.State == "old"; got != c.block {
-			t.Errorf("%s: blocks %v, want %v: %+v", c.name, got, c.block, d)
-		}
 		if want := map[bool]string{true: "keep", false: "can_go"}[c.block]; cVersion(t, s, "prod", 2).Answer != want {
 			t.Errorf("%s: %+v", c.name, cVersion(t, s, "prod", 2))
 		}
@@ -294,7 +290,9 @@ func TestAnEqualTimeIsTheOldVersion(t *testing.T) {
 	in := cIn()
 	in.Devices = in.Devices[:1]
 	in.Uses = []store.KeyUse{cUse("leaf-01", 1, 2, "aaa-2", time.Minute), cUse("leaf-01", 1, 3, "aaa-1", time.Minute)}
-	if d := cDevice(t, Count(in), "leaf-01"); d.State != "old" || d.Version != 2 {
+	// the old use at the same instant blocks; the device has changed, so it waits and shows under version 3
+	wantAnswer(t, Count(in), "keep")
+	if d := cDevice(t, Count(in), "leaf-01"); d.State != "current" || d.Version != 3 || d.Reason == "" {
 		t.Fatalf("%+v", d)
 	}
 }
@@ -470,5 +468,22 @@ func TestSentencesArePlainAndAgreeInNumber(t *testing.T) {
 	in2.Uses[1] = cUse("leaf-02", 2, 2, "aaa-2", time.Minute)
 	if got := cVersion(t, Count(in2), "prod", 2).Why[0]; got != "Keep version 2: 1 device still uses it." {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestTwoPort49dWithOneNameMakeTheAnswerNotSure(t *testing.T) {
+	in := cIn()
+	in.Reporters[1].Doubled = cNow.Add(-23 * time.Hour)
+	s := Count(in)
+	wantAnswer(t, s, "not_sure")
+	want := "Two port49d servers use the name aaa-2, so port49 can't tell them apart. Give each its own hostname, then restart them after checking that the store is reachable, because a start waits for it. port49 is sure again a day after that."
+	if len(s.Problems) != 1 || s.Problems[0] != want {
+		t.Fatalf("%q", s.Problems)
+	}
+	in.Reporters[1].Doubled = cNow.Add(-24*time.Hour - time.Second)
+	s = Count(in)
+	wantAnswer(t, s, "can_go")
+	if len(s.Problems) != 0 {
+		t.Fatalf("%q", s.Problems)
 	}
 }
