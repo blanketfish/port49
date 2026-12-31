@@ -665,9 +665,11 @@ packages: bin/goreleaser-$(GORELEASER_VERSION)
 	bin/goreleaser-$(GORELEASER_VERSION) release --snapshot --clean --skip=publish,sign
 
 # The release workflow's step: the same pinned binary, publishing (GITHUB_TOKEN in its environment).
-# Never run locally; make packages is the local build.
+# Never run locally; make packages is the local build. The release's text is the file for its tag, written by hand: a list of every
+# commit since the last release would be too long for GitHub at the first one, and says little to a reader.
 release-packages: bin/goreleaser-$(GORELEASER_VERSION)
-	bin/goreleaser-$(GORELEASER_VERSION) release --clean
+	test -s "packaging/release-notes/$${GITHUB_REF_NAME:?}.md"
+	bin/goreleaser-$(GORELEASER_VERSION) release --clean --release-notes "packaging/release-notes/$${GITHUB_REF_NAME:?}.md"
 
 # packaging/requirements-release.txt, from the .in beside it, with hashes (plan 12b, Task 12). pip-tools
 # runs from a throwaway venv under bin/ at an exact version; the .txt is never hand-edited. Its header
