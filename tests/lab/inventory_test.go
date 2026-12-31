@@ -331,7 +331,7 @@ broker:
   listen: "127.0.0.1:8449"
   tls_cert_file: %[1]s/%[2]s
   tls_key_file: %[1]s/%[3]s
-  client_ca_file: %[1]s/%[4]s
+  identity: {humans: [{type: certificate, client_ca_file: %[1]s/%[4]s}]}
   revocations_file: %[13]s
   certificate_status: {disabled: true}
 inventory:

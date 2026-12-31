@@ -1,13 +1,13 @@
-2026-11-07T08:52:03.669185+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00000|EV|sessionOpened|N: Opened session 10 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:03.669205+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00001|EV|<LONG>|N: User breakglass on session 10 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:04.488545+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3278|00000|EV|sessionOpened|N: Opened session 11 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:04.488570+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3278|00001|EV|<LONG>|N: User breakglass on session 11 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:09.312998+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00000|EV|sessionOpened|N: Opened session 18 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:09.313017+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00001|EV|<LONG>|N: User breakglass on session 18 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:11.411730+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00000|EV|sessionOpened|N: Opened session 21 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:11.411749+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00001|EV|<LONG>|N: User breakglass on session 21 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:13.521090+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3272|00002|EV|sessionOpened|N: Opened session 24 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:13.521109+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3272|00003|EV|<LONG>|N: User breakglass on session 24 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:14.067280+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2609|3281|00000|EV|<LONG>|W: User alice04 authentication failed from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:15.369364+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00002|EV|sessionOpened|N: Opened session 26 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:15.369383+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00003|EV|<LONG>|N: User breakglass on session 26 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:15.538470+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3209|00000|EV|sessionOpened|N: Opened session 10 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:15.538493+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3209|00001|EV|<LONG>|N: User breakglass on session 10 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:16.369474+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00000|EV|sessionOpened|N: Opened session 11 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:16.369493+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00001|EV|<LONG>|N: User breakglass on session 11 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:21.597304+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3204|00000|EV|sessionOpened|N: Opened session 18 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:21.597325+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3204|00001|EV|<LONG>|N: User breakglass on session 18 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:23.857427+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00000|EV|sessionOpened|N: Opened session 21 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:23.857448+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00001|EV|<LONG>|N: User breakglass on session 21 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.020390+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00002|EV|sessionOpened|N: Opened session 24 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.020413+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00003|EV|<LONG>|N: User breakglass on session 24 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.609875+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2553|3206|00002|EV|<LONG>|W: User alice04 authentication failed from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:27.935994+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00002|EV|sessionOpened|N: Opened session 26 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:27.936012+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00003|EV|<LONG>|N: User breakglass on session 26 successfully authenticated from host 172.100.100.1 in network-instance mgmt

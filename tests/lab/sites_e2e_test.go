@@ -302,9 +302,15 @@ func TestSitesEndToEnd(t *testing.T) {
 		none.Map = map[string]string{"site": sot.NoAttribute}
 		say("\n== 6. the other line, for a policy that names no site: site: none")
 		rn := restart(none)
-		try(rn, "site: none", inventory.OutcomeRefused)
+		// The devices that lose the site wait for approval and keep it in the bundle, over the limit of 50 percent.
+		if res := try(rn, "site: none", inventory.OutcomePublished); !strings.Contains(res.HeldSummary, "12 devices wait for approval") {
+			t.Errorf("site: none: 12 devices must wait for approval: %+v", res)
+		}
 		rn.MaxRemovedPercent = 100
-		try(rn, "site: none, the limit at 100", inventory.OutcomePublished)
+		// The limit is off, but a change of a device's key waits for approval at any limit.
+		if res := try(rn, "site: none, the limit at 100", inventory.OutcomePublished); !strings.Contains(res.HeldSummary, "key dc1 → net: 5 devices") {
+			t.Errorf("site: none, the limit at 100: the 5 devices whose key changes must wait: %+v", res)
+		}
 		sitesRenameType(t, url, "Campus", "Site")
 	}
 }

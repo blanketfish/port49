@@ -18,9 +18,10 @@ jobs:
     # through tests/qual/secret-filter.sh (the filter vet.sh reads lab logs through).
     defaults: {run: {shell: bash}}
     env:
-      CLAB_VERSION: 0.71.1
-      # From the v0.71.1 release's checksums.txt (containerlab_0.71.1_linux_amd64.deb).
-      CLAB_DEB_SHA256: f6dcdd63a389b4bbaa1d94a2f67c8816b8afdf39ada8146ad0fc800e762719f8
+      CLAB_VERSION: 0.79.0
+      # From the v0.79.0 release's checksums.txt (containerlab_0.79.0_linux_amd64.deb). The committed notes come from this version too: it
+      # writes defaults of its own into the device's configuration.
+      CLAB_DEB_SHA256: a399d92a622b4664d8d1231bc9b7f53a1d210255a0306fa091c3f63779f65f13
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}

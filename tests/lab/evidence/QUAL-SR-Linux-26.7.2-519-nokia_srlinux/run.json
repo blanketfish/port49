@@ -3,16 +3,16 @@
   "lab_platform": "nokia_srlinux",
   "firmware": "SR Linux 26.7.2-519",
   "image": "SR Linux 26.7.2-519",
-  "commit": "ae02c4babfd2",
-  "date": "2026-10-21",
+  "commit": "df7be993e630",
+  "date": "2026-12-31",
   "transports": [
     "tcp"
   ],
   "cells": {
-    "accounting": "2026-10-21T13:51:26.400318414Z",
-    "store_unavailable": "2026-10-21T13:51:28.407166143Z",
-    "token_login": "2026-10-21T13:51:24.223915826Z",
-    "wrong_credential": "2026-10-21T13:51:27.457275199Z"
+    "accounting": "2026-12-31T19:31:28.65137384Z",
+    "store_unavailable": "2026-12-31T19:31:30.505257761Z",
+    "token_login": "2026-12-31T19:31:26.555651246Z",
+    "wrong_credential": "2026-12-31T19:31:29.689322268Z"
   },
   "registers": {
     "accounting": [
@@ -50,5 +50,11 @@
   },
   "command_authorization": null,
   "denied_command_ran": null,
-  "denied_command_asked": null
+  "denied_command_asked": null,
+  "tls_server_single_connect_offered": false,
+  "port49d": {
+    "vcs_revision": "",
+    "vcs_modified": false
+  },
+  "tls_capture_started_clean": false
 }

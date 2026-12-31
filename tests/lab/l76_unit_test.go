@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
@@ -299,6 +300,48 @@ func TestL76LeaksFindsEachHashScheme(t *testing.T) {
 	}
 	if got := l76Leaks("price $7 and $x$ ok", nil); len(got) != 0 {
 		t.Errorf("a non-hash leaks %v", got)
+	}
+}
+
+// The note is the same whether the lab machine has SSH keys or none.
+func TestL76TheNoteLeavesOutTheRunnersKeys(t *testing.T) {
+	keys := "    ssh-key [\n        \"<ssh public key masked>\"\n        \"<ssh public key masked>\"\n    ]\n"
+	with := "admin-user {\n" + keys + "}\nlinuxadmin-user {\n    password <masked>\n" + keys + "}\nuser breakglass {\n    role [\n        p49-admin\n    ]\n}\n"
+	want := "linuxadmin-user {\n    password <masked>\n}\nuser breakglass {\n    role [\n        p49-admin\n    ]\n}\n"
+	if got := l76WithoutRunnerKeys(with); got != want {
+		t.Errorf("with keys:\n%s", got)
+	}
+	if got := l76WithoutRunnerKeys(want); got != want {
+		t.Errorf("without keys:\n%s", got)
+	}
+}
+
+func TestL76TheNoteLeavesOutTheCounters(t *testing.T) {
+	in := "oper-state up\nserver x {\n    oper-state up\n    statistics {\n        login-rejects 1\n    }\n}\n"
+	if got, want := l76WithoutCounters(in), "oper-state up\nserver x {\n    oper-state up\n}\n"; got != want {
+		t.Errorf("got:\n%s", got)
+	}
+}
+
+func TestL76QuietConnsSaysWhatHealthChecksExplain(t *testing.T) {
+	for n, want := range map[int]string{
+		1: "1 connection(s)", 2: "2 to 3 connections (one for each health check, every 30s)",
+		3: "2 to 3 connections (one for each health check, every 30s)", 4: "4 connection(s)",
+	} {
+		if got := l76QuietConns(n, 70*time.Second); got != want {
+			t.Errorf("%d: %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestL76GroupUpNeedsTheGroupAndItsServer(t *testing.T) {
+	for state, want := range map[string]bool{
+		"oper-state up\nserver x {\n oper-state up\n}": true, "oper-state up\nserver x {\n oper-state down\n}": false,
+		"oper-state down\nserver x {\n oper-state down\n}": false, "": false,
+	} {
+		if got := l76GroupUp(state); got != want {
+			t.Errorf("%q: %v, want %v", state, got, want)
+		}
 	}
 }
 

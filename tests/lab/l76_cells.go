@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/blanketfish/port49/internal/decision"
 )
@@ -123,6 +124,40 @@ func l76MaskConfig(s string) string {
 	s = l76Hashed.ReplaceAllString(s, "<masked>")
 	s = l76JSONKeyed.ReplaceAllString(s, "${1}<masked>${2}")
 	return l76MaskLong(l76MaskKeyed(s))
+}
+
+var (
+	l76KeyList   = regexp.MustCompile(`(?m)^[ \t]*ssh-key \[[^\]]*\][ \t]*\n`)
+	l76EmptyUser = regexp.MustCompile(`(?m)^[ \t]*admin-user \{\s*\}[ \t]*\n`)
+)
+
+// l76WithoutRunnerKeys leaves out the public keys containerlab copied from the machine the lab runs on, and the admin-user block that
+// held nothing else: how many there are says nothing about the device, and a hosted runner has none.
+func l76WithoutRunnerKeys(s string) string {
+	return l76EmptyUser.ReplaceAllString(l76KeyList.ReplaceAllString(s, ""), "")
+}
+
+var l76Statistics = regexp.MustCompile(`(?m)^[ \t]*statistics \{[^}]*\}[ \t]*\n?`)
+
+// l76WithoutCounters leaves out the server's counters, which hold whatever the device had done by the time of the read.
+func l76WithoutCounters(state string) string { return l76Statistics.ReplaceAllString(state, "") }
+
+// l76HealthCheck is SR Linux's default health-check interval.
+const l76HealthCheck = 30 * time.Second
+
+// l76QuietConns says how many connections the device opened in a quiet window: the two counts one connection for each health check can
+// give, depending on when the window began, or else the count itself.
+func l76QuietConns(n int, window time.Duration) string {
+	if low := int(window / l76HealthCheck); window%l76HealthCheck != 0 && (n == low || n == low+1) {
+		return fmt.Sprintf("%d to %d connections (one for each health check, every %v)", low, low+1, l76HealthCheck)
+	}
+	return fmt.Sprintf("%d connection(s)", n)
+}
+
+// l76GroupUp reports whether the server group and its server both answer: SR Linux checks its servers every health-check interval, so
+// the state is down until the first check after the group is configured.
+func l76GroupUp(state string) bool {
+	return strings.Count(state, "oper-state up") >= 2 && !strings.Contains(state, "oper-state down")
 }
 
 // l76MaskKeyed masks the value of every secret-key, password and
