@@ -35,8 +35,8 @@ port49 ssh <device> -- show version      # one command
 
 ## Status
 
-Pre-release. The first beta will be `v0.1.0`. Until `1.0.0`, configuration may break between
-releases, and each such change is called out in the release notes. See
+Beta. Until `1.0.0`, configuration may break between releases, and each such change is called out in
+the release notes. See
 [Versions](https://blanketfish.github.io/port49/latest/reference/versions/).
 
 ## Documentation
