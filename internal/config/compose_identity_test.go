@@ -58,7 +58,7 @@ func TestTheComposeExampleIdentityBlockIsBrokerIdentity(t *testing.T) {
 	if stores["identity"] != nil || dir == nil || dir["identity"] != nil {
 		t.Fatal("the identity block sits under stores: or stores.directory:")
 	}
-	id, err := checkIdentity(f.Broker.IdentitySet, "")
+	id, err := checkIdentity(f.Broker.IdentitySet)
 	if err != nil {
 		t.Fatal(err)
 	}

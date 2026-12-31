@@ -15,8 +15,8 @@ func TestDevicesCapabilities(t *testing.T) {
 	pol, inv := policyFixture(t)
 	log := filepath.Join(t.TempDir(), "decisions.jsonl")
 	lines := []string{
-		`{"ts":"2026-09-24T12:00:01.000Z","event":"authorize_session","verdict":"permit","reason":"context_matched","device":{"nas":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},"session":{"ctx_id":"c1","port":"vty4","rem_addr":"","privilege":15}}`,
-		`{"ts":"2026-09-24T12:00:02.000Z","event":"account","flags":"stop","attribution":"resolved","device":{"nas":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},"session":{"ctx_id":"c1","port":"vty4","rem_addr":"","privilege":15},"record":{"raw":["task_id=3","cmd=show interfaces <cr>"],"vector":["show","interfaces","<cr>"],"priv_lvl":15}}`,
+		`{"ts":"2026-09-24T12:00:01.000Z","event":"authorize_session","verdict":"permit","reason":"context_matched","device":{"address":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},"session":{"ctx_id":"c1","port":"vty4","rem_addr":"","priv_lvl":15}}`,
+		`{"ts":"2026-09-24T12:00:02.000Z","event":"account","flags":"stop","attribution":"resolved","device":{"address":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},"session":{"ctx_id":"c1","port":"vty4","rem_addr":"","priv_lvl":15},"record":{"raw":["task_id=3","cmd=show interfaces <cr>"],"vector":["show","interfaces","<cr>"],"priv_lvl":15}}`,
 		`not a record`,
 	}
 	if err := os.WriteFile(log, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
@@ -63,8 +63,8 @@ func TestANeverSeenDeviceIsANote(t *testing.T) {
 	}
 	log := filepath.Join(t.TempDir(), "decisions.jsonl")
 	if err := os.WriteFile(log, []byte(`{"ts":"2026-09-24T12:00:01.000Z","event":"authorize_session","verdict":"permit",`+
-		`"reason":"context_matched","device":{"nas":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},`+
-		`"session":{"ctx_id":"c1","port":"vty4","rem_addr":"","privilege":15}}`+"\n"), 0o600); err != nil {
+		`"reason":"context_matched","device":{"address":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},`+
+		`"session":{"ctx_id":"c1","port":"vty4","rem_addr":"","priv_lvl":15}}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
@@ -76,7 +76,7 @@ func TestANeverSeenDeviceIsANote(t *testing.T) {
 	// never seen, the note says what was minted, and nothing pages (task 18
 	// review I1, the lab's xe1).
 	mint := `{"ts":"2026-09-24T12:00:02.000Z","event":"mint","verdict":"permit","reason":"grants_matched",` +
-		`"principal":"user:noc@example.com","device":{"nas":"","name":"leaf-02","platform":"lab"},` +
+		`"principal":"user:noc@example.com","device":{"address":"","name":"leaf-02","platform":"lab"},` +
 		`"mint":{"token_sha256":["0f54"],"ttl_seconds":60}}`
 	f, err := os.OpenFile(log, os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
@@ -101,7 +101,7 @@ func TestDevicesCapabilitiesReadsPastWhatItDoesNotKnow(t *testing.T) {
 	pol, inv := policyFixture(t)
 	log := filepath.Join(t.TempDir(), "decisions.jsonl")
 	lines := []string{
-		`{"ts":"2026-09-24T12:00:01.000Z","event":"authorize_session","verdict":"permit","reason":"context_matched","device":{"nas":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},"session":{"ctx_id":"c1","port":"vty4","rem_addr":"","privilege":15}}`,
+		`{"ts":"2026-09-24T12:00:01.000Z","event":"authorize_session","verdict":"permit","reason":"context_matched","device":{"address":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},"session":{"ctx_id":"c1","port":"vty4","rem_addr":"","priv_lvl":15}}`,
 		`{"ts":"` + strings.Repeat("x", maxLogLine) + `"}`,
 		`{"ts":"2026-09-24T12:00:03.000Z","event":"account_gap","gap":{"stage":"a_later_stage","records":3,"since":"2026-09-24T12:00:00.000Z"}}`,
 	}
@@ -128,8 +128,8 @@ func TestDevicesCapabilitiesNeverPrintsASecret(t *testing.T) {
 	}
 	account := func(cmd string, vector string) string {
 		return `{"ts":"2026-09-24T12:00:02.000Z","event":"account","flags":"stop","attribution":"resolved",` +
-			`"device":{"nas":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},"session":{"ctx_id":"c1",` +
-			`"port":"vty4","rem_addr":"","privilege":15},"record":{"raw":["task_id=3","cmd=` + cmd + ` <cr>"],` +
+			`"device":{"address":"10.0.0.1","name":"leaf-01","platform":"arista_eos"},"session":{"ctx_id":"c1",` +
+			`"port":"vty4","rem_addr":"","priv_lvl":15},"record":{"raw":["task_id=3","cmd=` + cmd + ` <cr>"],` +
 			`"vector":[` + vector + `,"<cr>"],"priv_lvl":15}}`
 	}
 	log := filepath.Join(t.TempDir(), "decisions.jsonl")

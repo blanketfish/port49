@@ -94,19 +94,19 @@ func TestTheRolesSeparateTheComponents(t *testing.T) {
 		State: store.SecondFactorActive}, 0); err != nil {
 		t.Fatalf("the broker writes a second factor: %v", err)
 	}
-	if err := b.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:lifted", At: t0}); err != nil {
+	if err := b.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:undone", At: t0}); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.DeleteRevocation(ctx, store.RevocationPrincipal, "user:lifted", store.Lift{At: t0}); err != nil {
-		t.Fatalf("the broker lifts, writing the lift's record (rl/): %v", err)
+	if err := b.DeleteRevocation(ctx, store.RevocationPrincipal, "user:undone", store.Lift{At: t0}); err != nil {
+		t.Fatalf("the broker undoes, writing the undo's record (rl/): %v", err)
 	}
-	if _, err := b.GetLift(ctx, store.RevocationPrincipal, "user:lifted"); err != nil {
-		t.Fatalf("the broker reads a lift's record: %v", err)
+	if _, err := b.GetLift(ctx, store.RevocationPrincipal, "user:undone"); err != nil {
+		t.Fatalf("the broker reads an undo's record: %v", err)
 	}
 	for name, err := range map[string]error{
-		"read a lift's record": func() error { _, err := d.GetLift(ctx, store.RevocationPrincipal, "user:lifted"); return err }(),
-		"write a lift's record": func() error {
-			_, err := d.tok.Put(ctx, d.k.lift(store.RevocationPrincipal, "user:lifted"), "{}")
+		"read an undo's record": func() error { _, err := d.GetLift(ctx, store.RevocationPrincipal, "user:undone"); return err }(),
+		"write an undo's record": func() error {
+			_, err := d.tok.Put(ctx, d.k.lift(store.RevocationPrincipal, "user:undone"), "{}")
 			return unavailable(err)
 		}(),
 		"write a mark": d.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:x", At: t0}),
@@ -114,7 +114,7 @@ func TestTheRolesSeparateTheComponents(t *testing.T) {
 			_, err := d.tok.Put(ctx, d.k.mark(store.RevocationPrincipal, "user:bob"), "{}")
 			return unavailable(err)
 		}(),
-		"lift a mark": d.DeleteRevocation(ctx, store.RevocationPrincipal, "user:bob", store.Lift{}),
+		"undo a mark": d.DeleteRevocation(ctx, store.RevocationPrincipal, "user:bob", store.Lift{}),
 		"write the token index": func() error {
 			_, err := d.PutToken(ctx, k, store.Token{ID: "ix", Secret: []byte("s"), Kind: store.KindLogin,
 				ExpiresAt: t0.Add(time.Minute), IndexPrincipal: "user:alice", IndexTTL: time.Minute})
@@ -289,7 +289,7 @@ func TestCheckIdentityReadsTheDaemonsGrants(t *testing.T) {
 	}
 	for name, g := range map[string]etcdtest.Grant{
 		"readwrite on rv/principal/":   sub(k.family(famMark)+store.RevocationPrincipal+"/", true),
-		"readwrite on rv/cert/":        sub(k.family(famMark)+store.RevocationCert+"/", true),
+		"readwrite on rv/certificate/": sub(k.family(famMark)+store.RevocationCert+"/", true),
 		"readwrite on meta/hold":       {Role: RoleDaemon, Key: k.meta("hold"), Write: true},
 		"readwrite on id/user:alice/":  sub(k.family(famIdem)+"user:alice/", true),
 		"read on id/user:alice/":       sub(k.family(famIdem)+"user:alice/", false),
@@ -649,7 +649,7 @@ func TestTheDirectoryCheckJudgesItsOwnKeyspace(t *testing.T) {
 	}
 	mark := k.family(famMark) + "x"
 	if why := k.beyondDirectoryDaemon(mark, "", true); why == "" {
-		t.Fatal("a write of one mark passed: a stolen daemon key could lift a revocation")
+		t.Fatal("a write of one mark passed: a stolen daemon key could undo a revocation")
 	}
 	if why := k.beyondDirectoryDaemon("/port49/v1/rv/x", "", false); why != "" {
 		t.Fatalf("a read of one key on another keyspace: %s", why)

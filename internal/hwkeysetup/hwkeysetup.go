@@ -72,16 +72,16 @@ func SlotURI(module, tokenLabel, slot string) (string, error) {
 
 // The closed set of check names.
 const (
-	CheckSessionSlot      = "session_slot"
+	CheckSessionSlot      = "sign_in_slot"
 	CheckTouchSlot        = "touch_slot"
 	CheckAttestationRoots = "attestation_roots"
-	CheckSessionAttested  = "session_attested"
+	CheckSessionAttested  = "sign_in_attested"
 	CheckTouchAttested    = "touch_attested"
 	CheckTouchPolicy      = "touch_policy"
 	CheckSameToken        = "same_token"
 
 	// Status alone.
-	CheckConfigIssuedKey   = "config_issued_key"
+	CheckConfigIssuedKey   = "config_sign_in_key"
 	CheckConfigTouchKey    = "config_touch_key"
 	CheckIssuedCertificate = "issued_certificate"
 	CheckCertificateExpiry = "certificate_expiry"
@@ -105,7 +105,7 @@ type Check struct {
 // Report is what Inspect finds. Token is the token's label with the serial
 // masked as <serial>; Roots is the roots line's text after "roots: ".
 type Report struct {
-	Token  string  `json:"token"`
+	Token  string  `json:"security_key"`
 	Roots  string  `json:"roots"`
 	Checks []Check `json:"checks"`
 	Ready  bool    `json:"ready"`
@@ -236,14 +236,14 @@ func Inspect(k Keys, anchors *pivattest.Anchors, now time.Time) Report {
 		add(CheckTouchPolicy, false, "not checked: the touch slot's attestation failed")
 		add(CheckSameToken, false, "not checked: the touch slot's attestation failed")
 		return finish(r)
-	case "session_slot_chain":
-		add(CheckSessionAttested, false, "the session slot's attestation "+detail())
+	case "sign_in_slot_chain":
+		add(CheckSessionAttested, false, "the sign-in slot's attestation "+detail())
 		add(CheckTouchAttested, true, "")
-		add(CheckTouchPolicy, false, "not checked: the session slot's attestation failed")
-		add(CheckSameToken, false, "not checked: the session slot's attestation failed")
+		add(CheckTouchPolicy, false, "not checked: the sign-in slot's attestation failed")
+		add(CheckSameToken, false, "not checked: the sign-in slot's attestation failed")
 		return finish(r)
 	}
-	// The broker does not look at the session key's touch policy; port49 signs with it all day, so a key
+	// The broker does not look at the sign-in key's touch policy; port49 signs with it all day, so a key
 	// that needs a touch each time would blink at every sign-in.
 	if sessionAtt.TouchPolicy != 0 && sessionAtt.TouchPolicy != pivattest.TouchNever {
 		add(CheckSessionAttested, false, "the sign-in key in slot "+cmpOr(k.SessionSlot, "9a")+" needs a touch each time it signs (touch policy "+
@@ -262,7 +262,7 @@ func Inspect(k Keys, anchors *pivattest.Anchors, now time.Time) Report {
 	same, sameWhy := agent.SameToken(k.Session, k.Touch)
 	switch {
 	case why == "device_mismatch":
-		add(CheckSameToken, false, "the touch key and the session key are not attested by the same device")
+		add(CheckSameToken, false, "the touch key and the sign-in key are not attested by the same device")
 	case !same:
 		add(CheckSameToken, false, sameWhy)
 	default:

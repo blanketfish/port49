@@ -229,7 +229,7 @@ func TestTLSLoginPassesAndRecordsTheCertificate(t *testing.T) {
 			continue
 		}
 		dev, _ := rec["device"].(map[string]any)
-		if dev["transport"] != "tls" || dev["cert_sha256"] != devicecert.Fingerprint(cert.Leaf) || dev["key_ref"] != nil {
+		if dev["transport"] != "tls" || dev["cert_fingerprint"] != devicecert.LogFingerprint(cert.Leaf) || dev["key_ref"] != nil {
 			t.Fatalf("redeem device block: %v", dev)
 		}
 	}
@@ -1009,7 +1009,7 @@ func TestTLSAlternatingMismatchesKeepTheStrikeCap(t *testing.T) {
 	const base, max = time.Second, 4 * time.Second
 	log := &syncBuffer{}
 	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) {
-		d.Limits = limits.New(limits.Config{PerNASConnections: 4, IdleTimeout: time.Second,
+		d.Limits = limits.New(limits.Config{MaxConnectionsPerDevice: 4, IdleTimeout: time.Second,
 			MalformedBackoffBase: base, MalformedBackoffMax: max, MalformedWindow: time.Hour,
 			AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: time.Millisecond,
 			AuthFailureWindow: time.Minute}, now)

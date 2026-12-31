@@ -17,7 +17,7 @@ import (
 func TestTheProjectionReportSaysTheReplySize(t *testing.T) {
 	const (
 		long     = "user:a.much.longer.name@engineering.example.com"
-		people   = "subjects:\n  - {name: s, identity: [\"user:a@example.com\", \"" + long + "\"], username: a, token_ttl: 60s}\n"
+		people   = "subjects:\n  - {name: s, principal: [\"user:a@example.com\", \"" + long + "\"], username: a, token_ttl: 60s}\n"
 		group    = "subjects:\n  - {name: s, group: netops, token_ttl: 60s}\n"
 		readonly = `permit: ["show version"]`
 	)
@@ -116,9 +116,9 @@ func TestTheReplySizeSaysThatAnotherSubjectChangesIt(t *testing.T) {
 			"  - {name: long, privilege: readonly, permit: [\"show **\"], deny: [\"show configuration **\"]}\n"
 		one      = "  - {name: s, group: netops, token_ttl: 60s}\n"
 		two      = "  - {name: t, group: backbone, token_ttl: 60s}\n"
-		person   = "  - {name: t, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s}\n"
-		other    = "  - {name: s, identity: [\"user:b@example.com\"], username: b, token_ttl: 60s}\n"
-		workload = "  - {name: t, identity: [\"spiffe://example.com/backup\"], username: w, token_ttl: 60s}\n"
+		person   = "  - {name: t, principal: [\"user:a@example.com\"], username: a, token_ttl: 60s}\n"
+		other    = "  - {name: s, principal: [\"user:b@example.com\"], username: b, token_ttl: 60s}\n"
+		workload = "  - {name: t, principal: [\"spiffe://example.com/backup\"], username: w, token_ttl: 60s}\n"
 		onFour   = "  - {subject: s, scope: four, roles: [r]}\n"
 		says     = "; someone who also matches another subject gets another reply, which can be longer"
 		page     = ": see https://blanketfish.github.io/port49/latest/install/device/juniper-junos/#junos-reply-size"

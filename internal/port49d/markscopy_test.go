@@ -58,7 +58,7 @@ func TestALiftTheWatchDeliveredFirstLeavesNoTombstone(t *testing.T) {
 	c.Apply(store.MarkChange{Revocation: carol}) // the watch delivers the lift first
 	c.Lifted(carol)                              // adminRevoke, after
 	if got := c.All(); len(got) != 0 {
-		t.Fatalf("the lifted mark is held: %+v", got)
+		t.Fatalf("the undone mark is held: %+v", got)
 	}
 	c.Apply(store.MarkChange{Revocation: carol, Standing: true}) // another replica's put-back
 	if got := c.All(); len(got) != 1 || !got[0].At.Equal(carol.At) {
@@ -76,12 +76,12 @@ func TestALiftTombstoneEndsAtTheWatchsDelete(t *testing.T) {
 	c.Lifted(carol)
 	c.Apply(store.MarkChange{Revocation: carol, Standing: true}) // behind: skipped
 	if got := c.All(); len(got) != 0 {
-		t.Fatalf("the late put added the lifted mark back: %+v", got)
+		t.Fatalf("the late put added the undone mark back: %+v", got)
 	}
 	c.Apply(store.MarkChange{Revocation: carol}) // the watch delivers the lift
 	c.Apply(store.MarkChange{Revocation: carol, Standing: true})
 	if got := c.All(); len(got) != 1 {
-		t.Fatalf("a put after the lift was delivered is not held: %+v", got)
+		t.Fatalf("a put after the undo was delivered is not held: %+v", got)
 	}
 }
 
@@ -174,7 +174,7 @@ func TestACopiedMarkNotUnderstoodIsSkippedAlone(t *testing.T) {
 		}
 	}
 	if strings.Contains(string(raw), "alice") {
-		t.Fatalf("a watched lift did not drop alice: %s", raw)
+		t.Fatalf("a watched undo did not drop alice: %s", raw)
 	}
 	out.Reset()
 	if got := openMarksCopy(path, &out).All(); len(got) != 1 || got[0].Key != carol.Key ||
@@ -198,7 +198,7 @@ func TestAMarkKeptAtStartStandsThroughALoadWithNoHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !marks.Holds(alice.Kind, alice.Key) {
-		t.Fatal("a load lifted a mark kept at the start")
+		t.Fatal("a load undone a mark kept at the start")
 	}
 }
 

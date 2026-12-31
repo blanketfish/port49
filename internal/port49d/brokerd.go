@@ -62,7 +62,7 @@ var brokerSubcommands = map[string]func(args []string) int{
 		return healthcheck.Command(helpFor("port49-broker healthcheck"), "/etc/port49/port49-broker.yaml", config.DefaultBrokerMetricsListen, a, os.Stderr)
 	},
 	"store-status": func(a []string) int {
-		return storeStatusCmd("port49-broker", "127.0.0.1:9050", a, os.Stdout, os.Stderr)
+		return storeStatusCmd("port49-broker", "/etc/port49/port49-broker.yaml", config.DefaultBrokerMetricsListen, a, os.Stdout, os.Stderr)
 	},
 	"init-issuing-ca": func(a []string) int {
 		return issuerCmd("port49-broker", "init-issuing-ca", "/etc/port49/port49-broker.yaml", config.LoadBroker, a,
@@ -252,7 +252,7 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	if !cfg.Stores.Shared {
 		// A split broker's copy is the marks, the pins and the logouts: it is
 		// confirmed only while all three feeds run (final review, M4).
-		bs.fresh.Need("pins", "logouts")
+		bs.fresh.Need("directory_entries", "logouts")
 	}
 	tellFresh(bs.fresh, m)
 	// issuerCheck holds this broker's issuing CA to the one the store records
@@ -609,6 +609,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 		m.RevocationsInForce.WithLabelValues(store.RevocationPrincipal).Set(float64(principal))
 		m.RevocationsInForce.WithLabelValues(store.RevocationCert).Set(float64(cert))
 	})
+	watchUnknownMarks(marks, m, "port49-broker", stderr)
 	// This replica's copy of the marks (Ruling 12), opened before they load.
 	marksCopy := openMarksCopy(filepath.Join(cfg.Broker.StateDir, stateMarksFile), stderr)
 	bs, err := openBroker(ctx, cfg, keys, m, stderr, ledger, marks)
@@ -816,7 +817,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	var checker *certstatus.Checker
 	cs := cfg.Broker.CertificateStatus
 	if cs == nil {
-		brokerSay("broker: no x509 verifier is configured, so no client certificate's status is checked")
+		brokerSay("broker: no certificate verifier is configured, so no client certificate's status is checked")
 	} else if cs.Disabled {
 		brokerSay("broker: certificate status checking is disabled (broker.certificate_status.disabled): a " +
 			"certificate revoked at its CA keeps minting until `port49 revoke --cert`")
@@ -923,8 +924,8 @@ func runBroker(parent context.Context, cfgPath string) error {
 			onMark = func(c store.MarkChange) { brk.MarkChanged(c); rn.follow(c) }
 		}
 		store.FollowMarks(ctx, copyingFeed{MarkFeed: bs.dir.get(), copy: marksCopy}, marks, bs.markRev, onMark,
-			func(up bool) { m.StoreFeedUp.WithLabelValues("marks").Set(b2f(up)); bs.fresh.FeedUp(up) },
-			rn.reloadHook(ctx, m.StoreFeedRescans.WithLabelValues("marks")),
+			func(up bool) { m.StoreFeedUp.WithLabelValues("revocations").Set(b2f(up)); bs.fresh.FeedUp(up) },
+			rn.reloadHook(ctx, m.StoreFeedRescans.WithLabelValues("revocations")),
 			func(format string, args ...any) { fmt.Fprintf(stderr, "port49-broker: "+format+"\n", args...) })
 	}()
 	// In a split, follow the pins into the router's cache (Task 8a); FollowPins
@@ -938,7 +939,10 @@ func runBroker(parent context.Context, cfgPath string) error {
 		case <-ready:
 		}
 		placement.FollowPins(ctx, bs.st, bs.dir.get(),
-			func(up bool) { m.StoreFeedUp.WithLabelValues("pins").Set(b2f(up)); bs.fresh.Up("pins", up) },
+			func(up bool) {
+				m.StoreFeedUp.WithLabelValues("directory_entries").Set(b2f(up))
+				bs.fresh.Up("directory_entries", up)
+			},
 			func(format string, args ...any) { fmt.Fprintf(stderr, "port49-broker: "+format+"\n", args...) })
 	}()
 	// In a split, follow the logouts into this replica's copy. Each one the

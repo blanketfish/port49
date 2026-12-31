@@ -55,7 +55,7 @@ config:
     broker:
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
+          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
           - {type: directory_password, principal_domains: [corp.example.com], second_factor: totp}
       directory:
         servers:
@@ -87,7 +87,7 @@ func enrollPolicy(deviceNet string) string {
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: svc_backup, identity: ["system:serviceaccount:` + ns + `:oxidized"], username: svc-backup, token_ttl: 900s}
+  - {name: svc_backup, principal: ["system:serviceaccount:` + ns + `:oxidized"], username: svc-backup, token_ttl: 900s}
 grants:
   - {subject: svc_backup, scope: all_devices, roles: [network_admin]}
 key_groups: [{match: {cidr: ` + deviceNet + `}, key_ref: k}]

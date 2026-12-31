@@ -163,7 +163,7 @@ func decodeSignIn(t *testing.T, s sentRequest) api.SignInRequest {
 }
 
 // The password and the code go in the body, once, over TLS; never in argv,
-// the URL or a header; the name offered is --name, else sign_in_name, else
+// the URL or a header; the name offered is --sign-in-name, else sign_in_name, else
 // the login user's.
 func TestTheSignInSendsTheBodyOnce(t *testing.T) {
 	me, err := user.Current()
@@ -477,7 +477,7 @@ func TestABrokerWithoutTheVerifierIsSaidFirst(t *testing.T) {
 	}
 }
 
-// --directory beside --oidc, --cert or --key is a usage error; method: directory in the file selects it.
+// --directory beside --oidc, --cert or --key is a usage error; method: directory_password in the file selects it.
 func TestTheDirectoryFlags(t *testing.T) {
 	cfg := filepath.Join(privateDir(t), "config.yaml")
 	if err := os.WriteFile(cfg, nil, 0o600); err != nil {
@@ -490,9 +490,9 @@ func TestTheDirectoryFlags(t *testing.T) {
 		{[]string{"--directory", "--oidc"}, "--directory and --oidc are two logins"},
 		{[]string{"--directory", "--cert", "c.pem"}, "--cert and --key are a certificate login's"},
 		{[]string{"--directory", "--key", "k.pem"}, "--cert and --key are a certificate login's"},
-		{[]string{"--directory", "--issuer", "https://a"}, "--issuer is --oidc's"},
+		{[]string{"--directory", "--oidc-issuer", "https://a"}, "--oidc-issuer is --oidc's"},
 		{[]string{"--directory", "--no-browser"}, "--no-browser is --oidc's"},
-		{[]string{"--name", "bob"}, "--name is --directory's"},
+		{[]string{"--sign-in-name", "bob"}, "--sign-in-name is --directory's"},
 	} {
 		var out, errb bytes.Buffer
 		args := append(append([]string{"login"}, c.args...), "--broker", configBroker, "--broker-ca", "ca.pem", "--config", cfg)
@@ -501,14 +501,14 @@ func TestTheDirectoryFlags(t *testing.T) {
 		}
 	}
 
-	// method: directory in the file selects it; a flag of the other login wins.
+	// method: directory_password in the file selects it; a flag of the other login wins.
 	dir := privateDir(t)
 	file := labConfig(t, dir, configBroker)
 	f, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = f.WriteString("method: directory\nsign_in_name: alice\n")
+	_, _ = f.WriteString("method: directory_password\nsign_in_name: alice\n")
 	f.Close()
 	for _, c := range []struct {
 		args            []string
@@ -516,7 +516,7 @@ func TestTheDirectoryFlags(t *testing.T) {
 		name            string
 	}{
 		{nil, true, false, "alice"},
-		{[]string{"--name", "bob"}, true, false, "bob"},
+		{[]string{"--sign-in-name", "bob"}, true, false, "bob"},
 		{[]string{"--oidc"}, false, true, "alice"},
 	} {
 		var sf sessionFlags

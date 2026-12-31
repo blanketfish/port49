@@ -235,7 +235,7 @@ var metricFamilies = []struct {
 	Starts []string
 }{
 	{"Connections and requests", []string{"connection", "connections", "request", "requests", "authentication", "unvalidated"}},
-	{"Decisions and sessions", []string{"decisions", "session", "blob", "ceiling", "context", "contexts", "revocations", "policy", "per_login_mfa",
+	{"Decisions and sessions", []string{"decisions", "session", "blob", "end", "context", "contexts", "revocations", "policy", "per_login_mfa",
 		"admin"}},
 	{"Tokens and the broker", []string{"token", "tokens", "broker", "certificates_issued", "issue_touch", "workload"}},
 	{"Devices and inventory", []string{"devices", "inventory", "connection_changes", "start_took"}},
@@ -302,7 +302,7 @@ func MetricsPage(ms []Metric, as []Alert, desc map[string]Text) (Renders, error)
 		"port49d, the broker and the inventory service answer with these on `/metrics`. [Turn on monitoring](../install/monitoring.md) "+
 		"says how to collect them. No metric names a device: look that up in the [decision log](decision-log.md).\n\n"+
 		"Some rows mention the broker that runs the store's upkeep. One broker at a time does that work, and "+
-		"`port49_store_keyspace_held` is 1 on it. The value of each label is in the [complete entries](%s).\n",
+		"`port49_store_upkeep_held` is 1 on it. The value of each label is in the [complete entries](%s).\n",
 		jsonString(what), Header, fullLink(metricsPage))
 	agents.WriteString(agentsHead("Metrics", metricsPage, what,
 		"Every metric port49d, port49-broker and port49-inventory export on `/metrics`. The last column "+
@@ -310,7 +310,7 @@ func MetricsPage(ms []Metric, as []Alert, desc map[string]Text) (Renders, error)
 			"Some rows mention the broker that runs the store's upkeep. One broker at a time does this work: it "+
 			"removes expired records, applies policy changes and revocations to open sessions, and looks people up "+
 			"in the directory again on a schedule. If it stops, another broker takes over. "+
-			"`port49_store_keyspace_held` shows which one it is."))
+			"`port49_store_upkeep_held` shows which one it is."))
 	for i, f := range metricFamilies {
 		if len(groups[i]) == 0 {
 			continue

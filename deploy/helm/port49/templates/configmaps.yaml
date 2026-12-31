@@ -23,7 +23,8 @@ encryption:
 listen: ":49"
 metrics_listen: ":9049"
 {{ include "port49.inventorySource" (dict "root" . "stateDir" "") }}
-policy: {file: /etc/port49/config/policy.yaml, watch_interval: 5s}
+policy_file: /etc/port49/config/policy.yaml
+policy_watch_interval: 5s
 {{ include "port49.encryption" . }}
 accounting:
   spool_path: /var/spool/port49d/data/acct.jsonl
@@ -41,7 +42,7 @@ stores:
     etcd:
       endpoints: {{ .Values.etcd.endpoints | toJson }}
       ca_file: /etc/port49/etcd-ca/ca.crt
-      daemon: {cert_file: /etc/port49/etcd/tls.crt, key_file: /etc/port49/etcd/tls.key}
+      port49d: {cert_file: /etc/port49/etcd/tls.crt, key_file: /etc/port49/etcd/tls.key}
 {{- end }}
 
 {{- define "port49.brokerConfig" -}}
@@ -49,11 +50,11 @@ metrics_listen: ":9050"
 {{- /* beside broker.state_dir: the initContainers make and repair both */}}
 {{ include "port49.inventorySource" (dict "root" . "stateDir" "/var/lib/port49-broker/inventory") }}
 {{ include "port49.encryption" . }}
+policy_file: /etc/port49/config/policy.yaml
 broker:
   listen: ":8443"
   tls_cert_file: /etc/port49/broker/tls.crt
   tls_key_file: /etc/port49/broker/tls.key
-  policy_file: /etc/port49/config/policy.yaml
   # a 0700 subdirectory the initContainer makes (the volume's root is not private enough)
   state_dir: /var/lib/port49-broker/state
   {{- if include "port49.issues" . }}
@@ -64,9 +65,6 @@ broker:
   {{- if hasKey $own "issuing_ca_dir" }}
   {{- fail "config.broker.broker.issuing_ca_dir is set, but the chart sets it itself, to the Secret broker.issuingCA.existingSecret. Remove it: an empty or other value makes the brokers read their own state_dir and start with no CA, or with a CA of their own." }}
   {{- end }}
-  {{- if index $own "client_ca_file" }}
-  {{- fail "config.broker.broker.client_ca_file is set, but the chart now names the client CA under broker.identity, and the broker refuses to start when both are present. Remove client_ca_file. The chart uses people-ca.pem from the Secret named by broker.signInCASecret (people-ca.pem) as the CA; if your CA is a different file, set config.broker.broker.identity.humans to a list with an x509 entry whose trust_anchor_file is that path (examples/values-issuance.yaml shows a humans list)." }}
-  {{- end }}
   # Who may sign in with a certificate of their own: the CA in broker.signInCASecret (people-ca.pem), a Secret of its own, so that
   # cert-manager or External Secrets can own broker.tls.existingSecret whole. Admin calls check the person's key
   # against Yubico's roots, which the image carries, or a newer copy of them (broker.attestationRootsConfigMap).
@@ -75,7 +73,7 @@ broker:
   identity:
     {{- if .Values.broker.signInCASecret }}
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
+      - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
     {{- end }}
     per_login_mfa:
       {{- if .Values.broker.attestationRootsConfigMap }}
@@ -100,8 +98,8 @@ tls_cert_file: /etc/port49/inventory-tls/tls.crt
 tls_key_file: /etc/port49/inventory-tls/tls.key
 client_ca_file: /etc/port49/etcd-ca/ca.crt
 signing_key_file: /etc/port49/inventory/signing.key
-{{- if $s.backupSigningPublicKey }}
-verify_key_files: [/etc/port49-inventory/inventory-signing-backup.pub]
+{{- if $s.previousSigningPublicKey }}
+verify_key_files: [/etc/port49-inventory/inventory-signing-previous.pub]
 {{- end }}
 policy_file: /etc/port49-inventory/policy.yaml
 state_dir: /var/lib/port49-inventory/state
@@ -114,11 +112,13 @@ key: a process reads them only when it starts, while it reads the policy and the
 those two without the check against the ones in force (spec decision 54 ruling 9).
 */}}
 {{- define "port49.port49dYaml" -}}
+{{- include "port49.renamedKeys" (dict "root" . "file" "port49d" "node" .Values.config.port49d) -}}
 {{- $c := mustMergeOverwrite (fromYaml (include "port49.port49dConfig" .)) .Values.config.port49d -}}
 {{- include "port49.inventoryOneSource" (dict "name" "port49d" "config" $c) -}}
 {{- toYaml $c -}}
 {{- end }}
 {{- define "port49.brokerYaml" -}}
+{{- include "port49.renamedKeys" (dict "root" . "file" "broker" "node" .Values.config.broker) -}}
 {{- $c := mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker -}}
 {{- include "port49.inventoryOneSource" (dict "name" "broker" "config" $c) -}}
 {{- toYaml $c -}}
@@ -167,7 +167,7 @@ data:
   port49-inventory.yaml: |
     {{- include "port49.inventoryYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
-  {{- with (include "port49.inventoryValues" . | fromYaml).backupSigningPublicKey }}
-  inventory-signing-backup.pub: {{ . | toJson }}
+  {{- with (include "port49.inventoryValues" . | fromYaml).previousSigningPublicKey }}
+  inventory-signing-previous.pub: {{ . | toJson }}
   {{- end }}
 {{- end }}

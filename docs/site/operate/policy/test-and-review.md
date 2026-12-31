@@ -54,7 +54,7 @@ Pick one device of each kind. For one person or job, write [`principal`](../../r
 
 ```yaml title="policy.yaml"
 tests:
-  - {principal: "user:bob@example.com", device: core1, level: readonly}
+  - {principal: "user:bob@example.com", device: core1, privilege: readonly}
 ```
 
 A test is about that group alone, and it doesn't ask your directory who is in it. Someone in two groups gets the access of both together: the highest privilege, the
@@ -69,7 +69,7 @@ It fails until you show that you mean the change. Mostly you do that with a test
 `operator`, and the diff prints the test to add:
 
 ```text title="You should see"
-RAISES: bob on core1: level readonly -> operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, level: operator}
+RAISES: bob on core1: privilege readonly -> operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, privilege: operator}
 ```
 
 If the change is right, put that line under `tests:` and run both commands again.
@@ -83,7 +83,7 @@ If the change is right, put that line under `tests:` and run both commands again
 | `API` | a new right over other people | add a test with the whole new `api:` list |
 | `per_login_mfa_weakened` | a second factor is asked less often, or not at all | add a test with the new `per_login_mfa:` |
 | `REGEX-CONSTRAINED` | a rule with a regular expression changed | add a test with a command it now allows, or [acknowledge it](#acknowledge) |
-| `ADAPTER` | port49's settings for a platform changed | [acknowledge it](#acknowledge) |
+| `PLATFORM` | port49's settings for a platform changed | [acknowledge it](#acknowledge) |
 | `KEYS` | many devices get another TACACS+ key | [see below](#many-devices-get-another-shared-key) |
 | `QUARANTINES`, `REFUSED`, `UNRESOLVED` | port49 would stop serving a device or a person | correct the policy. No test clears it |
 

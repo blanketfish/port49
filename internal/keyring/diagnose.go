@@ -18,7 +18,7 @@ type Match struct {
 // included — on one packet (spec §10, "Cross-group probing is manual"), and
 // names the versions it validates under, by key_ref then version. It names
 // versions, never material: no secret and no byte of body is in a Match. It
-// holds nothing: `port49d keys-diagnose` calls it on a packet read from a
+// holds nothing: `port49d key diagnose` calls it on a packet read from a
 // capture, offline.
 func Try(h wire.Header, body []byte, sets map[string]Set, now time.Time) []Match {
 	refs := make([]string, 0, len(sets))

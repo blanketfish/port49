@@ -1479,7 +1479,7 @@ func TestALiftLeavesAMarkMadeAfterItsRead(t *testing.T) {
 			}
 			return s.PutRevocation(ctx, bob)
 		}, store.ErrConflict, true},
-		{"lifted", func() error { return s.DeleteRevocation(ctx, bob.Kind, bob.Key, store.Lift{}) }, nil, false},
+		{"undone", func() error { return s.DeleteRevocation(ctx, bob.Kind, bob.Key, store.Lift{}) }, nil, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if err := s.PutRevocation(ctx, bob); err != nil {

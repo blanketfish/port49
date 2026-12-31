@@ -16,12 +16,12 @@ grants: [{subject: ops, scope: all_devices, roles: [r]}]`
 }
 
 const (
-	opsPerson   = `  - {name: ops, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}`
-	adminPerson = `  - {name: ops, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s, api: [revoke_others]}`
+	opsPerson   = `  - {name: ops, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}`
+	adminPerson = `  - {name: ops, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s, api: [revoke_others]}`
 	adminGroup  = `  - {name: admins, group: "CN=admins,OU=Groups,DC=example,DC=com", token_ttl: 60s, api: [revoke_others]}`
-	robotAdmin  = `  - {name: robot, identity: ["spiffe://example.org/robot"], username: robot, token_ttl: 60s, api: [revoke_others]}`
+	robotAdmin  = `  - {name: robot, principal: ["spiffe://example.org/robot"], username: robot, token_ttl: 60s, api: [revoke_others]}`
 	robotGroup  = `  - {name: robots, machine_group: "CN=robots,OU=Groups,DC=example,DC=com", token_ttl: 60s, api: [revoke_others]}`
-	otherRights = `  - {name: ops2, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [explain_others, lift_revocations, sync_inventory]}`
+	otherRights = `  - {name: ops2, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [explain_others, undo_revocations, sync_inventory]}`
 )
 
 func adminFindings(t *testing.T, subjects ...string) (noAdmin, oneAdmin string) {
@@ -47,7 +47,7 @@ func TestAPolicyWithNoAdminIsReported(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			no, one := adminFindings(t, subjects...)
-			for _, want := range []string{"nobody can end another person's access", "api: [revoke_others]", "identity:"} {
+			for _, want := range []string{"nobody can end another person's access", "api: [revoke_others]", "principal:"} {
 				if !strings.Contains(no, want) {
 					t.Errorf("no_admin %q lacks %q", no, want)
 				}

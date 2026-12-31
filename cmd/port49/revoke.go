@@ -32,15 +32,18 @@ const maxCertFile = 1 << 20
 func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 revoke", flag.ContinueOnError)
 	setHelp(fs, stderr)
-	principal := fs.String("principal", "", "Lock out this person or workload everywhere, until someone lifts it. Your own "+
+	principal := fs.String("principal", "", "Lock out this person or workload everywhere, until someone undoes it. Your own "+
 		"is not locked. Name them as the log does, such as user:alice@example.com.")
-	certFile := fs.String("cert", "", "Lock out the one certificate in this file, PEM or DER, until someone lifts it. Its "+
+	certFile := fs.String("cert", "", "Lock out the one certificate in this file, PEM or DER, until someone undoes it. Its "+
 		"owner's other certificates keep working.")
 	issuer := fs.String("cert-issuer", "", "The same without the file: the certificate's issuer, spelled as in the log, "+
 		"such as \"CN=Example CA,O=Example\". Needs --cert-serial.")
 	serial := fs.String("cert-serial", "", "With --cert-issuer: the certificate's serial number, in hex.")
-	lift := fs.Bool("lift", false, "Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until "+
+	lift := fs.Bool("undo", false, "Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until "+
 		"the person logs in to the device again.")
+	unknownKind := fs.String("unknown-kind", "", "With --undo and --unknown-key: remove an entry that --list shows as unknown kind, "+
+		"named as --list prints it.")
+	unknownKey := fs.String("unknown-key", "", "With --undo and --unknown-kind: the entry's key, as --list prints it.")
 	list := fs.Bool("list", false, "List the revocations in force. Only --principal and certificate revocations are on it.")
 	mine := fs.Bool("mine", false, "End all your own sessions and delete your unused tokens. Add --device and --username "+
 		"to end just one. Your next login to a device also lets back in any session still open there under your user "+
@@ -78,10 +81,10 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	case bySid && (*sid == "" || *sidIssuer == ""):
 		return cmdhelp.Wrong(fs, "a session is named by --sid and --sid-issuer, both")
 	case bySid && (*principal != "" || byCert || byKey || *lift || *mine || *list):
-		return cmdhelp.Wrong(fs, "--sid names one session; it takes no principal, certificate, key, --lift, --list or "+
+		return cmdhelp.Wrong(fs, "--sid names one session; it takes no principal, certificate, key, --undo, --list or "+
 			"--mine")
 	case *list && (*principal != "" || byCert || byKey || *lift || *mine):
-		return cmdhelp.Wrong(fs, "--list takes no principal, certificate, key, --lift or --mine")
+		return cmdhelp.Wrong(fs, "--list takes no principal, certificate, key, --undo or --mine")
 	case *mine && (*principal != "" || byCert || *lift):
 		return cmdhelp.Wrong(fs, "--mine names yourself (with --device and --username, your own session there); use "+
 			"--principal, --cert, or --device and --username alone for another")
@@ -91,8 +94,12 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "--cert, or --cert-issuer and --cert-serial; not both")
 	case byCert && *certFile == "" && (*issuer == "" || *serial == ""):
 		return cmdhelp.Wrong(fs, "a certificate is named by --cert-issuer and --cert-serial, both")
+	case (*unknownKind != "" || *unknownKey != "") && (!*lift || *principal != "" || byCert || byKey || bySid || *mine || *list):
+		return cmdhelp.Wrong(fs, "--unknown-kind and --unknown-key go with --undo alone: they name an entry that --list shows as unknown kind")
+	case (*unknownKind == "") != (*unknownKey == ""):
+		return cmdhelp.Wrong(fs, "an entry of an unknown kind is named by --unknown-kind and --unknown-key, both, as --list prints them")
 	case byKey && *lift:
-		return cmdhelp.Wrong(fs, "--lift names a principal or a certificate; a key (a session) has no mark to lift")
+		return cmdhelp.Wrong(fs, "--undo names a principal or a certificate; a key (a session) has no mark to undo")
 	}
 	if *mine {
 		return revokeMine(api.RevokeRequest{Mine: true, Device: *device, Username: *username}, stdout, stderr)
@@ -101,13 +108,13 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		return revokeList(stdout, stderr)
 	}
 	forms := 0
-	for _, set := range []bool{*principal != "", byCert, byKey, bySid} {
+	for _, set := range []bool{*principal != "", byCert, byKey, bySid, *unknownKind != ""} {
 		if set {
 			forms++
 		}
 	}
 	if forms == 0 && *lift {
-		return cmdhelp.Wrong(fs, "say which revocation to lift: --principal or --cert")
+		return cmdhelp.Wrong(fs, "say which revocation to undo: --principal, --cert, or --unknown-kind with --unknown-key")
 	}
 	if forms == 0 {
 		return cmdhelp.Wrong(fs, which)
@@ -145,8 +152,9 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		rev = api.RevokeRequest{Principal: *principal}
 	}
 	if *lift {
-		l := api.LiftRequest{Principal: rev.Principal, CertIssuer: rev.CertIssuer, CertSerial: rev.CertSerial}
-		return revokeAdmin("lift", "/v1/revocations/lift", l, stdout, stderr)
+		l := api.LiftRequest{Principal: rev.Principal, CertIssuer: rev.CertIssuer, CertSerial: rev.CertSerial,
+			UnknownKind: *unknownKind, UnknownKey: *unknownKey}
+		return revokeAdmin("undo", "/v1/revocations/lift", l, stdout, stderr)
 	}
 	if *principal != "" && !*yes && confirmTTY() && !confirmRevoke(*principal, stderr) {
 		fmt.Fprintln(stderr, "port49 revoke: nothing was revoked")
@@ -186,7 +194,7 @@ func revokeAdmin(what, path string, in any, stdout, stderr io.Writer) int {
 }
 
 // revokeList prints the revocations in force: a read under revoke_others or
-// lift_revocations, with no touch.
+// undo_revocations, with no touch.
 func revokeList(stdout, stderr io.Writer) int {
 	resp, code := adminCall("port49 revoke", agent.AdminRequest{Method: http.MethodGet, Path: "/v1/revocations"}, "", stderr)
 	if code != 0 {
@@ -258,7 +266,7 @@ var (
 // does not.
 func confirmRevoke(principal string, stderr io.Writer) bool {
 	fmt.Fprintf(stderr, "revoke %s everywhere? It is a standing mark: every mint by it is refused until it is "+
-		"lifted with port49 revoke --lift. [y/N] ", principal)
+		"undone with port49 revoke --undo. [y/N] ", principal)
 	line, _ := bufio.NewReader(confirmIn).ReadString('\n')
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":

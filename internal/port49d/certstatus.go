@@ -114,7 +114,7 @@ func certStatusConfig(cs config.CertificateStatusConfig, anchors []*x509.Certifi
 // broker's anchors: what a start refuses of it.
 func brokerStatusConfig(cfg config.Config, anchors []namedAnchor) (certstatus.Config, error) {
 	ccfg, err := certStatusConfig(*cfg.Broker.CertificateStatus, certsOf(anchors), brokerStateDir(cfg),
-		"broker.client_ca_file, or a broker.identity x509 trust_anchor_file", "the broker")
+		"a broker.identity certificate client_ca_file", "the broker")
 	if err != nil {
 		return ccfg, fmt.Errorf("broker.certificate_status.%w", err)
 	}

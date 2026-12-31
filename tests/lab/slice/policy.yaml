@@ -19,7 +19,7 @@ roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
   - {name: slice_denies, deny: ["show hostname", "show users"]}
 subjects:
-  - {name: slice_operator, identity: ["user:alice@slice.port49.test"], username: slice01,
+  - {name: slice_operator, principal: ["user:alice@slice.port49.test"], username: slice01,
      enable: token, token_ttl: 60s}
 grants:
   - {subject: slice_operator, scope: all_devices, roles: [network_admin], max_privilege: admin}

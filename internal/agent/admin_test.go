@@ -78,11 +78,11 @@ func TestTheAgentTouchesOncePerCall(t *testing.T) {
 // reason is the agent's, and the broker has no record of the call.
 func TestAnUnusableTouchKeySendsNothing(t *testing.T) {
 	r := newRealRigWith(t, realOpts{mfa: true, admin: true})
-	r.a.touchUnusable = "your session key is in the TPM"
+	r.a.touchUnusable = "your sign-in key is in the TPM"
 	r.a.touch = nil
 	_, err := r.a.Admin(context.Background(), revokeCall(bobBody))
 	var un *TouchUnusableError
-	if !errors.As(err, &un) || !strings.Contains(err.Error(), "your session key is in the TPM") {
+	if !errors.As(err, &un) || !strings.Contains(err.Error(), "your sign-in key is in the TPM") {
 		t.Fatalf("got %v, want a *TouchUnusableError naming the reason", err)
 	}
 	if r.logRecords(t, "admin_touch", "") != 0 || r.logRecords(t, "revoke", "") != 0 {
@@ -197,7 +197,7 @@ func TestTheKeyStatusTakesNoTouch(t *testing.T) {
 func TestAChallengeForAnotherTargetIsRefusedByTheAgent(t *testing.T) {
 	for _, tc := range []struct{ name, from, to string }{
 		{"target", "user:bob@example.com", "user:carol@example.com"},
-		{"operation", `"operation":"revoke_principal"`, `"operation":"lift"`},
+		{"operation", `"operation":"revoke_principal"`, `"operation":"undo"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			front := func(next http.Handler) http.Handler {
@@ -221,7 +221,7 @@ func TestAChallengeForAnotherTargetIsRefusedByTheAgent(t *testing.T) {
 			if !errors.Is(err, ErrChallengeMismatch) {
 				t.Fatalf("got %v, want ErrChallengeMismatch", err)
 			}
-			if strings.Contains(err.Error(), "carol") || strings.Contains(err.Error(), "lift") {
+			if strings.Contains(err.Error(), "carol") || strings.Contains(err.Error(), "undo") {
 				t.Fatal("the error repeats the broker's words")
 			}
 			if prompted || r.touch.Signs() != 0 {
@@ -356,5 +356,18 @@ func TestThePromptIsInTheAgentsLog(t *testing.T) {
 	}
 	if strings.Contains(strings.ToLower(log.String()), "challenge") || strings.Contains(log.String(), "signature") {
 		t.Fatalf("the log carries proof material: %q", log.String())
+	}
+}
+
+// The touch for an undo of an entry that --list shows as unknown kind is bound to the words the broker signs it under.
+func TestAnUndoOfAnUnknownKindEntryIsBoundToItsKindAndKey(t *testing.T) {
+	call, err := classifyAdmin(AdminRequest{Method: "POST", Path: "/v1/revocations/lift",
+		Body: []byte(`{"unknown_kind":"cert","unknown_key":"CN=Old CA|0b"}`)})
+	if err != nil || call.op != "undo" || call.target != `unknown kind "cert": CN=Old CA|0b` {
+		t.Fatalf("%+v %v", call, err)
+	}
+	if _, err := classifyAdmin(AdminRequest{Method: "POST", Path: "/v1/revocations/lift",
+		Body: []byte(`{"unknown_kind":"cert","principal":"user:a@example.com"}`)}); err == nil {
+		t.Fatal("an unknown kind beside a principal was accepted")
 	}
 }

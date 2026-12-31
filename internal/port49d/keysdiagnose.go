@@ -15,7 +15,7 @@ import (
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 )
 
-// keysDiagnoseCmd is `port49d keys-diagnose --device NAME --capture FILE|-
+// keysDiagnoseCmd is `port49d key diagnose --device NAME --capture FILE|-
 // [--config FILE]` (spec §10, "Cross-group probing is manual"). It reads a
 // capture taken at the device's side (tcpdump -w, the classic format), takes the
 // first packet the device sent to port 49, and tries each version of every
@@ -27,7 +27,7 @@ import (
 // key validates, 1 when none does or the capture holds no packet from the
 // device, 2 on usage.
 func keysDiagnoseCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("port49d keys-diagnose", flag.ContinueOnError)
+	fs := flag.NewFlagSet("port49d key diagnose", flag.ContinueOnError)
 	setHelp(fs, stderr)
 	cfgPath := fs.String("config", "/etc/port49/port49d.yaml", "The config file port49d starts with. Every key its policy "+
 		"names is tried, old versions too.")
@@ -42,7 +42,7 @@ func keysDiagnoseCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) i
 	}
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
-		fmt.Fprintln(stderr, "port49d keys-diagnose:", err)
+		fmt.Fprintln(stderr, "port49d key diagnose:", err)
 		return 1
 	}
 	var addrs []netip.Addr
@@ -52,20 +52,20 @@ func keysDiagnoseCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) i
 		}
 	}
 	if len(addrs) == 0 {
-		fmt.Fprintf(stderr, "port49d keys-diagnose: %s is not a device in the inventory port49d.yaml reads (inventory_file); "+
+		fmt.Fprintf(stderr, "port49d key diagnose: %s is not a device in the inventory port49d.yaml reads (inventory_file); "+
 			"with an inventory service, the inventory_file is the copy this reads\n", printsafe.Line(*device, 80))
 		return 1
 	}
 	sets, err := diagnoseKeys(cfg)
 	if err != nil {
-		fmt.Fprintln(stderr, "port49d keys-diagnose:", err)
+		fmt.Fprintln(stderr, "port49d key diagnose:", err)
 		return 1
 	}
 	in := stdin
 	if *capture != "-" {
 		f, err := os.Open(*capture)
 		if err != nil {
-			fmt.Fprintln(stderr, "port49d keys-diagnose:", err)
+			fmt.Fprintln(stderr, "port49d key diagnose:", err)
 			return 1
 		}
 		defer f.Close()
@@ -81,17 +81,17 @@ func keysDiagnoseCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) i
 	}
 	p, found, err := firstPacketFrom(in, from, 49)
 	if err != nil {
-		fmt.Fprintln(stderr, "port49d keys-diagnose:", err)
+		fmt.Fprintln(stderr, "port49d key diagnose:", err)
 		return 1
 	}
 	if !found {
-		fmt.Fprintf(stderr, "port49d keys-diagnose: the capture holds no whole TACACS+ packet from %s to port 49; "+
+		fmt.Fprintf(stderr, "port49d key diagnose: the capture holds no whole TACACS+ packet from %s to port 49; "+
 			"capture at the device's side with the full packet (tcpdump -s 0 -w FILE 'tcp dst port 49 and src host %s')\n",
 			printsafe.Line(*device, 80), addrs[0])
 		return 1
 	}
 	if p.hdr.Flags&wire.FlagUnencrypted != 0 { // from the header alone, never the body
-		fmt.Fprintln(stderr, "port49d keys-diagnose: the device sent this packet unencrypted, so no key applies")
+		fmt.Fprintln(stderr, "port49d key diagnose: the device sent this packet unencrypted, so no key applies")
 	}
 	matches := keyring.Try(p.hdr, p.body, sets, time.Now())
 	if len(matches) == 0 {

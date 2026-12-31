@@ -133,10 +133,10 @@ func (s *signInAttempt) rec(event string, reason decision.Reason, principal stri
 // recTouch is rec for an issue_touch_refused record, which also carries the
 // proof's fixed cause.
 func (s *signInAttempt) recTouch(event string, reason decision.Reason, principal string, si decision.SignIn,
-	ct *decision.CertificateTouch) {
+	ct *decision.IssueTouch) {
 	si.Source = s.src
 	s.b.emit(decision.Record{TS: s.now, Event: event, Verdict: decision.VerdictDeny, Reason: reason,
-		Principal: principal, Auth: &decision.Auth{Method: signInMethod}, SignIn: &si, CertificateTouch: ct})
+		Principal: principal, Auth: &decision.Auth{Method: signInMethod}, SignIn: &si, IssueTouch: ct})
 }
 
 // triedKey is a counted try of a person under key.
@@ -340,7 +340,7 @@ func (s *signInAttempt) touch(r *http.Request, der []byte, pub crypto.PublicKey,
 		writeError(s.w, http.StatusUnauthorized, string(decision.IssueTouchRequired), cause)
 		return false
 	case touchRefused:
-		s.recTouch(s.event, decision.IssueTouchRefused, "", decision.SignIn{}, &decision.CertificateTouch{Why: why})
+		s.recTouch(s.event, decision.IssueTouchRefused, "", decision.SignIn{}, &decision.IssueTouch{Why: why})
 		s.b.Metrics.SignIns.WithLabelValues("refused").Inc()
 		writeError(s.w, http.StatusUnauthorized, string(decision.IssueTouchRefused), cause)
 		return false
@@ -1109,7 +1109,7 @@ func (b *Broker) markEnrollmentStore(why string) {
 	if say {
 		b.say("sign-in: the enrollment store is lost (%s): password sign-in is refused until an operator acts. On a "+
 			"new install run `port49-broker init-enrollments` once; if this broker has enrolled people, restore "+
-			"the store (`port49 directory import`, or the etcd snapshot) or run `port49 directory "+
+			"the store (`port49 directory import-enrollments`, or the etcd snapshot) or run `port49 directory "+
 			"reset-second-factor --all`", why)
 	}
 }

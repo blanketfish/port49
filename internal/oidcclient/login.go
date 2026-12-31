@@ -86,7 +86,7 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 		return Tokens{}, fmt.Errorf("the sign-in cannot start: port %d on this computer is already in use. Another "+
 			"program, or another person's sign-in on this computer, may hold it. Wait for that to finish and run the "+
 			"command again; or, if your identity provider accepts any port, set oidc_redirect_port: 0 in your config "+
-			"file (or pass --redirect-port 0) to use a free one", o.Port)
+			"file (or pass --oidc-redirect-port 0) to use a free one", o.Port)
 	}
 	if err != nil {
 		return Tokens{}, fmt.Errorf("listening on 127.0.0.1:%d for the sign-in's answer: %w", o.Port, err)

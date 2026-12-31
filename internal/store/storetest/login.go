@@ -16,7 +16,7 @@ import (
 // ref under sid and the certificate (issuer "CN=Corp CA", serial).
 func loginOf(principal, sid, serial string, now time.Time) (store.Context, store.LoginIndex) {
 	c := store.Context{CtxID: "ctx_" + sid, Principal: principal, Username: "svc", PrivLvl: 1,
-		AuthTime: now, RefreshedAt: now, Credential: store.Credential{Method: "cert", Issuer: "CN=Corp CA",
+		AuthTime: now, RefreshedAt: now, Credential: store.Credential{Method: "certificate", Issuer: "CN=Corp CA",
 			Serial: serial, Sid: sid}}
 	return c, store.LoginIndex{Principal: principal, Sid: sid, CertKey: store.CertKey("CN=Corp CA", serial),
 		TTL: time.Hour}

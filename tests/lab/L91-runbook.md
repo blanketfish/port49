@@ -15,8 +15,8 @@ serial is masked).
 
 | Cell | Check | PASS iff |
 |---|---|---|
-| (a) | `status` before setup, with no `issued_key` or `touch_key` in the config | exit 1; the config checks FAIL and the slot checks pass; no PIN asked; no serial printed |
-| (b) | `setup` | exit 0; only `issued_key` and `touch_key` change in the config; the `sha256sum` of `ykman piv info` (you type it) is the same before and after |
+| (a) | `status` before setup, with no `sign_in_key` or `touch_key` in the config | exit 1; the config checks FAIL and the slot checks pass; no PIN asked; no serial printed |
+| (b) | `setup` | exit 0; only `sign_in_key` and `touch_key` change in the config; the `sha256sum` of `ykman piv info` (you type it) is the same before and after |
 | (c) | whether libykcs11 lists a slot's key with no certificate in it | an observation; "no such slot" if your token has none |
 | (d) | `status` after setup, with an agent logged in | exit 0 and the agent check reads `touch_key: true` |
 | (e) | `status --json` | the keys are snake_case; neither the serial nor a PIN appears |

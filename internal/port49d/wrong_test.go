@@ -32,12 +32,13 @@ func TestAWrongFlagIsTwoLines(t *testing.T) {
 func TestWrongArgumentsSayWhatIsWrong(t *testing.T) {
 	const noWords = "it takes flags and no other words"
 	for _, c := range []struct{ name, args, why string }{
-		{"port49d key", "", "say which key to make: sealing, device, inventory or issuing-ca"},
-		{"port49d key", "nope", "say which key to make: sealing, device, inventory or issuing-ca"},
-		{"port49d key sealing", "extra", noWords},
-		{"port49d key sealing", "--import", "--import needs a value after it"},
-		{"port49d key sealing", "--id a/b", `--id can have letters, digits, - _ and . (not first), up to 128 characters`},
-		{"port49d key device", "", "name the key file to make, such as leafs-v1"},
+		{"port49d key", "", keyWords},
+		{"port49d key", "nope", keyWords},
+		{"port49d key encryption", "extra", noWords},
+		{"port49d key encryption", "--import", "--import needs a value after it"},
+		{"port49d key encryption", "--id a/b", `--id can have letters, digits, - _ and . (not first), up to 128 characters`},
+		{"port49d key device",
+			"", "name the key file to make, such as leafs-v1"},
 		{"port49d key device", "--dir /nonexistent a b", "too many words after the flags: it takes 1, and you gave 2"},
 		{"port49d key device", "a b", "it takes one name"},
 		{"port49d key device", "core-v2 --import x", "there is no flag --import"},
@@ -49,13 +50,13 @@ func TestWrongArgumentsSayWhatIsWrong(t *testing.T) {
 		{"port49d store-roles", "extra", noWords},
 		{"port49d init-revocations", "extra", noWords},
 		{"port49d init-issuing-ca", "extra", noWords},
-		{"port49d keys-diagnose", "", "it needs --device and --capture"},
-		{"port49d keys-diagnose", "--device d", "it needs --capture"},
+		{"port49d key diagnose", "", "it needs --device and --capture"},
+		{"port49d key diagnose", "--device d", "it needs --capture"},
 		{"port49-broker init-enrollments", "extra", noWords},
 		{"port49-broker init-enrollments", "--out f", "--out is export-enrollments's"},
 		{"port49-broker forget-issuing-ca", "", "it needs --current, the fingerprint of the old CA. A broker that can't start without that CA prints it"},
 		{"port49-broker revoke", "--offline extra", noWords},
-		{"port49-broker revoke", "--offline --list --lift", "--list takes no principal, certificate or --lift"},
+		{"port49-broker revoke", "--offline --list --undo", "--list takes no principal, certificate or --undo"},
 	} {
 		got, code := runAs(t, append(strings.Fields(c.name), strings.Fields(c.args)...))
 		if want := wrongLines(c.name, c.why); code != 2 || got != want {

@@ -358,9 +358,9 @@ func TestAWideningNeverRevokesAndOnlyReMints(t *testing.T) {
 // aliceDeclared is groupPolicy with a subject declaring the username alice,
 // the one the directory derives for the group member.
 var aliceDeclared = strings.Replace(groupPolicy,
-	"  - {name: ci, identity: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n",
-	"  - {name: ci, identity: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n"+
-		"  - {name: svc_alice, identity: [\"app:alice-svc\"], username: alice, token_ttl: 60s}\n", 1) +
+	"  - {name: ci, principal: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n",
+	"  - {name: ci, principal: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n"+
+		"  - {name: svc_alice, principal: [\"app:alice-svc\"], username: alice, token_ttl: 60s}\n", 1) +
 	"  - {subject: svc_alice, scope: all_devices, roles: [ro]}\n"
 
 // A directory member whose username a subject declares is refused

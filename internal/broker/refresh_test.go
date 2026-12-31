@@ -270,8 +270,8 @@ func TestALoweredCeilingClampsTheHeldLevel(t *testing.T) {
 		t.Fatalf("one refresh record: %v", recs)
 	}
 	s, _ := recs[0]["session"].(map[string]any)
-	clamp, _ := s["privilege_clamped"].(map[string]any)
-	if clamp["from"] != 15.0 || clamp["to"] != 1.0 || s["privilege"] != 1.0 {
+	clamp, _ := s["priv_lvl_clamped"].(map[string]any)
+	if clamp["from"] != 15.0 || clamp["to"] != 1.0 || s["priv_lvl"] != 1.0 {
 		t.Fatalf("the record says the level was clamped from 15 to 1: %v", recs[0])
 	}
 }
@@ -1420,7 +1420,7 @@ func TestAPolicyRefreshShortensALiveCeiling(t *testing.T) {
 	}
 	recs := eventsOf(f.records(t), "refresh")
 	if c := f.context(t, "leaf1", "alice"); !c.SessionExpires.Equal(before.SessionExpires) || len(recs) != 1 ||
-		recs[0]["session"].(map[string]any)["session_expires"] != nil {
+		recs[0]["session"].(map[string]any)["session_expires_at"] != nil {
 		t.Fatalf("a lengthened ceiling waits for a fresh authentication: %v, %v", c.SessionExpires, recs)
 	}
 	f.log.Reset()
@@ -1434,7 +1434,7 @@ func TestAPolicyRefreshShortensALiveCeiling(t *testing.T) {
 		t.Fatalf("session_expires %v, auth_time %v", c.SessionExpires, c.AuthTime)
 	}
 	recs = eventsOf(f.records(t), "refresh")
-	if len(recs) != 1 || recs[0]["session"].(map[string]any)["session_expires"] == nil {
+	if len(recs) != 1 || recs[0]["session"].(map[string]any)["session_expires_at"] == nil {
 		t.Fatalf("the record does not say the ceiling moved: %v", recs)
 	}
 }
@@ -1920,7 +1920,7 @@ func TestAMachinePrincipalIsJudgedWithoutTheDirectory(t *testing.T) {
 }
 
 // A reload that withdraws a group's grant supersedes its members' unspent
-// tokens, though no identity subject names them (pre-flight I-13).
+// tokens, though no principal subject names them (pre-flight I-13).
 func TestAReloadSupersedesAGroupMembersTokens(t *testing.T) {
 	a := answerFor(corpAlice, "alice")
 	f, r := groupFixture(t, map[string]directory.Answer{corpAlice: a}, nil)
@@ -1986,9 +1986,9 @@ func TestAPassTellsTheDirectoryNotAnsweringFromNo(t *testing.T) {
 
 // identityPolicy is groupPolicy with alice also listed by identity.
 var identityPolicy = strings.Replace(groupPolicy,
-	"  - {name: ci, identity: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n",
-	"  - {name: ci, identity: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n"+
-		"  - {name: alice_id, identity: [\""+corpAlice+"\"], token_ttl: 60s}\n", 1) +
+	"  - {name: ci, principal: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n",
+	"  - {name: ci, principal: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n"+
+		"  - {name: alice_id, principal: [\""+corpAlice+"\"], token_ttl: 60s}\n", 1) +
 	"  - {subject: alice_id, scope: all_devices, roles: [ro], max_privilege: readonly}\n"
 
 // A directory principal listed by identity keeps her context through a

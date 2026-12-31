@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -272,7 +273,7 @@ func TestTheMarkFeedBringsPutsAndLifts(t *testing.T) {
 		t.Fatalf("the put came as %+v", put)
 	}
 	if !lift.lifted || lift.r != (store.Revocation{Kind: cert.Kind, Key: cert.Key}) || lift.rev <= put.rev {
-		t.Fatalf("the lift came as %+v", lift)
+		t.Fatalf("the undo came as %+v", lift)
 	}
 	select {
 	case e := <-got:
@@ -675,5 +676,50 @@ func TestTheLogoutsLoadReadsPages(t *testing.T) {
 		if e.Rev == 0 || e.Rev > rev {
 			t.Fatalf("a record at revision %d, past the load's %d", e.Rev, rev)
 		}
+	}
+}
+
+// A mark of a kind this port49 does not know, as an older port49 wrote it, is loaded and listed under the kind it was stored with, and
+// the marks the load fills name it once, loudly, without enforcing it as anything: no start stops and no login fails because of it.
+func TestAMarkOfAnUnknownKindIsLoadedAndNamed(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	now := time.Unix(2_000_000, 0).UTC()
+	s := onShared(t, func() time.Time { return now })
+	key := store.CertKey("CN=Corp CA", "0a")
+	body := `{"kind":"cert","key":` + strconv.Quote(key) + `,"at":"` + now.Format(time.RFC3339Nano) + `","origin":"o"}`
+	if _, err := s.tok.Put(ctx, s.k.mark("cert", key), body); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:alice@example.com", At: now}); err != nil {
+		t.Fatal(err)
+	}
+	marks := store.NewMarks()
+	var said []store.Revocation
+	var unknown int
+	marks.OnUnknown(func(r store.Revocation) { said = append(said, r) })
+	marks.CountUnknown(func(n int) { unknown = n })
+	if _, err := store.LoadMarks(ctx, s, marks, nil); err != nil {
+		t.Fatalf("an odd record stops the load: %v", err)
+	}
+	if len(said) != 1 || said[0].Kind != "cert" || said[0].Key != key || unknown != 1 {
+		t.Fatalf("said %+v, counted %d", said, unknown)
+	}
+	if _, err := store.LoadMarks(ctx, s, marks, nil); err != nil || len(said) != 1 {
+		t.Fatalf("a reload: %v, said %d times", err, len(said))
+	}
+	if marks.Standing("user:alice@example.com", "").IsZero() {
+		t.Fatal("the normal mark beside it is not enforced after a load and a reload")
+	}
+	if !marks.Standing("", key).IsZero() {
+		t.Fatal("a mark of an unknown kind stands as a certificate's")
+	}
+	listed, err := s.ListRevocations(ctx)
+	if err != nil || len(listed) != 2 {
+		t.Fatalf("the list: %+v %v", listed, err)
+	}
+	// The memory store cannot hold one: every write path checks the kind.
+	if err := store.CheckRevocation(store.Revocation{Kind: "cert", Key: key, At: now}); err == nil {
+		t.Fatal("a mark of an unknown kind passes the write check")
 	}
 }

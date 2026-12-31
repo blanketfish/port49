@@ -252,7 +252,7 @@ func (c *comparison) run() int {
 		return c.fail("%v", err)
 	}
 	if cfg.Policy == nil {
-		return c.fail("port49d.yaml has no policy: block, and without a policy there is no list of devices to compare. " +
+		return c.fail("port49d.yaml has no policy_file, and without a policy there is no list of devices to compare. " +
 			"Add the policy port49d runs with, then run this again")
 	}
 	creds, code := c.credentials(cfg)
@@ -348,7 +348,7 @@ func (c *comparison) credentials(cfg config.Config) (credentials, int) {
 				"names no etcd certificate. Use `port49 inventory export` and `port49 inventory diff` with a certificate that " +
 				"the service lists under readers")
 		}
-		cr = credentials{st.Etcd.CAFile, st.Etcd.Daemon.CertFile, st.Etcd.Daemon.KeyFile}
+		cr = credentials{st.Etcd.CAFile, st.Etcd.Port49d.CertFile, st.Etcd.Port49d.KeyFile}
 	}
 	for _, f := range []string{cr.ca, cr.cert, cr.key} {
 		fh, err := os.Open(f)

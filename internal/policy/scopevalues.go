@@ -19,7 +19,7 @@ const (
 // AbsentScopeValues names every value or re: pattern in a scope's match that
 // no device in the inventory has, one finding for each scope and attribute
 // (spec §12): a misspelled site in a deny's scope lifts the deny, and the
-// policy loads. A name is FindingPinAbsent. A comparison that no device meets
+// policy loads. A name is FindingScopeNameAbsent. A comparison that no device meets
 // is what a patched fleet looks like, and an inventory with no devices has
 // nothing to compare with. restricting asks only for the scopes that deliver
 // a deny or ask for a second factor.
@@ -93,7 +93,7 @@ func (p *Policy) AbsentScopeValues(restricting bool) []Finding {
 			}
 			if key == "name" {
 				near := nearestFirst(have, absent)
-				out = append(out, Finding{Kind: FindingPinAbsent, Message: fmt.Sprintf("scope %q matches the device name "+
+				out = append(out, Finding{Kind: FindingScopeNameAbsent, Message: fmt.Sprintf("scope %q matches the device name "+
 					"%s, and no device in this inventory %s.%s Check the spelling. The nearest names: %s.", name, what, none,
 					l.lost("there"), list(near[:min(len(near), namesListed)], false))})
 				continue

@@ -22,7 +22,7 @@ func addrs(as ...string) []netip.Addr {
 }
 
 func record(name, nas string) decision.Record {
-	return decision.Record{TS: t0, Event: decision.EventRedeem, Device: &decision.Device{Name: name, NAS: nas}}
+	return decision.Record{TS: t0, Event: decision.EventRedeem, Device: &decision.Device{Name: name, Address: nas}}
 }
 
 func TestFind(t *testing.T) {

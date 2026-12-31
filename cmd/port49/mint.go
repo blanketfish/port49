@@ -195,14 +195,14 @@ func refusalSaid(item api.MintItem) (string, bool) {
 	return sentence + " (" + item.Reason + ")", true
 }
 
-// ceilingWarning is the broker's session.ceiling_warning as the agent holds
+// endWarning is the broker's session.end_warning as the agent holds
 // it; zero when the agent does not say.
-func ceilingWarning(socket string) time.Duration {
+func endWarning(socket string) time.Duration {
 	st, err := agent.NewClient(socket).Status(context.Background())
-	if err != nil || st.CeilingWarningSeconds <= 0 {
+	if err != nil || st.EndWarningSeconds <= 0 {
 		return 0
 	}
-	return time.Duration(st.CeilingWarningSeconds) * time.Second
+	return time.Duration(st.EndWarningSeconds) * time.Second
 }
 
 // warnNearCeiling says on stderr, and reports, that item's device session

@@ -49,7 +49,7 @@ func IssueMessage(csrSHA256 [32]byte, ekm []byte) []byte {
 // IssueTouch is the optional touch proof on a certificate request (POST
 // /v1/certificate, /v1/sign-in, /v1/sign-in/confirm): the touch key's
 // signature over IssueMessage, base64url, and the attestations [touch slot,
-// f9 device, session slot], each base64url DER. The broker asks for it when
+// f9 device, sign-in slot], each base64url DER. The broker asks for it when
 // /v1/config says issuance.hardware_key_touch_required, and ignores it when it
 // does not.
 type IssueTouch struct {

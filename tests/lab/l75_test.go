@@ -92,17 +92,17 @@ func l75BrokerYAML(o l75Opts) string {
 inventory_file: %[1]s/l75-inventory.yaml
 encryption:
   current: {id: l74, secret_ref: env:L74_ENC_KEY}
+policy_file: %[1]s/l75-policy.yaml
+policy_watch_interval: 5s
 broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %[2]s
   tls_key_file: %[3]s
-  policy_file: %[1]s/l75-policy.yaml
   state_dir: %[4]s
-  policy_watch_interval: 5s
   certificate_status: {disabled: true}
   identity:
     humans:
-      - {type: x509, trust_anchor_file: %[5]s}
+      - {type: certificate, client_ca_file: %[5]s}
 %[6]s    per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %[16]s}
 %[15]s  directory:
@@ -153,12 +153,12 @@ scopes:
 roles:
   - {name: admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: carol, identity: ["user:carol@corp.example.com"], token_ttl: 900s,
-     api: [unlock_sign_in, reset_second_factor, forget_principals]}
-  - {name: bob, identity: ["user:bob@corp.example.com"], token_ttl: 900s,
-     api: [unlock_sign_in, reset_second_factor, forget_principals]}
-  - {name: dave, identity: ["user:dave@corp.example.com"], token_ttl: 900s}
-  - {name: alice, identity: ["user:alice@corp.example.com"], token_ttl: 900s}
+  - {name: carol, principal: ["user:carol@corp.example.com"], token_ttl: 900s,
+     api: [unlock_sign_in, reset_second_factor, forget_principal]}
+  - {name: bob, principal: ["user:bob@corp.example.com"], token_ttl: 900s,
+     api: [unlock_sign_in, reset_second_factor, forget_principal]}
+  - {name: dave, principal: ["user:dave@corp.example.com"], token_ttl: 900s}
+  - {name: alice, principal: ["user:alice@corp.example.com"], token_ttl: 900s}
 grants:
   - {subject: carol, scope: all, roles: [admin]}
   - {subject: bob, scope: all, roles: [admin]}

@@ -38,8 +38,8 @@ type Record struct {
 	Gap          *Gap          `json:"gap,omitempty"`
 	// Change is the inventory_change record's body (spec §5.7, §10).
 	Change *Change `json:"change,omitempty"`
-	// Forget is the directory_forget record's body (spec §5.7).
-	Forget *Forget `json:"forget,omitempty"`
+	// ForgetPrincipal is the forget_principal record's body (spec §5.7).
+	ForgetPrincipal *ForgetPrincipal `json:"forget_principal,omitempty"`
 	// Sweep names the sweep a mint record's device came from, when the
 	// request was by scope (spec §13 decision 42 ruling 4).
 	Sweep *Sweep `json:"sweep,omitempty"`
@@ -67,23 +67,23 @@ type Record struct {
 	// judged under, or a proof record's method and challenge hash (spec
 	// §5.7; §13 decision 45 ruling 19).
 	PerLoginMFA *PerLoginMFA `json:"per_login_mfa,omitempty"`
-	// CertificateTouch is an issue_touch_refused record's fixed cause (spec
+	// IssueTouch is an issue_touch_refused record's fixed cause (spec
 	// §5.7; §13 decision 77).
-	CertificateTouch *CertificateTouch `json:"certificate_touch,omitempty"`
+	IssueTouch *IssueTouch `json:"issue_touch,omitempty"`
 	// Admin is an admin_touch record's operation, target and challenge hash
 	// (spec §5.1.6; §5.7).
 	Admin *Admin `json:"admin,omitempty"`
 	// SignIn is a directory-password sign-in's source and, on a refusal, what
 	// failed (spec §5.7; §13 decision 47).
 	SignIn *SignIn `json:"sign_in,omitempty"`
-	// SecondFactorReset is the second_factor_reset record's body (spec §5.7).
-	SecondFactorReset *SecondFactorReset `json:"second_factor_reset,omitempty"`
+	// ResetSecondFactor is the reset_second_factor record's body (spec §5.7).
+	ResetSecondFactor *ResetSecondFactor `json:"reset_second_factor,omitempty"`
 	// InventorySync is the sync_inventory record's body (spec §5.7).
 	InventorySync *InventorySync `json:"inventory_sync,omitempty"`
-	// SignInUnlock is the sign_in_unlock record's body (spec §5.7).
-	SignInUnlock *SignInUnlock `json:"sign_in_unlock,omitempty"`
-	// EnrollmentsImport is the enrollments_import record's body (spec §5.7).
-	EnrollmentsImport *EnrollmentsImport `json:"enrollments_import,omitempty"`
+	// UnlockSignIn is the unlock_sign_in record's body (spec §5.7).
+	UnlockSignIn *UnlockSignIn `json:"unlock_sign_in,omitempty"`
+	// ImportEnrollments is the import_enrollments record's body (spec §5.7).
+	ImportEnrollments *ImportEnrollments `json:"import_enrollments,omitempty"`
 	// IndexError names what a failed index write cost, on the record for the
 	// session that lost it. Revocation must report the contexts it could not
 	// reach (spec §5.6), and this is the only place that says which they are.
@@ -102,10 +102,10 @@ type SignIn struct {
 	DirectoryData   string `json:"directory_data,omitempty"`
 }
 
-// SecondFactorReset is an operator's reset of a person's second factor, or
+// ResetSecondFactor is an operator's reset of a person's second factor, or
 // init-enrollments creating the store (Created). It names the enrollment
 // that was cleared, never its secret.
-type SecondFactorReset struct {
+type ResetSecondFactor struct {
 	EnrolledAt   string `json:"enrolled_at,omitempty"`
 	EnrolledFrom string `json:"enrolled_from,omitempty"`
 	ReopenUntil  string `json:"reopen_until,omitempty"` // absent on created
@@ -127,8 +127,8 @@ type InventorySync struct {
 	Run       string   `json:"run,omitempty"`
 }
 
-// SignInUnlock is an operator clearing a principal's failed-attempt count.
-type SignInUnlock struct {
+// UnlockSignIn is an operator clearing a principal's failed-attempt count.
+type UnlockSignIn struct {
 	// Failures is the count the answering broker held; nil, and so absent,
 	// when its session store did not answer the clear: the unlock is in
 	// force but the count is unknown, which is not zero.
@@ -136,9 +136,9 @@ type SignInUnlock struct {
 	Origin   string `json:"origin"`
 }
 
-// EnrollmentsImport is `port49 directory import` filling or replacing the
+// ImportEnrollments is `port49 directory import-enrollments` filling or replacing the
 // enrollment store (decision 47 D13).
-type EnrollmentsImport struct {
+type ImportEnrollments struct {
 	Records    int    `json:"records"`
 	ExportedAt string `json:"exported_at"`
 	Replaced   bool   `json:"replaced,omitempty"`
@@ -170,12 +170,12 @@ type Admin struct {
 	Why             string `json:"why,omitempty"`
 }
 
-// CertificateTouch is what an issue_touch_refused record says of the proof: one
+// IssueTouch is what an issue_touch_refused record says of the proof: one
 // fixed word of the set the admin_touch record's `why` uses (malformed_proof,
-// no_exporter, touch_slot_chain, session_slot_chain, device_mismatch,
-// touch_policy, session_key, bad_signature). Never the cause text, which can
+// no_exporter, touch_slot_chain, sign_in_slot_chain, device_mismatch,
+// touch_policy, sign_in_key, bad_signature). Never the cause text, which can
 // quote the request, and never the signature or an attestation.
-type CertificateTouch struct {
+type IssueTouch struct {
 	Why string `json:"why"`
 }
 
@@ -279,7 +279,7 @@ type Directory struct {
 }
 
 type Device struct {
-	NAS      string `json:"nas"`
+	Address  string `json:"address"`
 	Name     string `json:"name"`
 	Platform string `json:"platform"`
 	// KeyRef and KeyVersion name the key that validated the exchange: set on
@@ -288,11 +288,11 @@ type Device struct {
 	KeyRef     string `json:"key_ref,omitempty"`
 	KeyVersion int    `json:"key_version,omitempty"`
 	// Transport is "tls" on a record of an exchange on the RFC 9887
-	// listener, absent on the RFC 8907 listener's; CertSHA256 is then the
+	// listener, absent on the RFC 8907 listener's; CertFingerprint is then the
 	// device's verified leaf certificate (spec §5.7; §13 decision 50 ruling
 	// 16). Such a record has no KeyRef.
-	Transport  string `json:"transport,omitempty"`
-	CertSHA256 string `json:"cert_sha256,omitempty"`
+	Transport       string `json:"transport,omitempty"`
+	CertFingerprint string `json:"cert_fingerprint,omitempty"`
 }
 
 type Session struct {
@@ -323,19 +323,19 @@ type Session struct {
 	// it, cannot lift. It is the revocation that refused it, rendered as ts
 	// is (FormatTime), so the refusal explains itself (spec §5.6).
 	RevokedAt string `json:"revoked_at,omitempty"`
-	// PrivilegeClamped is set on a redeem that joined a context and lowered
+	// PrivLvlClamped is set on a redeem that joined a context and lowered
 	// the level it held to the newest login's ceiling. The other windows'
 	// next command above To is denied privilege_exceeded, and this is the
 	// line that says why (spec §5.3). Privilege above is the START level,
 	// not the context's.
-	PrivilegeClamped *PrivilegeClamp `json:"privilege_clamped,omitempty"`
-	// AuthTime and SessionExpires are on a refresh record that moved them:
+	PrivLvlClamped *PrivLvlClamp `json:"priv_lvl_clamped,omitempty"`
+	// AuthTime and SessionExpiresAt are on a refresh record that moved them:
 	// a session refresh's new authentication and ceiling, or a policy
-	// refresh's shortened ceiling (spec §5.6, §5.7). SessionExpires is also
+	// refresh's shortened ceiling (spec §5.6, §5.7). SessionExpiresAt is also
 	// on a redeem refused `session_expired`: the ceiling that refused it.
 	// Rendered as ts is.
-	AuthTime       string `json:"auth_time,omitempty"`
-	SessionExpires string `json:"session_expires,omitempty"`
+	AuthTime         string `json:"auth_time,omitempty"`
+	SessionExpiresAt string `json:"session_expires_at,omitempty"`
 	// Unreached is a refresh record's context on a platform that never asks
 	// about a command, or on a device the inventory gives no platform: the
 	// live session keeps what it had (spec §13, decision 21).
@@ -345,25 +345,25 @@ type Session struct {
 	// decision 15).
 	Port    string `json:"port"`
 	RemAddr string `json:"rem_addr"`
-	// Privilege is, on an authorize_session or authorize_command record, the
+	// PrivLvl is, on an authorize_session or authorize_command record, the
 	// priv_lvl of the request's header: the level the device asked at. On
 	// other events it is what they say (a refresh's is the context's level, a
 	// redeem's the login START's).
-	Privilege uint8 `json:"privilege"`
-	// HeldPrivilege is the context's level when the request arrived, before
+	PrivLvl uint8 `json:"priv_lvl"`
+	// HeldPrivLvl is the context's level when the request arrived, before
 	// any raise this request makes, on every authorize_session and
 	// authorize_command record whose context was read and is this user's,
 	// denials included. It
 	// is the number privilege_exceeded turns on, so comparing it with
-	// Privilege shows what the device asked for against what port49 held.
+	// PrivLvl shows what the device asked for against what port49 held.
 	// Recorded only. A pointer so 0 (a valid level) is present when held and
 	// the field is absent where no context was read or the one read is not this
 	// user's (context_missing, store_unavailable, username_mismatch).
-	HeldPrivilege *uint8 `json:"held_privilege,omitempty"`
+	HeldPrivLvl *uint8 `json:"held_priv_lvl,omitempty"`
 }
 
-// PrivilegeClamp is the context's held level before and after a join.
-type PrivilegeClamp struct {
+// PrivLvlClamp is the context's held level before and after a join.
+type PrivLvlClamp struct {
 	From uint8 `json:"from"`
 	To   uint8 `json:"to"`
 }
@@ -508,10 +508,10 @@ type Change struct {
 	ToBundle   string `json:"to_bundle"`
 }
 
-// Forget is what a directory_forget record says: the entry the principal
+// ForgetPrincipal is what a forget_principal record says: the entry the principal
 // was pinned to, its last verification or refusal, and who asked. It names
 // no group and no mapping value.
-type Forget struct {
+type ForgetPrincipal struct {
 	EntryID    string `json:"entry_id,omitempty"`
 	DN         string `json:"dn,omitempty"`
 	VerifiedAt string `json:"verified_at"`
@@ -522,7 +522,10 @@ type Forget struct {
 // Revocation is what a revocation reached (spec §5.7): identity, never a
 // credential. A count of zero is absent.
 type Revocation struct {
-	By     string `json:"by"`
+	By string `json:"by"`
+	// Kind and Key name an entry of a kind this port49 does not know that was undone (by "unknown"), as `port49 revoke --list` printed it.
+	Kind   string `json:"kind,omitempty"`
+	Key    string `json:"key,omitempty"`
 	Issuer string `json:"issuer,omitempty"`
 	Serial string `json:"serial,omitempty"`
 	// OIDCIssuer and Sid or Sub name an OIDC session or subject a
@@ -582,12 +585,12 @@ type Unvalidated struct {
 	// login body is a fixed size plus what the person typed (spec §10).
 	Length *uint32 `json:"length,omitempty"`
 	// Transport is "tls" on a record from the RFC 9887 listener. TLSOutcome,
-	// Detail and CertSHA256 are a tls_refused record's (spec §10): Detail is
+	// Detail and CertFingerprint are a tls_refused record's (spec §10): Detail is
 	// bounded and printable, never a body.
-	Transport  string `json:"transport,omitempty"`
-	TLSOutcome string `json:"tls_outcome,omitempty"`
-	Detail     string `json:"detail,omitempty"`
-	CertSHA256 string `json:"cert_sha256,omitempty"`
+	Transport       string `json:"transport,omitempty"`
+	TLSOutcome      string `json:"tls_outcome,omitempty"`
+	Detail          string `json:"detail,omitempty"`
+	CertFingerprint string `json:"cert_fingerprint,omitempty"`
 }
 
 type Emitter interface {

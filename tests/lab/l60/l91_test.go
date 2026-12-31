@@ -1,8 +1,8 @@
 // The L91 session harness (spec §15 L91): `port49 hwkey status` and `setup` on a
-// real YubiKey. It is the same kind of run as L86: Ryan's own terminal, a real
+// real YubiKey. It is the same kind of run as L86: the owner's own terminal, a real
 // token, a broker served in-process, `port49` driven as a child process, and no
 // ykman, pkcs11-tool or tpm2 run by the harness. tests/lab/L91-runbook.md is the
-// order Ryan runs it in. Nothing here writes to the token: port49 hwkey is
+// order the owner runs it in. Nothing here writes to the token: port49 hwkey is
 // read-only on it, and the one write the cells make is to the config in the run's
 // own HOME.
 //
@@ -10,14 +10,14 @@
 //
 //	(a) status before setup: exit 1, the config checks FAIL, the slot checks pass,
 //	    no PIN asked, no serial printed
-//	(b) setup: exit 0, only issued_key and touch_key change, and Ryan's own
+//	(b) setup: exit 0, only sign_in_key and touch_key change, and the owner's own
 //	    `ykman piv info` reads the same before and after by sha256sum (their yes or no only)
 //	(c) whether libykcs11 lists a slot's key with no certificate in it: an
 //	    observation, "no such slot" when the token has none
 //	(d) status after setup with an agent logged in: exit 0 and touch_key: true
 //	(e) status --json: snake_case keys, neither the serial nor the PIN
 //
-// TODO(L91): the row stays open until Ryan runs this at the SER8 and the lead
+// TODO(L91): the row stays open until the owner runs this at the SER8 and the lead
 // writes the note and the §15 Status; the fixtures of internal/hwkeysetup/testdata/l91
 // are the token's captured facts, not a measurement of hwkey, and close no cell.
 
@@ -41,18 +41,18 @@ import (
 
 const (
 	gateL91         = "PORT49_L91"
-	envL91Firmware  = "PORT49_L91_FIRMWARE" // typed by Ryan from their own tool
+	envL91Firmware  = "PORT49_L91_FIRMWARE" // typed by the owner from their own tool
 	stopSentinel    = "/tmp/port49-STOP-LAB"
 	l91ResultsNote  = "tests/lab/results/L91-ser8.md"
-	l91SlotChecks   = "session_slot touch_slot attestation_roots session_attested touch_attested touch_policy same_token"
-	l91ConfigChecks = "config_issued_key config_touch_key"
+	l91SlotChecks   = "sign_in_slot touch_slot attestation_roots sign_in_attested touch_attested touch_policy same_token"
+	l91ConfigChecks = "config_sign_in_key config_touch_key"
 )
 
-// What Ryan types around setup. `ykman piv info` holds the serial, so its output is never written to a
-// file: it goes into sha256sum, and Ryan compares the two hashes by eye.
+// What the owner types around setup. `ykman piv info` holds the serial, so its output is never written to a
+// file: it goes into sha256sum, and the owner compares the two hashes by eye.
 const (
-	l91StepBefore = "In ANOTHER terminal, Ryan types this: ykman piv info | sha256sum    (note the hash; do not paste it anywhere), then press Enter here"
-	l91StepAfter  = "In the same terminal, Ryan types this: ykman piv info | sha256sum    (the same command again) and compares its hash with the first"
+	l91StepBefore = "In ANOTHER terminal, the owner types this: ykman piv info | sha256sum    (note the hash; do not paste it anywhere), then press Enter here"
+	l91StepAfter  = "In the same terminal, the owner types this: ykman piv info | sha256sum    (the same command again) and compares its hash with the first"
 )
 
 // stopRequested is whether the lab's STOP sentinel is there (tests/lab/README.md):
@@ -108,12 +108,12 @@ func l91VerdictA(r result) l86Verdict {
 }
 
 // configOnlyKeysChanged is whether after differs from before only in its
-// issued_key and touch_key lines: every other line of each is the same, in order.
+// sign_in_key and touch_key lines: every other line of each is the same, in order.
 func configOnlyKeysChanged(before, after string) bool {
 	rest := func(s string) []string {
 		var out []string
 		for _, l := range strings.Split(s, "\n") {
-			if !strings.HasPrefix(l, "issued_key:") && !strings.HasPrefix(l, "touch_key:") {
+			if !strings.HasPrefix(l, "sign_in_key:") && !strings.HasPrefix(l, "touch_key:") {
 				out = append(out, l)
 			}
 		}
@@ -134,7 +134,7 @@ func trimEmpty(l []string) []string {
 	return l
 }
 
-// l91VerdictB: setup. ykmanSame is Ryan's answer: 1 when their two
+// l91VerdictB: setup. ykmanSame is the owner's answer: 1 when their two
 // `ykman piv info` listings match.
 func l91VerdictB(r result, before, after string, ykmanSame int) l86Verdict {
 	switch {
@@ -143,13 +143,13 @@ func l91VerdictB(r result, before, after string, ykmanSame int) l86Verdict {
 	case holdsSerial(r.stdout + r.stderr):
 		return l86Verdict{false, "the output holds a serial"}
 	case !configOnlyKeysChanged(before, after):
-		return l86Verdict{false, "the config changed in a line other than issued_key and touch_key"}
-	case !strings.Contains(after, "issued_key:") || !strings.Contains(after, "touch_key:"):
-		return l86Verdict{false, "setup did not write issued_key and touch_key"}
+		return l86Verdict{false, "the config changed in a line other than sign_in_key and touch_key"}
+	case !strings.Contains(after, "sign_in_key:") || !strings.Contains(after, "touch_key:"):
+		return l86Verdict{false, "setup did not write sign_in_key and touch_key"}
 	case ykmanSame != 1:
-		return l86Verdict{false, "Ryan reports `ykman piv info` differs before and after"}
+		return l86Verdict{false, "the owner reports `ykman piv info` differs before and after"}
 	}
-	return l86Verdict{true, "exit 0; only issued_key and touch_key changed; ykman piv info reads the same before and after (Ryan's yes)"}
+	return l86Verdict{true, "exit 0; only sign_in_key and touch_key changed; ykman piv info reads the same before and after (the owner's yes)"}
 }
 
 // l91VerdictD: status after setup with an agent logged in.
@@ -198,7 +198,7 @@ func l91VerdictE(r result) l86Verdict {
 	return l86Verdict{true, "the keys are snake_case and neither the serial nor a PIN appears"}
 }
 
-// l91Versions records the firmware Ryan named and libykcs11's package version.
+// l91Versions records the firmware the owner named and libykcs11's package version.
 func (h *lab) l91Versions() error {
 	fw := strings.TrimSpace(os.Getenv(envL91Firmware))
 	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(fw) {
@@ -226,7 +226,7 @@ func (h *lab) hwkey(field string, extra []string, args ...string) result {
 
 // l91Args are `port49 hwkey`'s arguments, pinned to an agent socket: the cell's
 // own when args name one (onSock), else noAgent, a path where no agent runs. XDG_RUNTIME_DIR
-// is the child's too, so without this a cell would read Ryan's running agent.
+// is the child's too, so without this a cell would read the owner's running agent.
 func l91Args(args, extra []string, module, noAgent string) []string {
 	out := append([]string{"hwkey"}, args...)
 	if module != "" {
@@ -282,7 +282,7 @@ func TestL91(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte(base), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h.obs("scope", "port49 hwkey status and setup on the SER8's YubiKey; the config has no issued_key or touch_key at the start")
+	h.obs("scope", "port49 hwkey status and setup on the SER8's YubiKey; the config has no sign_in_key or touch_key at the start")
 
 	// (a)
 	if !h.ranOn("a") {
@@ -312,8 +312,8 @@ func TestL91(t *testing.T) {
 	}
 	keyless := h.askInt("Does your token have slot 9e holding a key but NO certificate? 1 = yes, 0 = no (if unsure, 0)")
 	if keyless == 1 {
-		rc := h.hwkey("c_status_9e", []string{"--session-slot", "9e"}, "status")
-		h.obs("c_libykcs11_lists_a_key_without_a_certificate", strconv.FormatBool(checkResults(rc.stdout)["session_slot"] == "ok"))
+		rc := h.hwkey("c_status_9e", []string{"--sign-in-slot", "9e"}, "status")
+		h.obs("c_libykcs11_lists_a_key_without_a_certificate", strconv.FormatBool(checkResults(rc.stdout)["sign_in_slot"] == "ok"))
 	} else {
 		h.obs("c_libykcs11_lists_a_key_without_a_certificate", "no such slot on this token")
 	}

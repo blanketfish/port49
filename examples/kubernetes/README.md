@@ -165,7 +165,7 @@ path, and needs a broker credential on each cluster. A token already in hand min
 unauthenticated after the pod and then the service account are deleted and port49 still mints, and
 that `revoke` then refuses at once (the 2h bound is the configured limit, not measured). `revoke` closes the
 window at once; the mark also stands for a service account re-created under that name until
-`port49 revoke --lift`.
+`port49 revoke --undo`.
 
 ## 8. What is not measured
 

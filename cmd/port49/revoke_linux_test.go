@@ -147,7 +147,7 @@ func TestRevokeCertWithADigitsOnlySerialIsNotTakenForDecimal(t *testing.T) {
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `), 0o600); err != nil {
 		t.Fatal(err)
@@ -240,16 +240,16 @@ func TestRevokeUnconfirmedIsNeverNothingWasDone(t *testing.T) {
 	var answer func() (int, any)
 	newAdminStub(t, func(agent.AdminRequest) (int, any) { return answer() })
 	const detail = "the revocation may not have been recorded: a copy already sent can still land when the directory " +
-		"answers again, and then stands everywhere, even over a lift made meanwhile; after the heal check `port49 revoke --list`"
+		"answers again, and then stands everywhere, even over an undo made meanwhile; after the heal check `port49 revoke --list`"
 	for _, args := range [][]string{
 		{"revoke", "--principal", "user:carol@example.com", "--yes"},
-		{"revoke", "--lift", "--principal", "user:carol@example.com"},
+		{"revoke", "--undo", "--principal", "user:carol@example.com"},
 	} {
 		answer = func() (int, any) { return 503, api.Error{Error: "revocation_unconfirmed", Detail: detail} }
 		var out, errb bytes.Buffer
 		if code := run(args, &out, &errb); code == 0 || !strings.Contains(errb.String(), "port49 revoke: the broker could not confirm it: "+detail) ||
 			!strings.Contains(errb.String(), "port49 revoke --list") ||
-			!strings.Contains(errb.String(), "even over a lift made meanwhile") ||
+			!strings.Contains(errb.String(), "even over an undo made meanwhile") ||
 			strings.Contains(errb.String(), "nothing was done") {
 			t.Errorf("%v: exit %d: %q", args, code, errb.String())
 		}
@@ -268,10 +268,10 @@ func TestRevokeUnconfirmedIsNeverNothingWasDone(t *testing.T) {
 // while a lift or a list that finds the store down is still the plain outage.
 func TestRevokeNotRecordedIsNotAPassingOutage(t *testing.T) {
 	const detail = "the revocation was not recorded in the store and will not land later, but this port49d denies what it " +
-		"names until a lift on this port49d or its restart; this region's session store: 1 token keys deleted and 0 " +
+		"names until an undo on this port49d or its restart; this region's session store: 1 token keys deleted and 0 " +
 		"contexts marked revoked; other regions have not learned of it: run `port49 revoke` now against a broker in a " +
 		"region that reaches the directory, or here once the store answers; cut access another way: remove the " +
-		"principal's grants from broker.policy_file (live within two watch intervals)"
+		"principal's grants from policy_file (live within two watch intervals)"
 	newAdminStub(t, func(agent.AdminRequest) (int, any) {
 		return 503, api.Error{Error: "store_unavailable", Detail: detail}
 	})
@@ -281,8 +281,8 @@ func TestRevokeNotRecordedIsNotAPassingOutage(t *testing.T) {
 		t.Errorf("exit %d:\n got %q\nwant %q", code, errb.String(), want)
 	}
 	errb.Reset()
-	if code := run([]string{"revoke", "--lift", "--principal", "user:carol@example.com"}, &out, &errb); code == 0 ||
+	if code := run([]string{"revoke", "--undo", "--principal", "user:carol@example.com"}, &out, &errb); code == 0 ||
 		!strings.Contains(errb.String(), "unavailable just now") || !strings.Contains(errb.String(), "run it again shortly") {
-		t.Errorf("a lift: exit %d: %q", code, errb.String())
+		t.Errorf("an undo: exit %d: %q", code, errb.String())
 	}
 }

@@ -439,7 +439,7 @@ func TestRunServesAPolicyEditToALiveSessionWithNoLogout(t *testing.T) {
 	// Withdraw alice's grant, to carol: alice's context is revoked, not
 	// deleted.
 	withdrawn := strings.Replace(showOnly, "grants: [{subject: s,", "grants: [{subject: c,", 1)
-	withdrawn = strings.Replace(withdrawn, "subjects: [", `subjects: [{name: c, identity: ["user:carol@example.com"], username: carol, token_ttl: 60s}, `, 1)
+	withdrawn = strings.Replace(withdrawn, "subjects: [", `subjects: [{name: c, principal: ["user:carol@example.com"], username: carol, token_ttl: 60s}, `, 1)
 	if err := os.WriteFile(b.PolicyFile, []byte(withdrawn), 0o600); err != nil {
 		t.Fatal(err)
 	}

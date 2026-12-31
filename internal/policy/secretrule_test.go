@@ -15,7 +15,7 @@ func secretRulePolicy(t *testing.T, permits, denies string) *Policy {
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [`+permits+`], deny: [`+denies+`]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `), Env{Devices: []admission.Device{{Name: "mx1", Platform: "juniper_junos"}}})
 	if err != nil {

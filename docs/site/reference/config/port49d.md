@@ -9,12 +9,29 @@ description: "Every key of port49d.yaml and port49-broker.yaml, with its type, d
 
 port49d reads `port49d.yaml`, and the broker reads `port49-broker.yaml`. Both have the settings on this page.
 
-**A change needs a restart**, unless the entry says otherwise. These are re-read while port49d runs: the policy file, the inventory file, the `tls_listener` certificate files, and what says "SIGHUP re-reads it".
+**A change needs a restart**, unless the entry says otherwise. What port49d and the broker [read again while they run](#read-again) is below.
 
 - **Times** need a unit: `30s`, `15m`, `12h`.
 - **Secrets** are never in the file. A `secret_ref` says where one is.
 - **A TACACS+ key is read once.** To change one, put the new secret in a new file under a new version.
 - **An unknown key** stops the start. The error names its line.
+
+## What port49 reads again while it runs {#read-again}
+
+A change of these files needs no restart. A reload with systemd (`sudo systemctl reload port49d port49-broker`) makes port49 look at once.
+
+| File | Read again |
+|---|---|
+| the policy, the inventory file | every [`policy_watch_interval`](#policy_watch_interval) |
+| the certificate for etcd and its key | every minute |
+| the broker's HTTPS certificate, its key and [`tls_ca_bundle_file`](#broker-tls_ca_bundle_file) | every minute |
+| the broker's password, keytab or certificate for the directory | every minute |
+| the CA of the directory | at each new connection to it |
+| the certificate, key and CAs of `tls_listener` | every [`reload_interval`](#tls_listener-reload_interval) |
+
+A changed file is used once it is whole and works. Until then port49 goes on with the old one, and the log says why.
+
+**Read only at the start:** the CA of etcd (`ca_file`), the CAs of people's and scripts' certificates, the CA of the identity provider, the issuing CA and the encryption keys.
 
 ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
@@ -46,10 +63,12 @@ inventory_file: /etc/port49/inventory.yaml
 |---|---|---|---|
 | <a id="listen"></a>`listen` | string | `:49` | Where port49d listens for TACACS+. `none` turns it off, and then `tls_listener` is needed. |
 | <a id="metrics_listen"></a>`metrics_listen` | string | `127.0.0.1:9049` | Where `/metrics`, `/healthz` and `/readyz` answer. |
-| <a id="inventory_file"></a>`inventory_file` | string | `/etc/port49/inventory.yaml` | The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start. |
+| <a id="inventory_file"></a>`inventory_file` | string | `/etc/port49/inventory.yaml` | The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` block or `policy_file` it reads the file only at start. |
 | <a id="receipt_idle_ttl"></a>`receipt_idle_ttl` | duration | `15m` | A device may send the same token again and still get in, for this long after the last use. Not longer than `receipt_max_age`. After that the login fails with `token_spent`. |
 | <a id="receipt_max_age"></a>`receipt_max_age` | duration | `2h` | The longest a used token can be sent again, counted from its first login. |
 | <a id="context_idle_ttl"></a>`context_idle_ttl` | duration | `12h` | How long port49d keeps the record of an open session that does nothing. |
+| <a id="policy_file"></a>`policy_file` | string | `/etc/port49/policy.yaml` | The policy file. port49d and the broker load a changed file by themselves, and keep the old policy if the new one doesn't load. |
+| <a id="policy_watch_interval"></a>`policy_watch_interval` | duration | `5s` | How often the policy file is read for a change, `1s` to `5m`. SIGHUP does it at once. Replace the file in one step (`mv`), so it is never read half-written. |
 
 ## `tls_listener`
 
@@ -122,7 +141,7 @@ limits:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="limits-per_nas_connections"></a>`limits.per_nas_connections` | integer | `32` | The most connections one device address may have open. |
+| <a id="limits-max_connections_per_device"></a>`limits.max_connections_per_device` | integer | `32` | The most connections one device address may have open. |
 | <a id="limits-max_connections"></a>`limits.max_connections` | integer |  | The most connections from all devices together, `64` to `1048576`. Leave it out and port49d works it out from its open-file limit. |
 | <a id="limits-idle_timeout"></a>`limits.idle_timeout` | duration | `30s` | How long a connection may wait for the next packet. |
 | <a id="limits-malformed_backoff_base"></a>`limits.malformed_backoff_base` | duration | `100ms` | How long port49d waits before it closes a connection that sent a broken packet. Each further one doubles the wait. |
@@ -200,16 +219,16 @@ How long sessions last ([how a session works](../../start/background/tokens-and-
 ```yaml title="port49d.yaml"
 session:
   max_session_age_default: 12h
-  ceiling_warning: 30m
+  end_warning: 30m
 ```
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="session-grace_window"></a>`session.grace_window` | duration | `10m` | After a session ends, how long `port49 refresh` can still bring it back. Commands are denied meanwhile. |
-| <a id="session-ceiling_warning_platforms"></a>`session.ceiling_warning_platforms` | list of string |  | More platforms that show people a warning before their session ends. |
+| <a id="session-end_warning_platforms"></a>`session.end_warning_platforms` | list of string |  | More platforms that show people a warning before their session ends. |
 | <a id="session-max_session_age_default"></a>`session.max_session_age_default` | duration | `12h` | How long a session may last when the policy sets no `max_session_age`. |
-| <a id="session-ceiling_warning"></a>`session.ceiling_warning` | duration | `30m` | How long before the end port49 starts to warn the person. `0s` turns the warning off; at most `24h`. |
-| <a id="session-staleness_ceiling"></a>`session.staleness_ceiling` | duration | `4h` | How long port49d serves an open session that the broker could not re-check. After that its commands are denied (`context_stale`). `0s` turns the check off; otherwise at least `1m`. |
+| <a id="session-end_warning"></a>`session.end_warning` | duration | `30m` | How long before the end port49 starts to warn the person. `0s` turns the warning off; at most `24h`. |
+| <a id="session-stale_after"></a>`session.stale_after` | duration | `4h` | How long port49d serves an open session that the broker could not re-check. After that its commands are denied (`context_stale`). `0s` turns the check off; otherwise at least `1m`. |
 
 ## `token`
 
@@ -224,11 +243,11 @@ How long a token lives is in the policy ([`subjects.[].token_ttl`](policy.md#sub
 The broker signs people in and gives out tokens.
 
 ```yaml title="port49-broker.yaml"
+policy_file: /etc/port49/policy.yaml
 broker:
   listen: ":8443"
   tls_cert_file: /etc/port49/broker/broker.pem
   tls_key_file: /etc/port49/broker/broker-key.pem
-  policy_file: /etc/port49/policy.yaml
   state_dir: /var/lib/port49-broker
 ```
 
@@ -238,13 +257,10 @@ broker:
 | <a id="broker-tls_cert_file"></a>`broker.tls_cert_file` | string | `/etc/port49/broker/broker.pem` | The broker's server certificate. |
 | <a id="broker-tls_ca_bundle_file"></a>`broker.tls_ca_bundle_file` | string |  | The CAs the broker tells clients to trust for its certificate. Use it while you replace that CA. |
 | <a id="broker-tls_key_file"></a>`broker.tls_key_file` | string | `/etc/port49/broker/broker-key.pem` | The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it. |
-| <a id="broker-client_ca_file"></a>`broker.client_ca_file` | string |  | The one CA that signs people's client certificates. A short form of an `x509` entry under `broker.identity.humans`; don't set both. |
-| <a id="broker-policy_file"></a>`broker.policy_file` | string | `/etc/port49/policy.yaml` | The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load. |
 | <a id="broker-batch_max"></a>`broker.batch_max` | integer | `100` | The most devices one token request may name, `1` to `1000`. |
-| <a id="broker-policy_watch_interval"></a>`broker.policy_watch_interval` | duration | `5s` | How often the broker looks for a changed policy, `1s` to `5m`. SIGHUP does it at once. Replace the file in one step (`mv`), so it is never read half-written. |
 | <a id="broker-revocations_file"></a>`broker.revocations_file` | string |  | Only in `port49d.yaml`, with the memory store: where port49d saves revocations, so that a restart keeps them. Make the file once with `port49d init-revocations`. |
-| <a id="broker-max_conns_per_principal"></a>`broker.max_conns_per_principal` | integer | `4` | The most connections to the broker one person or workload may have, `1` to `64`. |
-| <a id="broker-max_pending_conns_per_source"></a>`broker.max_pending_conns_per_source` | integer | `16` | The most connections one address may open before the broker knows who is calling, `1` to `256`. |
+| <a id="broker-max_connections_per_principal"></a>`broker.max_connections_per_principal` | integer | `4` | The most connections to the broker one person or workload may have, `1` to `64`. |
+| <a id="broker-max_pending_connections_per_source"></a>`broker.max_pending_connections_per_source` | integer | `16` | The most connections one address may open before the broker knows who is calling, `1` to `256`. |
 | <a id="broker-state_dir"></a>`broker.state_dir` | string | `/var/lib/port49-broker` | Only in `port49-broker.yaml`: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and [back it up](../../install/backups.md#what-to-back-up). |
 | <a id="broker-issuing_ca_dir"></a>`broker.issuing_ca_dir` | string |  | Only in `port49-broker.yaml`: a folder with the issuing CA, if something else puts it there, such as a Kubernetes Secret. The broker only reads it, at its start. Without this setting the CA is in `broker.state_dir`. |
 | <a id="broker-refresh_interval"></a>`broker.refresh_interval` | duration | `5m` | How often the broker checks again that everyone with an open session may still have it, `1m` to `1h`. |
@@ -284,9 +300,9 @@ broker:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="broker-identity-humans"></a>`broker.identity.humans` | block |  | How people sign in: `x509` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way. |
-| <a id="broker-identity-humans-type"></a>`broker.identity.humans.[].type` | string |  | The way to sign in: `x509`, `oidc` or `directory_password`. |
-| <a id="broker-identity-humans-trust_anchor_file"></a>`broker.identity.humans.[].trust_anchor_file` | string |  | `x509`: the one CA certificate that signs people's certificates. |
+| <a id="broker-identity-humans"></a>`broker.identity.humans` | block |  | How people sign in: `certificate` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way. |
+| <a id="broker-identity-humans-type"></a>`broker.identity.humans.[].type` | string |  | The way to sign in: `certificate`, `oidc` or `directory_password`. |
+| <a id="broker-identity-humans-client_ca_file"></a>`broker.identity.humans.[].client_ca_file` | string |  | `certificate`: the one CA certificate that signs people's certificates. |
 | <a id="broker-identity-humans-issuer"></a>`broker.identity.humans.[].issuer` | string | required | `oidc`: your provider's issuer URL, spelled exactly as in its discovery document. It must send `auth_time` in ID tokens. |
 | <a id="broker-identity-humans-client_id"></a>`broker.identity.humans.[].client_id` | string |  | `oidc`, required: the client id you registered for port49. |
 | <a id="broker-identity-humans-principal_claim"></a>`broker.identity.humans.[].principal_claim` | string | `preferred_username` | `oidc`, required: the claim that names the person: `preferred_username` (needs `scopes: [profile]`), `email` (needs `scopes: [email]`) or `upn`. Choose one that only your provider's administrators can set. |
@@ -312,17 +328,17 @@ For [script and machine identities](../../install/script-identities.md).
 broker:
   identity:
     machines:
-      - type: x509
-        trust_anchor_file: /etc/port49/broker/workload-ca.pem
+      - type: certificate
+        client_ca_file: /etc/port49/broker/workload-ca.pem
         spiffe_trust_domains: [example.com]
 ```
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="broker-identity-machines"></a>`broker.identity.machines` | block |  | How scripts and workloads sign in: `x509` (certificate), `oidc` (client credentials) or `k8s` (service account token). |
-| <a id="broker-identity-machines-type"></a>`broker.identity.machines.[].type` | string |  | The way to sign in: `x509`, `oidc` or `k8s`. |
-| <a id="broker-identity-machines-trust_anchor_file"></a>`broker.identity.machines.[].trust_anchor_file` | string |  | `x509`: the one CA certificate that signs workload certificates. Not the same file as under `humans`. |
-| <a id="broker-identity-machines-spiffe_trust_domains"></a>`broker.identity.machines.[].spiffe_trust_domains` | list of string |  | `x509`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ. |
+| <a id="broker-identity-machines"></a>`broker.identity.machines` | block |  | How scripts and workloads sign in: `certificate` (certificate), `oidc` (client credentials) or `k8s` (service account token). |
+| <a id="broker-identity-machines-type"></a>`broker.identity.machines.[].type` | string |  | The way to sign in: `certificate`, `oidc` or `k8s`. |
+| <a id="broker-identity-machines-client_ca_file"></a>`broker.identity.machines.[].client_ca_file` | string |  | `certificate`: the one CA certificate that signs workload certificates. Not the same file as under `humans`. |
+| <a id="broker-identity-machines-spiffe_trust_domains"></a>`broker.identity.machines.[].spiffe_trust_domains` | list of string |  | `certificate`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ. |
 | <a id="broker-identity-machines-issuer"></a>`broker.identity.machines.[].issuer` | string | required | `oidc` and `k8s`: the issuer URL, spelled exactly as in the discovery document. |
 | <a id="broker-identity-machines-audience"></a>`broker.identity.machines.[].audience` | string |  | `oidc` and `k8s`, required: the audience a token must be made for. |
 | <a id="broker-identity-machines-clients-client_id"></a>`broker.identity.machines.[].clients.[].client_id` | string |  | `oidc`: a client id that may sign in, as `app:<client id>`. |
@@ -332,11 +348,11 @@ broker:
 | <a id="broker-identity-machines-cluster"></a>`broker.identity.machines.[].cluster` | string |  | `k8s`, required: a name for this cluster in port49's log. |
 | <a id="broker-identity-machines-jwks"></a>`broker.identity.machines.[].jwks` | string |  | `k8s`, required: the `https` URL of the cluster's signing keys, usually the API server's `/openid/v1/jwks`. |
 | <a id="broker-identity-machines-namespaces"></a>`broker.identity.machines.[].namespaces` | list of string |  | `k8s`, required: the namespaces whose service accounts may sign in. |
-| <a id="broker-identity-machines-directory-kind"></a>`broker.identity.machines.[].directory.kind` | string |  | `x509`: how a workload finds its directory entry. Must be `spiffe_id`. |
-| <a id="broker-identity-machines-directory-attribute"></a>`broker.identity.machines.[].directory.attribute` | string |  | `x509`, required: the directory attribute that holds the SPIFFE ID. |
-| <a id="broker-identity-machines-directory-allow_weak"></a>`broker.identity.machines.[].directory.allow_weak` | boolean |  | `x509`: must be `true`. You accept that port49 trusts the name the CA wrote in the certificate. |
-| <a id="broker-identity-machines-directory-issuers"></a>`broker.identity.machines.[].directory.issuers` | list of string |  | `x509`, required: the CAs a workload certificate may come from, each as an issuer DN. |
-| <a id="broker-identity-machines-directory-user_filter"></a>`broker.identity.machines.[].directory.user_filter` | string | `broker.directory.user_filter` | `x509`: the LDAP filter for a workload's entry. Without it, `broker.directory.user_filter`. |
+| <a id="broker-identity-machines-directory-kind"></a>`broker.identity.machines.[].directory.kind` | string |  | `certificate`: how a workload finds its directory entry. Must be `spiffe_id`. |
+| <a id="broker-identity-machines-directory-attribute"></a>`broker.identity.machines.[].directory.attribute` | string |  | `certificate`, required: the directory attribute that holds the SPIFFE ID. |
+| <a id="broker-identity-machines-directory-allow_weak"></a>`broker.identity.machines.[].directory.allow_weak` | boolean |  | `certificate`: must be `true`. You accept that port49 trusts the name the CA wrote in the certificate. |
+| <a id="broker-identity-machines-directory-issuers"></a>`broker.identity.machines.[].directory.issuers` | list of string |  | `certificate`, required: the CAs a workload certificate may come from, each as an issuer DN. |
+| <a id="broker-identity-machines-directory-user_filter"></a>`broker.identity.machines.[].directory.user_filter` | string | `broker.directory.user_filter` | `certificate`: the LDAP filter for a workload's entry. Without it, `broker.directory.user_filter`. |
 
 ## `broker.certificate_status`
 
@@ -398,7 +414,7 @@ broker:
 | <a id="broker-directory-username_attribute"></a>`broker.directory.username_attribute` | string | `sAMAccountName` | The attribute with the username a device sees. |
 | <a id="broker-directory-group_name_attribute"></a>`broker.directory.group_name_attribute` | string | `cn` | The attribute with a group's name. |
 | <a id="broker-directory-member_attribute"></a>`broker.directory.member_attribute` | string | `member` | The attribute that lists a group's members. |
-| <a id="broker-directory-certificate_mapping-kind"></a>`broker.directory.certificate_mapping.kind` | string |  | How a client certificate finds its directory entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Needed when people sign in with `x509`. All but the first two are weak: they need `allow_weak` and `issuers`. |
+| <a id="broker-directory-certificate_mapping-kind"></a>`broker.directory.certificate_mapping.kind` | string |  | How a client certificate finds its directory entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Needed when people sign in with `certificate`. All but the first two are weak: they need `allow_weak` and `issuers`. |
 | <a id="broker-directory-certificate_mapping-attribute"></a>`broker.directory.certificate_mapping.attribute` | string |  | The attribute to compare with. Each kind has its own default, such as `userPrincipalName` for `san_upn`. |
 | <a id="broker-directory-certificate_mapping-allow_weak"></a>`broker.directory.certificate_mapping.allow_weak` | boolean |  | `true` accepts a mapping that trusts a name the CA wrote in the certificate. Set `issuers` with it. |
 | <a id="broker-directory-certificate_mapping-issuers"></a>`broker.directory.certificate_mapping.issuers` | list of string |  | The only CAs the mapping accepts, each as an issuer DN. Needed with `allow_weak`. |
@@ -488,11 +504,11 @@ stores:
 | <a id="stores-directory-etcd-endpoints"></a>`stores.directory.etcd.endpoints` | list of string |  | The URL of every etcd member, each `https://host:port`. |
 | <a id="stores-directory-etcd-ca_file"></a>`stores.directory.etcd.ca_file` | string | `/etc/port49/etcd/ca.pem` | The CA of etcd's certificates, PEM, as an absolute path. |
 | <a id="stores-directory-etcd-prefix"></a>`stores.directory.etcd.prefix` | string | `/port49/` | What the name of every port49 record in etcd starts with. |
-| <a id="stores-directory-etcd-daemon-cert_file"></a>`stores.directory.etcd.daemon.cert_file` | string | `/etc/port49/etcd/port49d.pem` | port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused. |
-| <a id="stores-directory-etcd-daemon-key_file"></a>`stores.directory.etcd.daemon.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
+| <a id="stores-directory-etcd-port49d-cert_file"></a>`stores.directory.etcd.port49d.cert_file` | string | `/etc/port49/etcd/port49d.pem` | port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused. |
+| <a id="stores-directory-etcd-port49d-key_file"></a>`stores.directory.etcd.port49d.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
 | <a id="stores-directory-etcd-broker-cert_file"></a>`stores.directory.etcd.broker.cert_file` | string | `/etc/port49/etcd/port49-broker.pem` | The broker's client certificate for etcd. Only in `port49-broker.yaml`. A CN of `root` is refused. |
 | <a id="stores-directory-etcd-broker-key_file"></a>`stores.directory.etcd.broker.key_file` | string | `/etc/port49/etcd/port49-broker-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
-| <a id="stores-directory-etcd-roles"></a>`stores.directory.etcd.roles` | string | `enforced` | `enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then lift revocations. |
+| <a id="stores-directory-etcd-roles"></a>`stores.directory.etcd.roles` | string | `enforced` | `enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then undo revocations. |
 | <a id="stores-directory-etcd-call_timeout"></a>`stores.directory.etcd.call_timeout` | duration | `500ms` | How long one call to etcd for a login may take, `10ms` to `5s`. |
 | <a id="stores-directory-etcd-bulk_timeout"></a>`stores.directory.etcd.bulk_timeout` | duration | `30s` | How long one read of many records may take, `1s` to `5m`. |
 | <a id="stores-directory-etcd-breaker-failures"></a>`stores.directory.etcd.breaker.failures` | integer | `5` | After this many failures in a row, port49 stops sending that kind of request for a while (`open_for`), `1` to `100`. |
@@ -522,8 +538,8 @@ Only with [several regions](../../install/several-regions.md). It has the settin
 | <a id="stores-session-etcd-endpoints"></a>`stores.session.etcd.endpoints` | list of string |  | As [`stores.directory.etcd.endpoints`](#stores-directory-etcd-endpoints). |
 | <a id="stores-session-etcd-ca_file"></a>`stores.session.etcd.ca_file` | string | `/etc/port49/etcd/ca.pem` | As [`stores.directory.etcd.ca_file`](#stores-directory-etcd-ca_file). |
 | <a id="stores-session-etcd-prefix"></a>`stores.session.etcd.prefix` | string | `/port49/` | As [`stores.directory.etcd.prefix`](#stores-directory-etcd-prefix). |
-| <a id="stores-session-etcd-daemon-cert_file"></a>`stores.session.etcd.daemon.cert_file` | string | `/etc/port49/etcd/port49d.pem` | As [`stores.directory.etcd.daemon.cert_file`](#stores-directory-etcd-daemon-cert_file). |
-| <a id="stores-session-etcd-daemon-key_file"></a>`stores.session.etcd.daemon.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | As [`stores.directory.etcd.daemon.key_file`](#stores-directory-etcd-daemon-key_file). |
+| <a id="stores-session-etcd-port49d-cert_file"></a>`stores.session.etcd.port49d.cert_file` | string | `/etc/port49/etcd/port49d.pem` | As [`stores.directory.etcd.port49d.cert_file`](#stores-directory-etcd-port49d-cert_file). |
+| <a id="stores-session-etcd-port49d-key_file"></a>`stores.session.etcd.port49d.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | As [`stores.directory.etcd.port49d.key_file`](#stores-directory-etcd-port49d-key_file). |
 | <a id="stores-session-etcd-broker-cert_file"></a>`stores.session.etcd.broker.cert_file` | string | `/etc/port49/etcd/port49-broker.pem` | As [`stores.directory.etcd.broker.cert_file`](#stores-directory-etcd-broker-cert_file). |
 | <a id="stores-session-etcd-broker-key_file"></a>`stores.session.etcd.broker.key_file` | string | `/etc/port49/etcd/port49-broker-key.pem` | As [`stores.directory.etcd.broker.key_file`](#stores-directory-etcd-broker-key_file). |
 | <a id="stores-session-etcd-roles"></a>`stores.session.etcd.roles` | string | `enforced` | As [`stores.directory.etcd.roles`](#stores-directory-etcd-roles). |
@@ -543,20 +559,6 @@ Only with [several regions](../../install/several-regions.md). It has the settin
 | <a id="stores-session-etcd-health-open_after"></a>`stores.session.etcd.health.open_after` | integer | `3` | As [`stores.directory.etcd.health.open_after`](#stores-directory-etcd-health-open_after). |
 | <a id="stores-session-etcd-context_cache-ttl"></a>`stores.session.etcd.context_cache.ttl` | duration |  | As [`stores.directory.etcd.context_cache.ttl`](#stores-directory-etcd-context_cache-ttl). |
 | <a id="stores-session-etcd-context_cache-max_entries"></a>`stores.session.etcd.context_cache.max_entries` | integer | `65536` | As [`stores.directory.etcd.context_cache.max_entries`](#stores-directory-etcd-context_cache-max_entries). |
-
-## `policy`
-
-For a port49d with a broker of its own beside it, which is the usual install.
-
-```yaml title="port49d.yaml"
-policy:
-  file: /etc/port49/policy.yaml
-```
-
-| Key | Type | Default | What it is for |
-|---|---|---|---|
-| <a id="policy-file"></a>`policy.file` | string | `/etc/port49/policy.yaml` | The policy file, for a port49d with no `broker:` block. port49d loads a changed file by itself. |
-| <a id="policy-watch_interval"></a>`policy.watch_interval` | duration | `5s` | How often port49d looks for a changed policy, `1s` to `5m`. |
 
 ## `key_secret_refs`
 
@@ -588,10 +590,9 @@ The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker
 | `receipt_idle_ttl` | receipts are port49d's |
 | `receipt_max_age` | receipts are port49d's |
 | `platforms` | session services are port49d's |
-| `policy` | port49-broker's policy is broker.policy_file |
 | `broker.revocations_file` | on etcd the store keeps the revocations |
-| `stores.directory.etcd.daemon` | the daemon's etcd identity is port49d's alone |
-| `stores.session.etcd.daemon` | the daemon's etcd identity is port49d's alone |
+| `stores.directory.etcd.port49d` | port49d's etcd identity is port49d's alone |
+| `stores.session.etcd.port49d` | port49d's etcd identity is port49d's alone |
 | `lab.fault_file` | the lab's fault switch is port49d's |
 | `lab.session_attributes` | the lab's answers are port49d's |
 | `lab.command_attributes` | the lab's answers are port49d's |

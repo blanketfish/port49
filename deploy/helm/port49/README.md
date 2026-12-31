@@ -78,11 +78,11 @@ Every secret is a file in a Kubernetes Secret.
     ```sh title="Where you run kubectl and helm"
     mkdir -m 0700 -p ~/port49-secrets
     ```
-2. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+2. Make the encryption key with [`port49d key encryption`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption). It encrypts what port49
    keeps in etcd:
 
     ```sh title="Where you run kubectl and helm"
-    port49d key sealing --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
+    port49d key encryption --dir ~/port49-secrets --port49d-user "$(id -un)" --broker-user "$(id -un)"
     ```
 
     !!! warning "Copy `~/port49-secrets/encryption.key` to offline storage now"
@@ -92,7 +92,7 @@ Every secret is a file in a Kubernetes Secret.
    [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-device). A group of devices can share one:
 
     ```sh title="Where you run kubectl and helm"
-    port49d key device core_v1 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
+    port49d key device core_v1 --dir ~/port49-secrets --owner "$(id -un)" --group "$(id -gn)"
     ```
 
     You type this key into each device later. `cat ~/port49-secrets/core_v1` shows it: do that where nobody else sees your screen.
@@ -274,7 +274,7 @@ config:
 ```
 
 **More than one.** Put one entry for each way under `humans:`. For certificates that is
-`- {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}`, with `signInCASecret` and `certificate_status` as above.
+`- {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}`, with `signInCASecret` and `certificate_status` as above.
 
 ## 5. Give port49 its etcd roles
 
@@ -292,7 +292,7 @@ until the roles are in and etcd's login check is on.
         etcd:
           endpoints: [https://etcd-0.etcd.port49-etcd.svc:2379]
           ca_file: $HOME/port49-pki/etcd-ca.pem
-          daemon: {cert_file: $HOME/port49-pki/port49d.pem, key_file: $HOME/port49-pki/port49d-key.pem}
+          port49d: {cert_file: $HOME/port49-pki/port49d.pem, key_file: $HOME/port49-pki/port49d-key.pem}
           broker: {cert_file: $HOME/port49-pki/port49-broker.pem, key_file: $HOME/port49-pki/port49-broker-key.pem}
     EOF
     port49d store-roles --config stores.yaml > roles.sh
@@ -492,8 +492,6 @@ helm -n port49 history port49
 
 Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. The chart doesn't apply them for you.
 
-A release that stores which key version each device used adds one grant to the `port49_daemon` role (read-write on `ku/`). Without it port49d starts and serves logins, and `port49 keys status` can't answer; port49d's log prints the one `etcdctl` command that is missing, and `store-roles` prints it with the others.
-
 1. Install the new `port49d` where you run `kubectl`, and make `roles.sh` with
    [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in point 1 of
    [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
@@ -672,7 +670,7 @@ broker.state_dir /var/lib/port49-broker/state cannot be written by this process 
 ## etcd's roles are not in force
 
 ```text title="What the log says"
-stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
+stores.directory.etcd.port49d: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
 ```
 
 While etcd's login check is off, any certificate can read and write everything, so port49d doesn't start. [Give port49 its roles](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).

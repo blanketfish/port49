@@ -33,7 +33,7 @@ type l106GAttempt struct {
 func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 	round := func(tag string, at *l106GAttempt) (cmds []string, gone, gone60, others bool) {
 		e.fresh()
-		e.bob.cli("--lift", "--principal", slicePrincipal)
+		e.bob.cli("--undo", "--principal", slicePrincipal)
 		sock, _, stopSock := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
 		defer stopSock()
 		said, tok := l29Mint(sock, l.p.node)

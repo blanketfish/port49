@@ -121,7 +121,8 @@ port49d reads these files again within a minute. It needs no restart. With Helm,
   alerts watch it: [late](../reference/alerts.md#port49_tls_server_certificate_renewal_late) and
   [expired](../reference/alerts.md#port49_tls_server_certificate_expired).
 - **The CA of the devices' certificates:** put the old and the new CA in `device-ca.pem`, give each device its new certificate, then take the old CA out. If you
-  use `crls`, add the new CA's list first. Nothing warns you before this CA ends.
+  use `crls`, add the new CA's list first. The alert [`port49_trusted_ca_expiring`](../reference/alerts.md#port49_trusted_ca_expiring)
+  opens a ticket 90 days before this CA ends.
 
 <a id="leaked"></a>**If port49d's private key leaked,** a new certificate from the same CA doesn't shut the old one out: we don't know whether devices check for a revoked one. Get the new
 certificate from another CA, and take the old CA off the devices.

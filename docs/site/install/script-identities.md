@@ -54,8 +54,8 @@ On **every broker server**, add one of these entries to the config. Keep the ent
     broker:
       identity:
         machines:
-          - type: x509
-            trust_anchor_file: /etc/port49/broker/workload-ca.pem
+          - type: certificate
+            client_ca_file: /etc/port49/broker/workload-ca.pem
             spiffe_trust_domains: ["example.com"]
       certificate_status:
         crls:
@@ -64,7 +64,7 @@ On **every broker server**, add one of these entries to the config. Keep the ent
             issuer_file: /etc/port49/broker/workload-ca.pem
     ```
 
-    - [`trust_anchor_file`](../reference/config/port49d.md#broker-identity-machines-trust_anchor_file): the CA that signs these certificates.
+    - [`client_ca_file`](../reference/config/port49d.md#broker-identity-machines-client_ca_file): the CA that signs these certificates.
     - [`spiffe_trust_domains`](../reference/config/port49d.md#broker-identity-machines-spiffe_trust_domains): the domain in the names.
     - [`crls`](../reference/config/port49d.md#broker-certificate_status-crls-url): the list of certificates that this CA revoked. If people sign in with
       certificates too, [their CA](sign-in/client-certificate.md#2-say-how-port49-learns-that-a-certificate-was-revoked) must be covered as well, or they are all
@@ -110,7 +110,7 @@ On **your computer**, add the job to the policy. It gets a name of its own at th
 ```yaml title="policy.yaml"
 subjects:
   - name: svc_backup
-    identity: ["spiffe://example.com/host/backup-01"]
+    principal: ["spiffe://example.com/host/backup-01"]
     username: svc-backup
     token_ttl: 5m
 ```
@@ -144,8 +144,8 @@ To stop a job, run [`port49 revoke --principal`](../reference/commands/port49.md
 
 ## Replace the CA of these certificates {#replace-the-ca}
 
-The broker trusts one CA for each entry under `machines`. At the restart, every script with a certificate from the old CA is refused, and nothing warns
-you before the CA ends.
+The broker trusts one CA for each entry under `machines`. At the restart, every script with a certificate from the old CA is refused.
+[`port49_trusted_ca_expiring`](../reference/alerts.md#port49_trusted_ca_expiring) warns 90 days before the CA ends.
 
 1. Give each script a certificate from the new CA, but leave the old one in use.
 2. On **every broker server**, put the new CA in place of the old one, and restart the broker as in step 2.

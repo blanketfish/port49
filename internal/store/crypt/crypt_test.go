@@ -1878,7 +1878,7 @@ func TestAFloorAtAKeyWithNoMarkHoldsAgainstAPutBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, err := a.GetContext(ctx, ka); err != nil || !got.RevokedAt.Equal(now) {
-		t.Fatalf("a put-back at a key with no mark lifted the revocation: %v %v", got.RevokedAt, err)
+		t.Fatalf("a put-back at a key with no mark undone the revocation: %v %v", got.RevokedAt, err)
 	}
 	login(t, b, "ctx-2", "user:alice")
 	if got, err := a.GetContext(ctx, ka); err != nil || got.CtxID != "ctx-2" || !got.RevokedAt.IsZero() {
@@ -2022,7 +2022,7 @@ func TestAPlaintextRevocationReadAtTheMarkIsTheFloor(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, err := b.GetContext(ctx, ka); err != nil || !got.RevokedAt.Equal(now) {
-		t.Fatalf("the record put back lifted the revocation on b: %v %v", got.RevokedAt, err)
+		t.Fatalf("the record put back undone the revocation on b: %v %v", got.RevokedAt, err)
 	}
 }
 

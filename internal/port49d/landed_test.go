@@ -103,7 +103,7 @@ func TestAStartSaysHowManyMarksStandFlagged(t *testing.T) {
 	m.Set(store.Revocation{Kind: store.RevocationPrincipal, Key: "user:alice@example.com", At: time.Now(),
 		LandedAfterLift: true}, true)
 	sayFlagged(&out, "port49-broker", m.Flagged())
-	if out.String() != "port49-broker: store: 1 mark(s) stand flagged landed-after-lift; `port49 revoke --list` "+
+	if out.String() != "port49-broker: store: 1 mark(s) stand flagged landed-after-undo; `port49 revoke --list` "+
 		"names them\n" {
 		t.Fatalf("said %q", out.String())
 	}
@@ -195,9 +195,9 @@ func TestARunnersPutBackOverALiveLiftIsSaidAsAPutBack(t *testing.T) {
 			r.reloadHook(fctx, prometheus.NewCounter(prometheus.CounterOpts{Name: "rescans"})), t.Logf)
 	}()
 	defer func() { cancel(); <-done }()
-	waitWithin(t, &said3, "was put back after the lift at "+now.Format(time.RFC3339)+
+	waitWithin(t, &said3, "was put back after the undo at "+now.Format(time.RFC3339)+
 		" by a port49-broker runner from its broker.state_dir/marks.json", 10*time.Second)
-	if s := said3.String(); strings.Contains(s, "cut off") || strings.Count(s, "was put back after the lift") != 1 ||
+	if s := said3.String(); strings.Contains(s, "cut off") || strings.Count(s, "was put back after the undo") != 1 ||
 		marks3.Flagged() != 1 {
 		t.Fatalf("broker 3 said %q, %d flagged", s, marks3.Flagged())
 	}
@@ -213,7 +213,7 @@ func TestARunnersPutBackOverALiveLiftIsSaidAsAPutBack(t *testing.T) {
 		Say: func(format string, args ...any) { fmt.Fprintf(&said, format+"\n", args...) }}
 	brk.MarkChanged(store.MarkChange{Revocation: got, Standing: true})
 	waitWithin(t, &said, "broker: ", 5*time.Second) // said off the feed's goroutine
-	if s := said.String(); !strings.Contains(s, "was put back after the lift at "+now.Format(time.RFC3339)+
+	if s := said.String(); !strings.Contains(s, "was put back after the undo at "+now.Format(time.RFC3339)+
 		" by a port49-broker runner from its broker.state_dir/marks.json") || strings.Contains(s, "cut off") {
 		t.Fatalf("the lifter's broker said %q", s)
 	}

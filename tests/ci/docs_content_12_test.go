@@ -12,7 +12,7 @@ func init() {
 	}
 	// Every case behind those two pages is for agents.
 	mustSay["agents/stores.md"] = []string{
-		"(nas, username)", "**Logging in again joins it.**", "**It belongs to one principal.**", "session.replaced_ctx_id",
+		"(device, username)", "**Logging in again joins it.**", "**It belongs to one principal.**", "session.replaced_ctx_id",
 	}
 	mustSay["start/background/revocation.md"] = []string{"port49 revoke", "credential_revoked", "an open session goes on",
 		"revoke --mine` is not enough"}

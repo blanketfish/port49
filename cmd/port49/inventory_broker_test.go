@@ -405,7 +405,7 @@ func TestADirectoryThatIsDownIsSaidInWords(t *testing.T) {
 	m := newMFALabWith(t, true, nil, "", labOpts{admin: true, front: front})
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", m.socket)
 	code, so, se := cli("inventory", "sync")
-	want := "port49 inventory sync: the directory can't be reached, so the broker can't check your groups. An admin named by identity: " +
+	want := "port49 inventory sync: the directory can't be reached, so the broker can't check your groups. An admin named by principal: " +
 		"can run this, or root on the port49-inventory server\n"
 	if code != 1 || so != "" || se != want || m.touch.Signs() != 0 {
 		t.Fatalf("exit %d\n%q\nwant %q", code, se, want)

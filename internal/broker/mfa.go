@@ -599,7 +599,7 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 	var touch *touchProof
 	if method == policy.HardwareKeyTouch {
 		if c.oidc != nil {
-			refuse("a touch proves on the held connection of the certificate that holds the session key, not as a bearer")
+			refuse("a touch proves on the held connection of the certificate that holds the sign-in key, not as a bearer")
 			return
 		}
 		var cause string
@@ -701,7 +701,7 @@ type touchProof struct {
 }
 
 // parseTouch reads a touch proof's signature and its three attestation
-// certificates, [touch slot, f9 device, session slot]: exactly three, so
+// certificates, [touch slot, f9 device, sign-in slot]: exactly three, so
 // nothing else a request carries can be read as a link in a chain.
 func parseTouch(req api.MFAProofRequest) (*touchProof, string) {
 	sig, err := base64.RawURLEncoding.DecodeString(req.Signature)
@@ -709,7 +709,7 @@ func parseTouch(req api.MFAProofRequest) (*touchProof, string) {
 		return nil, "a touch proof carries the signature, base64url"
 	}
 	if len(req.Attestation) != 3 {
-		return nil, "a touch proof carries three attestation certificates: the touch slot's, the device's (f9) and the session slot's"
+		return nil, "a touch proof carries three attestation certificates: the touch slot's, the device's (f9) and the sign-in slot's"
 	}
 	certs := make([]*x509.Certificate, 3)
 	for i, s := range req.Attestation {
@@ -741,7 +741,7 @@ func (b *Broker) verifyTouch(r *http.Request, p *touchProof, ch []byte, now time
 // verifyTouchMessage judges a touch proof over msg(ekm), ekm being the held
 // connection's exporter value under label, "" when it holds: both slot
 // attestations chain, through the one device certificate, to the operator's
-// roots; the touch key's policy is always-touch; the session slot's key is
+// roots; the touch key's policy is always-touch; the sign-in slot's key is
 // this connection's client key; and the touch key signed msg(ekm). The roots
 // are the operator's alone: no request certificate is added to them. A
 // per-login proof and an admin proof differ in label and message, and in
@@ -751,10 +751,10 @@ func (b *Broker) verifyTouch(r *http.Request, p *touchProof, ch []byte, now time
 func (b *Broker) verifyTouchMessage(r *http.Request, p *touchProof, label string, msg func(ekm []byte) []byte,
 	now time.Time) (cause, why string) {
 	if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
-		return "a touch proves on a held connection that presented the session key's certificate", "no_client_certificate"
+		return "a touch proves on a held connection that presented the sign-in key's certificate", "no_client_certificate"
 	}
 	return b.verifyTouchFor(r, p, label, msg, now, r.TLS.PeerCertificates[0].PublicKey, touchWords{
-		key: "the session slot's key is not this connection's client key: a touch proves from the token that holds it",
+		key: "the sign-in slot's key is not this connection's client key: a touch proves from the token that holds it",
 		sig: "the signature is not the touch key's over this challenge and this connection's exporter value"})
 }
 
@@ -762,7 +762,7 @@ func (b *Broker) verifyTouchMessage(r *http.Request, p *touchProof, label string
 // is proving, said in the words of its purpose.
 type touchWords struct{ key, sig string }
 
-// verifyTouchFor is verifyTouchMessage's check with the key the session slot
+// verifyTouchFor is verifyTouchMessage's check with the key the sign-in slot
 // must hold given: the connection's client key for a held connection, and the
 // request's own key where there is no client certificate yet, as a certificate
 // is asked for (issue.go). words are what it says when the key or the signature
@@ -787,17 +787,17 @@ func (b *Broker) verifyTouchFor(r *http.Request, p *touchProof, label string, ms
 	case "":
 	case "touch_slot_chain":
 		return "the touch slot's attestation does not verify: " + printsafe.Line(err.Error(), 300), w
-	case "session_slot_chain":
-		return "the session slot's attestation does not verify: " + printsafe.Line(err.Error(), 300), w
+	case "sign_in_slot_chain":
+		return "the sign-in slot's attestation does not verify: " + printsafe.Line(err.Error(), 300), w
 	case "device_mismatch":
-		return "the touch key and the session key are not attested by the same device", w
+		return "the touch key and the sign-in key are not attested by the same device", w
 	default: // touch_policy
 		return fmt.Sprintf("the touch key's attestation must carry touch policy always (it says %s)",
 			pivattest.TouchPolicyName(ta.TouchPolicy)), w
 	}
 	eq, ok := sa.Key.(interface{ Equal(crypto.PublicKey) bool })
 	if !ok || !eq.Equal(sessionKey) {
-		return words.key, "session_key"
+		return words.key, "sign_in_key"
 	}
 	alg, ok := api.RefreshAlgorithm(ta.Key)
 	if !ok || p.touch.CheckSignature(alg, msg(ekm), p.sig) != nil {

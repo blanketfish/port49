@@ -237,7 +237,7 @@ func ShippedConfigCheck(c ConfigCheck) bool {
 
 // plainSays is what `port49 devices check-config` and `port49 platform show`
 // print for each config check a built-in set ships, by its match: what is
-// wrong, why it matters and what to do, in the operator's words (Ryan,
+// wrong, why it matters and what to do, in the operator's words (the owner,
 // 2026-12-18). A released set is never edited (spec §8), so its file keeps
 // the `says` it shipped with, which `platform export` writes. Every shipped
 // match has an entry (TestEveryShippedConfigCheckHasPlainSays).

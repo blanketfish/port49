@@ -156,7 +156,7 @@ func TestL86VerdictD(t *testing.T) {
 func TestL86PolicyGivesTheAdminRights(t *testing.T) {
 	for _, touch := range []bool{false, true} {
 		p := l86Policy(touch)
-		if strings.Count(p, "api: [revoke_others, lift_revocations, sync_inventory]") != 1 {
+		if strings.Count(p, "api: [revoke_others, undo_revocations, sync_inventory]") != 1 {
 			t.Fatalf("the policy does not hold the rights once:\n%s", p)
 		}
 		f := filepath.Join(t.TempDir(), "policy.yaml")
@@ -372,7 +372,7 @@ func TestL86ConfigLoads(t *testing.T) {
 		t.Error("the OIDC policy does not name the OIDC subject alone")
 	}
 	pol := l86OIDCPolicy(true)
-	if !strings.Contains(pol, "revoke_others") || !strings.Contains(pol, "lift_revocations") {
+	if !strings.Contains(pol, "revoke_others") || !strings.Contains(pol, "undo_revocations") {
 		t.Error("the OIDC subject has no admin rights")
 	}
 }

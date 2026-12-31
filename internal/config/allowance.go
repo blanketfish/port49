@@ -90,7 +90,7 @@ func ownKeyPaths(c Config) map[string]keyPath {
 		if s.Etcd == nil {
 			continue
 		}
-		add(name+".etcd.daemon.key_file", s.Etcd.Daemon.KeyFile, false)
+		add(name+".etcd.port49d.key_file", s.Etcd.Port49d.KeyFile, false)
 		if s.Etcd.Broker != nil {
 			add(name+".etcd.broker.key_file", s.Etcd.Broker.KeyFile, false)
 		}

@@ -29,7 +29,7 @@ func TestARandomFleetNeverFreesAKeyInUse(t *testing.T) {
 		held := false // a device's last use was version 1
 		use := func(to *[]decision.Record, at time.Time, name, nas string, version int) {
 			r := validated(at, platform.HideSecrets(name), version)
-			r.Device.NAS = nas
+			r.Device.Address = nas
 			*to = append(*to, r)
 		}
 		for i := range 1 + rnd.Intn(4) {

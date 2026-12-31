@@ -109,7 +109,7 @@ func TestShutdownIsNotHeldByAWriteToAPeerThatStoppedReading(t *testing.T) {
 func TestShutdownWritesAnOwedFailBeforeCloseNotify(t *testing.T) {
 	log := &syncBuffer{}
 	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) {
-		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Minute,
+		lim := limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Minute,
 			MalformedBackoffBase: time.Second, MalformedBackoffMax: time.Second, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: 30 * time.Second, AuthFailureDelayMax: 30 * time.Second,
 			AuthFailureWindow: time.Minute}, time.Now)
@@ -190,7 +190,7 @@ func TestShutdownWritesAnOwedFailOnAnInlinePlainConnection(t *testing.T) {
 func TestShutdownWritesAnOwedFailOnAnInlineTLSConnection(t *testing.T) {
 	log := &syncBuffer{}
 	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) {
-		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Minute,
+		lim := limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Minute,
 			MalformedBackoffBase: time.Second, MalformedBackoffMax: time.Second, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: 30 * time.Second, AuthFailureDelayMax: 30 * time.Second,
 			AuthFailureWindow: time.Minute}, time.Now)

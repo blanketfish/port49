@@ -19,7 +19,7 @@ scopes:
   - {name: dc2, match: {site: dc2}, on_missing: exclude}
   - {name: lab, match: {site: lab}, on_missing: exclude}
 roles: [{name: r, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: dc1, roles: [r]}, {subject: s, scope: dc2, roles: [r]}]
 key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: prod_key}]
 `

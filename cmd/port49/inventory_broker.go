@@ -117,7 +117,7 @@ func (s *brokerSync) refused(req agent.AdminRequest, resp agent.AdminResponse) s
 	case resp.Status == 403 && e.Error == "api_right_missing":
 		return "refused: you need the right sync_inventory. Ask whoever owns the policy to add it under your subject's api:. No touch was asked for"
 	case resp.Status == 503 && e.Error == "directory_unavailable":
-		return "the directory can't be reached, so the broker can't check your groups. An admin named by identity: can run this, or root on " +
+		return "the directory can't be reached, so the broker can't check your groups. An admin named by principal: can run this, or root on " +
 			"the port49-inventory server"
 	case resp.Status == 404 && e.Error == "unknown_run":
 		return "port49-inventory restarted during this sync. What was published stays; an approval may not have been carried out. " +

@@ -19,6 +19,7 @@ import (
 	"syscall"
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
+	"github.com/blanketfish/port49/internal/renames"
 )
 
 const (
@@ -117,8 +118,8 @@ func (e keyEnv) mayChown(uid, gid int) bool {
 	return e.euid == 0 || (uid == e.euid && slices.Contains(e.groups, gid))
 }
 
-// keyCmd is `port49d key sealing|device|inventory|issuing-ca ...` (spec §12): it makes the secret files an
-// operator would otherwise make by shell recipe. sealing and device create each file new in its
+// keyCmd is `port49d key encryption|device|inventory|issuing-ca ...` (spec §12): it makes the secret files an
+// operator would otherwise make by shell recipe. encryption and device create each file new in its
 // destination directory, private while it is written, and link it into place only when it is
 // complete and only if the name is free, and leave nothing behind on a failure; inventory creates
 // each file O_EXCL at its final mode and removes what it wrote when the second file or the
@@ -134,7 +135,7 @@ func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 	fs := flag.NewFlagSet("port49d key", flag.ContinueOnError)
 	setHelp(fs, stderr)
 	if len(args) == 0 {
-		return cmdhelp.Wrong(fs, "say which key to make: sealing, device, inventory or issuing-ca")
+		return cmdhelp.Wrong(fs, "%s", keyWords)
 	}
 	if makeKey, ok := keyCommands[args[0]]; ok {
 		return makeKey(k, args[1:])
@@ -143,15 +144,25 @@ func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 		fs.Usage()
 		return 2
 	}
-	return cmdhelp.Wrong(fs, "say which key to make: sealing, device, inventory or issuing-ca")
+	if hint, ok := renames.CommandHint("port49d key", args[0]); ok {
+		return cmdhelp.Wrong(fs, "%s", hint)
+	}
+	return cmdhelp.Wrong(fs, "%s", keyWords)
 }
+
+// keyWords is what a `port49d key` with no or an unknown word says.
+const keyWords = "say which key to make: encryption, device, inventory or issuing-ca; or run diagnose to find which TACACS+ key a device used"
+
+// diagnose is `key diagnose`: which key a device's captured packet was made with.
+func (k keyRun) diagnose(args []string) int { return keysDiagnoseCmd(args, k.env.in, k.out, k.err) }
 
 // keyCommands is every command `port49d key` runs, by name.
 var keyCommands = map[string]func(k keyRun, args []string) int{
-	"sealing":    keyRun.sealing,
+	"encryption": keyRun.encryption,
 	"device":     keyRun.device,
 	"inventory":  keyRun.inventory,
 	"issuing-ca": keyRun.issuingCA,
+	"diagnose":   keyRun.diagnose,
 }
 
 type keyRun struct {
@@ -381,9 +392,9 @@ func (k keyRun) install(p *placing, pairs [][2]string) int {
 	return 0
 }
 
-// sealing is `key sealing`: the pair of sealing-key files, drawn, or installed from a copy.
-func (k keyRun) sealing(args []string) int {
-	fs := flag.NewFlagSet("port49d key sealing", flag.ContinueOnError)
+// encryption is `key encryption`: the pair of sealing-key files, drawn, or installed from a copy.
+func (k keyRun) encryption(args []string) int {
+	fs := flag.NewFlagSet("port49d key encryption", flag.ContinueOnError)
 	setHelp(fs, k.err)
 	id := fs.String("id", "", "A name for the key, when you change to a new one: the files are then encryption-ID.key and "+
 		"broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. This only makes "+
@@ -394,10 +405,10 @@ func (k keyRun) sealing(args []string) int {
 	brokerDir := fs.String("broker-dir", "", "The directory for the broker's file, if it is another one. Default: --dir.")
 	imp := fs.String("import", "", "Use the key in this file, copied from another host, instead of making a new one. "+
 		"Delete the copy afterward.")
-	daemonUser := fs.String("daemon-user", "port49d", "The user port49d runs as, who will own encryption.key. A number is "+
+	daemonUser := fs.String("port49d-user", "port49d", "The user port49d runs as, who will own encryption.key. A number is "+
 		"used as both the user and the group ID.")
 	brokerUser := fs.String("broker-user", "port49-broker", "The user the broker runs as, who will own "+
-		"broker-encryption.key. A number works as in --daemon-user.")
+		"broker-encryption.key. A number works as in --port49d-user.")
 	if !parseAll(fs, args) {
 		return 2
 	}
@@ -425,7 +436,7 @@ func (k keyRun) sealing(args []string) int {
 	}
 	dOwner, err := resolveUser(*daemonUser)
 	if err != nil {
-		return k.fail("--daemon-user %s: %v", *daemonUser, reason(err))
+		return k.fail("--port49d-user %s: %v", *daemonUser, reason(err))
 	}
 	bOwner, err := resolveUser(*brokerUser)
 	if err != nil {
@@ -472,7 +483,7 @@ func (k keyRun) sealing(args []string) int {
 		more = " --id " + *id
 	}
 	fmt.Fprintf(k.out, "next: copy encryption%s.key to every other host over a private channel, run "+
-		"sudo port49d key sealing --import <that file>%s there, then delete the copies\n", suffix, more)
+		"sudo port49d key encryption --import <that file>%s there, then delete the copies\n", suffix, more)
 	return 0
 }
 
@@ -519,7 +530,7 @@ func (k keyRun) readImport(path string) ([]byte, int) {
 	if b[sealingKeyLen-1] == '\n' {
 		clear(b)
 		return nil, k.fail("--import %s ends in a newline byte, which a key file loses when it is read, so it would "+
-			"load %d bytes; make a new key with port49d key sealing", path, sealingKeyLen-1)
+			"load %d bytes; make a new key with port49d key encryption", path, sealingKeyLen-1)
 	}
 	return b, 0
 }
@@ -534,8 +545,8 @@ func (k keyRun) device(args []string) int {
 	fs := flag.NewFlagSet("port49d key device", flag.ContinueOnError)
 	setHelp(fs, k.err)
 	dir := fs.String("dir", defaultKeysDir, "The directory to write the file to. It must exist. Default: /etc/port49/keys.")
-	own := fs.String("device-owner", "root", "The user who will own the file, by name or number.")
-	grp := fs.String("device-group", "port49d", "The group that may read the file, by name or number. port49d must be in "+
+	own := fs.String("owner", "root", "The user who will own the file, by name or number.")
+	grp := fs.String("group", "port49d", "The group that may read the file, by name or number. port49d must be in "+
 		"it.")
 	if cmdhelp.Parse(fs, rest) != nil {
 		return 2
@@ -559,11 +570,11 @@ func (k keyRun) device(args []string) int {
 	}
 	u, err := resolveUser(*own)
 	if err != nil {
-		return k.fail("--device-owner %s: %v", *own, reason(err))
+		return k.fail("--owner %s: %v", *own, reason(err))
 	}
 	gid, err := resolveGroup(*grp)
 	if err != nil {
-		return k.fail("--device-group %s: %v", *grp, reason(err))
+		return k.fail("--group %s: %v", *grp, reason(err))
 	}
 	o := owner{uid: u.uid, gid: gid, label: *own + ":" + *grp}
 	if code := k.refuseOwners(o); code != 0 {

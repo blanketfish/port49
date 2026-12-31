@@ -127,7 +127,7 @@ platforms:
       # in the remote template (L17-juniper_*.md).
       - set system tacplus-options strict-authorization
     # The template user and its class are the reference `port49 platform
-    # export --classes` writes, and `port49 devices check-config --config`
+    # export --classes` writes, and `port49 devices check-config --port49d-config`
     # holds a device to: `remote` in the bitless p49-remote, where every
     # projected session lands, since no reply names a template, and where one
     # naming a template the device lacks would land too (L18-juniper_*.md,

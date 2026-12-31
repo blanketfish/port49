@@ -96,7 +96,7 @@ func TestRevokeHasNoSocketFlag(t *testing.T) {
 		{"directory", "forget", "--socket", "/tmp/x.sock", "user:bob@example.com"},
 		{"directory", "unlock", "--socket", "/tmp/x.sock", "user:bob@example.com"},
 		{"directory", "reset-second-factor", "--socket", "/tmp/x.sock", "--all"},
-		{"directory", "import", "--socket", "/tmp/x.sock"},
+		{"directory", "import-enrollments", "--socket", "/tmp/x.sock"},
 	} {
 		code, _, se := cli(args...)
 		if code != 2 || !strings.Contains(se, "there is no flag --") {
@@ -151,9 +151,9 @@ func TestRevokePrintsTheTouchPrompt(t *testing.T) {
 		t.Fatalf("list: exit %d, signs %d: %q %q", code, m.touch.Signs(), so, se)
 	}
 	// And a lift needs one of its own.
-	code, _, se = cli("revoke", "--lift", "--principal", "user:bob@example.com")
-	if code != 0 || !strings.Contains(se, "touch your key to lift user:bob@example.com") || m.touch.Signs() != 2 {
-		t.Fatalf("lift: exit %d, signs %d: %q", code, m.touch.Signs(), se)
+	code, _, se = cli("revoke", "--undo", "--principal", "user:bob@example.com")
+	if code != 0 || !strings.Contains(se, "touch your key to undo user:bob@example.com") || m.touch.Signs() != 2 {
+		t.Fatalf("undo: exit %d, signs %d: %q", code, m.touch.Signs(), se)
 	}
 }
 
@@ -219,7 +219,7 @@ func TestTheImportPromptShowsReplace(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		mode string
-	}{{[]string{"directory", "import", "--replace"}, "replace"}, {[]string{"directory", "import"}, "merge"}} {
+	}{{[]string{"directory", "import-enrollments", "--replace"}, "replace"}, {[]string{"directory", "import-enrollments"}, "merge"}} {
 		directoryStdin = strings.NewReader(body)
 		_, _, se := cli(tc.args...)
 		want := "touch your key to import_enrollments " + tc.mode + " " + hex.EncodeToString(sum[:])[:12]
@@ -279,7 +279,7 @@ func TestRevokeSidSendsTheSidAndItsIssuer(t *testing.T) {
 		{"revoke", "--sid", "s-1"},
 		{"revoke", "--sid-issuer", "https://idp.example.com"},
 		{"revoke", "--sid", "s-1", "--sid-issuer", "x", "--principal", "user:a@b.example"},
-		{"revoke", "--sid", "s-1", "--sid-issuer", "x", "--lift"},
+		{"revoke", "--sid", "s-1", "--sid-issuer", "x", "--undo"},
 		{"revoke", "--sid", "s-1", "--sid-issuer", "x", "--yes"},
 	} {
 		if code, _, _ := cli(args...); code != 2 {
@@ -312,7 +312,7 @@ func TestBrokerTextNeverReachesTheTerminalRaw(t *testing.T) {
 	_ = stub
 	for _, args := range [][]string{
 		{"revoke", "--list"},
-		{"revoke", "--lift", "--principal", "user:alice@example.com"},
+		{"revoke", "--undo", "--principal", "user:alice@example.com"},
 		{"revoke", "--principal", "user:bob@example.com", "--yes"},
 		{"revoke", "--principal", "user:carol@example.com", "--yes"},
 		{"revoke", "--principal", "user:dave@example.com", "--yes"},

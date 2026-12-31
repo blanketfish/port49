@@ -111,18 +111,6 @@ func TestTheEnrollmentsBackupWithoutAPasswordVerifierIsRefusedAtRender(t *testin
 	}
 }
 
-func TestAClientCAFileInTheValuesIsRefusedAtRenderOnRealHelm(t *testing.T) {
-	_, out, err := helmTemplate(t, baseValues(t, clientCAFileOwn)...)
-	if err == nil {
-		t.Fatalf("a values file with config.broker.broker.client_ca_file was rendered:\n%s", out)
-	}
-	for _, w := range clientCAFileWants {
-		if !strings.Contains(out, w) {
-			t.Errorf("the refusal lacks %q:\n%s", w, out)
-		}
-	}
-}
-
 func TestAnycastRefusalsOnRealHelm(t *testing.T) {
 	for _, c := range anycastRefusals {
 		_, out, err := helmTemplate(t, baseValues(t, c.values)...)
@@ -223,5 +211,41 @@ func TestExtraObjectsItemsMustBeManifestsAndAParentMaySwitchTheChart(t *testing.
 	}
 	if _, out, err := helmTemplate(t, baseValues(t, "enabled: true\n")...); err != nil {
 		t.Errorf("a parent chart's enabled is refused: %v\n%s", err, out)
+	}
+}
+
+// The inventory service's refusals are the template's, so real helm must reach them: the schema may not stop the old key first
+// with its own words.
+func TestTheInventoryRefusalsAreReachedOnRealHelm(t *testing.T) {
+	for name, c := range inventoryRefusals(t) {
+		_, out, err := helmTemplate(t, baseValues(t, c.values)...)
+		if err == nil || !strings.Contains(out, c.want) {
+			t.Errorf("%s: want a refusal naming %q: %v\n%s", name, c.want, err, out)
+		}
+	}
+}
+
+// Real helm refuses each old key of the server configs with its new name, as the Go renderer does.
+func TestAnOldConfigKeyIsRefusedAtRenderOnRealHelm(t *testing.T) {
+	for _, k := range chartRenamedKeys(t) {
+		for _, file := range []string{"port49d", "broker"} {
+			text := listed(file, k.Path[:len(k.Path)-1], k.Path[len(k.Path)-1], k.Value)
+			_, out, err := helmTemplate(t, baseValues(t, text)...)
+			if err == nil || !strings.Contains(out, k.Say) {
+				t.Errorf("config.%s %v: %v, want a refusal with %q\n%s", file, k.Path, err, k.Say, out)
+			}
+		}
+	}
+}
+
+func TestAClientCAFileInTheValuesIsRefusedAtRenderOnRealHelm(t *testing.T) {
+	_, out, err := helmTemplate(t, baseValues(t, clientCAFileOwn)...)
+	if err == nil {
+		t.Fatalf("a values file with config.broker.broker.client_ca_file was rendered:\n%s", out)
+	}
+	for _, w := range clientCAFileWants {
+		if !strings.Contains(out, w) {
+			t.Errorf("the refusal lacks %q:\n%s", w, out)
+		}
 	}
 }

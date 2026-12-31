@@ -20,6 +20,9 @@ type LiftRequest struct {
 	Principal  string `json:"principal,omitempty"`
 	CertIssuer string `json:"cert_issuer,omitempty"`
 	CertSerial string `json:"cert_serial,omitempty"`
+	// UnknownKind and UnknownKey name an entry that `port49 revoke --list` shows as unknown kind, as the list gives them.
+	UnknownKind string `json:"unknown_kind,omitempty"`
+	UnknownKey  string `json:"unknown_key,omitempty"`
 }
 
 // PrincipalRequest is POST /v1/directory/forget, /unlock and, with one
@@ -44,7 +47,7 @@ type AdminResult struct {
 }
 
 // Revocation is one mark in force, as `port49 revoke --list` prints it: Kind
-// is principal or cert; Since is RFC 3339. A mark that landed after a lift
+// is principal, certificate, or unknown (a kind this port49 does not know); Since is RFC 3339. A mark that landed after a lift
 // says so, with the lift's time and store revision when its record is still
 // held.
 type Revocation struct {
@@ -52,6 +55,8 @@ type Revocation struct {
 	Principal       string `json:"principal,omitempty"`
 	CertIssuer      string `json:"cert_issuer,omitempty"`
 	CertSerial      string `json:"cert_serial,omitempty"`
+	UnknownKind     string `json:"unknown_kind,omitempty"`
+	UnknownKey      string `json:"unknown_key,omitempty"`
 	Since           string `json:"since"`
 	Origin          string `json:"origin"`
 	LandedAfterLift bool   `json:"landed_after_lift,omitempty"`

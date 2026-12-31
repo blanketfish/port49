@@ -12,7 +12,7 @@ var jargon = regexp.MustCompile(`(?i)\b(circuits?|breakers?|fence[ds]?|runners?|
 	`plan \d+[a-z]?|x509 verifiers?|trust anchors?|token namespaces?)\b|\b(spec|design) §|—`)
 
 // codeSpan is a name the operator types or looks up (a command, a config key, a log field), which is
-// exempt: `session.staleness_ceiling` is what the setting is called.
+// exempt: `session.stale_after` is what the setting is called.
 var codeSpan = regexp.MustCompile("`[^`]*`")
 
 // Find is each banned word in text outside its code spans.

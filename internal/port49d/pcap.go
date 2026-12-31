@@ -11,7 +11,7 @@ import (
 )
 
 // A reader for the classic pcap format (tcpdump -w), just enough for
-// `port49d keys-diagnose`: the global header, the record headers, Ethernet
+// `port49d key diagnose`: the global header, the record headers, Ethernet
 // (with VLAN tags), Linux cooked or raw IP, IPv4 or IPv6, and the TCP stream
 // of one source to port 49. It decodes headers only. The bytes of a TACACS+
 // body are handed to the key trial and are never printed, logged or decoded.

@@ -24,7 +24,7 @@ func TestAnUnrecordedRevocationIsUnconfirmedNotNothingRevoked(t *testing.T) {
 	if code != 503 || a.Error != "revocation_unconfirmed" {
 		t.Fatalf("%d %s", code, raw)
 	}
-	for _, want := range []string{"may not have been recorded", "even over a lift made meanwhile", "port49 revoke --list"} {
+	for _, want := range []string{"may not have been recorded", "even over an undo made meanwhile", "port49 revoke --list"} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("the answer lacks %q: %s", want, raw)
 		}
@@ -67,7 +67,7 @@ func TestAnUnconfirmedLiftIsNotNothingLifted(t *testing.T) {
 			t.Errorf("the answer lacks %q: %s", want, raw)
 		}
 	}
-	for _, bad := range []string{"nothing was lifted", "nothing was done", "no quorum", "and stands"} {
+	for _, bad := range []string{"nothing was undone", "nothing was done", "no quorum", "and stands"} {
 		if strings.Contains(string(raw), bad) {
 			t.Errorf("the answer says %q: %s", bad, raw)
 		}
@@ -141,7 +141,7 @@ func TestALiftThatWasRefusedOrNeverSentStands(t *testing.T) {
 		f.b.Store = c.wrap(f.b.Store)
 		code, raw := f.adminCall(t, f.alice, f.alice.conn, liftPath, bobBody)
 		if code != 503 || decodeAdminAnswer(t, raw).Error != "store_unavailable" ||
-			!strings.Contains(string(raw), "could not be lifted, and stands") {
+			!strings.Contains(string(raw), "could not be undone, and stands") {
 			t.Errorf("%s: %d %s", c.name, code, raw)
 		}
 		for _, bad := range []string{"may or may not", "may not have been recorded", c.leak, "reading the revocation"} {
@@ -297,7 +297,7 @@ func TestTheFallbackNoLongerSaysStopEveryPort49d(t *testing.T) {
 	ctx := context.Background()
 	f.b.Store = putRevocationUnavailable{f.b.Store}
 	_, err := f.b.Revoke(ctx, RevokeRequest{Principal: alice})
-	if err == nil || strings.Contains(err.Error(), "stop every port49d") || !strings.Contains(err.Error(), "broker.policy_file") {
+	if err == nil || strings.Contains(err.Error(), "stop every port49d") || !strings.Contains(err.Error(), "policy_file") {
 		t.Fatalf("the reach was done: %v", err)
 	}
 	// The reach itself failed: the process stop is offered again.
@@ -356,23 +356,23 @@ func TestTheUnrecordedRevokeAnswersAreExact(t *testing.T) {
 		"reaches the directory (the copy sent may land too); "
 	const notSentTail = "other regions have not learned of it: run `port49 revoke` now against a broker in a region that " +
 		"reaches the directory, or here once the store answers; "
-	const edit = "cut access another way: remove the principal's grants from broker.policy_file (live within two watch " +
+	const edit = "cut access another way: remove the principal's grants from policy_file (live within two watch " +
 		"intervals)"
 	stop := map[string]string{"port49d": ", or stop port49d",
 		"port49-broker": ", or stop every port49d in this region (port49-broker serves no device)"}
 	body := func(proc string) string {
 		return "a copy already sent can still land when the directory answers again, and then stands everywhere, even " +
-			"over a lift made meanwhile. Until then this " + proc + " denies what it names, until a lift on this " + proc +
+			"over an undo made meanwhile. Until then this " + proc + " denies what it names, until an undo on this " + proc +
 			" or its restart; "
 	}
 	closing := func(stop string) string {
 		return "after the heal, check `port49 revoke --list` here before running it again: if the mark is there it landed " +
-			"and needs nothing; if it is absent and nobody lifted it, run it again; meanwhile an operator can remove the " +
-			"principal's grants from broker.policy_file" + stop
+			"and needs nothing; if it is absent and nobody undid it, run it again; meanwhile an operator can remove the " +
+			"principal's grants from policy_file" + stop
 	}
 	notSentWhat := func(proc string) string {
 		return "the revocation was not recorded in the store and will not land later, but this " + proc + " denies what it " +
-			"names until a lift on this " + proc + " or its restart; "
+			"names until an undo on this " + proc + " or its restart; "
 	}
 	for _, proc := range []string{"port49d", "port49-broker"} {
 		for _, c := range []struct {

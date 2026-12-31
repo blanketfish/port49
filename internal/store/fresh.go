@@ -89,8 +89,8 @@ func (f *Freshness) Up(feed string, up bool) {
 	}
 }
 
-// Down is each feed not running, by name ("marks" for the marks feed),
-// sorted after marks.
+// Down is each feed not running, by name ("revocations" for the revocation marks feed),
+// sorted after revocations.
 func (f *Freshness) Down() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -102,7 +102,7 @@ func (f *Freshness) Down() []string {
 	}
 	sort.Strings(down)
 	if !f.feedUp {
-		down = append([]string{"marks"}, down...)
+		down = append([]string{"revocations"}, down...)
 	}
 	return down
 }

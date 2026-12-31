@@ -16,10 +16,11 @@ import (
 	"github.com/blanketfish/port49/internal/issuer"
 	"github.com/blanketfish/port49/internal/k8sid"
 	"github.com/blanketfish/port49/internal/oidc"
+	"github.com/blanketfish/port49/internal/renames"
 	"github.com/blanketfish/port49/internal/spiffe"
 )
 
-// workloadDirectoryYAML is an x509 machine verifier's directory: (plan 8b;
+// workloadDirectoryYAML is a certificate machine verifier's directory: (plan 8b;
 // spec §13 decision 41).
 type workloadDirectoryYAML struct {
 	Kind       string   `yaml:"kind"`
@@ -33,7 +34,7 @@ type workloadDirectoryYAML struct {
 // (plan 7h, Ruling 1).
 type identityVerifierYAML struct {
 	Type               string              `yaml:"type"`
-	TrustAnchorFile    string              `yaml:"trust_anchor_file"`
+	ClientCAFile       string              `yaml:"client_ca_file"`
 	SPIFFETrustDomains []string            `yaml:"spiffe_trust_domains"`
 	Issuer             string              `yaml:"issuer"`
 	ClientID           string              `yaml:"client_id"`
@@ -200,19 +201,11 @@ type issuanceYAML struct {
 	RequireHardwareKeyTouch bool `yaml:"require_hardware_key_touch"`
 }
 
-// checkIdentity resolves broker.identity, or, with none, the shorthand:
-// broker.client_ca_file as the one x509 human verifier.
-func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
+// checkIdentity resolves broker.identity, which a broker must have.
+func checkIdentity(y *identityYAML) (*oidc.Config, error) {
 	if y == nil {
-		if clientCAFile == "" {
-			return nil, errors.New("config: broker.client_ca_file is required when broker: is present and " +
-				"broker.identity is not; or list the verifiers under broker.identity")
-		}
-		return &oidc.Config{X509AnchorFile: clientCAFile, Shorthand: true, Timing: oidc.DefaultTiming}, nil
-	}
-	if clientCAFile != "" {
-		return nil, errors.New("config: broker.client_ca_file: moved to broker.identity.humans[].trust_anchor_file; " +
-			"set one or the other")
+		return nil, errors.New("config: broker.identity is required when broker: is present: list under humans how " +
+			"people sign in, and under machines how scripts do")
 	}
 	t, err := identityTiming(*y)
 	if err != nil {
@@ -226,22 +219,22 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 		for i, v := range list.vs {
 			at := fmt.Sprintf("broker.identity.%s[%d]", list.domain, i)
 			switch {
-			case v.Type == "x509" && list.domain == oidc.Machines:
+			case v.Type == "certificate" && list.domain == oidc.Machines:
 				// The workload verifier (plan 8; decision 40 ruling 1).
 				if out.X509Machine != nil {
-					return nil, errors.New("config: broker.identity.machines: at most one x509 verifier (the broker " +
+					return nil, errors.New("config: broker.identity.machines: at most one certificate verifier (the broker " +
 						"verifies a workload's chain against one anchor)")
 				}
-				if v.TrustAnchorFile == "" || v.Issuer != "" || v.ClientID != "" || v.Audience != "" ||
+				if v.ClientCAFile == "" || v.Issuer != "" || v.ClientID != "" || v.Audience != "" ||
 					v.PrincipalClaim != "" || v.PrincipalDomains != nil || v.Clients != nil || v.Scopes != nil ||
 					v.Algorithms != nil || v.CAFile != "" || v.passwordKeys() || v.k8sKeys() {
-					return nil, fmt.Errorf("config: %s: type x509 takes trust_anchor_file and spiffe_trust_domains alone", at)
+					return nil, fmt.Errorf("config: %s: type certificate takes client_ca_file and spiffe_trust_domains alone", at)
 				}
 				tds, err := spiffeTrustDomains(at, v.SPIFFETrustDomains)
 				if err != nil {
 					return nil, err
 				}
-				out.X509Machine = &oidc.X509Machine{AnchorFile: v.TrustAnchorFile, TrustDomains: tds}
+				out.X509Machine = &oidc.X509Machine{AnchorFile: v.ClientCAFile, TrustDomains: tds}
 				if d := v.Directory; d != nil {
 					out.X509Machine.Directory = &oidc.WorkloadDirectory{Kind: d.Kind, Attribute: d.Attribute,
 						UserFilter: d.UserFilter, AllowWeak: d.AllowWeak, Issuers: d.Issuers}
@@ -255,18 +248,18 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 					return nil, err
 				}
 				out.K8s = append(out.K8s, vc)
-			case v.Type == "x509":
+			case v.Type == "certificate":
 				if out.X509AnchorFile != "" {
-					return nil, errors.New("config: broker.identity.humans: at most one x509 verifier (the broker " +
+					return nil, errors.New("config: broker.identity.humans: at most one certificate verifier (the broker " +
 						"verifies a chain against one anchor)")
 				}
-				if v.TrustAnchorFile == "" || v.Issuer != "" || v.ClientID != "" || v.Audience != "" ||
+				if v.ClientCAFile == "" || v.Issuer != "" || v.ClientID != "" || v.Audience != "" ||
 					v.PrincipalClaim != "" || v.PrincipalDomains != nil || v.Clients != nil || v.Scopes != nil ||
 					v.Algorithms != nil || v.CAFile != "" || v.SPIFFETrustDomains != nil || v.Directory != nil ||
 					v.passwordKeys() || v.k8sKeys() {
-					return nil, fmt.Errorf("config: %s: type x509 takes trust_anchor_file alone", at)
+					return nil, fmt.Errorf("config: %s: type certificate takes client_ca_file alone", at)
 				}
-				out.X509AnchorFile = v.TrustAnchorFile
+				out.X509AnchorFile = v.ClientCAFile
 			case v.Type == "directory_password" && list.domain == oidc.Machines:
 				return nil, fmt.Errorf("config: %s: directory_password is a human verifier; list it under humans", at)
 			case v.Type == "directory_password":
@@ -274,7 +267,7 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 					return nil, errors.New("config: broker.identity.humans: at most one directory_password verifier " +
 						"(one directory, one password sign-in)")
 				}
-				if v.TrustAnchorFile != "" || v.Issuer != "" || v.ClientID != "" || v.Audience != "" ||
+				if v.ClientCAFile != "" || v.Issuer != "" || v.ClientID != "" || v.Audience != "" ||
 					v.PrincipalClaim != "" || v.Clients != nil || v.Scopes != nil || v.Algorithms != nil ||
 					v.CAFile != "" || v.SPIFFETrustDomains != nil || v.Directory != nil || v.k8sKeys() {
 					return nil, fmt.Errorf("config: %s: type directory_password takes principal_domains, second_factor, "+
@@ -289,8 +282,11 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 					return nil, err
 				}
 				out.OIDC = append(out.OIDC, vc)
+			case v.Type == "x509":
+				e, _ := renames.Lookup("broker.identity type", "x509")
+				return nil, fmt.Errorf("config: %s.type: %s", at, e.Message())
 			default:
-				return nil, fmt.Errorf("config: %s.type %q: one of x509, oidc, k8s or directory_password",
+				return nil, fmt.Errorf("config: %s.type %q: one of certificate, oidc, k8s or directory_password",
 					at, v.Type)
 			}
 		}
@@ -327,7 +323,7 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 	// once it has read them (Task 8).
 	if m := out.X509Machine; m != nil && out.X509AnchorFile != "" &&
 		filepath.Clean(m.AnchorFile) == filepath.Clean(out.X509AnchorFile) {
-		return nil, errors.New("config: broker.identity's humans and machines trust_anchor_file are one file: a " +
+		return nil, errors.New("config: broker.identity's humans and machines client_ca_file are one file: a " +
 			"certificate it verifies would be a person's and a workload's at once; anchor each list at its own " +
 			"issuing CA")
 	}
@@ -354,8 +350,8 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 	}
 	// A person's ID token is taken to issue a certificate or as an idp_mfa
 	// proof and nowhere else (decision 56 ruling 4). An idp_mfa proof is a
-	// second factor for a person who arrived by x509, so it counts only beside
-	// an x509 people verifier: a human oidc verifier with neither issuance nor
+	// second factor for a person who arrived by certificate, so it counts only beside
+	// a certificate people verifier: a human oidc verifier with neither issuance nor
 	// that could sign no one in.
 	idpMFA := y.PerLoginMFA != nil && y.PerLoginMFA.IdPMFA != nil && out.X509AnchorFile != ""
 	if out.Issuance == nil && !idpMFA {
@@ -363,7 +359,7 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 			if h.Type == "oidc" {
 				return nil, fmt.Errorf("config: broker.identity.humans[%d] (oidc): nobody could sign in with this "+
 					"provider, because broker.identity.issuance is not set; add `issuance: {}` under broker.identity so that a "+
-					"sign-in gets one. To use the provider only as a second factor, add a type x509 entry under humans "+
+					"sign-in gets one. To use the provider only as a second factor, add a type certificate entry under humans "+
 					"and set per_login_mfa.idp_mfa", i)
 			}
 		}
@@ -503,15 +499,15 @@ func checkOIDCVerifier(at string, d oidc.Domain, v identityVerifierYAML) (oidc.V
 		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.issuer must be an https URL with no userinfo, query or fragment "+
 			"(OpenID Connect Discovery §2)", at)
 	}
-	if v.TrustAnchorFile != "" {
-		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.trust_anchor_file is x509's; an oidc verifier's "+
+	if v.ClientCAFile != "" {
+		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.client_ca_file is a certificate verifier's; an oidc verifier's "+
 			"provider anchor is ca_file", at)
 	}
 	if v.SPIFFETrustDomains != nil {
-		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.spiffe_trust_domains is an x509 machine verifier's", at)
+		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.spiffe_trust_domains is a certificate machine verifier's", at)
 	}
 	if v.Directory != nil {
-		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.directory is an x509 machine verifier's", at)
+		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.directory is a certificate machine verifier's", at)
 	}
 	algs, err := oidc.ParseAlgs(v.Algorithms)
 	if err != nil {
@@ -780,7 +776,7 @@ func issuerForm(iss string) string {
 // checkK8sVerifier resolves a k8s verifier (plan 10; spec §13 decision 49
 // rulings 1, 4 and 5). Its namespaces may be another cluster's too (ruling 4).
 func checkK8sVerifier(at string, v identityVerifierYAML) (oidc.VerifierConfig, error) {
-	if v.TrustAnchorFile != "" || v.SPIFFETrustDomains != nil || v.Directory != nil || v.ClientID != "" ||
+	if v.ClientCAFile != "" || v.SPIFFETrustDomains != nil || v.Directory != nil || v.ClientID != "" ||
 		v.PrincipalClaim != "" || v.PrincipalDomains != nil || v.Clients != nil || v.Scopes != nil || v.passwordKeys() {
 		return oidc.VerifierConfig{}, fmt.Errorf("config: %s: type k8s takes issuer, cluster, jwks, audience, namespaces, "+
 			"ca_file and algorithms alone", at)

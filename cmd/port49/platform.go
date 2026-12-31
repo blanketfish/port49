@@ -157,14 +157,14 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	dir := fs.String("dir", "", "With --all: the directory to write to. It must exist and be empty.")
 	classes := fs.Bool("classes", false, "Print the login classes to configure on the device instead, as set commands. The "+
 		"explanation goes to standard error. Only for a platform that needs them, such as Junos.")
-	cfgPath := fs.String("config", "", "With --classes: your port49d.yaml, for the session time limit to put in the "+
+	cfgPath := fs.String("port49d-config", "", "With --classes: your port49d.yaml, for the session time limit to put in the "+
 		"classes. No secret is read.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	switch {
 	case !export && (*all || *classes || *dir != "" || *cfgPath != ""):
-		return cmdhelp.Wrong(fs, "--all, --dir, --classes and --config are for port49 platform export")
+		return cmdhelp.Wrong(fs, "--all, --dir, --classes and --port49d-config are for port49 platform export")
 	case a.conflicting():
 		return setOrFiles(fs)
 	case *all && *classes:
@@ -174,9 +174,9 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	case !*all && *dir != "":
 		return cmdhelp.Wrong(fs, "--dir needs --all")
 	case *classes && *cfgPath == "":
-		return cmdhelp.Wrong(fs, "--classes needs --config")
+		return cmdhelp.Wrong(fs, "--classes needs --port49d-config")
 	case !*classes && *cfgPath != "":
-		return cmdhelp.Wrong(fs, "--config needs --classes")
+		return cmdhelp.Wrong(fs, "--port49d-config needs --classes")
 	case *all && fs.NArg() != 0:
 		return noWords(fs)
 	case !*all && fs.NArg() == 0:
@@ -224,7 +224,7 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	platformName := fs.Arg(0)
 	d, ok := set[platformName]
 	if !ok {
-		fmt.Fprintf(stderr, "%s: %q has no adapter here; the platforms are %s\n", name, platformName,
+		fmt.Fprintf(stderr, "%s: port49 has no settings for the platform %q; the platforms are %s\n", name, platformName,
 			strings.Join(sortedNames(set), ", "))
 		return 1
 	}
@@ -414,7 +414,7 @@ func upgradeReport(w io.Writer, before, after *policy.Policy, now time.Time) pol
 	printUnused(w, "  ", d, after)
 	switch {
 	case len(d.Adapters) == 0:
-		fmt.Fprintln(w, "  no adapter changes")
+		fmt.Fprintln(w, "  no platform settings change")
 	case d.UnacknowledgedAdapters() > 0:
 		fmt.Fprintf(w, "  port49 policy diff fails on the move until every gated entry above is under acknowledge: in the policy file. It also shows the replies the move changes\n")
 	default:
@@ -694,13 +694,13 @@ func exportClasses(stdout, stderr io.Writer, name, platformName string, d platfo
 		case ok && got == 0:
 			each = append(each, class+" never (every session in it is never: no idle-timeout line)")
 		case ok:
-			each = append(each, fmt.Sprintf("%s %s (least ceiling landing in it)", class, got))
+			each = append(each, fmt.Sprintf("%s %s (the shortest max_session_age of the roles that land in it)", class, got))
 		default:
 			each = append(each, fmt.Sprintf("%s %s (session.max_session_age_default: no session lands in it)", class,
 				ages.Default))
 		}
 	}
-	says := fmt.Sprintf("each class's session ceiling in whole minutes (%s)", strings.Join(each, "; "))
+	says := fmt.Sprintf("each class's longest session in whole minutes (%s)", strings.Join(each, "; "))
 	shared := ""
 	switch {
 	case p == nil:
@@ -710,14 +710,14 @@ func exportClasses(stdout, stderr io.Writer, name, platformName string, d platfo
 			"check-config` holds each class to the policy's roles, so this reference fails it on every device " +
 			"where a role is shorter: rerun with --policy."
 	case d.BitDelivery != platform.BitDeliveryLocalUserName:
-		shared = " Every " + platformName + " session lands in " + platform.RemoteClass + ", so this is the least " +
-			"ceiling of any role on any " + platformName + " device."
+		shared = " Every " + platformName + " session lands in " + platform.RemoteClass + ", so this is the shortest " +
+			"max_session_age of any role on any " + platformName + " device."
 	}
 	fmt.Fprintf(stderr, "%s: %s, platform set %s: load only the `set` and `delete` lines, with `load set terminal`. "+
 		"Each class and user is deleted before it is set, which clears what was written under it. It does not clear "+
 		"what reaches it from elsewhere: a configuration group applied from above still applies to the class, a "+
 		"deactivated statement above it leaves the lines inactive, and a protected one fails the load. To check that "+
-		"these classes and users hold exactly this on a device, run `port49 devices check-config --config` on its whole "+
+		"these classes and users hold exactly this on a device, run `port49 devices check-config --port49d-config` on its whole "+
 		"`show configuration | display set`. idle-timeout is %s. The device doesn't ask port49 again after login, so "+
 		"port49 can't end a session there. This timer ends an idle one.%s\n", name, platformName, setName, says, shared)
 	held := 0

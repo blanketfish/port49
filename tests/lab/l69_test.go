@@ -415,7 +415,7 @@ func (r *l69Run) verifier(c *kindCluster, namespaces ...string) k8sVerifier {
 // k8sBrokerFiles are port49d.yaml, policy.yaml and inventory.yaml for a broker
 // whose machines are vs and whose on-call (alice, who may revoke and lift) presses
 // a software key that chains to roots: L48's
-// localBrokerFiles with its x509 verifier replaced (certificate_status is
+// localBrokerFiles with its certificate verifier replaced (certificate_status is
 // disabled, there is none). The policy's one subject, svc_backup, is
 // l69SA.
 func k8sBrokerFiles(dir, pki, roots string, vs []k8sVerifier) (cfg, policy, inventory string) {
@@ -431,24 +431,25 @@ encryption:
   current: {id: lab1, secret_ref: env:PORT49_LAB_ENC_KEY}
 accounting: {spool_path: %s}
 token: {candidate_cap: %d}
+policy_file: %s
+policy_watch_interval: 1s
 broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %s
   tls_key_file: %s
   identity:
     humans:
-      - {type: x509, trust_anchor_file: %s}
+      - {type: certificate, client_ca_file: %s}
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %s}
     machines:
-%s  policy_file: %s
-  revocations_file: %s
-  policy_watch_interval: 1s
+%s  revocations_file: %s
   certificate_status:
     disabled: true
 `, filepath.Join(dir, "inventory.yaml"), filepath.Join(dir, "acct.jsonl"), l48CandidateCap,
+		filepath.Join(dir, "policy.yaml"),
 		filepath.Join(pki, testpki.LabServerCert), filepath.Join(pki, testpki.LabServerKey),
-		filepath.Join(pki, testpki.LabCA), roots, machines.String(), filepath.Join(dir, "policy.yaml"),
+		filepath.Join(pki, testpki.LabCA), roots, machines.String(),
 		filepath.Join(dir, "revocations.json"))
 	policy = fmt.Sprintf(`platform_set: 1.4.0
 scopes:
@@ -456,8 +457,8 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: svc_backup, identity: ["%s"], username: svc-backup, token_ttl: 60s}
-  - {name: oncall, identity: ["%s"], username: oncall, token_ttl: 60s, api: [revoke_others, lift_revocations]}
+  - {name: svc_backup, principal: ["%s"], username: svc-backup, token_ttl: 60s}
+  - {name: oncall, principal: ["%s"], username: oncall, token_ttl: 60s, api: [revoke_others, undo_revocations]}
 grants:
   - {subject: svc_backup, scope: all_devices, roles: [network_admin], max_privilege: admin}
 key_groups:

@@ -20,7 +20,7 @@ import (
 // directory, from a server and never from grace, its contexts judged on
 // that membership and stamped with its verification time. A principal the
 // directory does not answer for is left and unstamped; its contexts
-// deny context_stale past session.staleness_ceiling. A workload
+// deny context_stale past session.stale_after. A workload
 // under the mapping is verified as a person is (decision 41 ruling 6); any
 // other machine principal, and every principal without a directory, is judged
 // on the policy alone and stamped with the pass's instant.
@@ -116,7 +116,7 @@ func (b *Broker) RefreshDirectory(ctx context.Context) (RefreshReport, error) {
 	if rep.UnverifiedPrincipals > 0 {
 		b.sayOnce("refresh-unverified", time.Hour, "broker: refresh: the directory did not answer for %d principals; "+
 			"their %d contexts keep their last verification (oldest %s ago) and deny context_stale past port49d's "+
-			"session.staleness_ceiling", rep.UnverifiedPrincipals, rep.Unverified,
+			"session.stale_after", rep.UnverifiedPrincipals, rep.Unverified,
 			rep.At.Sub(rep.OldestUnverified).Round(time.Minute))
 	}
 	if b.PasswordSignIn != nil {

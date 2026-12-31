@@ -91,7 +91,7 @@ type RefreshedSession struct {
 	Device         string `json:"device"`
 	Username       string `json:"username"`
 	Outcome        string `json:"outcome"`
-	SessionExpires string `json:"session_expires,omitempty"`
+	SessionExpires string `json:"session_expires_at,omitempty"`
 	Unreached      bool   `json:"unreached,omitempty"`
 }
 

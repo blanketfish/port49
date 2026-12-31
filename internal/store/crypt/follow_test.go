@@ -1202,7 +1202,7 @@ func TestAFollowedRevocationsFloorIsBoundedByItsRevision(t *testing.T) {
 	}
 	l.Observe(ka, 10, 12, time.Time{}, at.Add(time.Hour)) // it, put back after R
 	if !l.floor(ka).Equal(at) {
-		t.Fatal("the record sealed at R-1, put back after R, lifted the floor")
+		t.Fatal("the record sealed at R-1, put back after R, undone the floor")
 	}
 	l.wrote(ka, 11, 13, at.Add(time.Hour)) // a login sealed at R
 	if !l.floor(ka).IsZero() {
@@ -1265,7 +1265,7 @@ func TestAFollowedRevocationHoldsEveryRecordSealedBeforeItsRevision(t *testing.T
 		}
 		l.Observe(ka, seq, 13, time.Time{}, at.Add(time.Hour)) // put back after R
 		if !l.floor(ka).Equal(at) {
-			t.Fatalf("a record sealed at %d, before R 12, put back after it, lifted the floor", seq)
+			t.Fatalf("a record sealed at %d, before R 12, put back after it, undone the floor", seq)
 		}
 		l.wrote(ka, 12, 14, at.Add(time.Hour)) // a login sealed at R
 		if !l.floor(ka).IsZero() {
@@ -1341,7 +1341,7 @@ func TestAStartsScanTakesARevocationBelowTheSeededMark(t *testing.T) {
 	}
 	l.Observe(ka, 10, 12, time.Time{}, at.Add(time.Hour)) // the record at the mark, put back
 	if !l.floor(ka).Equal(at) {
-		t.Fatal("the record at the mark, put back, lifted the floor")
+		t.Fatal("the record at the mark, put back, undone the floor")
 	}
 }
 

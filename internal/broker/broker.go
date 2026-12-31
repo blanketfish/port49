@@ -91,7 +91,7 @@ type Broker struct {
 	// EnrollmentFile is the enrollment store's file on the memory backend, ""
 	// on etcd: reset-second-factor --all names the copy it keeps of a lost one.
 	EnrollmentFile string
-	// NoX509 is an OIDC-only broker (Ruling 1): no x509 verifier, so Server
+	// NoX509 is an OIDC-only broker (Ruling 1): no certificate verifier, so Server
 	// requests no client certificate and /v1/config offers no x509.
 	NoX509 bool
 	// Issuer is the broker's issuing CA (plan 9b; spec §13 decision 43): nil
@@ -144,9 +144,9 @@ type Broker struct {
 	PinBudget     time.Duration
 	MaxSessionAge time.Duration
 	BatchMax      int
-	// CeilingWarning is session.ceiling_warning, told to the agent by
+	// EndWarning is session.end_warning, told to the agent by
 	// /v1/config so `port49 token` warns too (plan 7b).
-	CeilingWarning time.Duration
+	EndWarning time.Duration
 	// ContextIdleTTL is the idle lifetime a refreshed context is extended to,
 	// and GraceWindow how long past its ceiling a refresh may still resume
 	// one (spec §5.6): port49d's context_idle_ttl and session.grace_window.
@@ -376,9 +376,9 @@ func heldOf(r *http.Request) *heldConn {
 
 func (b *Broker) config(w http.ResponseWriter, _ *http.Request) {
 	c := api.Config{MaxSessionAgeSeconds: int(b.MaxSessionAge / time.Second), BatchMax: b.BatchMax,
-		CeilingWarningSeconds: int(b.CeilingWarning / time.Second)}
+		EndWarningSeconds: int(b.EndWarning / time.Second)}
 	if !b.NoX509 {
-		c.Methods = append(c.Methods, "x509")
+		c.Methods = append(c.Methods, "certificate")
 	}
 	if b.Identity != nil {
 		c.Methods = append(c.Methods, "oidc")
@@ -903,7 +903,7 @@ func (b *Broker) authenticate(w http.ResponseWriter, r *http.Request, event, not
 		}
 		b.emit(decision.Record{TS: now, Event: event, Verdict: decision.VerdictDeny,
 			Reason: reason, Principal: named,
-			Auth: &decision.Auth{Method: "cert", Fingerprint: cred.Fingerprint}})
+			Auth: &decision.Auth{Method: "certificate", Fingerprint: cred.Fingerprint}})
 		writeError(w, http.StatusUnauthorized, string(reason), err.Error())
 		return caller{}, false
 	}
@@ -1200,8 +1200,8 @@ func revokedRecord(now time.Time, principal string, cred store.Credential) decis
 // is said as its own (Marks.FailedWrite; post-11b, C2).
 func (b *Broker) MarkChanged(c store.MarkChange) {
 	if c.Reloaded && !c.Standing {
-		b.say("broker: a reload of the marks found the revocation of %s lifted: lifted on a broker process "+
-			"while the marks feed was down, or lost by an etcd restore; revoke it again unless it was lifted "+
+		b.say("broker: a reload of the marks found the revocation of %s undone: undone on a broker process "+
+			"while the marks feed was down, or lost by an etcd restore; revoke it again unless it was undone "+
 			"on purpose", printsafe.Line(c.Key, 160))
 	}
 	if c.Standing {
@@ -1259,26 +1259,26 @@ func (b *Broker) landedLine(r store.Revocation) string {
 	_, putBack := store.PutBackOf(r.Origin)
 	switch {
 	case err == nil && putBack && r.At.Before(l.At):
-		return fmt.Sprintf("broker: a revocation of %s made at %s was put back after the lift at %s by a "+
-			"port49-broker runner from its broker.state_dir/marks.json: its watch had not delivered the lift, which "+
-			"it cannot tell from a mark an etcd restore lost; it stands everywhere; lift it again with port49 revoke "+
-			"--lift if it was lifted on purpose", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
+		return fmt.Sprintf("broker: a revocation of %s made at %s "+SayPutBackAfterUndo+" %s by a "+
+			"port49-broker runner from its broker.state_dir/marks.json: its watch had not delivered the undo, which "+
+			"it cannot tell from a mark an etcd restore lost; it stands everywhere; undo it again with port49 revoke "+
+			"--undo if it was undone on purpose", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
 	case err == nil && putBack:
-		return fmt.Sprintf("broker: a revocation of %s made at %s after the lift at %s was put back by a "+
+		return fmt.Sprintf("broker: a revocation of %s made at %s after the undo at %s was put back by a "+
 			"port49-broker runner from its broker.state_dir/marks.json: the store had lost it (an etcd restore); it "+
 			"stands everywhere", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
 	case errors.Is(err, store.ErrNotFound):
-		return fmt.Sprintf("broker: a revocation of %s landed after a lift; the lift's record has expired", key)
+		return fmt.Sprintf("broker: a revocation of %s landed after an undo; the undo's record has expired", key)
 	case err != nil:
-		return fmt.Sprintf("broker: a revocation of %s landed after a lift; the lift's record could not be read "+
+		return fmt.Sprintf("broker: a revocation of %s landed after an undo; the undo's record could not be read "+
 			"(%s): `port49 revoke --list` names it", key, printsafe.Line(err.Error(), 300))
 	case r.At.Before(l.At):
-		return fmt.Sprintf("broker: a revocation of %s made at %s before the lift at %s landed after it: a copy "+
+		return fmt.Sprintf("broker: a revocation of %s made at %s "+SayBeforeUndo+" %s landed after it: a copy "+
 			"sent while its writer was cut off; it stands everywhere", key, r.At.UTC().Format(time.RFC3339),
 			l.At.UTC().Format(time.RFC3339))
 	}
-	return fmt.Sprintf("broker: a revocation of %s made at %s (%s) after the lift at %s, by a writer whose marks "+
-		"feed had not yet shown the lift; it stands everywhere; check with whoever revoked before lifting", key,
+	return fmt.Sprintf("broker: a revocation of %s made at %s (%s) after the undo at %s, by a writer whose marks "+
+		"feed had not yet shown the undo; it stands everywhere; check with whoever revoked before undoing", key,
 		r.At.UTC().Format(time.RFC3339), printsafe.Line(r.Origin, 160), l.At.UTC().Format(time.RFC3339))
 }
 
@@ -1343,8 +1343,8 @@ func revokedError(rv store.Revocation) api.Error {
 		}
 	}
 	return api.Error{Error: string(decision.CredentialRevoked), Detail: fmt.Sprintf(
-		"%s was revoked at %s; nothing is minted for it until an operator lifts the revocation "+
-			"(port49 revoke --lift)", what, rv.At.UTC().Format(time.RFC3339))}
+		"%s was revoked at %s; nothing is minted for it until an operator undoes the revocation "+
+			"(port49 revoke --undo)", what, rv.At.UTC().Format(time.RFC3339))}
 }
 
 // unmint deletes the unspent tokens under every key a refused request
@@ -1555,7 +1555,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		// Policy load checks every rule and compiles every device's blob, so
 		// this is a broker defect, not a refusal. The error names policy
 		// content and is the operator's.
-		b.logf("broker: the policy for %s on %q compiled to a blob the daemon would refuse: %s", principal, name, detail)
+		b.logf("broker: the policy for %s on %q compiled to a blob port49d would refuse: %s", principal, name, detail)
 		return b.fault(name, "broker_error", "the broker could not compile this device's policy; tell the operator"), nil
 	}
 	// The device's ceiling is the least of its roles' (spec §5.6). One that
@@ -1565,7 +1565,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	age := res.SessionAge.Of(b.MaxSessionAge)
 	if age > 0 && !b.Now().Before(c.authTime.Add(age)) {
 		item := deny(decision.SessionExpired, dev.Platform)
-		item.Detail = "this device's session ceiling has passed since you authenticated; run 'port49 refresh'"
+		item.Detail = "you signed in longer ago than this device allows; run 'port49 refresh'"
 		return item, nil
 	}
 	var supersededAt time.Time
@@ -1612,7 +1612,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	}
 	body, hash, err := engine.Encode(res.Blob)
 	if err != nil {
-		b.logf("broker: the policy for %s on %q compiled to a blob the daemon would refuse: %v", principal, name, err)
+		b.logf("broker: the policy for %s on %q compiled to a blob port49d would refuse: %v", principal, name, err)
 		return b.fault(name, "broker_error", "the broker could not compile this device's policy; tell the operator"), nil
 	}
 	if err := b.putBlob(ctx, buf, hash, body, blobTTL(age, b.MaxSessionAge)); err != nil {
@@ -1648,7 +1648,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	case errors.Is(err, token.ErrSessionExpired):
 		// The ceiling passed between the check above and the mint.
 		item := deny(decision.SessionExpired, dev.Platform)
-		item.Detail = "this device's session ceiling has passed since you authenticated; run 'port49 refresh'"
+		item.Detail = "you signed in longer ago than this device allows; run 'port49 refresh'"
 		return item, nil
 	case errors.Is(err, token.ErrNoAuthTime):
 		b.logf("broker: minting for %s on %q: %v", principal, name, err)
@@ -1976,3 +1976,12 @@ type caBundleSent struct {
 
 // SetCABundle changes what GET /v1/config sends, while the broker serves.
 func (b *Broker) SetCABundle(pem []byte, refused bool) { b.caBundle.Store(&caBundleSent{pem, refused}) }
+
+// The phrases of the lines above and of revoke --list that the lab's cells wait for, in one place so that a rename cannot leave the lab
+// waiting for a sentence the program no longer says (each is followed by the time of the undo).
+const (
+	SayPutBackAfterUndo = "was put back after the undo at"
+	SayBeforeUndo       = "before the undo at"
+	SayLandedAfterUndo  = "landed after the undo at"
+	SayUndoNotDone      = "could not be undone"
+)

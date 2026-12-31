@@ -15,7 +15,7 @@ scopes:
   - {name: campus, match: {site: [campus]}}
 roles: [{name: ro, privilege: readonly, permit: ["show **"]}]
 subjects:
-  - {name: fw_ops, identity: ["user:alice@corp.example.com"], username: alice, token_ttl: 5m}
+  - {name: fw_ops, principal: ["user:alice@corp.example.com"], username: alice, token_ttl: 5m}
 grants:
   - {subject: fw_ops, scope: edge, roles: [ro]}
 `
@@ -79,7 +79,7 @@ func TestAnExpiredGrantSweepsNothing(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: edge, match: {site: [edge]}}]
 roles: [{name: ro, privilege: readonly, permit: ["show **"]}]
-subjects: [{name: fw_ops, identity: ["user:alice@corp.example.com"], username: alice, token_ttl: 5m}]
+subjects: [{name: fw_ops, principal: ["user:alice@corp.example.com"], username: alice, token_ttl: 5m}]
 grants: [{subject: fw_ops, scope: edge, roles: [ro], expires: 2020-01-01}]
 `)
 	if got, _ := p.SweepPage(sweepAlice, "edge", "", 10, now); got != nil {
@@ -116,7 +116,7 @@ func TestAnAfterNamingAnUngrantedDevicePagesAsAMissingNameDoes(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: pair, match: {name: [srx-fw-04, srx-fw-22]}}]
 roles: [{name: ro, privilege: readonly, permit: ["show **"]}]
-subjects: [{name: fw_ops, identity: ["user:alice@corp.example.com"], username: alice, token_ttl: 5m}]
+subjects: [{name: fw_ops, principal: ["user:alice@corp.example.com"], username: alice, token_ttl: 5m}]
 grants: [{subject: fw_ops, scope: pair, roles: [ro]}]
 `)
 	if _, ok := p.devIndex["srx-fw-05"]; !ok {

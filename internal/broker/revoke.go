@@ -22,7 +22,7 @@ var ErrBadRevocation = errors.New("broker: a revocation names a principal, or a 
 // ErrRevocationBusy is a revocation that could not take revokeSem before
 // its ctx ended: another revocation or lift was running, and this one did
 // nothing (decision 34). The HTTP endpoint answers it 503 revocation_busy.
-var ErrRevocationBusy = errors.New("broker: another revocation or lift is still running")
+var ErrRevocationBusy = errors.New("broker: another revocation or undo is still running")
 
 // ErrUnrecorded wraps the error of a revocation whose write the store did not answer: a copy already
 // sent can still land, over a lift made meanwhile, so the outcome is unknown, not "nothing was
@@ -31,7 +31,7 @@ var ErrUnrecorded = errors.New("broker: the revocation may not have been recorde
 
 // ErrLiftUnrecorded is ErrUnrecorded's for a lift whose delete the store did not answer: the mark may
 // or may not be gone.
-var ErrLiftUnrecorded = errors.New("broker: the lift may not have been recorded")
+var ErrLiftUnrecorded = errors.New("broker: the undo may not have been recorded")
 
 // ErrNotRecorded is a revocation the store was never sent (the guard's open circuit, no free slot, a
 // deadline already past): it cannot land later, yet this process keeps denying what it names.
@@ -39,7 +39,7 @@ var ErrNotRecorded = errors.New("broker: the revocation was not recorded in the 
 
 // ErrLiftNotDone is a lift that definitely did not happen: the read of the mark failed, or the store
 // refused the delete (a role that never heals) or never received it. The mark stands.
-var ErrLiftNotDone = errors.New("broker: the revocation could not be lifted, and stands")
+var ErrLiftNotDone = errors.New("broker: the revocation " + SayUndoNotDone + ", and stands")
 
 // ErrNotRevoked is a lift of a revocation that is not in force.
 var ErrNotRevoked = errors.New("broker: no such revocation is in force")
@@ -51,8 +51,10 @@ var ErrNotRevoked = errors.New("broker: no such revocation is in force")
 const (
 	ByPrincipal = store.RevocationPrincipal
 	ByCert      = store.RevocationCert
-	ByOwn       = "self"
-	ByKey       = "key"
+	// ByUnknown is an undone entry of a kind this port49 does not know.
+	ByUnknown = "unknown"
+	ByOwn     = "self"
+	ByKey     = "key"
 
 	ByLogoutSid = store.OIDCSid // an OIDC session ended (plan 7h)
 	ByLogoutSub = store.OIDCSub // every session of an OIDC subject ended
@@ -64,7 +66,9 @@ const (
 type RevokeRequest struct {
 	Principal      string
 	Issuer, Serial string
-	Origin         string
+	// UnknownKind and UnknownKey name an entry of a kind this port49 does not know, as --list gave them: an undo only.
+	UnknownKind, UnknownKey string
+	Origin                  string
 }
 
 // RevokeReport is what a revocation reached. Err is the first step after
@@ -130,6 +134,17 @@ type RevokeReport struct {
 // accepts) is kept. It returns the mark's kind and key.
 func (req RevokeRequest) normal() (RevokeRequest, string, string, error) {
 	byCert := req.Issuer != "" || req.Serial != ""
+	if req.UnknownKind != "" || req.UnknownKey != "" {
+		switch {
+		case byCert || req.Principal != "":
+			return req, "", "", fmt.Errorf("%w: an entry of an unknown kind is named by its kind and key alone", ErrBadRevocation)
+		case !UnknownNameTypable(req.UnknownKind, req.UnknownKey):
+			return req, "", "", fmt.Errorf("%w: an entry of an unknown kind is named by its kind and its key, both, as `port49 revoke --list` prints them", ErrBadRevocation)
+		case store.KnownRevocationKind(req.UnknownKind):
+			return req, "", "", fmt.Errorf("%w: %q is a kind this port49 knows: undo it with --principal or --cert", ErrBadRevocation, req.UnknownKind)
+		}
+		return req, req.UnknownKind, req.UnknownKey, nil
+	}
 	switch {
 	case (req.Principal != "") == byCert:
 		return req, "", "", ErrBadRevocation
@@ -422,8 +437,8 @@ func (b *Broker) Lift(ctx context.Context, req RevokeRequest) (RevokeReport, err
 	}
 	release, err := b.acquireRevoke(ctx)
 	if err != nil {
-		return RevokeReport{}, fmt.Errorf("broker: another revocation or lift is still running, so nothing was "+
-			"lifted (%w)", err)
+		return RevokeReport{}, fmt.Errorf("broker: another revocation or undo is still running, so nothing was "+
+			"undone (%w)", err)
 	}
 	defer release()
 	ctx, cancel := b.detach(ctx)
@@ -442,14 +457,14 @@ func (b *Broker) Lift(ctx context.Context, req RevokeRequest) (RevokeReport, err
 		if errors.Is(err, store.ErrConflict) {
 			// The store's "context changed" would send an operator to the
 			// sessions; this names the mark and what to do.
-			return RevokeReport{}, fmt.Errorf("broker: nothing was lifted: %s was revoked again while this lift "+
-				"ran, and that revocation stands; lift again only if it should go too", markWhat(cur))
+			return RevokeReport{}, fmt.Errorf("broker: nothing was undone: %s was revoked again while this undo "+
+				"ran, and that revocation stands; undo again only if it should go too", markWhat(cur))
 		}
 		if errors.Is(err, store.ErrRefused) || errors.Is(err, store.ErrNotSent) {
 			return RevokeReport{}, fmt.Errorf("%w: the store refused the delete or it never reached the store (%w)", ErrLiftNotDone, err)
 		}
 		return RevokeReport{}, fmt.Errorf("%w: the store did not confirm the delete (%w), so the mark may or may not be "+
-			"gone and this %s keeps denying what it names; after the heal check `port49 revoke --list` and lift again "+
+			"gone and this %s keeps denying what it names; after the heal check `port49 revoke --list` and undo again "+
 			"if it stands", ErrLiftUnrecorded, err, b.proc())
 	}
 	b.Marks.Set(cur, false)
@@ -457,9 +472,12 @@ func (b *Broker) Lift(ctx context.Context, req RevokeRequest) (RevokeReport, err
 		b.Conns.Revoked(cur, false)
 	}
 	rep := RevokeReport{Request: req, By: cur.Kind, Mark: cur}
+	if !store.KnownRevocationKind(cur.Kind) {
+		rep.By = ByUnknown
+	}
 	rep.Attempted = b.Persist != nil
 	rep.Saved, rep.SaveErr = b.persist(ctx)
-	b.recordRevocation(b.Now(), rep, decision.VerdictPermit, decision.RevocationLifted, "lifted")
+	b.recordRevocation(b.Now(), rep, decision.VerdictPermit, decision.RevocationUndone, "undone")
 	return rep, nil
 }
 
@@ -533,7 +551,7 @@ func (b *Broker) reachUnrecorded(ctx context.Context, mark store.Revocation, sen
 // the policy edit is the only cut left to offer; without it, on port49-broker, which serves no
 // device, stopping it cuts nothing: the port49d that serve the devices are what stop.
 func (b *Broker) fallback(reached bool) string {
-	const edit = "cut access another way: remove the principal's grants from broker.policy_file (live within " +
+	const edit = "cut access another way: remove the principal's grants from policy_file (live within " +
 		"two watch intervals)"
 	return edit + b.stopStep(reached)
 }
@@ -590,7 +608,7 @@ func (b *Broker) detach(ctx context.Context) (context.Context, context.CancelFun
 // notRecordedWhat is what a revocation the store was never sent means for whoever asked.
 func (b *Broker) notRecordedWhat() string {
 	return "not recorded in the store and will not land later, but this " + b.proc() + " denies what it names " +
-		"until a lift on this " + b.proc() + " or its restart"
+		"until an undo on this " + b.proc() + " or its restart"
 }
 
 // unrecordedWhat is what an unrecorded revocation means for whoever asked, without the store's own
@@ -603,7 +621,7 @@ func (b *Broker) unrecordedWhat() string {
 // closing note says to check once (unconfirmedNote).
 func (b *Broker) unrecordedBody() string {
 	return "a copy already sent can still land when the directory answers again, and then stands everywhere, even " +
-		"over a lift made meanwhile. Until then this " + b.proc() + " denies what it names, until a lift on this " +
+		"over an undo made meanwhile. Until then this " + b.proc() + " denies what it names, until an undo on this " +
 		b.proc() + " or its restart"
 }
 
@@ -627,6 +645,8 @@ func (b *Broker) recordRevocation(now time.Time, rep RevokeReport, verdict strin
 	switch rep.By {
 	case ByCert:
 		body.Issuer, body.Serial = rep.Request.Issuer, rep.Request.Serial
+	case ByUnknown:
+		body.Kind, body.Key = rep.Mark.Kind, rep.Mark.Key
 	default:
 		rec.Principal = rep.Request.Principal // ByKey: the context's owner, when one was read
 	}
@@ -655,6 +675,9 @@ func (b *Broker) recordRevocation(now time.Time, rep RevokeReport, verdict strin
 // the broker compares it: lower-case hex, no colons, no leading zeros
 // (M23).
 func (r RevokeReport) what() string {
+	if !store.KnownRevocationKind(r.Mark.Kind) {
+		return markWhat(r.Mark)
+	}
 	if r.Mark.Kind == store.RevocationPrincipal {
 		return r.Request.Principal
 	}
@@ -784,24 +807,24 @@ func (r RevokeReport) markText() string {
 		mints = "with this certificate"
 	}
 	fmt.Fprintf(&b, "revoked %s at %s: %d live context(s) marked, the unspent tokens under %d (device, username) "+
-		"key(s) deleted, %d held broker connection(s) closed; every mint %s is refused until `port49 revoke --lift %s`",
+		"key(s) deleted, %d held broker connection(s) closed; every mint %s is refused until `port49 revoke --undo %s`",
 		r.what(), r.Mark.At.UTC().Format(time.RFC3339), len(r.Contexts), r.TokenKeys, r.Connections, mints, r.flags())
 	switch { // decision 51; task 2 review M5, re-review RR-M1
 	case r.landedHere:
-		fmt.Fprintf(&b, "\nthis revocation landed over a lift of %s this process's marks feed had not yet shown: it "+
-			"stands everywhere, and whoever lifted it may not know; `port49 revoke --list` names the lift", r.what())
+		fmt.Fprintf(&b, "\nthis revocation landed over an undo of %s this process's marks feed had not yet shown: it "+
+			"stands everywhere, and whoever undid it may not know; `port49 revoke --list` names the undo", r.what())
 	case r.Mark.LandedAfterLift:
 		fmt.Fprintf(&b, "\nan earlier revocation of %s, flagged landed_after_lift, stands; `port49 revoke --list` "+
-			"names its lift", r.what())
+			"names its undo", r.what())
 	}
 	if r.Mark.Kind == store.RevocationPrincipal && strings.HasPrefix(r.Request.Principal, k8sid.Prefix) {
 		b.WriteString("\na token its cluster issued stays valid at port49 until its exp, or max_token_age after it was " +
 			"issued, whatever the cluster does; this mark refuses it now, and stands for a service account " +
-			"re-created under that name until `port49 revoke --lift`")
+			"re-created under that name until `port49 revoke --undo`")
 	}
 	if r.Mark.Kind == store.RevocationCert && r.decimal {
 		fmt.Fprintf(&b, "\nthe serial %s was read as hexadecimal; if you copied a decimal serial (openssl prints a "+
-			"small one as 4096 (0x1000)), revoke it again with --cert FILE, then lift this one", r.Request.Serial)
+			"small one as 4096 (0x1000)), revoke it again with --cert FILE, then undo this one", r.Request.Serial)
 	}
 	if r.Mark.Kind == store.RevocationCert && r.workload {
 		b.WriteString("\nthis certificate's issuer is the workload trust anchor (broker.identity.machines) or an intermediate under it: the " +
@@ -819,15 +842,15 @@ func (r RevokeReport) markText() string {
 	return b.String()
 }
 
-// LiftedText is what `port49 revoke --lift` prints. An unsaved lift is the
+// LiftedText is what `port49 revoke --undo` prints. An unsaved lift is the
 // reverse of an unsaved revocation: a restart puts the revocation back (M9).
 func (r RevokeReport) LiftedText() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "lifted the revocation of %s (in force since %s); mints are made for it again unless another "+
+	fmt.Fprintf(&b, "undid the revocation of %s (in force since %s); mints are made for it again unless another "+
 		"revocation stands (port49 revoke --list). Contexts it marked stay revoked until a login with a token minted from now joins them", r.what(),
 		r.Mark.At.UTC().Format(time.RFC3339))
 	if r.SaveErr != nil {
-		fmt.Fprintf(&b, "\nNOT saved to broker.revocations_file (%v): the lift is in force now, and a restart of "+
+		fmt.Fprintf(&b, "\nNOT saved to broker.revocations_file (%v): the undo is in force now, and a restart of "+
 			"port49d puts the revocation back", r.SaveErr)
 	}
 	return b.String()
@@ -847,14 +870,18 @@ func RevocationsText(rs []store.Revocation, liftOf func(kind, key string) (store
 			l, err := liftOf(r.Kind, r.Key)
 			switch {
 			case err == nil:
-				line += fmt.Sprintf("; landed after the lift at %s (revision %d)", l.At.UTC().Format(time.RFC3339),
+				line += fmt.Sprintf("; "+SayLandedAfterUndo+" %s (revision %d)", l.At.UTC().Format(time.RFC3339),
 					l.Revision)
 			case errors.Is(err, store.ErrNotFound):
-				line += "; landed after a lift; the lift's record has expired"
+				line += "; landed after an undo; the undo's record has expired"
 			default:
-				line += fmt.Sprintf("; landed after a lift; the lift's record could not be read (%s)",
+				line += fmt.Sprintf("; landed after an undo; the undo's record could not be read (%s)",
 					printsafe.Line(err.Error(), 300))
 			}
+		}
+		if !store.KnownRevocationKind(r.Kind) {
+			line += "; this port49 does not act on it: if a newer port49 wrote it, upgrade this one; otherwise end the access again with " +
+				"port49 revoke, then " + UnknownRemoval(r, "")
 		}
 		lines = append(lines, line)
 	}
@@ -866,5 +893,26 @@ func markWhat(r store.Revocation) string {
 	if i := strings.LastIndex(r.Key, "|"); r.Kind == store.RevocationCert && i >= 0 {
 		return fmt.Sprintf("certificate issuer=%q serial=%s", r.Key[:i], r.Key[i+1:])
 	}
+	if !store.KnownRevocationKind(r.Kind) {
+		return fmt.Sprintf("unknown kind %q: %s", printsafe.Line(r.Kind, 64), printsafe.Line(r.Key, 300))
+	}
 	return "principal " + r.Key
+}
+
+// UnknownNameTypable is whether an entry's kind and key can be typed back as --list prints them: both are there, within the limits, and
+// printsafe.Line leaves them as they are. One that is not (a control character, a line break) is never put in a command.
+func UnknownNameTypable(kind, key string) bool {
+	return kind != "" && key != "" && len(kind) <= 64 && len(key) <= 4096 &&
+		printsafe.Line(kind, 64) == kind && printsafe.Line(key, 4096) == key
+}
+
+// UnknownRemoval is the sentence part that says how to remove an entry of an unknown kind, after the access was ended again: the
+// command written out and quoted for a shell between quote (the log line puts it in backticks), or, when the name can't be typed, that
+// it has to be removed in etcd by hand, with the page that says how.
+func UnknownRemoval(r store.Revocation, quote string) string {
+	if !UnknownNameTypable(r.Kind, r.Key) {
+		return "remove this entry in etcd by hand, because its name can't be typed (the log lines reference says how)"
+	}
+	return "remove this entry, which `port49 revoke --list` shows as unknown kind, with " + quote + "port49 revoke --undo --unknown-kind " +
+		shellQuote(r.Kind) + " --unknown-key " + shellQuote(r.Key) + quote
 }

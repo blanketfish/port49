@@ -139,6 +139,6 @@ func TestAQuarantineThatEndedIsNotAnAdmissionChange(t *testing.T) {
 	}
 	c, ok := admissionChange(t0.Add(time.Minute))
 	if !ok || c.From != "quarantined" || c.To != "admitted" || !c.Security {
-		t.Fatalf("a quarantine still in force then lifted: %+v, %v", c, ok)
+		t.Fatalf("a quarantine still in force then undone: %+v, %v", c, ok)
 	}
 }

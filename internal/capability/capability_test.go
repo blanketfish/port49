@@ -266,7 +266,7 @@ func TestTwoDevicesThatHideAlikeKeepTheirOwnRecords(t *testing.T) {
 		l.add(decision.EventAuthorizeSession, name, "arista_eos", "c1", nil)
 		l.command(name, "c1", decision.VerdictPermit, "show", "version")
 		for i := range l.recs {
-			l.recs[i].Device.NAS = nas
+			l.recs[i].Device.Address = nas
 		}
 		return l.recs
 	}
@@ -294,7 +294,7 @@ func TestARecordUnderAnOldHiddenNameIsNobodys(t *testing.T) {
 	west := Device{Name: "Key West 2", Platform: "arista_eos", Supports: eos, Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.2")}}
 	var l logb
 	l.add(decision.EventAuthorizeSession, hidden, "arista_eos", "c1", nil)
-	l.recs[0].Device.NAS = "10.0.0.1"
+	l.recs[0].Device.Address = "10.0.0.1"
 	for _, devices := range [][]Device{{leaf}, {leaf, west}} {
 		for _, r := range Infer(l.recs, devices, Options{}).Rows {
 			if len(r.Observed) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "does not say which device sent them") {

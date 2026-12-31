@@ -13,7 +13,7 @@ func TestAMisspelledScopeThatRestrictsIsCheckConfigsWarning(t *testing.T) {
 	lines := []string{`port49d check-config: warning: policy: scope_value_absent: scope "no_reload" matches platform ` +
 		`"arista_eso", and no device in this inventory has it. The scope delivers a deny, which doesn't apply there. ` +
 		`Check the spelling. Values that devices have: arista_eos.` + "\n",
-		`port49d check-config: warning: policy: pin_absent: scope "pinned" matches the device name "leaf2", and no device in this inventory ` +
+		`port49d check-config: warning: policy: scope_name_absent: scope "pinned" matches the device name "leaf2", and no device in this inventory ` +
 			`has it. The scope delivers a deny, which doesn't apply there. Check the spelling. The nearest names: ` +
 			`leaf1.` + "\n",
 		`port49d check-config: warning: policy: scope_value_absent: scope "touch" matches platform "arista_oes", and no ` +

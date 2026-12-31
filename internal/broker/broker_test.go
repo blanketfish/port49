@@ -62,7 +62,7 @@ func TestAMintAnswersEachDeviceOnItsOwn(t *testing.T) {
 		t.Fatal("a token reached the log")
 	}
 	c, _ := f.st.Candidates(context.Background(), store.TokenKey{NAS: "leaf1", Username: "alice"})
-	if len(c) != 2 || c[0].AuthTime.IsZero() || c[0].Credential.Method != "cert" || c[0].BlobHash == "" {
+	if len(c) != 2 || c[0].AuthTime.IsZero() || c[0].Credential.Method != "certificate" || c[0].BlobHash == "" {
 		t.Fatalf("the tokens carry the handshake's auth_time, the certificate, and the blob: %+v", c)
 	}
 	if c[0].Principal != "user:alice@example.com" {
@@ -189,7 +189,7 @@ func TestAnUntrustedCallerIsRefused(t *testing.T) {
 		t.Fatalf("a refusal with no certificate names no one: %v", mints[0])
 	}
 	auth, _ := mints[1]["auth"].(map[string]any)
-	if mints[1]["principal"] != "user:alice@example.com" || auth["method"] != "cert" ||
+	if mints[1]["principal"] != "user:alice@example.com" || auth["method"] != "certificate" ||
 		auth["fingerprint"] != "sha256:"+fingerprint(short) {
 		t.Fatalf("an expired certificate's refusal names it: %v", mints[1])
 	}
@@ -468,7 +468,7 @@ func TestConfigIsDiscoveryOnly(t *testing.T) {
 	f.b.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/v1/config", nil))
 	var c api.Config
 	if err := json.Unmarshal(w.Body.Bytes(), &c); err != nil || w.Code != 200 ||
-		len(c.Methods) != 1 || c.Methods[0] != "x509" || c.MaxSessionAgeSeconds != 43200 || c.BatchMax != 4 {
+		len(c.Methods) != 1 || c.Methods[0] != "certificate" || c.MaxSessionAgeSeconds != 43200 || c.BatchMax != 4 {
 		t.Fatalf("%s", answer(w))
 	}
 	if strings.Contains(w.Body.String(), "leaf1") {
@@ -784,7 +784,7 @@ func TestAStalledLogNeverHoldsAReloadThroughASessionRefresh(t *testing.T) {
 	b.Log = sink
 	done := make(chan error, 1)
 	go func() {
-		_, err := b.RefreshSession(context.Background(), policy.MemberOf(alicePrincipal), nil, store.Credential{Method: "cert"}, b.Now(), nil, nil, "", nil)
+		_, err := b.RefreshSession(context.Background(), policy.MemberOf(alicePrincipal), nil, store.Credential{Method: "certificate"}, b.Now(), nil, nil, "", nil)
 		done <- err
 	}()
 	select {
@@ -863,7 +863,7 @@ func TestASessionRefreshWritesEachBlobOnce(t *testing.T) {
 	f.liveContextAt(t, "leaf2", "alice", alicePrincipal, "", f.now, f.now.Add(time.Hour))
 	f.loadPolicy(t, strings.Replace(testPolicy, `deny: ["reload **"]`, `deny: ["reload **", "write erase"]`, 1))
 	f.log.Reset()
-	rep, err := f.b.RefreshSession(context.Background(), policy.MemberOf(alicePrincipal), nil, store.Credential{Method: "cert"}, f.b.Now(), nil, nil, "", nil)
+	rep, err := f.b.RefreshSession(context.Background(), policy.MemberOf(alicePrincipal), nil, store.Credential{Method: "certificate"}, f.b.Now(), nil, nil, "", nil)
 	if err != nil || len(rep.Sessions) != 2 {
 		t.Fatalf("the refresh: %+v %v", rep, err)
 	}

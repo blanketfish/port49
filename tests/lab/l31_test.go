@@ -84,7 +84,7 @@ func l31Phases(src string) []l31Phase {
 				t.Fatal(err)
 			}
 			writeAtomic(t, policy, []byte(l29Pin(string(raw), l.p.node)), 0o600)
-			return "port49d's broker.policy_file given `- {match: {name: " + l.p.node + "}, key_ref: lab_key2}`, " +
+			return "port49d's policy_file given `- {match: {name: " + l.p.node + "}, key_ref: lab_key2}`, " +
 				"a key the device does not hold (L29's rekeyed phase: a key miss)", []string{"port49d: policy reloaded"}
 		}},
 		{"removed", "unadmitted_source", sync("removed")},
@@ -96,7 +96,7 @@ func l31Phases(src string) []l31Phase {
 			}
 			writeAtomic(t, policy, raw, 0o600)
 			platform := labPlatformOf(labInventoryText(t), l.p.node)
-			return "port49d's broker.policy_file replaced by `tests/lab/quarantine-sync/policy.yaml`, whose probe " +
+			return "port49d's policy_file replaced by `tests/lab/quarantine-sync/policy.yaml`, whose probe " +
 					"grants quarantine " + l.p.node + "; the service's copy unchanged",
 				[]string{"port49d: policy reloaded", "port49d: broker: device " + l.p.node + " (" + platform + ") is quarantined"}
 		}},

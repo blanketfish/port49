@@ -954,9 +954,9 @@ func TestTheRunnersReloadHookRefusesTheReloadOnAFailedPutBack(t *testing.T) {
 	idle := memory.New(time.Now)
 	rIdle := newRunner(idle, false)
 	liftedIdle := follow(rIdle, idle, 1)
-	waitUntil(t, "the idle replica's reload lifts bob", func() bool { _, ok := liftedIdle.Load(bob.Key); return ok })
+	waitUntil(t, "the idle replica's reload undoes bob", func() bool { _, ok := liftedIdle.Load(bob.Key); return ok })
 	if _, ok := liftedIdle.Load(alice.Key); ok || !rIdle.marks.Holds(alice.Kind, alice.Key) {
-		t.Fatal("an idle replica's reload lifted a mark its copy holds and the store lost")
+		t.Fatal("an idle replica's reload undone a mark its copy holds and the store lost")
 	}
 	if _, err := idle.GetRevocation(context.Background(), alice.Kind, alice.Key); err == nil {
 		t.Fatal("a replica that does not run put a mark back")
@@ -972,7 +972,7 @@ func TestTheRunnersReloadHookRefusesTheReloadOnAFailedPutBack(t *testing.T) {
 	waitFor(t, &out, "port49-broker: runner: 1 revocation(s) in broker.state_dir/marks.json were missing from the "+
 		"store")
 	if _, ok := lifted.Load(alice.Key); ok || !r.marks.Holds(alice.Kind, alice.Key) {
-		t.Fatal("a reload after a failed put-back lifted the mark the store lost")
+		t.Fatal("a reload after a failed put-back undone the mark the store lost")
 	}
 	waitUntil(t, "three rescans", func() bool { return testutil.ToFloat64(rescans) == 3 })
 	select {
@@ -1021,7 +1021,7 @@ func TestAnIdleReplicasReloadHookRefusesAFailedReadAndNamesWhatItKeeps(t *testin
 	const line = "port49-broker: store: 1 revocation(s) this replica enforces are missing from the store as its " +
 		"marks feed reloads"
 	if s := out.String(); strings.Count(s, line) != 1 || !strings.HasSuffix(s, "revoke it again on "+
-		"port49-broker, then lift it with port49 revoke --lift): principal user:alice@example.com\n") ||
+		"port49-broker, then undo it with port49 revoke --undo): principal user:alice@example.com\n") ||
 		strings.Contains(s, "or restart this replica") {
 		t.Fatalf("said %q", s)
 	}
@@ -1029,7 +1029,7 @@ func TestAnIdleReplicasReloadHookRefusesAFailedReadAndNamesWhatItKeeps(t *testin
 		t.Fatal(err)
 	}
 	if !marks.Holds(alice.Kind, alice.Key) || !marks.Holds(carol.Kind, carol.Key) {
-		t.Fatalf("the reload lifted a kept mark: %+v", marks.All())
+		t.Fatalf("the reload undone a kept mark: %+v", marks.All())
 	}
 	if n := testutil.ToFloat64(rescans); n != 3 {
 		t.Fatalf("counted %v rescans, want 3", n)

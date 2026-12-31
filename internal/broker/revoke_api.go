@@ -221,7 +221,7 @@ func (b *Broker) runRevoke(w http.ResponseWriter, r *http.Request, pol *policy.P
 	case errors.Is(err, ErrBadRevocation):
 		writeError(w, http.StatusBadRequest, "bad_request", strings.TrimPrefix(err.Error(), "broker: "))
 	case errors.Is(err, ErrRevocationBusy):
-		writeBusy(w, "another revocation or lift is still running, so nothing was revoked; try again")
+		writeBusy(w, "another revocation or undo is still running, so nothing was revoked; try again")
 	case errors.Is(err, ErrUnrecorded):
 		// The write may still land when the store answers, over a lift made meanwhile: the outcome is
 		// unknown, and is said so (the store's own words go to the log).
@@ -376,7 +376,7 @@ func writeBusy(w http.ResponseWriter, detail string) {
 // once the store answers; meanwhile the one cut there is.
 func (b *Broker) unrecordedNote() string {
 	return "try again, or ask an operator holding api: revoke_others to run `port49 revoke --principal <principal>` " +
-		"once the store answers; meanwhile have an operator remove the principal's grants from broker.policy_file"
+		"once the store answers; meanwhile have an operator remove the principal's grants from policy_file"
 }
 
 // unconfirmedNote is what to do when a mark may or may not have been written: look before trying
@@ -384,8 +384,8 @@ func (b *Broker) unrecordedNote() string {
 // so it names no one else to ask.
 func (b *Broker) unconfirmedNote(reached bool) string {
 	return "after the heal, check `port49 revoke --list` here before running it again: if the mark is there it landed " +
-		"and needs nothing; if it is absent and nobody lifted it, run it again; meanwhile an operator can remove the " +
-		"principal's grants from broker.policy_file" + b.stopStep(reached)
+		"and needs nothing; if it is absent and nobody undid it, run it again; meanwhile an operator can remove the " +
+		"principal's grants from policy_file" + b.stopStep(reached)
 }
 
 // ownNote is the first line of a self revocation asked by the caller's own
@@ -396,12 +396,12 @@ func (b *Broker) ownNote() string {
 }
 
 // liftNote says how a standing mark made over HTTP is lifted: the same
-// command with --lift, under lift_revocations and a press of the operator's
+// command with --undo, under undo_revocations and a press of the operator's
 // security key (spec §5.1.6). Revoking stays allowed without it: it is the
 // safe direction.
 func (b *Broker) liftNote() string {
-	return "lift it with `port49 revoke --lift` and the same principal or certificate (it needs api: " +
-		"lift_revocations and a press of your security key)"
+	return "undo it with `port49 revoke --undo` and the same principal or certificate (it needs api: " +
+		"undo_revocations and a press of your security key)"
 }
 
 // proc is Proc, "port49d" when empty.

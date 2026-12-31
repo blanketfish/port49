@@ -262,7 +262,7 @@ func l104Setup(e *l88Env) *l104Real {
 	re.quota, re.pidPath, re.logPath = l104Quota, pidPath, filepath.Join(logs, "etcd.log")
 	re.start(t, re.data)
 	daemonStore := fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
-		"      daemon: {cert_file: %s, key_file: %s}\n", re.client, re.ca, re.daemC, re.daemK)
+		"      port49d: {cert_file: %s, key_file: %s}\n", re.client, re.ca, re.daemC, re.daemK)
 	brokerStore := fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
 		"      broker: {cert_file: %s, key_file: %s}\n", re.client, re.ca, re.brokC, re.brokK)
 	s := e.l.prepareSplit(t, splitCfg{Store: &splitStore{Daemon: daemonStore, Broker: brokerStore}})

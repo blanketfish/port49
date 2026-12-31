@@ -70,7 +70,7 @@ func (f *fleet) twoStoresOn(t *testing.T, srv *etcdtest.Server) {
 	f.dsrv, f.dproxy, f.ddproxy = srv, etcdtest.NewProxy(t, ep), etcdtest.NewProxy(t, ep)
 	dc, dk := srv.ClientFiles(t, "port49-daemon")
 	bc, bk := srv.ClientFiles(t, "port49-broker")
-	withDirectory(t, f.daemon, f.ddproxy, srv, "daemon", dc, dk)
+	withDirectory(t, f.daemon, f.ddproxy, srv, "port49d", dc, dk)
 	withDirectory(t, f.broker, f.dproxy, srv, "broker", bc, bk)
 }
 
@@ -533,7 +533,7 @@ func TestASplitBrokerSaysItsPinsAndLogoutsFeedsAreDownFromTheStart(t *testing.T)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	for _, feed := range []string{"pins", "logouts", "marks", "contexts"} {
+	for _, feed := range []string{"directory_entries", "logouts", "revocations", "contexts"} {
 		if !strings.Contains(string(raw), `port49_store_feed_up{feed="`+feed+`"} 0`) {
 			t.Errorf("no port49_store_feed_up{feed=%q} 0 series", feed)
 		}
@@ -869,7 +869,7 @@ func TestADaemonWhoseDirectoryRoleReachesTooFarIsRefused(t *testing.T) {
 	go func() { errc <- run(context.Background(), f.daemon) }()
 	select {
 	case err := <-errc:
-		if err == nil || !strings.Contains(err.Error(), "stores.directory.etcd.daemon") {
+		if err == nil || !strings.Contains(err.Error(), "stores.directory.etcd.port49d") {
 			t.Fatalf("%v", err)
 		}
 	case <-time.After(60 * time.Second):
@@ -945,7 +945,7 @@ func TestADaemonRefusesNestedPrefixesOnOneCluster(t *testing.T) {
 	block := func(user, prefix, endpoint string) string {
 		c, k := srv.ClientFiles(t, user)
 		return fmt.Sprintf("    backend: etcd\n    etcd:\n      endpoints: [%s]\n      ca_file: %s\n      prefix: %s\n"+
-			"      daemon: {cert_file: %s, key_file: %s}\n      call_timeout: 500ms\n", endpoint,
+			"      port49d: {cert_file: %s, key_file: %s}\n      call_timeout: 500ms\n", endpoint,
 			filepath.Join(srv.Dir, "ca.pem"), prefix, c, k)
 	}
 	raw, err := os.ReadFile(f.daemon)
@@ -984,7 +984,7 @@ func TestADaemonServesNothingBeforeItsMarksLoad(t *testing.T) {
 	f.judged(t)
 	var cut atomic.Bool
 	stderr = onWrite{w: &out, hook: func(line string) {
-		if strings.Contains(line, "port49d: directory store: the daemon's etcd certificate") && cut.CompareAndSwap(false, true) {
+		if strings.Contains(line, "port49d: directory store: port49d's etcd certificate") && cut.CompareAndSwap(false, true) {
 			f.ddproxy.Hang(true)
 		}
 	}}
@@ -1164,7 +1164,7 @@ func TestASnapshotPastTheCeilingFailsClosed(t *testing.T) {
 	}
 	startSplitDaemon(t, f.daemon, &out, 2)
 	waitWithin(t, &out, "port49d: directory store: the snapshot this run serves from is", 60*time.Second)
-	waitWithin(t, &out, "past session.staleness_ceiling (20s)", time.Second)
+	waitWithin(t, &out, "past session.stale_after (20s)", time.Second)
 	waitWithin(t, &out, "closing every listener so that devices use their local method", 10*time.Second)
 }
 
@@ -1295,7 +1295,7 @@ func TestACeilingWithNoYoungerSnapshotKeepsTheListenersClosed(t *testing.T) {
 	}
 	startSplitDaemon(t, f.daemon, &out, 2)
 	waitWithin(t, &out, "closing every listener so that devices use their local method", 90*time.Second)
-	waitWithin(t, &out, "no snapshot in the session store is younger than session.staleness_ceiling (20s)", 60*time.Second)
+	waitWithin(t, &out, "no snapshot in the session store is younger than session.stale_after (20s)", 60*time.Second)
 	time.Sleep(3 * time.Second)
 	if n := strings.Count(out.String(), "port49d: listening on "); n != 2 {
 		t.Fatalf("the listeners opened %d times; want 2 (the first run, the snapshot run)", n)

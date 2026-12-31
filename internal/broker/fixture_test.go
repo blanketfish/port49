@@ -49,8 +49,8 @@ roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
   - {name: no_reload, deny: ["reload **"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
-  - {name: idle, identity: ["user:carol@example.com"], username: carol, token_ttl: 60s}
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
+  - {name: idle, principal: ["user:carol@example.com"], username: carol, token_ttl: 60s}
 grants:
   - {subject: netops, scope: all_devices, roles: [network_admin, no_reload], max_privilege: admin}
 `

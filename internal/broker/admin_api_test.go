@@ -102,12 +102,12 @@ func adminRoutes(t *testing.T) []adminRoute {
 	return []adminRoute{
 		{name: "revoke by certificate", path: revokePath, body: certBody, op: "revoke_certificate", target: certTarget,
 			right: "revoke_others", event: "revoke", revokeRight: true},
-		{name: "lift by principal", path: liftPath, body: daveBody, op: "lift", target: daveKey,
-			right: "lift_revocations", event: "revoke", setup: revoke(RevokeRequest{Principal: daveKey})},
-		{name: "lift by certificate", path: liftPath, body: liftCertBody, op: "lift", target: certTarget,
-			right: "lift_revocations", event: "revoke", setup: revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
+		{name: "undo by principal", path: liftPath, body: daveBody, op: "undo", target: daveKey,
+			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Principal: daveKey})},
+		{name: "undo by certificate", path: liftPath, body: liftCertBody, op: "undo", target: certTarget,
+			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
 		{name: "forget", path: forgetPath, body: daveBody, op: "forget_principal", target: daveKey,
-			right: "forget_principals", event: "directory_forget",
+			right: "forget_principal", event: "forget_principal",
 			setup: func(t *testing.T, f *mfaFixture) {
 				t.Helper()
 				if err := f.st.PutMembership(context.Background(), store.Membership{Principal: daveKey,
@@ -116,13 +116,13 @@ func adminRoutes(t *testing.T) []adminRoute {
 				}
 			}},
 		{name: "reset second factor", path: resetPath, body: daveBody, op: "reset_second_factor", target: daveKey,
-			right: "reset_second_factor", event: "second_factor_reset"},
+			right: "reset_second_factor", event: "reset_second_factor"},
 		{name: "reset every second factor", path: resetPath, body: resetAllBody, op: "reset_second_factor_all",
-			target: "all", right: "reset_second_factor", event: "second_factor_reset"},
+			target: "all", right: "reset_second_factor", event: "reset_second_factor"},
 		{name: "unlock", path: unlockPath, body: daveBody, op: "unlock_sign_in", target: daveKey,
-			right: "unlock_sign_in", event: "sign_in_unlock"},
+			right: "unlock_sign_in", event: "unlock_sign_in"},
 		{name: "import", path: importPath + "?replace=false", body: exp, op: "import_enrollments",
-			target: importTarget(exp), right: "import_enrollments", event: "enrollments_import"},
+			target: importTarget(exp), right: "import_enrollments", event: "import_enrollments"},
 	}
 }
 
@@ -205,7 +205,7 @@ func TestEachAdminRouteNeedsATouch(t *testing.T) {
 	}
 	// Nothing was done: dave's mark and the certificate's both still stand.
 	if !f.marked(t, daveKey) {
-		t.Fatal("a call with no proof lifted dave's mark")
+		t.Fatal("a call with no proof undone dave's mark")
 	}
 }
 
@@ -259,8 +259,8 @@ func TestARevokesProofIsNotALiftsProof(t *testing.T) {
 	}
 	c := f.alice.conn
 	for _, rt := range []struct{ name, from, to string }{
-		{"revoke to lift", revokePath, liftPath},
-		{"lift to revoke", liftPath, revokePath},
+		{"revoke to undo", revokePath, liftPath},
+		{"undo to revoke", liftPath, revokePath},
 	} {
 		t.Run(rt.name, func(t *testing.T) {
 			ch := f.adminAsk(t, c, rt.from, bobBody)
@@ -276,28 +276,28 @@ func TestARevokesProofIsNotALiftsProof(t *testing.T) {
 	}
 }
 
-// A lift is its own right: revoke_others alone cannot lift, and lift_revocations
+// A lift is its own right: revoke_others alone cannot lift, and undo_revocations
 // alone cannot revoke.
 func TestALiftIsNotARevokeRight(t *testing.T) {
 	f := newAdminFixture(t)
 	code, raw := f.alice.conn.post(t, liftPath, nil, bobBody)
 	if ans := decodeAdminAnswer(t, raw); code != 403 || ans.Error != "api_right_missing" ||
-		!strings.Contains(ans.Detail, "lift_revocations") {
-		t.Fatalf("revoke_others lifting: %d %s, want 403 api_right_missing naming lift_revocations", code, ans.Error)
+		!strings.Contains(ans.Detail, "undo_revocations") {
+		t.Fatalf("revoke_others undoing: %d %s, want 403 api_right_missing naming undo_revocations", code, ans.Error)
 	}
 	g := newMFAFixture(t, withBobLifting())
 	code, raw = g.bob.conn.post(t, revokePath, nil, carolBody)
 	if ans := decodeAdminAnswer(t, raw); code != 403 || ans.Error != "api_right_missing" {
-		t.Fatalf("lift_revocations revoking: %d %s, want 403 api_right_missing", code, ans.Error)
+		t.Fatalf("undo_revocations revoking: %d %s, want 403 api_right_missing", code, ans.Error)
 	}
 	code, raw = g.bob.conn.post(t, liftPath, nil, carolBody)
 	if ans := decodeAdminAnswer(t, raw); code != 401 || ans.Error != "admin_touch_required" {
-		t.Fatalf("lift_revocations lifting: %d %s, want 401 admin_touch_required", code, ans.Error)
+		t.Fatalf("undo_revocations undoing: %d %s, want 401 admin_touch_required", code, ans.Error)
 	}
 }
 
 // GET /v1/revocations is the list --list printed: revoke_others or
-// lift_revocations reads it, with no touch; neither is 403.
+// undo_revocations reads it, with no touch; neither is 403.
 func TestTheListNeedsARightAndNoTouch(t *testing.T) {
 	ctx := context.Background()
 	t.Run("revoke_others", func(t *testing.T) {
@@ -329,14 +329,14 @@ func TestTheListNeedsARightAndNoTouch(t *testing.T) {
 		if m := byKind["principal"]; m.Principal != carolKey || m.Origin != "test" || m.Since == "" {
 			t.Fatalf("the principal mark is %+v", m)
 		}
-		if m := byKind["cert"]; m.CertIssuer != testIssuer || m.CertSerial != "1a2b" {
+		if m := byKind[store.RevocationCert]; m.CertIssuer != testIssuer || m.CertSerial != "1a2b" {
 			t.Fatalf("the certificate mark is %+v", m)
 		}
 		if f.adminRecords(t, "admin_touch_required") != 0 {
 			t.Fatal("the list asked for a touch")
 		}
 	})
-	t.Run("lift_revocations", func(t *testing.T) {
+	t.Run("undo_revocations", func(t *testing.T) {
 		f := newMFAFixture(t, withBobLifting())
 		code, raw := f.bob.conn.do(t, "GET", listPath, nil, "")
 		var out api.RevocationList
@@ -352,10 +352,10 @@ func TestTheListNeedsARightAndNoTouch(t *testing.T) {
 		}
 	})
 	t.Run("a directory right alone", func(t *testing.T) {
-		f := newMFAFixture(t, withBobAPI("forget_principals"))
+		f := newMFAFixture(t, withBobAPI("forget_principal"))
 		code, _ := f.bob.conn.do(t, "GET", listPath, nil, "")
 		if code != 403 {
-			t.Fatalf("forget_principals read the list: %d", code)
+			t.Fatalf("forget_principal read the list: %d", code)
 		}
 	})
 }
@@ -443,9 +443,9 @@ func TestAMalformedAdminRequestIsRefusedBeforeAnyChallenge(t *testing.T) {
 		{"a certificate with no issuer", revokePath, `{"cert_serial":"1a2b"}`},
 		{"a certificate and a principal", revokePath, `{"cert_issuer":"CN=Test CA","cert_serial":"1a2b","principal":"user:bob@example.com"}`},
 		{"a certificate with a bad serial", revokePath, `{"cert_issuer":"CN=Test CA","cert_serial":"xyz"}`},
-		{"a lift naming nothing", liftPath, `{}`},
-		{"a lift naming both", liftPath, `{"principal":"user:bob@example.com","cert_issuer":"CN=Test CA","cert_serial":"1"}`},
-		{"a lift with an unknown field", liftPath, `{"principal":"user:bob@example.com","force":true}`},
+		{"an undo naming nothing", liftPath, `{}`},
+		{"an undo naming both", liftPath, `{"principal":"user:bob@example.com","cert_issuer":"CN=Test CA","cert_serial":"1"}`},
+		{"an undo with an unknown field", liftPath, `{"principal":"user:bob@example.com","force":true}`},
 		{"a forget naming nothing", forgetPath, `{}`},
 		{"a forget of a non-principal", forgetPath, `{"principal":"bob"}`},
 		{"a reset naming both", resetPath, `{"principal":"user:bob@example.com","all":true}`},
@@ -488,7 +488,7 @@ func TestAnImportsProofIsBoundToItsReplaceFlag(t *testing.T) {
 	if again := f.adminAsk(t, c, wipe, body); !strings.HasPrefix(again.Target, "replace ") {
 		t.Fatalf("the prompt for a replace says %q", again.Target)
 	}
-	if recordsWith(t, f, "enrollments_import", "") != 0 {
+	if recordsWith(t, f, "import_enrollments", "") != 0 {
 		t.Fatal("an import ran")
 	}
 }
@@ -504,12 +504,12 @@ func TestALiftOverTheAPITellsTheCopy(t *testing.T) {
 	var told []store.Revocation
 	f.b.OnLift = func(r store.Revocation) {
 		if f.marked(t, bobKey) {
-			t.Error("the copy was told before the store lifted the mark")
+			t.Error("the copy was told before the store undone the mark")
 		}
 		told = append(told, r)
 	}
 	if code, _ := f.adminCall(t, f.alice, f.alice.conn, liftPath, bobBody); code != 200 {
-		t.Fatalf("the lift: %d", code)
+		t.Fatalf("the undo: %d", code)
 	}
 	if len(told) != 1 || told[0].Kind != store.RevocationPrincipal || told[0].Key != bobKey {
 		t.Fatalf("the copy was told %+v, want the principal mark of bob", told)
@@ -517,7 +517,7 @@ func TestALiftOverTheAPITellsTheCopy(t *testing.T) {
 	// A lift of what stands nowhere is 404 and tells no one.
 	if code, raw := f.adminCall(t, f.alice, f.alice.conn, liftPath, bobBody); code != 404 ||
 		decodeAdminAnswer(t, raw).Error != "not_revoked" || len(told) != 1 {
-		t.Fatalf("a second lift: %d %s, told %d", code, decodeAdminAnswer(t, raw).Error, len(told))
+		t.Fatalf("a second undo: %d %s, told %d", code, decodeAdminAnswer(t, raw).Error, len(told))
 	}
 }
 
@@ -617,16 +617,16 @@ func TestARightlessCallerWithAMalformedBodyIsRefusedForTheRight(t *testing.T) {
 	f.withAdminOps(t)
 	for _, c := range []struct{ name, path, event, body string }{
 		{"lift", liftPath, "revoke", `{"force":true}`},
-		{"lift naming nothing", liftPath, "revoke", `{}`},
-		{"lift not JSON", liftPath, "revoke", `not json`},
-		{"lift of an invalid target", liftPath, "revoke", `{"principal":"Not-A-Principal-xyz"}`},
-		{"forget of an invalid target", forgetPath, "directory_forget", `{"principal":"Not-A-Principal-xyz"}`},
-		{"forget", forgetPath, "directory_forget", `{"force":true}`},
-		{"forget of a non-principal", forgetPath, "directory_forget", `{"principal":"bob"}`},
-		{"reset naming both", resetPath, "second_factor_reset", `{"principal":"user:bob@example.com","all":true}`},
-		{"reset naming neither", resetPath, "second_factor_reset", `{}`},
-		{"unlock of a workload", unlockPath, "sign_in_unlock", `{"principal":"app:ci"}`},
-		{"unlock not JSON", unlockPath, "sign_in_unlock", `[`},
+		{"undo naming nothing", liftPath, "revoke", `{}`},
+		{"undo not JSON", liftPath, "revoke", `not json`},
+		{"undo of an invalid target", liftPath, "revoke", `{"principal":"Not-A-Principal-xyz"}`},
+		{"forget of an invalid target", forgetPath, "forget_principal", `{"principal":"Not-A-Principal-xyz"}`},
+		{"forget", forgetPath, "forget_principal", `{"force":true}`},
+		{"forget of a non-principal", forgetPath, "forget_principal", `{"principal":"bob"}`},
+		{"reset naming both", resetPath, "reset_second_factor", `{"principal":"user:bob@example.com","all":true}`},
+		{"reset naming neither", resetPath, "reset_second_factor", `{}`},
+		{"unlock of a workload", unlockPath, "unlock_sign_in", `{"principal":"app:ci"}`},
+		{"unlock not JSON", unlockPath, "unlock_sign_in", `[`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			before := recordsWith(t, f, c.event, "api_right_missing")
@@ -705,7 +705,7 @@ func TestAProvedImportWithATruncatedBodyIsRefusedAndKeepsItsChallenge(t *testing
 					t.Fatalf("a truncated body wrote %d %s records", n, reason)
 				}
 			}
-			if recordsWith(t, f, "enrollments_import", "") != 0 {
+			if recordsWith(t, f, "import_enrollments", "") != 0 {
 				t.Fatal("a truncated body reached the import")
 			}
 		})
@@ -776,5 +776,41 @@ func TestAnAdminFailureIsOnePrintableBoundedLine(t *testing.T) {
 	}
 	if strings.ContainsAny(ans.Detail, "\n\x1b") || len(ans.Detail) > 700 {
 		t.Fatalf("the detail is not one bounded printable line: %d bytes", len(ans.Detail))
+	}
+}
+
+// The touch for an undo of an entry that --list shows as unknown kind is bound to the target the agent signs
+// (internal/agent TestAnUndoOfAnUnknownKindEntryIsBoundToItsKindAndKey has the same words): the request as the agent sends it runs, and
+// the same proof sent with another key in the body is refused and removes nothing.
+func TestTheTouchForAnUnknownKindUndoIsBoundToItsKindAndKey(t *testing.T) {
+	const (
+		oddBody  = `{"unknown_kind":"cert","unknown_key":"CN=Old CA|0b"}`
+		sameKind = `{"unknown_kind":"cert","unknown_key":"CN=Old CA|0c"}`
+		target   = `unknown kind "cert": CN=Old CA|0b`
+	)
+	f := newMFAFixture(t, withAllAdminRights())
+	odd := &oddStore{Store: f.b.Store, odd: map[[2]string]store.Revocation{
+		{"cert", "CN=Old CA|0b"}: {Kind: "cert", Key: "CN=Old CA|0b", At: f.now, Origin: "o"},
+		{"cert", "CN=Old CA|0c"}: {Kind: "cert", Key: "CN=Old CA|0c", At: f.now, Origin: "o"}}}
+	f.b.Store = odd
+	c := f.alice.conn
+	ch := f.adminAsk(t, c, liftPath, oddBody)
+	if ch.Operation != "undo" || ch.Target != target {
+		t.Fatalf("the challenge shows %q %q, want undo %q", ch.Operation, ch.Target, target)
+	}
+	sig := f.adminSign(t, f.alice.touchKey, ch.Challenge, "POST", liftPath, oddBody, c.adminExporter(t))
+	header := adminHeader(t, ch.Challenge, sig, f.alice.atts)
+	code, raw := f.adminSend(t, c, liftPath, sameKind, header)
+	if code != 401 || decodeAdminAnswer(t, raw).Error != "admin_touch_refused" || len(odd.odd) != 2 {
+		t.Fatalf("another key under the same proof: %d %s, %d entries left", code, decodeAdminAnswer(t, raw).Error, len(odd.odd))
+	}
+	ch = f.adminAsk(t, c, liftPath, oddBody)
+	sig = f.adminSign(t, f.alice.touchKey, ch.Challenge, "POST", liftPath, oddBody, c.adminExporter(t))
+	code, raw = f.adminSend(t, c, liftPath, oddBody, adminHeader(t, ch.Challenge, sig, f.alice.atts))
+	if code != 200 || len(odd.odd) != 1 {
+		t.Fatalf("the proved undo: %d %s, %d entries left", code, raw, len(odd.odd))
+	}
+	if _, ok := odd.odd[[2]string{"cert", "CN=Old CA|0b"}]; ok {
+		t.Fatal("the named entry is still there")
 	}
 }

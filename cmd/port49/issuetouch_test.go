@@ -241,7 +241,7 @@ func TestATouchSignerChecksTheKeysAndTheBrokersRoots(t *testing.T) {
 	}{
 		"touch key on another token": {other, other.session, other.config(true),
 			func(string, []byte) (hwkey.Key, error) { return other.touch, nil },
-			[]string{"issued_key", "touch_key", "not on one security key", "port49 hwkey setup"}},
+			[]string{"sign_in_key", "touch_key", "not on one security key", "port49 hwkey setup"}},
 		"touch policy never": {never, never.session, never.config(true), nil,
 			[]string{"would not be accepted", "touch", "port49 hwkey status"}},
 		"no roots served": {w, w.session, w.config(false), nil, []string{"cannot check security keys", "tell its operator"}},
@@ -287,10 +287,10 @@ func TestNoSecurityKeyIsSaidBeforeAnythingIsAsked(t *testing.T) {
 		module bool
 		want   string
 	}{
-		"no touch_key":      {func(sf *sessionFlags) { sf.touchKey = "" }, true, "issued_key and touch_key"},
-		"no issued_key":     {func(sf *sessionFlags) { sf.issuedKey = "" }, true, "issued_key and touch_key"},
-		"the TPM":           {func(sf *sessionFlags) { sf.issuedKeyStore = storeTPM }, true, "issued_key_store is tpm"},
-		"a file":            {func(sf *sessionFlags) { sf.issuedKeyStore = storeFile }, true, "issued_key_store is file"},
+		"no touch_key":      {func(sf *sessionFlags) { sf.touchKey = "" }, true, "sign_in_key and touch_key"},
+		"no sign_in_key":    {func(sf *sessionFlags) { sf.issuedKey = "" }, true, "sign_in_key and touch_key"},
+		"the TPM":           {func(sf *sessionFlags) { sf.issuedKeyStore = storeTPM }, true, "sign_in_key_store is tpm"},
+		"a file":            {func(sf *sessionFlags) { sf.issuedKeyStore = storeFile }, true, "sign_in_key_store is file"},
 		"not a pkcs11 key":  {func(sf *sessionFlags) { sf.issuedKey = "tpm:handle=0x81000001" }, true, "not a security key"},
 		"no token support":  {func(sf *sessionFlags) {}, false, "built without security key support"},
 		"set up and pkcs11": {func(sf *sessionFlags) { sf.issuedKeyStore = storePKCS }, true, ""},
@@ -318,7 +318,7 @@ func TestNoSecurityKeyIsSaidBeforeAnythingIsAsked(t *testing.T) {
 	w := newTouchWorld(t, pivattest.TouchAlways)
 	tb := newTouchBroker(t, w, false)
 	typingInto(t, w, "")
-	sf := signInFlags(tb.signInBroker) // no issued_key, no touch_key
+	sf := signInFlags(tb.signInBroker) // no sign_in_key, no touch_key
 	var out, errb bytes.Buffer
 	opened := 0
 	savedOpen := openKeyRef
@@ -328,7 +328,7 @@ func TestNoSecurityKeyIsSaidBeforeAnythingIsAsked(t *testing.T) {
 	// The words of the first check, made from the configuration alone: the later check (the login's key is
 	// not on a security key) says other words, so a login that skipped this one fails here.
 	if err == nil || code != 1 || !strings.Contains(err.Error(), "touch of your security key") ||
-		!strings.Contains(err.Error(), "names no security key for it (issued_key and touch_key)") ||
+		!strings.Contains(err.Error(), "names no security key for it (sign_in_key and touch_key)") ||
 		!strings.Contains(err.Error(), "port49 hwkey setup") {
 		t.Fatalf("%d %v", code, err)
 	}

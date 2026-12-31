@@ -155,7 +155,7 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 // composition gets a projection's fail-closed reply (spec §8, "CI MUST refuse
 // the policy"; §13 decision 26), admission refuses a device (spec §10), or,
 // the policy declares no keys: block, a key group names a key_ref the block
-// does not define, or a key's secret_ref is outside key_secret_refs (--config
+// does not define, or a key's secret_ref is outside key_secret_refs (--port49d-config
 // names a port49d.yaml whose key_secret_refs and session warning alone are
 // read, no secret; with none the allowance is the default one).
 func policyTest(args []string, stdout, stderr io.Writer) int {
@@ -163,7 +163,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	cfgPath := fs.String("config", "", "Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where "+
+	cfgPath := fs.String("port49d-config", "", "Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where "+
 		"key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply "+
 		"longer. Nothing else in it is checked: use `port49d check-config` for that.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
@@ -232,7 +232,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	// review. port49d always assesses admission, so a bundle with no key
 	// groups in either file admits only devices pinned on their records, and
 	// its start and reloads refuse one that admits none (I1): CI judges it as
-	// port49d does, --config or not. An inventory with no devices has
+	// port49d does, --port49d-config or not. An inventory with no devices has
 	// nothing to judge, as port49d's own check has not.
 	admissionFails := 0
 	refusals := p.AdmissionRefusals()
@@ -253,7 +253,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	if *cfgPath == "" && namesAReference(p) {
 		// A fleet that narrows key_secret_refs would see CI green on a policy
 		// every port49d refuses, so say which allowance this checked.
-		fmt.Fprintf(stdout, "keys: checked against the default key_secret_refs (%s); pass --config to check "+
+		fmt.Fprintf(stdout, "keys: checked against the default key_secret_refs (%s); pass --port49d-config to check "+
 			"port49d.yaml's\n", allow)
 	}
 	for _, line := range keyReports(p, allow, now) {
@@ -321,12 +321,12 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 		if r.Test.Session() {
 			line = fmt.Sprintf("%s %s on %s: session -> deny %s", status, who, r.Test.Device, r.Reason)
 			if r.Ceiling != "" {
-				line = fmt.Sprintf("%s %s on %s: session -> level %s, max_privilege %s, priv_lvl %s, enable %s", status,
+				line = fmt.Sprintf("%s %s on %s: session -> privilege %s, max_privilege %s, priv_lvl %s, enable %s", status,
 					who, r.Test.Device, orNone(r.Level), r.Ceiling, r.PrivLvl, r.Enable)
 			}
-		} else if (r.Test.Level != "" || r.Test.MaxPrivilege != "" || r.Test.PrivLvl != "" || r.Test.Enable != "") &&
+		} else if (r.Test.Privilege != "" || r.Test.MaxPrivilege != "" || r.Test.PrivLvl != "" || r.Test.Enable != "") &&
 			r.Ceiling != "" {
-			line += fmt.Sprintf(" at level %s, max_privilege %s, priv_lvl %s, enable %s", orNone(r.Level), r.Ceiling,
+			line += fmt.Sprintf(" at privilege %s, max_privilege %s, priv_lvl %s, enable %s", orNone(r.Level), r.Ceiling,
 				r.PrivLvl, r.Enable)
 		}
 		if r.MintError != "" {
@@ -344,8 +344,8 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 			if r.Test.Reason != "" {
 				want = append(want, r.Test.Reason)
 			}
-			if r.Test.Level != "" {
-				want = append(want, "level "+r.Test.Level)
+			if r.Test.Privilege != "" {
+				want = append(want, "privilege "+r.Test.Privilege)
 			}
 			if r.Test.MaxPrivilege != "" {
 				want = append(want, "max_privilege "+r.Test.MaxPrivilege)
@@ -415,7 +415,7 @@ func keyReports(p *policy.Policy, allow secretref.Allowance, now time.Time) []st
 		for _, v := range sets[ref].All() {
 			if r, err := secretref.Parse(v.SecretRef); err == nil && !allow.Allows(r) {
 				out = append(out, fmt.Sprintf("keys: key %s version %d secret_ref %s is outside key_secret_refs "+
-					"(%s), so port49d refuses the policy. %s, or pass --config with your port49d.yaml if that "+
+					"(%s), so port49d refuses the policy. %s, or pass --port49d-config with your port49d.yaml if that "+
 					"allows this one", ref, v.Version, r.ForRefusal(), allow, capitalFirst(allow.Advice(r))))
 			}
 		}
@@ -497,7 +497,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	newPath := fs.String("new", "", "The policy file after the change.")
 	inventory := fs.String("inventory", "", "The inventory file to check both with. If you run the inventory service, save "+
 		"one with `port49 inventory export`.")
-	cfgPath := fs.String("config", "", "Read from this port49d.yaml how many devices may get another TACACS+ key "+
+	cfgPath := fs.String("port49d-config", "", "Read from this port49d.yaml how many devices may get another TACACS+ key "+
 		"(inventory.max_connection_changes). Default: 3 devices. No secret is read.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
@@ -521,7 +521,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			l, err = config.InventoryLimitsOf(raw)
 		}
 		if err != nil {
-			fmt.Fprintf(stderr, "port49 policy diff: --config %s: %v\n", *cfgPath, err)
+			fmt.Fprintf(stderr, "port49 policy diff: --port49d-config %s: %v\n", *cfgPath, err)
 			return 1
 		}
 		limit = l.MaxConnectionChanges
@@ -606,13 +606,13 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		change := fmt.Sprintf("%s %s -> %s", adapterKey(a), a.OldShown, a.NewShown)
 		switch {
 		case !a.Gated:
-			fmt.Fprintf(stdout, "adapter: %s\n", change)
+			fmt.Fprintf(stdout, "platform: %s\n", change)
 		case a.Acknowledged:
-			fmt.Fprintf(stdout, "adapter (acknowledged: %s): %s\n", a.AcknowledgedBy, change)
+			fmt.Fprintf(stdout, "platform (acknowledged: %s): %s\n", a.AcknowledgedBy, change)
 		case a.Unused:
-			fmt.Fprintf(stdout, "adapter (no device in the inventory has this platform): %s\n", change)
+			fmt.Fprintf(stdout, "platform (no device in the inventory has this platform): %s\n", change)
 		default:
-			fmt.Fprintf(stdout, "ADAPTER: %s: the key changes what port49 decides or what this gate reads, so the "+
+			fmt.Fprintf(stdout, "PLATFORM: %s: the key changes what port49 decides or what this gate reads, so the "+
 				"diff cannot vouch for it; add {platform: %s, field: %s, sha256: %s, reason: \"...\"} under acknowledge:\n", change, a.Platform, a.Field, a.Sha256)
 		}
 	}
@@ -624,7 +624,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "principal (a session test asserts it): %s now resolves to subject %s (was %s)\n",
 				p.Principal, p.NewSubject, orNone(p.OldSubject))
 		default:
-			assert := "level: ..."
+			assert := "privilege: ..."
 			if len(p.APIGained) > 0 {
 				assert += ", api: " + yamlList(out.values, p.APIGained) + " (the subject's whole list)"
 			}
@@ -693,9 +693,9 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			if slices.Contains(l.Raised, "max_privilege") {
 				// The ceiling is how far enable may take the session.
 				if l.NewEnable == "none" {
-					tail += " (enable is none, so nothing escalates to the ceiling today; setting enable later would)"
+					tail += " (enable is none, so nobody can rise to the new highest privilege today; setting enable later would let them)"
 				} else {
-					tail += " (enable: " + l.NewEnable + " can now escalate the session to the new ceiling)"
+					tail += " (enable: " + l.NewEnable + " can now raise the session to the new highest privilege)"
 				}
 			}
 		}
@@ -703,7 +703,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		if !slices.Equal(l.OldReply, l.NewReply) {
 			reply = ", reply " + yamlList(out.values, l.OldReply) + " -> " + yamlList(out.values, l.NewReply)
 		}
-		fmt.Fprintf(stdout, "%s: %s on %s%s: level %s -> %s, max_privilege %s -> %s, priv_lvl %s -> %s, enable %s -> %s%s%s\n",
+		fmt.Fprintf(stdout, "%s: %s on %s%s: privilege %s -> %s, max_privilege %s -> %s, priv_lvl %s -> %s, enable %s -> %s%s%s\n",
 			label, l.Subject, strings.Join(l.Devices, ", "), from(l.At), orNone(l.OldLevel), orNone(l.NewLevel),
 			orNone(l.OldCeiling), orNone(l.NewCeiling), l.OldPrivLvl, l.NewPrivLvl, l.OldEnable, l.NewEnable, reply, tail)
 	}
@@ -715,9 +715,9 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		case sc.Lengthened && sc.DependsOnDefault:
 			tail = " (may lengthen: depends on session.max_session_age_default)"
 		case sc.Lengthened:
-			tail = " (lengthened: live sessions keep the shorter ceiling until they refresh)"
+			tail = " (lengthened: live sessions keep the shorter limit until they refresh)"
 		}
-		fmt.Fprintf(stdout, "session ceiling: %s on %d devices: %s -> %s%s%s\n", sc.Subject, len(sc.Devices), sc.Old, sc.New,
+		fmt.Fprintf(stdout, "longest session: %s on %d devices: %s -> %s%s%s\n", sc.Subject, len(sc.Devices), sc.Old, sc.New,
 			from(sc.At), tail)
 	}
 	// A change to what a login is asked for (spec §5.1.5): a weakening no
@@ -804,7 +804,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		"%d unacknowledged privilege raises; %d unacknowledged per_login_mfa weakenings; %d unacknowledged "+
 		"regex-constrained widenings; %d unacknowledged "+
 		"principal or username changes; %d devices newly quarantined, %d released; %d mints newly refused; "+
-		"%d unresolved; %d unacknowledged adapter edits; %d projection refusals; %d devices newly refused "+
+		"%d unresolved; %d unacknowledged platform edits; %d projection refusals; %d devices newly refused "+
 		"admission\n", len(d.Changes), widen, narrow,
 		d.Unacknowledged(), d.UnacknowledgedLevels(), d.UnacknowledgedMFA(), d.UnacknowledgedRegex(),
 		d.UnacknowledgedPrincipals(),

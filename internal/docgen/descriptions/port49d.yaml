@@ -6,12 +6,29 @@ _intro:
   short: |
     port49d reads `port49d.yaml`, and the broker reads `port49-broker.yaml`. Both have the settings on this page.
 
-    **A change needs a restart**, unless the entry says otherwise. These are re-read while port49d runs: the policy file, the inventory file, the `tls_listener` certificate files, and what says "SIGHUP re-reads it".
+    **A change needs a restart**, unless the entry says otherwise. What port49d and the broker [read again while they run](#read-again) is below.
 
     - **Times** need a unit: `30s`, `15m`, `12h`.
     - **Secrets** are never in the file. A `secret_ref` says where one is.
     - **A TACACS+ key is read once.** To change one, put the new secret in a new file under a new version.
     - **An unknown key** stops the start. The error names its line.
+
+    ## What port49 reads again while it runs {#read-again}
+
+    A change of these files needs no restart. A reload with systemd (`sudo systemctl reload port49d port49-broker`) makes port49 look at once.
+
+    | File | Read again |
+    |---|---|
+    | the policy, the inventory file | every [`policy_watch_interval`](#policy_watch_interval) |
+    | the certificate for etcd and its key | every minute |
+    | the broker's HTTPS certificate, its key and [`tls_ca_bundle_file`](#broker-tls_ca_bundle_file) | every minute |
+    | the broker's password, keytab or certificate for the directory | every minute |
+    | the CA of the directory | at each new connection to it |
+    | the certificate, key and CAs of `tls_listener` | every [`reload_interval`](#tls_listener-reload_interval) |
+
+    A changed file is used once it is whole and works. Until then port49 goes on with the old one, and the log says why.
+
+    **Read only at the start:** the CA of etcd (`ca_file`), the CAs of people's and scripts' certificates, the CA of the identity provider, the issuing CA and the encryption keys.
 
     ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
@@ -29,21 +46,19 @@ _intro:
   full: |
     port49d reads `port49d.yaml` once, at start. `port49-broker.yaml` is the same schema, read by `port49-broker`.
 
-    **A change takes effect at the next restart**, with these exceptions, which an entry marks:
+    **A change takes effect at the next restart**, except for [the files port49 reads again while it runs](../../reference/config/port49d.md#read-again) and what an entry says SIGHUP re-reads.
 
-    - the policy file and the inventory file, re-read every `policy_watch_interval` and at SIGHUP
-    - `inventory.max_removed_percent`, `inventory.max_connection_changes`, `inventory.approve_changes` and `inventory.service.verify_key_files`, at SIGHUP
-    - the `tls_listener` certificate, key and CA files, every `reload_interval` and at SIGHUP
-
-    A port49d with no `broker:` or `policy:` block re-reads only the `tls_listener` files. Everything else needs a restart.
-
-    **port49d reads a TACACS+ key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. Without a `broker:` or `policy:` block there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
+    **port49d reads a TACACS+ key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. Without a `broker:` block or `policy_file` there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
 
     port49d does not start if the file has an unknown key, a key that port49 no longer uses, or a second YAML document. The error names the line, never the value.
 
     Durations are written with a unit (`30s`, `15m`, `12h`). A bare number is refused, except where an entry says `0` is allowed.
 
     Paths are read as written: a relative path resolves against port49d's working directory, not the file's directory.
+
+    ## What port49 reads again while it runs {#read-again}
+
+    [The list](../../reference/config/port49d.md#read-again) has every file. A port49d with no `broker:` block and no `policy_file` doesn't read the inventory file or the TACACS+ keys again.
 
     ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
@@ -62,9 +77,9 @@ _intro:
     It checks what a start checks, as far as it can offline: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or `broker.state_dir`. It reads no secret, does not contact the store and opens no port, so you can run it beside a running port49d. It also prints each file and folder the config uses, and says which ones the config left to a default, so you can see where port49d looks. It stops at the first fault in the config, the inventory or the policy. If those are good, it prints every other fault at once, then what it did not check, then a total:
 
     ```text title="You should see"
-    port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
+    port49d: policy_file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
     port49d check-config: path inventory_file: /etc/port49/inventory.yaml (default)
-    port49d check-config: path policy.file: /etc/port49/policy.yaml (default)
+    port49d check-config: path policy_file: /etc/port49/policy.yaml (default)
     port49d check-config: path accounting.spool_path: /var/spool/port49d/acct.jsonl (default)
     port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
     port49d check-config: not checked (needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
@@ -93,8 +108,8 @@ metrics_listen:
   short: "Where `/metrics`, `/healthz` and `/readyz` answer."
   full: "Address of the metrics, `/healthz` and `/readyz` listener. Default `127.0.0.1:9049`: only this host can scrape it. Write `:9049` for a Prometheus on another host, or in a container. Needs a restart."
 inventory_file:
-  short: "The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start."
-  full: "Path of the device inventory. Default `/etc/port49/inventory.yaml`, used only when `inventory.service` is not set; name at most one of the two. If the default file is not there, port49d does not start and says so. Without a `broker:` or `policy:` block, the file is read only at start, so a removed device is still answered until a restart. With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory."
+  short: "The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` block or `policy_file` it reads the file only at start."
+  full: "Path of the device inventory. Default `/etc/port49/inventory.yaml`, used only when `inventory.service` is not set; name at most one of the two. If the default file is not there, port49d does not start and says so. Without a `broker:` block or `policy_file`, the file is read only at start, so a removed device is still answered until a restart. With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory."
 
 tls_listener.listen:
   short: "Where port49d listens for TACACS+ over TLS. It can't be the same address as `listen`."
@@ -197,7 +212,7 @@ keys.<name>.retired.[].retire_after:
   short: "Not allowed on a `retired` version."
   full: *key_retire
 
-limits.per_nas_connections:
+limits.max_connections_per_device:
   short: "The most connections one device address may have open."
   full: "Most simultaneous connections from one device address. Default `32`; at least `1`. Needs a restart."
 limits.max_connections:
@@ -248,7 +263,7 @@ decision_log.show_unknown_usernames_until:
 
 platforms.<name>.session_services:
   short: "The TACACS+ service names a session on this platform may use, in place of port49's list. While you rename the service on your devices, list both names."
-  full: "Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart."
+  full: "Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart."
 
 encryption.current:
   short: "The key port49 encrypts everything it stores with. Every port49d and broker in every region needs the same one."
@@ -271,17 +286,17 @@ encryption.previous.secret_ref:
 
 session.grace_window:
   short: "After a session ends, how long `port49 refresh` can still bring it back. Commands are denied meanwhile."
-  full: "How long port49 keeps a context after the session ends (`session_expires`). Commands are denied during this time, but `port49 refresh` can still resume the session. After it, port49d deletes the context. Default `10m`; must be greater than zero. Needs a restart."
-session.ceiling_warning_platforms:
+  full: "How long port49 keeps a context after the session ends (`session.session_expires_at`). Commands are denied during this time, but `port49 refresh` can still resume the session. After it, port49d deletes the context. Default `10m`; must be greater than zero. Needs a restart."
+session.end_warning_platforms:
   short: "More platforms that show people a warning before their session ends."
   full: "More platforms that show people a warning before their session ends, added to port49's own list. Each is a platform name: lowercase letters, digits and `_`, starting with a letter. port49 does not check that the platform exists. Needs a restart."
 session.max_session_age_default:
   short: "How long a session may last when the policy sets no `max_session_age`."
   full: "How long a session may last when the policy sets no `max_session_age`, counted from when the person authenticated. Default `12h`; must be greater than zero. Needs a restart."
-session.ceiling_warning:
+session.end_warning:
   short: "How long before the end port49 starts to warn the person. `0s` turns the warning off; at most `24h`."
-  full: "How long before a session ends (`session_expires`) port49 starts to warn the person, in the message a permitted command returns (`server_msg`). Default `30m`; `0s` turns the warning off; at most `24h`. Needs a restart."
-session.staleness_ceiling:
+  full: "How long before a session ends (`session.session_expires_at`) port49 starts to warn the person, in the message a permitted command returns (`server_msg`). Default `30m`; `0s` turns the warning off; at most `24h`. Needs a restart."
+session.stale_after:
   short: "How long port49d serves an open session that the broker could not re-check. After that its commands are denied (`context_stale`). `0s` turns the check off; otherwise at least `1m`."
   full: "The longest port49 serves a session that the broker has not re-checked (`broker.refresh_interval`). After that, port49d denies its commands with `context_stale`. Default `4h`. `0s` turns the check off, and every start says so; otherwise at least `1m`. With a broker in the same process, `broker.refresh_interval` may not exceed half of it. Needs a restart."
 
@@ -294,31 +309,28 @@ broker.listen:
   full: "Address the broker's HTTPS API listens on. Default `:8443`. Needs a restart."
 broker.tls_cert_file:
   short: "The broker's server certificate."
-  full: "The broker's server certificate. Default `/etc/port49/broker/broker.pem`; without that file the broker does not start and says so. Read once, at start."
+  full: "The broker's server certificate. Default `/etc/port49/broker/broker.pem`; without that file the broker does not start and says so. The file is read again every minute and at SIGHUP."
 broker.tls_ca_bundle_file:
   short: "The CAs the broker tells clients to trust for its certificate. Use it while you replace that CA."
-  full: "Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. Read once, at start."
+  full: "Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. The file is read again every minute and at SIGHUP."
 broker.tls_key_file:
   short: "The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it."
-  full: "The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start."
-broker.client_ca_file:
-  short: "The one CA that signs people's client certificates. A short form of an `x509` entry under `broker.identity.humans`; don't set both."
-  full: "The CA certificate that signs people's client certificates; the file must hold exactly one. A short way to write one `x509` verifier under `broker.identity.humans`. Use it or `broker.identity`, not both; with `broker.identity`, set `trust_anchor_file` on the x509 verifier instead. Read once, at start."
+  full: "The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. The file is read again with `tls_cert_file`."
 broker.identity:
   short: "Who may sign in, and how the broker checks them. At least one entry is needed under `humans` or `machines`."
   full: "Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `machines` the ways scripts, jobs and workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one. The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for."
 broker.identity.humans:
-  short: "How people sign in: `x509` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way."
-  full: "The ways people sign in. Each item is one verifier, of type `x509` (a client certificate from your CA), `oidc` (your identity provider) or `directory_password` (a directory password and an authenticator code). At most one item may be `x509`, and `humans` and `machines` may not name the same CA file."
+  short: "How people sign in: `certificate` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way."
+  full: "The ways people sign in. Each item is one verifier, of type `certificate` (a client certificate from your CA), `oidc` (your identity provider) or `directory_password` (a directory password and an authenticator code). At most one item may be `certificate`, and `humans` and `machines` may not name the same CA file."
 broker.identity.machines:
-  short: "How scripts and workloads sign in: `x509` (certificate), `oidc` (client credentials) or `k8s` (service account token)."
-  full: "The ways scripts, jobs and workloads prove who they are. Each item is one verifier, of type `x509` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `x509`."
+  short: "How scripts and workloads sign in: `certificate` (certificate), `oidc` (client credentials) or `k8s` (service account token)."
+  full: "The ways scripts, jobs and workloads prove who they are. Each item is one verifier, of type `certificate` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `certificate`."
 broker.identity.humans.[].type:
-  short: "The way to sign in: `x509`, `oidc` or `directory_password`."
-  full: &id_type "Which kind of verifier this is. Under `humans`: `x509`, `oidc` or `directory_password`. Under `machines`: `x509` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused."
-broker.identity.humans.[].trust_anchor_file:
-  short: "`x509`: the one CA certificate that signs people's certificates."
-  full: &id_anchor "`x509` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `x509` verifier per list, and the two lists may not name the same file. Read once, at start."
+  short: "The way to sign in: `certificate`, `oidc` or `directory_password`."
+  full: &id_type "Which kind of verifier this is. Under `humans`: `certificate`, `oidc` or `directory_password`. Under `machines`: `certificate` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused."
+broker.identity.humans.[].client_ca_file:
+  short: "`certificate`: the one CA certificate that signs people's certificates."
+  full: &id_anchor "`certificate` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `certificate` verifier per list, and the two lists may not name the same file. Read once, at start."
 broker.identity.humans.[].issuer:
   short: "`oidc`: your provider's issuer URL, spelled exactly as in its discovery document. It must send `auth_time` in ID tokens."
   full: "`oidc` under `humans`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required. The provider must also put `auth_time` in its ID tokens, because port49 refuses a token that does not say when the person signed in; in Microsoft Entra ID an admin adds it as an optional claim on the ID token in the app registration."
@@ -368,14 +380,14 @@ broker.identity.humans.[].totp_label:
   short: "`directory_password`: the name an authenticator app shows."
   full: &id_totp_label "`directory_password` only: the issuer name an authenticator app shows. Printable ASCII, no colon, at most 64 bytes."
 broker.identity.machines.[].type:
-  short: "The way to sign in: `x509`, `oidc` or `k8s`."
+  short: "The way to sign in: `certificate`, `oidc` or `k8s`."
   full: *id_type
-broker.identity.machines.[].trust_anchor_file:
-  short: "`x509`: the one CA certificate that signs workload certificates. Not the same file as under `humans`."
+broker.identity.machines.[].client_ca_file:
+  short: "`certificate`: the one CA certificate that signs workload certificates. Not the same file as under `humans`."
   full: *id_anchor
 broker.identity.machines.[].spiffe_trust_domains:
-  short: "`x509`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ."
-  full: "`x509` only, and required: the SPIFFE trust domains whose workloads this CA may sign for (`spiffe://<trust domain>/<path>`). Write each one exactly as it is, because upper and lower case differ."
+  short: "`certificate`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ."
+  full: "`certificate` only, and required: the SPIFFE trust domains whose workloads this CA may sign for (`spiffe://<trust domain>/<path>`). Write each one exactly as it is, because upper and lower case differ."
 broker.identity.machines.[].issuer:
   short: "`oidc` and `k8s`: the issuer URL, spelled exactly as in the discovery document."
   full: "`oidc` and `k8s`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required."
@@ -404,20 +416,20 @@ broker.identity.machines.[].namespaces:
   short: "`k8s`, required: the namespaces whose service accounts may sign in."
   full: "`k8s` only, required: the namespaces whose service accounts this cluster may name, by name."
 broker.identity.machines.[].directory.kind:
-  short: "`x509`: how a workload finds its directory entry. Must be `spiffe_id`."
-  full: "`x509` only: how a workload certificate finds its directory entry. Must be `spiffe_id`. Needs `broker.directory`."
+  short: "`certificate`: how a workload finds its directory entry. Must be `spiffe_id`."
+  full: "`certificate` only: how a workload certificate finds its directory entry. Must be `spiffe_id`. Needs `broker.directory`."
 broker.identity.machines.[].directory.attribute:
-  short: "`x509`, required: the directory attribute that holds the SPIFFE ID."
-  full: "`x509` only: the directory attribute that holds the SPIFFE ID. Required, no default, and not the attribute `broker.directory` uses for `username_attribute` or `principal_attribute`."
+  short: "`certificate`, required: the directory attribute that holds the SPIFFE ID."
+  full: "`certificate` only: the directory attribute that holds the SPIFFE ID. Required, no default, and not the attribute `broker.directory` uses for `username_attribute` or `principal_attribute`."
 broker.identity.machines.[].directory.allow_weak:
-  short: "`x509`: must be `true`. You accept that port49 trusts the name the CA wrote in the certificate."
-  full: "`x509` only, and must be `true`: you accept that this mapping is weak, because it trusts the name the CA put in the certificate. Set `issuers` with it."
+  short: "`certificate`: must be `true`. You accept that port49 trusts the name the CA wrote in the certificate."
+  full: "`certificate` only, and must be `true`: you accept that this mapping is weak, because it trusts the name the CA put in the certificate. Set `issuers` with it."
 broker.identity.machines.[].directory.issuers:
-  short: "`x509`, required: the CAs a workload certificate may come from, each as an issuer DN."
-  full: "`x509` only, required: the CAs a workload certificate may come from, each as an issuer DN (RFC 4514)."
+  short: "`certificate`, required: the CAs a workload certificate may come from, each as an issuer DN."
+  full: "`certificate` only, required: the CAs a workload certificate may come from, each as an issuer DN (RFC 4514)."
 broker.identity.machines.[].directory.user_filter:
-  short: "`x509`: the LDAP filter for a workload's entry. Without it, `broker.directory.user_filter`."
-  full: "`x509` only: the LDAP filter for the entry lookup. Default `broker.directory.user_filter`."
+  short: "`certificate`: the LDAP filter for a workload's entry. Without it, `broker.directory.user_filter`."
+  full: "`certificate` only: the LDAP filter for the entry lookup. Default `broker.directory.user_filter`."
 broker.identity.clock_skew:
   short: "How far a token's times may be off from the broker's clock, `0s` to `5m`."
   full: "How far a token's time claims may differ from the broker's clock. Default `1m`; `0s` to `5m`. Needs a restart."
@@ -435,32 +447,26 @@ broker.identity.issuance.certificate_lifetime:
   full: "Lifetime of the certificate the broker issues after a sign-in. Default `12h`; `1h` to `24h`. Writing `issuance: {}` turns issuance on with this default. Issuance needs a human `oidc` or `directory_password` verifier, and a `directory_password` sign-in needs it. Needs a restart."
 broker.identity.issuance.require_hardware_key_touch:
   short: "`true` issues a person a certificate only with a security key's touch, even if someone has their password. Default `false`. Needs `attestation_roots_file`."
-  full: "When `true`, the broker issues a person's certificate (after an identity provider sign-in, a directory password sign-in or an enrollment) only to a request that proves a touch on a genuine security key, and the certificate's private key lives on that key. Someone who has the person's password and computer but not their key gets no certificate. Default `false`: nothing changes for anyone. Needs `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`, and the broker refuses to load without it. If the roots are missing at run time, the broker issues nothing. The limits: the broker checks that the key is a genuine security key, not whose it is, so anyone with any genuine key can pass it until keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so this setting does not reach it, and `check-config` says so when both are set. A certificate issued before you turned this on lasts until it expires. Turn it on at every broker. One without it still issues certificates the others accept. Needs a restart."
+  full: "When `true`, the broker issues a person's certificate (after an identity provider sign-in, a directory password sign-in or an enrollment) only to a request that proves a touch on a genuine security key, and the certificate's private key lives on that key. Someone who has the person's password and computer but not their key gets no certificate. Default `false`: nothing changes for anyone. Needs `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`, and the broker refuses to load without it. If the roots are missing at run time, the broker issues nothing. The limits: the broker checks that the key is a genuine security key, not whose it is, so anyone with any genuine key can pass it until keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`certificate` under `humans`) is not port49's to issue, so this setting does not reach it, and `check-config` says so when both are set. A certificate issued before you turned this on lasts until it expires. Turn it on at every broker. One without it still issues certificates the others accept. Needs a restart."
 broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file:
   short: "Yubico's CA certificates, PEM. They prove that a YubiKey is genuine. Set it only for a newer list than the one port49 ships. SIGHUP re-reads it."
   full: "Yubico's CA certificates (PEM). They prove that a YubiKey is genuine. Default `/usr/share/port49/yubico-piv-attestation-roots.pem`, the file of Yubico's certificates that the package ships. Set it only when Yubico has published a certificate that the file doesn't have: copy the file, add the certificate to the copy, and name the copy here. It can't add another vendor's keys: port49 reads whether a key needs a touch from an extension that only Yubico's certificates have. Without the file at that path the broker still starts, and admin calls and touches are refused; it does not start if `require_hardware_key_touch` is on or `hardware_key_touch` is written without a path. SIGHUP re-reads it. If the new file does not load, the broker keeps the certificates it has."
 broker.identity.per_login_mfa.idp_mfa.amr:
   short: "What your identity provider writes in a token (`amr`) after a second factor."
-  full: "Authentication method references the identity provider's ID token may carry as proof of the second factor. Default `[mfa]`, which `idp_mfa: {}` takes; none may be empty. `idp_mfa` needs a `type: oidc` entry under `humans` and is refused without one; it counts only beside an `x509` humans verifier. It says what the broker accepts: people are asked only where the policy has `per_login_mfa`. Needs a restart."
+  full: "Authentication method references the identity provider's ID token may carry as proof of the second factor. Default `[mfa]`, which `idp_mfa: {}` takes; none may be empty. `idp_mfa` needs a `type: oidc` entry under `humans` and is refused without one; it counts only beside an `certificate` humans verifier. It says what the broker accepts: people are asked only where the policy has `per_login_mfa`. Needs a restart."
 broker.identity.per_login_mfa.idp_mfa.acr_values:
   short: "The `acr_values` the sign-in asks your provider for."
   full: "The `acr_values` the sign-in sends to the provider. Needs a restart."
-broker.policy_file:
-  short: "The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load."
-  full: "Path of the policy file this process uses. Default `/etc/port49/policy.yaml`; without that file the process does not start and says so. It is checked for a change every `policy_watch_interval` and re-read at SIGHUP. If a changed file does not load, the process keeps the policy it has. The file and its directory must be writable by port49's user or root alone."
 broker.batch_max:
   short: "The most devices one token request may name, `1` to `1000`."
   full: "The most devices one token request may name. For more devices, the client sends several requests. Default `100`; `1` to `1000`. Needs a restart."
-broker.policy_watch_interval:
-  short: "How often the broker looks for a changed policy, `1s` to `5m`. SIGHUP does it at once. Replace the file in one step (`mv`), so it is never read half-written."
-  full: "How often the policy file is read for a change. A change is loaded once two reads in a row agree, so an edit takes effect within two intervals and a write in progress is not loaded part-way. Default `5s`; `1s` to `5m`. SIGHUP loads what is on disk at once. Write the file atomically: a temporary file renamed over it. A change to this key needs a restart."
 broker.revocations_file:
   short: "Only in `port49d.yaml`, with the memory store: where port49d saves revocations, so that a restart keeps them. Make the file once with `port49d init-revocations`."
-  full: "port49d.yaml only (refused in `port49-broker.yaml`): where port49d saves the revocations made with `port49 revoke`, so that a restart does not forget them. Required in a `broker:` block, which port49d.yaml accepts only on the memory store. Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run `port49d init-revocations` once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and lift. Needs a restart."
-broker.max_conns_per_principal:
+  full: "port49d.yaml only (refused in `port49-broker.yaml`): where port49d saves the revocations made with `port49 revoke`, so that a restart does not forget them. Required in a `broker:` block, which port49d.yaml accepts only on the memory store. Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run `port49d init-revocations` once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and undo. Needs a restart."
+broker.max_connections_per_principal:
   short: "The most connections to the broker one person or workload may have, `1` to `64`."
   full: "The most broker connections one principal may hold; a new one closes the oldest idle one, and is refused with 503 when all are busy. Default `4`; `1` to `64`. Needs a restart."
-broker.max_pending_conns_per_source:
+broker.max_pending_connections_per_source:
   short: "The most connections one address may open before the broker knows who is calling, `1` to `256`."
   full: "The most connections one address may have open before the broker knows who is calling. The broker closes the next one. Default `16`; `1` to `256`. Needs a restart."
 broker.certificate_status.disabled:
@@ -519,31 +525,31 @@ broker.directory.site:
   full: "The site this broker runs in. When it is not written, the broker reads it from the `PORT49_SITE` environment variable. Servers whose `site` matches are preferred. Needs a restart."
 broker.directory.ca_file:
   short: "The CA of the directory servers' certificates, PEM."
-  full: "PEM CA that verifies the directory servers' certificates. Required, and it must be readable. Needs a restart."
+  full: "PEM CA that verifies the directory servers' certificates. Required, and it must be readable. The file is read again at each new connection; another path needs a restart."
 broker.directory.bind.mechanism:
   short: "How the broker logs in to the directory: `external` (certificate), `gssapi` (Kerberos) or `simple` (password)."
   full: "How the broker authenticates to the directory: `external` (a TLS client certificate), `gssapi` (Kerberos) or `simple` (a DN and password). Required. Needs a restart."
 broker.directory.bind.tls_cert_file:
   short: "`external`, required: the broker's client certificate."
-  full: "`external` only, required: the client certificate. Needs a restart."
+  full: "`external` only, required: the client certificate. The file is read again every minute and at SIGHUP; another path needs a restart."
 broker.directory.bind.tls_key_file:
   short: "`external`, required: its key. Only port49's user or root may own it, and nobody else may read it."
-  full: "`external` only, required: the client certificate's key. It must be owned by port49's user or root, with no group or other mode bit. Needs a restart."
+  full: "`external` only, required: the client certificate's key. It must be owned by port49's user or root, with no group or other mode bit. The file is read again with `tls_cert_file`; another path needs a restart."
 broker.directory.bind.keytab_file:
   short: "`gssapi`, required: the Kerberos keytab."
-  full: "`gssapi` only, required: the Kerberos keytab. Needs a restart."
+  full: "`gssapi` only, required: the Kerberos keytab. The file is read again every minute and at SIGHUP; another path needs a restart."
 broker.directory.bind.principal:
   short: "`gssapi`, required: the Kerberos principal."
   full: "`gssapi` only, required: the Kerberos principal to bind as. Needs a restart."
 broker.directory.bind.krb5_conf:
   short: "`gssapi`, required: the path of `krb5.conf`."
-  full: "`gssapi` only, required: path of the `krb5.conf` to use. Needs a restart."
+  full: "`gssapi` only, required: path of the `krb5.conf` to use. The file is read again with `keytab_file`; another path needs a restart."
 broker.directory.bind.bind_dn:
   short: "`simple`, required: the DN to log in as."
   full: "`simple` only, required: the DN to bind as. Needs a restart."
 broker.directory.bind.password_secret_ref:
   short: "`simple`, required: where the password is, as `env:NAME` or `file:/absolute/path`."
-  full: "`simple` only, required: where the bind password is read from, `env:NAME` or `file:/absolute/path`. It is read when the directory opens, not when the file is checked. Needs a restart."
+  full: "`simple` only, required: where the bind password is read from, `env:NAME` or `file:/absolute/path`. The file is read again every minute and at SIGHUP. A changed `env:` value or another reference needs a restart."
 broker.directory.base_dn:
   short: "Where in the directory people are."
   full: "Required. The base DN people are searched under; it must parse as an RFC 4514 DN. Needs a restart."
@@ -569,8 +575,8 @@ broker.directory.member_attribute:
   short: "The attribute that lists a group's members."
   full: "The attribute that lists a group's members. Default `member`. Needs a restart."
 broker.directory.certificate_mapping.kind:
-  short: "How a client certificate finds its directory entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Needed when people sign in with `x509`. All but the first two are weak: they need `allow_weak` and `issuers`."
-  full: "How a client certificate finds its entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Required when an x509 human verifier is configured, optional otherwise. `issuer_serial` and `sid` are strong; the others are weak and need `allow_weak` and `issuers`. Needs a restart."
+  short: "How a client certificate finds its directory entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Needed when people sign in with `certificate`. All but the first two are weak: they need `allow_weak` and `issuers`."
+  full: "How a client certificate finds its entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Required when a certificate human verifier is configured, optional otherwise. `issuer_serial` and `sid` are strong; the others are weak and need `allow_weak` and `issuers`. Needs a restart."
 broker.directory.certificate_mapping.attribute:
   short: "The attribute to compare with. Each kind has its own default, such as `userPrincipalName` for `san_upn`."
   full: "The entry attribute the mapping looks up. Default by kind: `altSecurityIdentities` for `issuer_serial`, `objectSid` for `sid`, `userPrincipalName` for `san_upn`, `mail` for `san_email`, `distinguishedName` for `subject_dn`, `cn` for `cn`. Pointing a strong kind at another attribute makes it weak. Needs a restart."
@@ -606,7 +612,7 @@ broker.directory.failback.stability_window:
   full: "How long a preferred server must stay healthy before the broker moves back to it. Default `5m`; `0s` to `1h`. Needs a restart."
 broker.directory.grace:
   short: "How long the broker may use a person's saved groups while no directory server answers, `0s` to `24h`. After that it refuses them (`directory_unavailable`)."
-  full: "How long the broker may use a person's saved group membership while no directory server answers, counted from the last time the directory confirmed it. After that, the broker refuses them with `directory_unavailable`. If the directory's last answer was a refusal, it stands. Default `4h`; `0s` to `24h`; not above `session.staleness_ceiling` when both run in one process. Needs a restart."
+  full: "How long the broker may use a person's saved group membership while no directory server answers, counted from the last time the directory confirmed it. After that, the broker refuses them with `directory_unavailable`. If the directory's last answer was a refusal, it stands. Default `4h`; `0s` to `24h`; not above `session.stale_after` when both run in one process. Needs a restart."
 broker.directory.prewarm.interval:
   short: "How often the broker saves everyone's groups ahead of time, so that they can sign in while the directory is down. `0s` turns it off; otherwise `5m` to `24h`."
   full: "How often the broker looks up everyone it knows in the directory and saves the answer, so that they can still sign in if the directory goes down. Default `1h`; `0s` turns it off; otherwise `5m` to `24h`. Needs a restart."
@@ -615,7 +621,7 @@ broker.directory.prewarm.max_principals:
   full: "The most people the broker looks up in one such pass. If workloads are mapped to the directory too, it looks up as many of them again. Default `10000`; `1` to `1000000`. Needs a restart."
 broker.refresh_interval:
   short: "How often the broker checks again that everyone with an open session may still have it, `1m` to `1h`."
-  full: "How often the broker re-checks everyone with an open session, against the directory if you use one. Default `5m`; `1m` to `1h`. If the broker runs inside port49d, it may be at most half of `session.staleness_ceiling`. Needs a restart."
+  full: "How often the broker re-checks everyone with an open session, against the directory if you use one. Default `5m`; `1m` to `1h`. If the broker runs inside port49d, it may be at most half of `session.stale_after`. Needs a restart."
 
 lab.session_attributes:
   short: "Test lab only: attributes added to a session reply."
@@ -650,13 +656,13 @@ lab.deny_session:
 
 inventory.max_removed_percent:
   short: "The largest share of your devices, in percent, that one inventory change may take out of service. port49d refuses more and keeps the old list. From `inventory_file`, one device can always go while another stays, unless this is `0`. `100` turns the limit off. SIGHUP re-reads it. [Remove many devices](../../operate/devices/remove-many.md)."
-  full: "The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off. When port49d reads `inventory_file`, one device may go in a reload while another stays, so a fleet of fewer than ten devices can still remove one; from two devices on, the percentage decides. The inventory service's document gets no such exception. An empty inventory is always refused: to take the last device off port49, stop port49d, and the device uses its local account. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a `broker:` or `policy:` block port49d never reloads the inventory, and this key does nothing."
+  full: "The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off. When port49d reads `inventory_file`, one device may go in a reload while another stays, so a fleet of fewer than ten devices can still remove one; from two devices on, the percentage decides. The inventory service's document gets no such exception. An empty inventory is always refused: to take the last device off port49, stop port49d, and the device uses its local account. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a `broker:` block or `policy_file` port49d never reloads the inventory, and this key does nothing."
 inventory.max_connection_changes:
   short: "How many devices one inventory or policy change may give another key or address, or move between TCP and TLS. port49d refuses more and keeps the old list, because those devices can't log in until someone changes them too. `0` refuses all. SIGHUP re-reads it. [What to do then](../../operate/devices/held-changes.md)."
-  full: "How many devices one reload of `inventory_file` may give another TACACS+ key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With `inventory.service` the limit applies only when port49d [can't rely on the service's own count](../../troubleshoot/list-refused.md#changed-keys). It applies to a reload of the policy too, where [an entry in the policy](../../troubleshoot/list-refused.md#policy-key-changes) lets a planned change through. Default `3`; `0` refuses every such change. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service."
+  full: "How many devices one reload of `inventory_file` may give another TACACS+ key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With `inventory.service` the limit applies only when port49d [can't rely on the service's own count](../../troubleshoot/list-refused.md#changed-keys). It applies to a reload of the policy too, where [an entry in the policy](../../troubleshoot/list-refused.md#policy-key-changes) lets a planned change through. Default `3`; `0` refuses every such change. SIGHUP re-reads this key. Without a `broker:` block or `policy_file` this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service."
 inventory.approve_changes:
   short: "The ID of one refused change to let through, from port49d's log or `port49 inventory diff`. It allows only that change. With `inventory.service`, [look at the service first](../../troubleshoot/list-refused.md#changed-keys). SIGHUP re-reads it."
-  full: "The ID of one change that `inventory.max_connection_changes` refused, from port49d's log or from `port49 inventory diff`. It lets through exactly that list of devices, so it does no harm if you leave it in the file. With `inventory.service`, [look at the service first](../../troubleshoot/list-refused.md#changed-keys): after a restore from an old copy, the list can give devices a key or an address they no longer have. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service."
+  full: "The ID of one change that `inventory.max_connection_changes` refused, from port49d's log or from `port49 inventory diff`. It lets through exactly that list of devices, so it does no harm if you leave it in the file. With `inventory.service`, [look at the service first](../../troubleshoot/list-refused.md#changed-keys): after a restore from an old copy, the list can give devices a key or an address they no longer have. SIGHUP re-reads this key. Without a `broker:` block or `policy_file` this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service."
 inventory.service.url:
   short: "The inventory service's address, `https://host[:port]`, in place of `inventory_file`. Needs a policy."
   full: "The URL of the inventory service port49d gets its inventory from, in place of `inventory_file`: `https://host[:port]` with no user information, path, query or fragment. Needs a policy. Needs a restart."
@@ -665,7 +671,7 @@ inventory.service.ca_file:
   full: "Absolute path of the PEM CA that verifies the service's certificate. Default: the `etcd.ca_file` of the session store. Required if the stores are in memory. Needs a restart."
 inventory.service.tls_cert_file:
   short: "The client certificate for the service. Without it, the one for etcd. Set it with `tls_key_file`."
-  full: "Absolute path of port49d's client certificate for the service, presented over mutual TLS. Default: the certificate port49d or the broker shows etcd (`etcd.daemon.cert_file` or `etcd.broker.cert_file` of the session store). Set it together with `tls_key_file`, or set neither. Required if the stores are in memory. Needs a restart."
+  full: "Absolute path of port49d's client certificate for the service, presented over mutual TLS. Default: the certificate port49d or the broker shows etcd (`etcd.port49d.cert_file` or `etcd.broker.cert_file` of the session store). Set it together with `tls_key_file`, or set neither. Required if the stores are in memory. Needs a restart."
 inventory.service.tls_key_file:
   short: "The key of that certificate. Only port49's user or root may own it, and nobody else may read it."
   full: "Absolute path of the client certificate's key. Default: the key of the certificate shown to etcd. Required if the stores are in memory. The file must be owned by port49's user or root, no group or other mode bit. Needs a restart."
@@ -690,7 +696,7 @@ stores.session:
   full: "The store for everything else: tokens, receipts, contexts, and each process's encrypted copy of what it knows from the directory. With several regions, each has its own. Without the block, `stores.directory` holds these too, in one store. When this store stops answering, port49d closes its listeners, so devices use their local login. [What the stores do](../../agents/stores.md)."
 stores.directory.backend:
   short: "`memory` for a trial, or `etcd`. A store with an `etcd` block is on etcd without it."
-  full: &st_backend "Where records live: `memory` (default) or `etcd`. A store with an `etcd` block is on `etcd`, so leave this out; `memory` written beside an `etcd` block is refused. A store on `etcd` needs its `etcd` block; `etcd` in port49d.yaml needs `policy:` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart."
+  full: &st_backend "Where records live: `memory` (default) or `etcd`. A store with an `etcd` block is on `etcd`, so leave this out; `memory` written beside an `etcd` block is refused. A store on `etcd` needs its `etcd` block; `etcd` in port49d.yaml needs `policy_file` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart."
 stores.directory.packet_deadline:
   short: "The longest port49d waits for the store before it answers a device, `100ms` to `2s`."
   full: &st_deadline "The longest port49d may spend on the store for one TACACS+ packet, so that the device gets an answer before it gives up. Default `2s`; `100ms` to `2s`; for the session store at least `etcd.call_timeout`. Needs a restart."
@@ -703,10 +709,10 @@ stores.directory.etcd.ca_file:
 stores.directory.etcd.prefix:
   short: "What the name of every port49 record in etcd starts with."
   full: &st_prefix "The start of the name of every record port49 keeps in etcd. Default `/port49/`; it must start with `/`."
-stores.directory.etcd.daemon.cert_file:
+stores.directory.etcd.port49d.cert_file:
   short: "port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused."
   full: &st_d_cert "port49d's client certificate for etcd. Only in `port49d.yaml`, refused in `port49-broker.yaml`. Default `/etc/port49/etcd/port49d.pem`. Absolute path. Its CN is the etcd user, and a CN of `root` is refused."
-stores.directory.etcd.daemon.key_file:
+stores.directory.etcd.port49d.key_file:
   short: "Its key. Only port49's user or root may own it, and nobody else may read it."
   full: &st_d_key "The key of port49d's etcd client certificate, absolute path. Default `/etc/port49/etcd/port49d-key.pem`. Owned by port49's user or root with no group or other mode bit."
 stores.directory.etcd.broker.cert_file:
@@ -716,8 +722,8 @@ stores.directory.etcd.broker.key_file:
   short: "Its key. Only port49's user or root may own it, and nobody else may read it."
   full: &st_b_key "The key of port49-broker's etcd client certificate, absolute path. Default `/etc/port49/etcd/port49-broker-key.pem`. Owned by port49's user or root with no group or other mode bit."
 stores.directory.etcd.roles:
-  short: "`enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then lift revocations."
-  full: &st_roles "`enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd user has more rights than port49d needs. With `unenforced`, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial."
+  short: "`enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then undo revocations."
+  full: &st_roles "`enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd user has more rights than port49d needs. With `unenforced`, anyone who steals port49d's etcd key can undo revocations, so use it only for a trial."
 stores.directory.etcd.call_timeout:
   short: "How long one call to etcd for a login may take, `10ms` to `5s`."
   full: &st_call "How long one call to etcd for a token or a login context may take. Default `500ms`; `10ms` to `5s`."
@@ -781,11 +787,11 @@ stores.session.etcd.ca_file:
 stores.session.etcd.prefix:
   short: "As [`stores.directory.etcd.prefix`](#stores-directory-etcd-prefix)."
   full: *st_prefix
-stores.session.etcd.daemon.cert_file:
-  short: "As [`stores.directory.etcd.daemon.cert_file`](#stores-directory-etcd-daemon-cert_file)."
+stores.session.etcd.port49d.cert_file:
+  short: "As [`stores.directory.etcd.port49d.cert_file`](#stores-directory-etcd-port49d-cert_file)."
   full: *st_d_cert
-stores.session.etcd.daemon.key_file:
-  short: "As [`stores.directory.etcd.daemon.key_file`](#stores-directory-etcd-daemon-key_file)."
+stores.session.etcd.port49d.key_file:
+  short: "As [`stores.directory.etcd.port49d.key_file`](#stores-directory-etcd-port49d-key_file)."
   full: *st_d_key
 stores.session.etcd.broker.cert_file:
   short: "As [`stores.directory.etcd.broker.cert_file`](#stores-directory-etcd-broker-cert_file)."
@@ -845,12 +851,12 @@ stores.session.etcd.context_cache.max_entries:
   short: "As [`stores.directory.etcd.context_cache.max_entries`](#stores-directory-etcd-context_cache-max_entries)."
   full: *st_cc_max
 
-policy.file:
-  short: "The policy file, for a port49d with no `broker:` block. port49d loads a changed file by itself."
-  full: "Path of the policy file, for a port49d with no `broker:` block. Default `/etc/port49/policy.yaml`, used when the file has no `keys:` of its own (a `keys:` block with no policy is the lab's mode, and has no policy). If the default file is not there, port49d does not start and says so. Refused beside a `broker:` block, whose policy is `broker.policy_file`. Re-read every `watch_interval` and at SIGHUP."
-policy.watch_interval:
-  short: "How often port49d looks for a changed policy, `1s` to `5m`."
-  full: "How often the policy file is read for a change. Default `5s`; `1s` to `5m`. A change to this key needs a restart."
+policy_file:
+  short: "The policy file. port49d and the broker load a changed file by themselves, and keep the old policy if the new one doesn't load."
+  full: "Path of the policy file this process uses. Default `/etc/port49/policy.yaml`; without that file the process does not start and says so. Leave it out in a file that has a `keys:` block of its own: `keys:` with no policy_file is the lab's mode, and has no policy. It is checked for a change every `policy_watch_interval` and re-read at SIGHUP. If a changed file does not load, the process keeps the policy it has. The file and its directory must be writable by port49's user or root alone."
+policy_watch_interval:
+  short: "How often the policy file is read for a change, `1s` to `5m`. SIGHUP does it at once. Replace the file in one step (`mv`), so it is never read half-written."
+  full: "How often the policy file is read for a change. A change is loaded once two reads in a row agree, so an edit takes effect within two intervals and a write in progress is not loaded part-way. Default `5s`; `1s` to `5m`. SIGHUP loads what is on disk at once. Write the file atomically: a temporary file renamed over it. A change to this key needs a restart."
 
 key_secret_refs.env_prefix:
   short: "What the name of an `env:` TACACS+ key in the policy must start with, so that a policy writer can't use another secret of the host as a key."
@@ -929,7 +935,7 @@ _group.session: |
   ```yaml title="port49d.yaml"
   session:
     max_session_age_default: 12h
-    ceiling_warning: 30m
+    end_warning: 30m
   ```
 _group.token: |
   How long a token lives is in the policy ([`subjects.[].token_ttl`](policy.md#subjects-token_ttl)).
@@ -937,11 +943,11 @@ _group.broker: |
   The broker signs people in and gives out tokens.
 
   ```yaml title="port49-broker.yaml"
+  policy_file: /etc/port49/policy.yaml
   broker:
     listen: ":8443"
     tls_cert_file: /etc/port49/broker/broker.pem
     tls_key_file: /etc/port49/broker/broker-key.pem
-    policy_file: /etc/port49/policy.yaml
     state_dir: /var/lib/port49-broker
   ```
 _group.broker.identity: |
@@ -967,8 +973,8 @@ _group.broker.identity.machines: |
   broker:
     identity:
       machines:
-        - type: x509
-          trust_anchor_file: /etc/port49/broker/workload-ca.pem
+        - type: certificate
+          client_ca_file: /etc/port49/broker/workload-ca.pem
           spiffe_trust_domains: [example.com]
   ```
 _group.broker.certificate_status: |
@@ -1019,13 +1025,6 @@ _group.stores.directory: |
   ```
 _group.stores.session: |
   Only with [several regions](../../install/several-regions.md). It has the settings of `stores.directory`, for the region's own etcd.
-_group.policy: |
-  For a port49d with a broker of its own beside it, which is the usual install.
-
-  ```yaml title="port49d.yaml"
-  policy:
-    file: /etc/port49/policy.yaml
-  ```
 _group.key_secret_refs: |
   Which secrets of the host the policy may use as TACACS+ keys.
 

@@ -62,7 +62,7 @@ var (
 	// verifier's, on either side (k8s is a machine verifier, identity.go
 	// refuses it on humans). Every verifier key is in exactly one of the three
 	// sets (TestEveryIdentityVerifierKeyIsClassified).
-	sharedIdentityKeys = map[string]bool{"type": true, "trust_anchor_file": true, "issuer": true, "algorithms": true,
+	sharedIdentityKeys = map[string]bool{"type": true, "client_ca_file": true, "issuer": true, "algorithms": true,
 		"ca_file": true}
 )
 
@@ -107,7 +107,8 @@ func walk(t reflect.Type, path string, active map[reflect.Type]bool, refused map
 				continue
 			}
 			name, inline := yamlName(f)
-			if name == "-" || refused[name] {
+			// docgen:"skip" is a key the loader reads only to refuse it with what to write instead.
+			if name == "-" || refused[name] || f.Tag.Get("docgen") == "skip" {
 				continue
 			}
 			if inline {

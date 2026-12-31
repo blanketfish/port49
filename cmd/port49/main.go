@@ -50,8 +50,8 @@ import (
 const usage = `usage:
   port49 version
   port49 login [--config FILE] [--broker URL] [--broker-ca FILE] [--broker-crl check|require|off]
-               [--oidc [--issuer URL] [--oidc-ca FILE] [--redirect-port PORT] [--no-browser] [--sign-in] |
-               --directory [--name NAME] [--sign-in] | --cert FILE --key FILE] [--touch-key REF]
+               [--oidc [--oidc-issuer URL] [--oidc-ca FILE] [--oidc-redirect-port PORT] [--no-browser] [--sign-in] |
+               --directory [--sign-in-name NAME] [--sign-in] | --cert FILE --key FILE] [--touch-key REF]
   port49 login [--config FILE] [--broker URL] --delete-key
   port49 token [--enable] [--ttl DURATION] [--json] DEVICE
   port49 refresh
@@ -61,19 +61,18 @@ const usage = `usage:
              DEVICE [-- COMMAND...]
   port49 workload token --broker URL --broker-ca FILE (--cert FILE --key FILE [--touch-key REF] | --token-file FILE)
                         [--broker-crl check|require|off] [--deadline DURATION] [--enable] [--ttl DURATION]
-                        [--purpose TEXT] [--format tsv|json] [--out FILE]
+                        [--purpose TEXT] [--json] [--out FILE]
                         (--scope NAME | [--devices-file FILE] [DEVICE...])
   port49 workload identity --broker URL --broker-ca FILE (--cert FILE --key FILE | --token-file FILE)
                            [--broker-crl check|require|off] [--deadline DURATION] [--json]
   port49 explain --policy FILE --inventory FILE (--subject NAME | --principal ID) --device NAME
                  [--command "LINE"] [--show-attributes]
   port49 explain --device NAME [--command "LINE"] [--principal ID]
-  port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
+  port49 policy test --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
   port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
-  port49 policy diff --old FILE --new FILE --inventory FILE [--config PORT49D_YAML]
-  port49 inventory diff --policy FILE [--new-policy FILE]
-                        [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
-                        OLD_INVENTORY NEW_INVENTORY
+  port49 policy diff --old FILE --new FILE --inventory FILE [--port49d-config PORT49D_YAML]
+  port49 inventory diff --old FILE --new FILE --policy FILE [--new-policy FILE]
+                        [--max-removed-percent N] [--max-connection-changes N] | [--port49d-config PORT49D_YAML]
   port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
   port49 inventory sync [--dry-run | --approve ID [--device NAME]...] [--show-left-out] [--json]
   port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE
@@ -83,27 +82,28 @@ const usage = `usage:
   port49 platform list [--set VERSION | --policy FILE --inventory FILE]
   port49 platform show [--set VERSION | --policy FILE --inventory FILE] PLATFORM
   port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFORM | --all --dir EMPTY_DIR |
-                         --classes --config PORT49D_YAML PLATFORM)
+                         --classes --port49d-config PORT49D_YAML PLATFORM)
   port49 platform upgrade --policy FILE --inventory FILE --to VERSION [--write]
-  port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAML]
+  port49 devices check-config --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
                               (--device NAME CONFIGFILE | --batch CONFIGFILE...)
   port49 devices capabilities --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
   port49 keys status [--devices | --json | --csv]
   port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
   port49 keys show --policy FILE --inventory FILE DEVICE
-  port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL]
-  port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL] [--json]
+  port49 hwkey setup [--module PATH] [--security-key N] [--sign-in-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL]
+  port49 hwkey status [--module PATH] [--security-key N] [--sign-in-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL] [--json]
   port49 revoke --principal PRINCIPAL [--yes]
   port49 revoke (--cert FILE | --cert-issuer DN --cert-serial HEX)
   port49 revoke --device NAME --username NAME
   port49 revoke --sid SID --sid-issuer ISSUER
-  port49 revoke --lift (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
+  port49 revoke --undo (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
+  port49 revoke --undo --unknown-kind KIND --unknown-key KEY
   port49 revoke --list
   port49 revoke --mine [--device NAME --username NAME]
   port49 directory forget PRINCIPAL
   port49 directory reset-second-factor (PRINCIPAL | --all)
   port49 directory unlock PRINCIPAL
-  port49 directory import [--replace] < FILE
+  port49 directory import-enrollments [--replace] < FILE
 `
 
 func main() {
@@ -197,7 +197,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"directory forget":              under("forget", directoryCmd),
 	"directory reset-second-factor": under("reset-second-factor", directoryCmd),
 	"directory unlock":              under("unlock", directoryCmd),
-	"directory import":              under("import", directoryCmd),
+	"directory import-enrollments":  under("import-enrollments", directoryCmd),
 }
 
 // under is the command word of a family whose function takes the word as its first argument.
@@ -225,7 +225,7 @@ type sessionFlags struct {
 	// The OIDC path (plan 9b; spec §13 decision 43 ruling 19).
 	oidc, noBrowser, signIn bool
 	issuer, oidcCA          string
-	// redirectPort is nil until --redirect-port or oidc_redirect_port sets it, so an unset one is told apart
+	// redirectPort is nil until --oidc-redirect-port or oidc_redirect_port sets it, so an unset one is told apart
 	// from 0 (a free port); signInPort resolves it for every sign-in.
 	redirectPort *int
 	// The directory-password path (plan 9e; decision 47): signInName is the
@@ -240,12 +240,12 @@ type sessionFlags struct {
 	brokerCRL string
 	verify    func(tls.ConnectionState) error
 	verified  bool
-	// touchKey is touch_key, a key reference on the session key's token
+	// touchKey is touch_key, a key reference on the sign-in key's token
 	// (plan 9c, ruling 12). pinFD is an inherited descriptor the PIN comes on
 	// (the agent child's; hidden: the login sets it). 0 is unset.
 	touchKey string
 	pinFD    int
-	// issuedKeyStore and issuedKey are issued_key_store and issued_key, from
+	// issuedKeyStore and issuedKey are sign_in_key_store and sign_in_key, from
 	// the config file alone.
 	issuedKeyStore, issuedKey string
 	// pin is the key's PIN while it is held: read from pinFD in the agent,
@@ -320,13 +320,13 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&s.oidc, "oidc", false, "Sign in at your identity provider, in a browser.")
 	fs.BoolVar(&s.directory, "directory", false, "Sign in with your directory password and authenticator code. It asks "+
 		"for both, and helps you set up an authenticator the first time.")
-	fs.StringVar(&s.signInName, "name", "", "The directory username to offer at the --directory prompt, not your e-mail "+
+	fs.StringVar(&s.signInName, "sign-in-name", "", "The directory username to offer at the --directory prompt, not your e-mail "+
 		"address. Default: sign_in_name in your config file, or your user name on this computer.")
-	fs.StringVar(&s.issuer, "issuer", "", "With --oidc: the issuer URL of the identity provider to use. Needed only when "+
+	fs.StringVar(&s.issuer, "oidc-issuer", "", "With --oidc: the issuer URL of the identity provider to use. Needed only when "+
 		"the broker lists more than one.")
 	fs.StringVar(&s.oidcCA, "oidc-ca", "", "With --oidc: a PEM file with the CA that issued the identity provider's "+
 		"certificate. Needed only when this computer doesn't already trust it.")
-	fs.Func("redirect-port", "With --oidc: the port on this computer that the browser returns to. Default: 18749, "+
+	fs.Func("oidc-redirect-port", "With --oidc: the port on this computer that the browser returns to. Default: 18749, "+
 		"the port the guides register. 0 picks any free port, for an identity provider that accepts any.",
 		func(v string) error {
 			n, err := strconv.Atoi(v)
@@ -358,7 +358,7 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 }
 
 // defaultRedirectPort is the loopback port the sign-in returns to unless
-// --redirect-port or oidc_redirect_port says otherwise: the one the guides
+// --oidc-redirect-port or oidc_redirect_port says otherwise: the one the guides
 // tell the provider's administrator to register.
 const defaultRedirectPort = 18749
 
@@ -405,7 +405,7 @@ func (s *sessionFlags) fill(fs *flag.FlagSet) error {
 	s.broker = cmp.Or(s.broker, f.Broker)
 	s.cert, s.key = cmp.Or(s.cert, f.Cert), cmp.Or(s.key, f.Key)
 	if !set["oidc"] && !set["directory"] && !set["cert"] && !set["key"] {
-		s.oidc, s.directory = f.Method == "oidc", f.Method == "directory"
+		s.oidc, s.directory = f.Method == "oidc", f.Method == "directory_password"
 	}
 	s.signInName = cmp.Or(s.signInName, f.SignInName)
 	s.issuer = cmp.Or(s.issuer, f.OIDCIssuer)
@@ -533,7 +533,7 @@ func (s *sessionFlags) config(log io.Writer) (agent.Config, error) {
 }
 
 // openTouchKey is the agent's touch_key: opened with no PIN, and given the
-// PIN only once it is known to sit on the session key's own token, so a
+// PIN only once it is known to sit on the sign-in key's own token, so a
 // reference to another token never spends that token's PIN tries (ruling 12;
 // pre-flight I6). Whatever goes wrong is the key's reason (TouchKeyUnusable)
 // and never a start failure.
@@ -553,7 +553,7 @@ func (s *sessionFlags) openTouchKey(cfg *agent.Config, log io.Writer) {
 				fmt.Fprintln(log, "port49 agent: the touch key stayed locked:", unprefixed(err))
 			}
 		} else if r, ok := tk.(interface{ ReadLogin() }); ok {
-			// The session key was unlocked from pin-source, so there is no PIN
+			// The sign-in key was unlocked from pin-source, so there is no PIN
 			// here, and none is sent: the token's login is the application's,
 			// and the touch key's session shows it (re-review M14).
 			r.ReadLogin()
@@ -561,7 +561,7 @@ func (s *sessionFlags) openTouchKey(cfg *agent.Config, log io.Writer) {
 	} else if !ok {
 		fmt.Fprintln(log, "port49 agent: touch_key unusable:", why)
 	}
-	cfg.TouchKey = tk // agent.New keeps it only on the session key's token
+	cfg.TouchKey = tk // agent.New keeps it only on the sign-in key's token
 }
 
 // login logs in with the certificate --cert and --key name, or with --oidc
@@ -575,7 +575,7 @@ func login(args []string, stdout, stderr io.Writer) int {
 	sf.register(fs)
 	deleteKey := fs.Bool("delete-key", false, "Instead of signing in, delete this Mac's Secure Enclave keys for the "+
 		"broker and their certificate. At a terminal it asks first. Your next login makes a new key. Only with "+
-		"issued_key_store: secure_enclave.")
+		"sign_in_key_store: secure_enclave.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
@@ -611,18 +611,18 @@ func login(args []string, stdout, stderr io.Writer) int {
 	clientkey.AskWhenTriesLow = loginStdinIsTerminal
 	defer func() { clientkey.AskWhenTriesLow = func() bool { return false } }()
 	if sf.directory {
-		for _, name := range []string{"issuer", "oidc-ca", "redirect-port", "no-browser"} {
+		for _, name := range []string{"oidc-issuer", "oidc-ca", "oidc-redirect-port", "no-browser"} {
 			if set[name] {
 				return cmdhelp.Wrong(fs, "--%s is --oidc's, not --directory's", name)
 			}
 		}
-	} else if set["name"] {
-		return cmdhelp.Wrong(fs, "--name is --directory's (or method: directory in %s)", sf.configFile)
+	} else if set["sign-in-name"] {
+		return cmdhelp.Wrong(fs, "--sign-in-name is --directory's (or method: directory_password in %s)", sf.configFile)
 	}
 	if sf.oidc || sf.directory {
 		return loginIssued(&sf, stdout, stderr)
 	}
-	for _, name := range []string{"issuer", "oidc-ca", "redirect-port", "no-browser", "sign-in"} {
+	for _, name := range []string{"oidc-issuer", "oidc-ca", "oidc-redirect-port", "no-browser", "sign-in"} {
 		if set[name] {
 			return cmdhelp.Wrong(fs, "--%s is --oidc's (or method: oidc in %s)", name, sf.configFile)
 		}
@@ -966,7 +966,7 @@ const exitBrokerDown = 4
 func refusedCertificate(detail string) string {
 	return fmt.Sprintf("port49 login: the broker refused your certificate: %s; it is removed, and the next "+
 		"`port49 login` signs in if the broker takes you again (a revocation an operator made is theirs "+
-		"to lift)\n", printsafe.Line(detail, 400))
+		"to undo)\n", printsafe.Line(detail, 400))
 }
 
 // revokedWords is the broker's words in the agent log's last "the session is
@@ -1046,7 +1046,7 @@ func tokenCmd(args []string, stdout, stderr io.Writer) int {
 	// The device's own ceiling, said where the operator is looking, for a
 	// platform that does not show the server_msg warning (decision 33).
 	// Before the --json and plain prints, so both get it.
-	warnNearCeiling(stderr, device, item, ceilingWarning(socket))
+	warnNearCeiling(stderr, device, item, endWarning(socket))
 	if *asJSON {
 		_ = json.NewEncoder(stdout).Encode(item)
 		return 0

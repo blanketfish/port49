@@ -51,12 +51,12 @@ func portEnums() []portEnum {
 		{key: "tls_listener.certificate_status.ocsp.hash", accept: []string{"sha256", "sha1"},
 			takes: func(t *testing.T, v string) bool { return unless(status("", v), "ocsp.hash must be") }},
 		{key: "stores.directory.backend", accept: []string{BackendMemory, BackendEtcd},
-			takes: storeBackend},
+			others: []string{"policy_file"}, takes: storeBackend},
 		{key: "stores.session.backend", accept: []string{BackendMemory, BackendEtcd},
-			takes: storeBackend},
-		{key: "broker.identity.humans.[].type", accept: []string{"x509", "oidc", "directory_password", "k8s"},
+			others: []string{"policy_file"}, takes: storeBackend},
+		{key: "broker.identity.humans.[].type", accept: []string{"certificate", "oidc", "directory_password", "k8s"},
 			others: []string{"humans", "machines"}, takes: identityType},
-		{key: "broker.identity.machines.[].type", accept: []string{"x509", "oidc", "directory_password", "k8s"},
+		{key: "broker.identity.machines.[].type", accept: []string{"certificate", "oidc", "directory_password", "k8s"},
 			others: []string{"humans", "machines"}, takes: identityType},
 		{key: "broker.identity.humans.[].principal_claim",
 			accept: []string{oidc.ClaimPreferredUsername, oidc.ClaimEmail, oidc.ClaimUPN},
@@ -75,7 +75,7 @@ func portEnums() []portEnum {
 				return err == nil
 			}},
 		{key: "broker.identity.machines.[].directory.kind", accept: []string{string(directory.MapSPIFFEID)},
-			others: []string{"x509", "machines"}},
+			others: []string{"certificate", "machines"}},
 		{key: "broker.directory.certificate_mapping.kind", accept: kindNames(), others: []string{"allow_weak", "issuers"},
 			takes: func(t *testing.T, v string) bool {
 				_, err := checkMapping(mappingYAML{Kind: v})
@@ -103,8 +103,8 @@ func storeBackend(t *testing.T, v string) bool {
 }
 
 func identityType(t *testing.T, v string) bool {
-	_, err := checkIdentity(&identityYAML{Humans: []identityVerifierYAML{{Type: v}}}, "")
-	return unless(err, "one of x509, oidc, k8s or directory_password")
+	_, err := checkIdentity(&identityYAML{Humans: []identityVerifierYAML{{Type: v}}})
+	return unless(err, "one of certificate, oidc, k8s or directory_password")
 }
 
 func TestPort49dEnumeratedValuesAreTheLoadersValues(t *testing.T) {

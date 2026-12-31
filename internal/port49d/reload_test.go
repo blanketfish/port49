@@ -202,7 +202,7 @@ const showOnly = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 ` + runKeys
 
@@ -306,7 +306,7 @@ func TestSIGHUPLoadsAtOnce(t *testing.T) {
 	rig := newReloadRig(t, minimalPolicy)
 	rig.with(func() { rig.r.reload(context.Background(), "SIGHUP") })
 	if n := testutil.ToFloat64(rig.m.PolicyReloads.WithLabelValues("unchanged")); n != 1 ||
-		!strings.Contains(rig.out.String(), "port49d: policy reload (SIGHUP): broker.policy_file unchanged") {
+		!strings.Contains(rig.out.String(), "port49d: policy reload (SIGHUP): policy_file unchanged") {
 		t.Fatalf("unchanged %v, stderr %q", n, rig.out.String())
 	}
 	rig.write(t, showOnly)
@@ -713,7 +713,7 @@ func TestRunWithNoPolicySaysWhatSIGHUPDoesNotReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cfgPath, append(raw[:strings.Index(string(raw), "\nbroker:")+1], runDaemonKeys...), 0o600); err != nil {
+	if err := os.WriteFile(cfgPath, withNoPolicy(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -739,7 +739,7 @@ func TestRunWithNoPolicySaysWhatSIGHUPDoesNotReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, &out, "port49d: SIGHUP: the inventory file and the TACACS+ keys were not reloaded, because the config has no "+
-		"`broker:` or `policy:` block. port49d still answers a device you removed from the inventory. To load both, run "+
+		"`broker:` block and no `policy_file`. port49d still answers a device you removed from the inventory. To load both, run "+
 		"`port49d check-config`, then restart port49d (with the memory store, a restart ends every session)\n")
 }
 
@@ -1004,8 +1004,8 @@ roles:
   - {name: r, privilege: admin, permit: ["**"], per_login_mfa: {accept: [idp_mfa]}}
   - {name: ro, privilege: readonly, permit: ["show **"], per_login_mfa: {accept: [idp_mfa]}}
 subjects:
-  - {name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
-  - {name: b, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s}
+  - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
+  - {name: b, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [r]}
   - {subject: b, scope: all_devices, roles: [ro]}
@@ -1157,7 +1157,7 @@ func TestAGrantReachingAnMFAQuarantinedDeviceIsNotRefused(t *testing.T) {
 	}
 	before := rig.b.Policy.Load().Source
 	emergency := strings.Replace(mfaReloadPolicy, "subjects:\n",
-		"subjects:\n  - {name: e, identity: [\"user:oncall@example.com\"], username: oncall, token_ttl: 60s}\n", 1)
+		"subjects:\n  - {name: e, principal: [\"user:oncall@example.com\"], username: oncall, token_ttl: 60s}\n", 1)
 	emergency = strings.Replace(emergency, "grants:\n",
 		"grants:\n  - {subject: e, scope: all_devices, roles: [r]}\n", 1)
 	swapTo(t, rig, emergency)
@@ -1355,9 +1355,9 @@ func TestTheAdminTouchLineIsSaidWhereASubjectHoldsAnAdminRight(t *testing.T) {
 		t.Fatalf("said for a right that is not admin-level:\n%s", rig.out.String())
 	}
 	holder := strings.Replace(policyWithGroups, "username: alice, token_ttl: 60s}",
-		"username: alice, token_ttl: 60s, api: [lift_revocations]}", 1)
+		"username: alice, token_ttl: 60s, api: [undo_revocations]}", 1)
 	swapTo(t, rig, holder)
-	if !strings.Contains(string(rig.b.Policy.Load().Raw()), "lift_revocations") {
+	if !strings.Contains(string(rig.b.Policy.Load().Raw()), "undo_revocations") {
 		t.Fatalf("the policy with the right was not applied:\n%s", rig.out.String())
 	}
 	if n := strings.Count(rig.out.String(), "port49d: "+line+"\n"); n != 1 {

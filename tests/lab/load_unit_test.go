@@ -135,7 +135,7 @@ func TestTheLoadPolicyHas500PrincipalsAnd10000Devices(t *testing.T) {
 	var pol struct {
 		Subjects []struct {
 			Name     string   `yaml:"name"`
-			Identity []string `yaml:"identity"`
+			Identity []string `yaml:"principal"`
 			Username string   `yaml:"username"`
 		} `yaml:"subjects"`
 		Grants []struct {

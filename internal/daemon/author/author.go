@@ -76,24 +76,24 @@ type Handler struct {
 	// fallback, which is `shell`.
 	services map[string][]string
 
-	// stalenessCeiling is how long a context may go without a policy refresh
+	// staleAfter is how long a context may go without a policy refresh
 	// before authorization denies on it (spec §5.1.4, §5.3). It is measured
 	// from RefreshedAt; a context with no RefreshedAt is not subject to it.
 	// Zero or negative disables the check, which is what a daemon with nothing
 	// refreshing RefreshedAt must pass.
-	stalenessCeiling time.Duration
+	staleAfter time.Duration
 	// graceWindow is how long past session_expires a context is retained so a
 	// `port49 refresh` or a late `port49 login` can resume the session (spec
 	// §5.6). The authorizer reads it: inside it a request is denied and the
 	// context kept; past it the context is deleted at its next authorization
 	// (teardown row 3).
 	graceWindow time.Duration
-	// ceilingWarning is how long before session_expires a permit's reply
+	// endWarning is how long before session_expires a permit's reply
 	// carries the warning in server_msg; zero is none (spec §5.6; decision
 	// 33). warnPlatforms are the platforms the operator added to the
-	// warning's allow-list (platform.CeilingWarning).
-	ceilingWarning time.Duration
-	warnPlatforms  []string
+	// warning's allow-list (platform.EndWarning).
+	endWarning    time.Duration
+	warnPlatforms []string
 	// contextIdleTTL is the idle lifetime a permitted request extends a
 	// context to. It is an idle clock, not a session clock — session_expires
 	// is the session clock — so activity slides it forward (spec §5.6).
@@ -140,10 +140,10 @@ func (h *Handler) WithNames(n *names.Names) *Handler {
 	return h
 }
 
-// WithCeilingWarning sets session.ceiling_warning and the platforms the
+// WithEndWarning sets session.end_warning and the platforms the
 // operator added to the warning's allow-list.
-func (h *Handler) WithCeilingWarning(d time.Duration, added []string) *Handler {
-	h.ceilingWarning, h.warnPlatforms = d, added
+func (h *Handler) WithEndWarning(d time.Duration, added []string) *Handler {
+	h.endWarning, h.warnPlatforms = d, added
 	return h
 }
 
@@ -155,12 +155,12 @@ func (h *Handler) redactions(platformName string) []platform.Redaction {
 	return h.redact(platformName)
 }
 
-// New builds an authorization handler. stalenessCeiling, graceWindow and
+// New builds an authorization handler. staleAfter, graceWindow and
 // contextIdleTTL are the three §5.6 durations; see the Handler fields.
 func New(s store.Store, a Authorizer, e decision.Emitter, m *metrics.Metrics, now func() time.Time,
-	services map[string][]string, stalenessCeiling, graceWindow, contextIdleTTL time.Duration) *Handler {
+	services map[string][]string, staleAfter, graceWindow, contextIdleTTL time.Duration) *Handler {
 	return &Handler{store: s, authz: a, log: e, metrics: m, now: now, services: services,
-		stalenessCeiling: stalenessCeiling, graceWindow: graceWindow, contextIdleTTL: contextIdleTTL}
+		staleAfter: staleAfter, graceWindow: graceWindow, contextIdleTTL: contextIdleTTL}
 }
 
 // authorizes reports whether a session on this platform may arrive with this
@@ -254,7 +254,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	rec := decision.Record{TS: h.now(), Event: decision.EventAuthorizeCommand,
 		Device:       peer.Device(),
 		PacketFields: decision.AuthorFields(req),
-		Session:      &decision.Session{Port: port, RemAddr: string(req.RemAddr), Privilege: req.PrivLvl},
+		Session:      &decision.Session{Port: port, RemAddr: string(req.RemAddr), PrivLvl: req.PrivLvl},
 		Request:      &decision.Request{Service: kv["service"], Raw: raw, Vector: vector}}
 	session := isSession(cmd, raw)
 	if session {
@@ -312,7 +312,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	// The level held when this request arrived, before the session permit
 	// below can raise it (spec §5.7).
 	held := c.PrivLvl
-	rec.Session.HeldPrivilege = &held
+	rec.Session.HeldPrivLvl = &held
 	rec.Principal = c.Principal
 
 	// Spec §5.3, in order. Each denial says what to do next rather than what
@@ -347,15 +347,15 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	// refreshing `refreshed_at` must pass: a finite ceiling against a clock
 	// that only ever moves at login denies a steadily working operator "the
 	// broker is unreachable" at login + the ceiling, with no broker to reach.
-	if h.stalenessCeiling > 0 && !c.RefreshedAt.IsZero() && now.Sub(c.RefreshedAt) > h.stalenessCeiling {
-		return h.deny(rec, decision.ContextStale, "port49: policy has not been refreshed within the staleness ceiling - the broker is unreachable or cannot verify your directory membership")
+	if h.staleAfter > 0 && !c.RefreshedAt.IsZero() && now.Sub(c.RefreshedAt) > h.staleAfter {
+		return h.deny(rec, decision.ContextStale, "port49: policy has not been refreshed within session.stale_after - the broker is unreachable or cannot verify your directory membership")
 	}
 	// Command authorization only (spec §5.2, §5.3). The level a session reply
 	// grants is policy's answer, and a device may ask for its session above
 	// the level port49 holds: SR Linux 26.7.2 sends its login START at
 	// priv_lvl 0 and its session authorization at 1, with port49 holding 0
-	// (tests/lab/evidence/L76-nokia_srlinux/decisions.jsonl: every redeem from the device has session.privilege 0, every
-	// authorize_session has session.privilege 1 and held_privilege 0), and denying it
+	// (tests/lab/evidence/L76-nokia_srlinux/decisions.jsonl: every redeem from the device has session.priv_lvl 0, every
+	// authorize_session has session.priv_lvl 1 and held_priv_lvl 0), and denying it
 	// here failed the whole login. The session permit
 	// raises ctx.privilege from policy's reply below, never from this field.
 	if !session && req.PrivLvl > c.PrivLvl {
@@ -400,7 +400,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	if len(d.Attributes) > 0 {
 		rec.Reply = &decision.Reply{Attributes: d.Attributes}
 	}
-	// The warning rides on a permit within ceiling_warning of the ceiling
+	// The warning rides on a permit within end_warning of the ceiling
 	// (spec §5.6; decision 33). Whether the device shows it is L34's; the
 	// record says it was sent. A denial never carries it: its server_msg
 	// says why it was denied.
@@ -408,11 +408,11 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	// purpose: a context with no auth_time is still denied at its ceiling,
 	// but is not warned (store.Context.HasCeiling).
 	var warning string
-	if h.ceilingWarning > 0 && c.HasCeiling() && platform.CeilingWarning(peer.Platform, h.warnPlatforms) {
-		if left := c.SessionExpires.Sub(now); left <= h.ceilingWarning {
+	if h.endWarning > 0 && c.HasCeiling() && platform.EndWarning(peer.Platform, h.warnPlatforms) {
+		if left := c.SessionExpires.Sub(now); left <= h.endWarning {
 			warning = platform.SessionWarning(left)
 			rec.ServerMsg = warning
-			h.metrics.CeilingWarnings.Inc()
+			h.metrics.EndWarnings.Inc()
 		}
 	}
 	h.emit(rec)
@@ -437,7 +437,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	if session {
 		if level, _, ok := engine.GrantedPrivLvl(d.Attributes); ok {
 			// Clamped to the ceiling the token was minted with, the same bound
-			// the enable path refuses above (`ceiling_exceeded`, spec §7).
+			// the enable path refuses above (`max_privilege_exceeded`, spec §7).
 			// Engine refuses a blob whose reply exceeds the ceiling before it
 			// gets here, and the policy's joint check quarantines one at load,
 			// so only another Authorizer (the lab's) can reach it; the clamp

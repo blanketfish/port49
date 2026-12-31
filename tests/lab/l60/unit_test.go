@@ -182,7 +182,7 @@ func TestUnitLabBrokerServesAFileKey(t *testing.T) {
 }
 
 // The c_order cell's chain check on a test attestation hierarchy: the
-// session slot holds its lab certificate beside its attestation, and
+// sign-in slot holds its lab certificate beside its attestation, and
 // mfatouch.Chain picks the attestation, the same chain in the listed order
 // and reversed; chainWords names each link.
 func TestUnitCOrderChainWords(t *testing.T) {

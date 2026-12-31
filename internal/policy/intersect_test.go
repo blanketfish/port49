@@ -22,8 +22,8 @@ roles:
   - {name: noc, privilege: readonly, permit: [show **, clear counters]}
   - {name: ops, privilege: operator, permit: [show **, clear counters, configure terminal]}
 subjects:
-  - {name: a, identity: "user:a@example.com", username: a, token_ttl: 60s}
-  - {name: b, identity: "user:b@example.com", username: b, token_ttl: 60s}
+  - {name: a, principal: "user:a@example.com", username: a, token_ttl: 60s}
+  - {name: b, principal: "user:b@example.com", username: b, token_ttl: 60s}
 grants:
   - {subject: a, scope: all_devices, roles: [noc]}
   - {subject: b, scope: all_devices, roles: [ops]}
@@ -60,9 +60,9 @@ roles:
   - {name: root, privilege: admin, permit: ["**"]}
   - {name: noc, privilege: readonly, permit: [show **]}
 subjects:
-  - {name: svc_oxidized, identity: "app:oxidized", username: oxidized, token_ttl: 60s}
-  - {name: admins, identity: "user:a@example.com", username: a, token_ttl: 60s}
-  - {name: noc, identity: "user:n@example.com", username: n, token_ttl: 60s}
+  - {name: svc_oxidized, principal: "app:oxidized", username: oxidized, token_ttl: 60s}
+  - {name: admins, principal: "user:a@example.com", username: a, token_ttl: 60s}
+  - {name: noc, principal: "user:n@example.com", username: n, token_ttl: 60s}
 grants:
   - {subject: svc_oxidized, scope: all_devices, roles: [backup]}
   - {subject: admins, scope: all_devices, roles: [root]}
@@ -94,7 +94,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: snmp, privilege: admin, permit: [show **, snmp-server community public **]}
 subjects:
-  - {name: svc, identity: "app:svc", username: svc, token_ttl: 60s}
+  - {name: svc, principal: "app:svc", username: svc, token_ttl: 60s}
 grants:
   - {subject: svc, scope: all_devices, roles: [snmp]}
 `)
@@ -117,8 +117,8 @@ roles:
   - {name: noc, privilege: readonly, permit: [show **, clear counters]}
   - {name: backup, privilege: admin, permit: [show **]}
 subjects:
-  - {name: a, identity: "user:a@example.com", username: a, token_ttl: 60s}
-  - {name: svc, identity: "app:svc", username: svc, token_ttl: 60s}
+  - {name: a, principal: "user:a@example.com", username: a, token_ttl: 60s}
+  - {name: svc, principal: "app:svc", username: svc, token_ttl: 60s}
 grants:
   - {subject: a, scope: all_devices, roles: [noc]}
   - {subject: svc, scope: all_devices, roles: [backup]}
@@ -264,7 +264,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: noc, privilege: readonly, permit: [show **], attributes: {cisco_nxos: ["shell:roles*network-admin"], arista_eos: ["roles=network-admin"]}}
 subjects:
-  - {name: noc, identity: "user:n@example.com", username: n, token_ttl: 60s}
+  - {name: noc, principal: "user:n@example.com", username: n, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [noc]}
 `)

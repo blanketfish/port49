@@ -69,7 +69,7 @@ A revocation never ends by itself.
 ## Give someone their access back {#lifting}
 
 Use this after you took someone's access away, for example because their laptop was lost and they now have a new one. It undoes `port49 revoke` for that
-person: they can sign in and log in again. You need the `lift_revocations` right.
+person: they can sign in and log in again. You need the `undo_revocations` right.
 
 1. Make sure that the old laptop can't sign in. A certificate that is still valid on it would work again too.
 
@@ -81,12 +81,12 @@ person: they can sign in and log in again. You need the `lift_revocations` right
 2. On **your computer**, give the access back:
 
     ```sh title="On your computer"
-    port49 revoke --lift --principal user:alice@example.com
+    port49 revoke --undo --principal user:alice@example.com
     ```
 
 3. Have the person run [`port49 login`](../../reference/commands/port49.md#port49-login) on the new laptop. Sessions that you ended stay ended.
 
-If the list says `crl` or `ocsp` beside a certificate, your CA revoked it. Lifting that doesn't help, because port49 asks the CA again. Give the person a
+If the list says `crl` or `ocsp` beside a certificate, your CA revoked it. Undoing that doesn't help, because port49 asks the CA again. Give the person a
 new certificate.
 
 ## End less than everything {#one-certificate}
@@ -153,6 +153,6 @@ You can also revoke on a broker server. etcd must be up.
 [`port49-broker revoke`](../../reference/commands/port49-broker.md#port49-broker-revoke) prints which sessions to close on the devices, and the log record. Save that
 record: it isn't in the broker's log. `--list` shows what is in force.
 
-`--lift` gives access back. With several brokers, lift it once more with `port49 revoke --lift` when they run: another broker may have put it back.
+`--undo` gives access back. With several brokers, undo it once more with `port49 revoke --undo` when they run: another broker may have put it back.
 
 Next: [what a revocation can't do](../../start/background/revocation.md).

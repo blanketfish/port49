@@ -78,7 +78,7 @@ func TestALongRunIsMasked(t *testing.T) {
 	b64u := "QUJD-REVG_R0hJSktMTU5PUFFSU1RVVldYWVo1"
 	short := "1085c7dbdfa563e3"
 	for _, secret := range []string{hex, b64u, short} {
-		for _, l := range normalize("- cert_sha256 " + secret + " seen\n") {
+		for _, l := range normalize("- cert_fingerprint " + secret + " seen\n") {
 			if strings.Contains(l, secret[:12]) {
 				t.Errorf("a long run survived masking: %q", l)
 			}

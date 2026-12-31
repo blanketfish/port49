@@ -33,9 +33,9 @@ type Config struct {
 	Methods              []string `json:"methods"`
 	MaxSessionAgeSeconds int      `json:"max_session_age_seconds"`
 	BatchMax             int      `json:"batch_max"`
-	// CeilingWarningSeconds is session.ceiling_warning: how near a device's
+	// EndWarningSeconds is session.end_warning: how near a device's
 	// ceiling `port49 token` warns (plan 7b).
-	CeilingWarningSeconds int `json:"ceiling_warning_seconds,omitempty"`
+	EndWarningSeconds int `json:"end_warning_seconds,omitempty"`
 	// OIDC is each human OIDC verifier a public client may authenticate
 	// against (plan 7h; design §17): discovery data, never fleet data.
 	// Machine verifiers are not listed.

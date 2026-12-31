@@ -130,7 +130,7 @@ func TestRefreshDoesNotClearRevocation(t *testing.T) {
 	}
 	c, _ := s.GetContext(context.Background(), key(ref))
 	if c.RevokedAt.IsZero() {
-		t.Fatal("a scheduled refresh must not lift a revocation: spec §5.6 row 6 is what reclaims it")
+		t.Fatal("a scheduled refresh must not undo a revocation: spec §5.6 row 6 is what reclaims it")
 	}
 	// The rest of the refresh still lands: the mark is not a veto on
 	// re-resolving the policy blob, only on lifting the denial.

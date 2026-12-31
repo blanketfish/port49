@@ -20,7 +20,7 @@ scopes:
   - {name: campus, match: {site: campus}, security_log: true}
   - {name: dc, match: {site: dc1}}
 roles: [{name: r, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: s, scope: campus, roles: [r]}, {subject: s, scope: dc, roles: [r]}]
 key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: prod_key}]
 `
@@ -534,7 +534,7 @@ func TestCheckCountsADeviceLeftWithNoAddress(t *testing.T) {
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 key_groups: [{match: {attributes: {site: dc1}}, key_ref: lab_key}]
 keys: {lab_key: {current: {version: 1, secret_ref: "env:PORT49_KEY_TEST"}}}
@@ -694,7 +694,7 @@ scopes:
 roles:
   - {name: r, privilege: readonly, permit: [show **]}
   - {name: no_reload, deny: [reload **]}
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: prod_key}]
 `
@@ -988,7 +988,7 @@ func TestCheckFromExcusesOnlyWhatWasApproved(t *testing.T) {
 	})
 	t.Run("no address", func(t *testing.T) {
 		pol := []byte("platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: admin, permit: [\"**\"]}]\n" +
-			"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+			"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 			"grants: [{subject: s, scope: all_devices, roles: [r]}]\n" +
 			"key_groups: [{match: {attributes: {site: dc1}}, key_ref: lab_key}]\n" +
 			"keys: {lab_key: {current: {version: 1, secret_ref: \"env:PORT49_KEY_TEST\"}}}\n")

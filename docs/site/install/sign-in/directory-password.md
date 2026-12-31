@@ -65,7 +65,7 @@ After the date has passed, a new colleague can do this for 14 days after their d
 ## Keep the enrollment store safe {#the-enrollment-store}
 
 If the store is lost, nobody can sign in with a password (`enrollment_store_lost`). [Back it up](../backups.md#what-to-back-up), and restore it with
-[`port49 directory import`](../../reference/commands/port49.md#port49-directory-import).
+[`port49 directory import-enrollments`](../../reference/commands/port49.md#port49-directory-import-enrollments).
 
 !!! warning "Don't start with `reset-second-factor --all`"
     It throws away every authenticator that port49 can't read, for good, and lets everyone enroll again with the password alone. If the broker's log says that a key is missing, put

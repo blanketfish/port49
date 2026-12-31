@@ -19,7 +19,7 @@ import (
 
 // TestL84Credentials is spec §15 L84 cell (a) and its (c): systemd LoadCredential= against
 // fence.ReadSecret, in Task 9's container (bringUp). UNVERIFIED until it runs: it has not met Docker
-// or the package. It needs `make packages` and the debian image (the pull waits on Ryan's rules).
+// or the package. It needs `make packages` and the debian image (the pull waits on the owner's rules).
 // It writes its cells to the JSON file named by PORT49_L84_CELLS_OUT, which the lab test
 // (tests/lab/l84_test.go, PORT49_L84_A_CELLS) merges into the note; `make lab-l84-systemd` runs it.
 //

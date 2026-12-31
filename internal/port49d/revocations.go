@@ -17,12 +17,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/printsafe"
+	"github.com/blanketfish/port49/internal/renames"
 	"github.com/blanketfish/port49/internal/store"
 )
 
@@ -95,7 +98,10 @@ func readRevocations(path string) ([]store.Revocation, error) {
 		at, err := time.Parse(time.RFC3339Nano, e.At)
 		switch {
 		case e.Kind != store.RevocationPrincipal && e.Kind != store.RevocationCert:
-			return nil, fmt.Errorf("revocation %d: kind must be principal or cert", i)
+			if old, ok := renames.Lookup("revocation kind", e.Kind); ok {
+				return nil, fmt.Errorf("revocation %d: %s", i, old.Message())
+			}
+			return nil, fmt.Errorf("revocation %d: kind must be principal or certificate", i)
 		case e.Key == "" || len(e.Key) > 4096 || !utf8.ValidString(e.Key) ||
 			strings.IndexFunc(e.Key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0:
 			return nil, fmt.Errorf("revocation %d: its key is empty, too long, or not printable", i)
@@ -560,7 +566,21 @@ func persisterDrain(st store.Store, path string, held []store.Revocation, enforc
 // landed, and is not said again (decision 51; re-review R-I5).
 func sayFlagged(out io.Writer, proc string, n int) {
 	if n > 0 {
-		fmt.Fprintf(out, "%s: store: %d mark(s) stand flagged landed-after-lift; `port49 revoke --list` names them\n",
+		fmt.Fprintf(out, "%s: store: %d mark(s) stand flagged landed-after-undo; `port49 revoke --list` names them\n",
 			proc, n)
 	}
+}
+
+// unknownKindSays is the line for a mark of a kind this port49 does not know: one an older or newer port49 wrote, or one written before
+// a kind was renamed. It names no principal and no certificate, so it enforces nothing.
+func unknownKindSays(proc string, r store.Revocation) string {
+	return fmt.Sprintf("%s: store: this port49 doesn't know what the revocation %s ends (its kind is %q), so it does not act on it. "+
+		"If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`, then %s\n", proc, printsafe.Line(r.Key, 300), printsafe.Line(r.Kind, 64), broker.UnknownRemoval(r, "`"))
+}
+
+// watchUnknownMarks says each mark of an unknown kind that arrives in marks, by its key, and counts them in port49_revocations_in_force
+// as by="unknown". One odd record stops no start and no login; it is loud.
+func watchUnknownMarks(marks *store.Marks, m *metrics.Metrics, proc string, w io.Writer) {
+	marks.OnUnknown(func(r store.Revocation) { fmt.Fprint(w, unknownKindSays(proc, r)) })
+	marks.CountUnknown(func(n int) { m.RevocationsInForce.WithLabelValues("unknown").Set(float64(n)) })
 }

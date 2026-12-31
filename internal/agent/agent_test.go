@@ -194,8 +194,8 @@ func (fb *fakeBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, ref.status, ref.e)
 	case "/v1/config":
-		writeJSON(w, 200, api.Config{Methods: []string{"x509"}, MaxSessionAgeSeconds: 60, BatchMax: 10,
-			CeilingWarningSeconds: 1800})
+		writeJSON(w, 200, api.Config{Methods: []string{"certificate"}, MaxSessionAgeSeconds: 60, BatchMax: 10,
+			EndWarningSeconds: 1800})
 	case "/v1/refresh/challenge":
 		fb.mu.Lock()
 		defer fb.mu.Unlock()
@@ -288,7 +288,7 @@ func (fb *fakeBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if revoked {
 			w.Header().Set("Connection", "close")
 			writeJSON(w, 401, api.Error{Error: "credential_revoked",
-				Detail: "this principal was revoked at 2026-10-01T00:00:00Z; nothing is minted for it until an operator lifts the revocation (port49 revoke --lift)"})
+				Detail: "this principal was revoked at 2026-10-01T00:00:00Z; nothing is minted for it until an operator undoes the revocation (port49 revoke --undo)"})
 			return
 		}
 		if busy {
@@ -1224,7 +1224,7 @@ func TestTheSocketSaysARevocationWithoutSayingToLogIn(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 	_, err = NewClient(p).Token(context.Background(), TokenRequest{Device: "leaf1"})
 	if !errors.Is(err, ErrSessionOver) || err.Error() != "agent: the session is over: this principal was revoked at "+
-		"2026-10-01T00:00:00Z; nothing is minted for it until an operator lifts the revocation (port49 revoke --lift)" {
+		"2026-10-01T00:00:00Z; nothing is minted for it until an operator undoes the revocation (port49 revoke --undo)" {
 		t.Fatalf("through the socket: %v", err)
 	}
 }
@@ -1373,7 +1373,7 @@ func answerOne(c *tls.Conn, br *bufio.Reader) bool {
 	}
 	// A week: past the client certificate's day, so a test can move the
 	// agent's clock beyond the certificate without ending the session first.
-	var body any = api.Config{Methods: []string{"x509"}, MaxSessionAgeSeconds: 7 * 24 * 3600, BatchMax: 10}
+	var body any = api.Config{Methods: []string{"certificate"}, MaxSessionAgeSeconds: 7 * 24 * 3600, BatchMax: 10}
 	if req.URL.Path == "/v1/refresh/challenge" {
 		body = api.RefreshChallenge{Nonce: base64.RawURLEncoding.EncodeToString(make([]byte, api.RefreshNonceLen))}
 	}
@@ -1530,7 +1530,7 @@ const realPolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `
 
@@ -1538,7 +1538,7 @@ func newRealRig(t *testing.T) *realRig { return newRealRigWith(t, realOpts{}) }
 
 // realOpts are the real rig's variations. mfa puts a per_login_mfa
 // requirement on every device, gives the broker the test PIV root, and gives
-// the agent a hardware session key and a touch key on the same fake token,
+// the agent a hardware sign-in key and a touch key on the same fake token,
 // with the attestations the broker verifies. verify is Config.VerifyBroker.
 type realOpts struct {
 	mfa    bool
@@ -1548,7 +1548,7 @@ type realOpts struct {
 	// follows for a POST whose body it cannot replay, as a GET with the
 	// request's custom headers (the agent session among them).
 	redirectMFA string
-	// admin gives alice's subject api: revoke_others and lift_revocations, so
+	// admin gives alice's subject api: revoke_others and undo_revocations, so
 	// the admin calls of spec §5.1.6 are hers (admin_test.go).
 	admin bool
 	// front, when set, wraps the broker's handler.
@@ -1562,7 +1562,7 @@ const realMFAPolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}, per_login_mfa: {accept: [hardware_key_touch], reuse_for: 15m}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `
 
@@ -1592,7 +1592,7 @@ func newRealRigWith(t *testing.T, o realOpts) *realRig {
 		polText = realMFAPolicy
 	}
 	if o.admin {
-		polText = strings.Replace(polText, "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, lift_revocations, sync_inventory]}", 1)
+		polText = strings.Replace(polText, "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, undo_revocations, sync_inventory]}", 1)
 	}
 	path := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(path, []byte(polText), 0o600); err != nil {
@@ -1622,10 +1622,10 @@ func newRealRigWith(t *testing.T, o realOpts) *realRig {
 		Minter: token.NewMinter(r.st, log, rand.Reader, token.TagKey([]byte("k")), r.clock, 8),
 		Store:  r.st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: r.clock,
 		MaxSessionAge: time.Hour, BatchMax: 4, Sessions: session.New(r.st, r.clock, time.Hour),
-		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute, Inventory: o.inventory}
+		ContextIdleTTL: time.Hour, EndWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute, Inventory: o.inventory}
 	cfg := Config{Cert: r.alice, BrokerCA: ca.Pool(), Now: r.clock, VerifyBroker: o.verify}
 	if o.mfa {
-		// The session key is on a fake token with the touch key, and the PIV
+		// The sign-in key is on a fake token with the touch key, and the PIV
 		// root signs the attestation of each slot.
 		piv, err := testpki.NewPIV(r.now)
 		if err != nil {
@@ -1919,7 +1919,7 @@ func TestABrokerUnableToAnswerEndsNothing(t *testing.T) {
 
 // The socket carries a refresh and its refusals: POST /refresh answers what
 // the broker extended, a revocation comes back a *RevokedError, and /status
-// says the broker's ceiling_warning.
+// says the broker's end_warning.
 func TestTheClientRefreshesOverTheSocket(t *testing.T) {
 	r := newRig(t)
 	p := filepath.Join(shortDir(t), "s", "agent.sock")
@@ -1932,7 +1932,7 @@ func TestTheClientRefreshesOverTheSocket(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 
 	c := NewClient(p)
-	if st, err := c.Status(context.Background()); err != nil || st.CeilingWarningSeconds != 1800 ||
+	if st, err := c.Status(context.Background()); err != nil || st.EndWarningSeconds != 1800 ||
 		st.CertFingerprint != CertFingerprint(r.a.cert) || !strings.HasPrefix(st.CertFingerprint, "sha256:") {
 		t.Fatalf("status %+v %v", st, err)
 	}

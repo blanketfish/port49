@@ -99,7 +99,7 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
 		b.Metrics.CertificatesIssued.WithLabelValues("refused").Inc()
 		b.emit(decision.Record{TS: b.Now(), Event: decision.EventIssue, Verdict: decision.VerdictDeny,
-			Reason: decision.TrustDomainUnresolved, Auth: &decision.Auth{Method: "cert"}})
+			Reason: decision.TrustDomainUnresolved, Auth: &decision.Auth{Method: "certificate"}})
 		writeError(w, http.StatusBadRequest, "bad_request", "a sign-in is exchanged with no client certificate: its "+
 			"ID token is the one credential")
 		return
@@ -198,15 +198,15 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 		return
 	case touchMissing, touchRefused:
 		reason, code := decision.IssueTouchRefused, string(decision.IssueTouchRefused)
-		var ct *decision.CertificateTouch
+		var ct *decision.IssueTouch
 		if out == touchMissing {
 			reason, code = decision.IssueTouchRequired, string(decision.IssueTouchRequired)
 		} else {
-			ct = &decision.CertificateTouch{Why: why}
+			ct = &decision.IssueTouch{Why: why}
 		}
 		b.Metrics.CertificatesIssued.WithLabelValues("refused").Inc()
 		b.emit(decision.Record{TS: now, Event: decision.EventIssue, Verdict: decision.VerdictDeny, Reason: reason,
-			Principal: c.principal, Auth: c.auth(), CertificateTouch: ct})
+			Principal: c.principal, Auth: c.auth(), IssueTouch: ct})
 		writeError(w, http.StatusUnauthorized, code, cause)
 		return
 	case touchProved:
@@ -307,10 +307,10 @@ const touchNeededWords = "this broker issues a certificate only with a touch of 
 // is spent, counted or asked of the directory (decision 77 rulings 2 and 3).
 // csrDER is the request's CSR as sent, pub its key. The touch key signed
 // IssueMessage over the SHA-256 of that CSR and this connection's exporter
-// value under IssueExporterLabel, and the session slot holds pub: the
+// value under IssueExporterLabel, and the sign-in slot holds pub: the
 // certificate's key lives on the key that was touched. The roots are the
 // operator's alone. cause is for the API answer and may quote the caller; why
-// is the fixed word the record carries instead (certificate_touch.why).
+// is the fixed word the record carries instead (issue_touch.why).
 func (b *Broker) issueTouch(r *http.Request, csrDER []byte, pub crypto.PublicKey, touch *api.IssueTouch,
 	now time.Time) (out touchOutcome, cause, why string) {
 	out, cause, why = b.judgeTouch(r, csrDER, pub, touch, now)
@@ -347,7 +347,7 @@ func (b *Broker) judgeTouch(r *http.Request, csrDER []byte, pub crypto.PublicKey
 	if cause, why := b.verifyTouchFor(r, p, api.IssueExporterLabel, func(ekm []byte) []byte {
 		return api.IssueMessage(sha, ekm)
 	}, now, pub, touchWords{
-		key: "the session slot's key is not the key of this request's CSR: the certificate is for the key on your security key",
+		key: "the sign-in slot's key is not the key of this request's CSR: the certificate is for the key on your security key",
 		sig: "the signature is not the touch key's over this request's CSR and this connection's exporter value",
 	}); cause != "" {
 		return touchRefused, cause, why

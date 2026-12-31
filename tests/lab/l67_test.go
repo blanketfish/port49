@@ -1189,7 +1189,7 @@ func (x *l67X) endToEnd(t *testing.T, which string, cli *l67CLI, device string, 
 		t.Fatalf("INVALID: %s: login --directory exit %d: %s", which, login.Exit, login.Said)
 	}
 	if l67ProbedTheTPM(login.Said) {
-		t.Fatalf("INVALID: %s: login looked for a TPM, so issued_key_store was not the file the lab pins", which)
+		t.Fatalf("INVALID: %s: login looked for a TPM, so sign_in_key_store was not the file the lab pins", which)
 	}
 	person := &l67Person{name: "alice", secret: login.Secret, last: login.Step, rec: &x.sec}
 	tok := cli.token(t, device)
@@ -1262,7 +1262,7 @@ func l67Files(files map[string]string) error {
 		return err
 	}
 	b := files["port49-broker.yaml"]
-	for _, line := range []string{"  client_ca_file: " + e2eDirDir + "/users-ca.pem\n", "  certificate_status: {disabled: true}\n"} {
+	for _, line := range []string{clientCAConfigLine(e2eDirDir+"/users-ca.pem") + "\n", "  certificate_status: {disabled: true}\n"} {
 		if !strings.Contains(b, line) {
 			return fmt.Errorf("port49-broker.yaml has no line %q to remove", strings.TrimSpace(line))
 		}
@@ -1310,7 +1310,7 @@ func l67WaitForMintsOpen(read func() (string, error), limit, every time.Duration
 	}
 	var lines []string
 	for _, line := range strings.Split(last, "\n") {
-		if strings.Contains(line, "runner:") || strings.Contains(line, "policy:") {
+		if strings.Contains(line, "runner:") || strings.Contains(line, "policy_file:") {
 			lines = append(lines, strings.TrimSpace(line))
 		}
 	}
@@ -1604,6 +1604,8 @@ inventory_file: %[1]s
 encryption:
   current: {id: lab1, secret_ref: env:PORT49_LAB_ENC_KEY}
 accounting: {spool_path: %[2]s}
+policy_file: %[6]s
+policy_watch_interval: 1s
 broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %[3]s
@@ -1613,13 +1615,11 @@ broker:
       - type: directory_password
         principal_domains: [corp.example.com]
         second_factor: totp
-%[5]s      - {type: x509, trust_anchor_file: %[16]s}
+%[5]s      - {type: certificate, client_ca_file: %[16]s}
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %[17]s}
     issuance: {}
-  policy_file: %[6]s
   revocations_file: %[7]s
-  policy_watch_interval: 1s
   refresh_interval: 5m
   certificate_status: {disabled: true}
   directory:
@@ -1654,7 +1654,7 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: alice, identity: ["user:alice@corp.example.com"], token_ttl: 900s, api: [unlock_sign_in]}
+  - {name: alice, principal: ["user:alice@corp.example.com"], token_ttl: 900s, api: [unlock_sign_in]}
 grants:
   - {subject: alice, scope: all_devices, roles: [network_admin], max_privilege: admin}
 key_groups:
@@ -2069,7 +2069,7 @@ type l67CLI struct {
 	agent                       *l56CLI
 }
 
-// pinFileKeyStore writes home's $HOME/.port49/config.yaml with issued_key_store:
+// pinFileKeyStore writes home's $HOME/.port49/config.yaml with sign_in_key_store:
 // file, so a lab CLI keeps its key in a file and never probes (or makes a key
 // in) the machine's TPM, which "auto" does wherever /dev/tpmrm0 opens.
 func pinFileKeyStore(home string) error {
@@ -2077,7 +2077,7 @@ func pinFileKeyStore(home string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("issued_key_store: file\n"), 0o600)
+	return os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("sign_in_key_store: file\n"), 0o600)
 }
 
 // l67ProbedTheTPM is whether a login's screen says it looked for a TPM: only
@@ -2205,7 +2205,7 @@ func l67Said(screen string, secrets ...string) string {
 func (c *l67CLI) login(t *testing.T, in l67LoginIn) l67LoginOut {
 	t.Helper()
 	term, slave := newL67Term(t)
-	args := append([]string{"login", "--directory", "--name", in.name, "--broker", c.broker, "--broker-ca", c.ca}, in.extra...)
+	args := append([]string{"login", "--directory", "--sign-in-name", in.name, "--broker", c.broker, "--broker-ca", c.ca}, in.extra...)
 	cmd := exec.Command(c.bin, args...)
 	cmd.Env = c.env
 	withAgent(cmd, c.sock)

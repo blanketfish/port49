@@ -44,30 +44,30 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - Without `security_log`, one case is still logged: a device that port49 already knew joins a scope that gives access. The
   [alert](../reference/alerts.md#port49_inventory_privilege_changes) covers both.
 - A scope with `per_login_mfa` and a match key other than `name` must say `security_log: true`.
-- `scope_value_absent` compares each value in a list, and an `re:` pattern. It doesn't compare a comparison such as `lt`. It names up to ten values, the
-  nearest spellings first. A device name that isn't in the inventory is reported as `pin_absent`, with the three nearest names. `port49d check-config` and
+- `scope_value_absent` compares each value in a list, and a `re:` pattern. It doesn't compare a comparison such as `lt`. It names up to ten values, the
+  nearest spellings first. A device name that isn't in the inventory is reported as `scope_name_absent`, with the three nearest names. `port49d check-config` and
   `port49-broker check-config` print both as a warning, for scopes that deliver a deny or ask for a second factor. A start and a reload don't.
 
 ## Subjects and grants
 
-- A subject with both `group:` and `machine_group:`, or either with `identity:`, is refused. `attached_roles.machines` reaches workloads alone.
+- A subject with both `group:` and `machine_group:`, or either with `principal:`, is refused. `attached_roles.machines` reaches workloads alone.
 - The broker resolves a `machine_group:` through `broker.identity.machines[].directory`. With no mapping the subject mints for no one, and port49d's start
-  says so. Members take the username their own entry gives, or the one an `identity:` subject listing the same SPIFFE ID declares.
-- A literal machine identity declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
+  says so. Members take the username their own entry gives, or the one a `principal:` subject listing the same SPIFFE ID declares.
+- A subject that names a workload in `principal:` declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline `port49 policy test` reports `workload_no_username`.
-- An admin is a subject of people (`identity: user:...` or `group:`) with `revoke_others` in `api:`. A workload doesn't count. With no admin,
-  `port49 policy test` fails with `no_admin`, and the daemons start anyway, log it once and set `port49_policy_no_admin` to 1. With one admin named by
-  `identity:` and no group holding the right, `policy test` and both `check-config` commands warn with `one_admin_person`. A group is enough, since port49
+- An admin is a subject of people (`principal: user:...` or `group:`) with `revoke_others` in `api:`. A workload doesn't count. With no admin,
+  `port49 policy test` fails with `no_admin`, and port49d and the broker start anyway, log it once and set `port49_policy_no_admin` to 1. With one admin named by
+  `principal:` and no group holding the right, `policy test` and both `check-config` commands warn with `one_admin_person`. A group is enough, since port49
   can't count its members, so a group counts even where the broker has no `broker.directory`: the broker logs then that the group mints for no one.
   While a broker is held at start by a refused policy, `port49_policy_no_admin` shows the policy on disk, which isn't in force yet.
 - When one person matches several subjects, the grants compose, and reordering them never changes a decision. Roles are the union, the level is the
-  highest of the roles, the `max_privilege` ceiling is the highest across the grants, and `max_session_age` is the least. One exception for `max_privilege`:
+  highest of the roles, `max_privilege` is the highest across the grants, and `max_session_age` is the least. One exception for `max_privilege`:
   if one of the subjects may use `enable` and another has `enable: none`, the second one's `max_privilege` counts only up to the level its own roles give.
-- `max_privilege` is a ceiling on the level a token from the grant may carry, which is how far `enable` may take the session. The subject's `enable` is
+- `max_privilege` is the highest privilege a token from the grant may carry, which is how far `enable` may take the session. The subject's `enable` is
   `none` (the default), `auto` or `token`. With `none`, nothing escalates to it.
 - `privilege_levels:` may add levels with a `parent:`, the level a platform renders the new one as where it has no rendering. A level comes after its parent in
   the list, and `readonly`, `operator` and `admin` stay in it in that order.
-- To offboard a machine subject or a literal identity, run [`port49 grants remove`](../reference/commands/port49.md#port49-grants-remove). It prints the new policy;
+- To offboard a workload, or a person whom a subject names in `principal:`, run [`port49 grants remove`](../reference/commands/port49.md#port49-grants-remove). It prints the new policy;
   `--write` changes the file and `--pr` opens a pull request. If the policy without the subject doesn't load against the inventory, nothing is written. People in a directory group are offboarded in the directory.
 
 ### Session length
@@ -79,10 +79,10 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 | `max_session_age 8h0m0s (the least of its roles')` | every role names a duration |
 | `max_session_age the lesser of 8h0m0s and session.max_session_age_default` | some role names none |
 | `max_session_age session.max_session_age_default (no role names a finite one)` | the default decides |
-| `max_session_age never (every role says never)` | no ceiling |
+| `max_session_age never (every role says never)` | the session has no end |
 
 Shortening a role shortens live sessions at the broker's next policy refresh. Lengthening it, or `never`, reaches a person's sessions only when they run
-`port49 refresh` or log in again. `policy diff` prints a `session ceiling:` line, which doesn't fail the run: a longer session is not a wider permission.
+`port49 refresh` or log in again. `policy diff` prints a `longest session:` line, which doesn't fail the run: a longer session is not a wider permission.
 A raise of `max_privilege` is a `RAISES` and fails.
 
 ## Tests
@@ -124,7 +124,7 @@ one. A key that a move to a newer platform set changes, on a platform no device 
 
 For a move of devices to another TACACS+ key: the entry counts only in the edit that adds it. For a later move between the same keys, change the entry, for
 example its reason. An entry that stays in the file does no harm; delete it only once every port49d has the edit. The limit without an entry is 3 devices, or
-`inventory.max_connection_changes` of the file given with `--config`. port49d refuses the policy above that limit too.
+`inventory.max_connection_changes` of the file given with `--port49d-config`. port49d refuses the policy above that limit too.
 An edit that undoes one of the last 24 hours needs no entry in port49d; `policy diff` can't know that and still fails.
 `policy diff` also prints a `keys:` line if a key set stops accepting its current version at once. That doesn't fail the run, because it is right after a leak.
 A `REFUSED: keys:` line means that an existing key version points to another secret. Add a new version instead.
@@ -139,7 +139,7 @@ and not replayed. It exits 1 if any record diverged or is unverifiable. `--polic
 
 ## Changes and open sessions
 
-On a platform that authorizes sessions only, a session ceiling, a revocation, a username change and the ceiling warning act at the next authorization request. On
+On a platform that authorizes sessions only, the end of a session, the warning before it, a revocation and a username change act at the next authorization request. On
 Junos the device makes one after login only if `authorization-time-interval` is set ([Junos](platforms/juniper-junos.md#sessions-classes-and-replies)). Junos asks
 once, one interval after login, so a change made after that first check doesn't reach the session. On any other session-only platform the device isn't known to make
 one. After a revocation, [end the session on the device](../operate/people/revoke.md).
@@ -150,7 +150,7 @@ one. After a revocation, [end the session on the device](../operate/people/revok
 
 The steps are on [Move to a newer platform set](../operate/policy/platform-sets.md). The report has:
 
-- each adapter key that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;
+- each key of a platform's settings that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;
 - the `acknowledge:` entry each key marked `gated` needs;
 - how many devices of each platform the inventory has, when something needs no entry because no device has the platform;
 - each key a `platforms:` block keeps its own value for;

@@ -134,7 +134,7 @@ func TestAPersonNeverMatchesAMachineGroup(t *testing.T) {
 func TestAWorkloadsOwnDeclaredUsernameIsNoCollision(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(mappedPolicy, "grants:\n",
-		"  - {name: svc_oxidized, identity: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1)+
+		"  - {name: svc_oxidized, principal: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1)+
 		"  - {subject: svc_oxidized, scope: all_devices, roles: [backup], max_privilege: admin}\n")
 	f.mapped(wca, map[string]directory.Answer{workloadID: workloadAnswer("svc-oxidized", "backup-hosts")}, nil)
 	resp := decodeMint(t, f.post(context.Background(), chainState(w, wca), mintLeaf1, "k1"))
@@ -155,7 +155,7 @@ func TestAWorkloadsOwnDeclaredUsernameIsNoCollision(t *testing.T) {
 func TestAnEntryUsernameASubjectDeclaresIsTheWorkloadsCollision(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(mappedPolicy, "grants:\n",
-		"  - {name: netops, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}\ngrants:\n", 1)+
+		"  - {name: netops, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}\ngrants:\n", 1)+
 		"  - {subject: netops, scope: all_devices, roles: [network_admin]}\n")
 	f.mapped(wca, map[string]directory.Answer{workloadID: workloadAnswer("alice", "backup-hosts")}, nil)
 	res := f.post(context.Background(), chainState(w, wca), mintLeaf1, "k1")
@@ -210,7 +210,7 @@ func TestAnUnpinnedIssuerIsIdentityUnmapped(t *testing.T) {
 func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(mappedPolicy, "grants:\n",
-		"  - {name: svc_oxidized, identity: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1)+
+		"  - {name: svc_oxidized, principal: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1)+
 		"  - {subject: svc_oxidized, scope: all_devices, roles: [backup], max_privilege: admin}\n")
 	a := workloadAnswer("svc-oxidized", "backup-hosts")
 	f.mapped(wca, map[string]directory.Answer{workloadID: a}, nil)
@@ -225,7 +225,7 @@ func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rep, err := f.b.RefreshSession(context.Background(), m, &a, store.Credential{Method: "cert"}, f.b.Now(), nil, nil, "", nil)
+	rep, err := f.b.RefreshSession(context.Background(), m, &a, store.Credential{Method: "certificate"}, f.b.Now(), nil, nil, "", nil)
 	if err != nil || len(rep.Sessions) != 1 || rep.Sessions[0].Outcome != "extended" {
 		t.Fatalf("its own declared username refused its refresh: %+v %v", rep, err)
 	}
@@ -233,7 +233,7 @@ func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 	other.Principal = "spiffe://corp.example.com/host/other"
 	om := policy.Member{Principal: other.Principal, Domain: policy.DomainMachines, Directory: true,
 		Username: "svc-oxidized", GroupNames: other.GroupNames}
-	if _, err := f.b.RefreshSession(context.Background(), om, &other, store.Credential{Method: "cert"}, f.b.Now(),
+	if _, err := f.b.RefreshSession(context.Background(), om, &other, store.Credential{Method: "certificate"}, f.b.Now(),
 		nil, nil, "", nil); !errors.Is(err, directory.ErrUsernameTaken) {
 		t.Fatalf("another workload's entry name: %v", err)
 	}
@@ -245,7 +245,7 @@ func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 func TestAReloadBeforeAWorkloadsFirstVerificationKeepsItsDeclaredName(t *testing.T) {
 	f, wca, _ := newWorkloadFixture(t)
 	body := strings.Replace(mappedPolicy, "grants:\n",
-		"  - {name: svc_oxidized, identity: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1) +
+		"  - {name: svc_oxidized, principal: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1) +
 		"  - {subject: svc_oxidized, scope: all_devices, roles: [backup], max_privilege: admin}\n"
 	f.loadPolicy(t, body)
 	f.mapped(wca, nil, nil) // nothing stored for the workload

@@ -61,7 +61,7 @@ func TestSplitConfigsLoadInTheirRoles(t *testing.T) {
 	}
 	ca, cert, key := file("ca.pem"), file("c.pem"), file("c-key.pem")
 	daemonStore := "\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + ca +
-		"\n      daemon: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 60s\n"
+		"\n      port49d: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 60s\n"
 	brokerStore := "\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + ca +
 		"\n      broker: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 60s\n"
 	state := filepath.Join(dir, "state")
@@ -92,7 +92,7 @@ func TestSplitConfigsLoadInTheirRoles(t *testing.T) {
 				cfg.MetricsListen, cfg.Accounting.SpoolPath, n)
 		}
 		if cfg.Broker != nil || cfg.Policy == nil || cfg.Policy.File != pol {
-			t.Errorf("port49d %s: broker %v, policy %v; want no broker: block and policy.file %s", name, cfg.Broker,
+			t.Errorf("port49d %s: broker %v, policy %v; want no broker: block and policy_file %s", name, cfg.Broker,
 				cfg.Policy, pol)
 		}
 		if cfg.Lab == nil || len(cfg.Lab.SeedTokens) != 0 || len(cfg.Lab.SessionAttributes) == 0 {

@@ -18,8 +18,8 @@ func TestEmitWritesOneLinePerRecord(t *testing.T) {
 	e.Emit(Record{TS: ts, Event: EventRedeem, Verdict: VerdictPermit, Reason: TokenRedeemed,
 		Principal:   "user:alice@example.com",
 		Auth:        &Auth{Method: "pap", CredentialSHA256: CredentialHash([]byte("tok"))},
-		Device:      &Device{NAS: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
-		Session:     &Session{CtxID: "01J", Port: "vty0", RemAddr: "198.51.100.4", Privilege: 1},
+		Device:      &Device{Address: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
+		Session:     &Session{CtxID: "01J", Port: "vty0", RemAddr: "198.51.100.4", PrivLvl: 1},
 		Request:     &Request{Raw: []string{"user"}, Vector: []string{"tacacs"}},
 		AcctRecord:  &AcctRecord{Raw: []string{"start"}, Vector: []string{"tacacs"}, PrivLvl: 15},
 		Unvalidated: &Unvalidated{Source: "10.0.0.1", Diagnosis: "unknown_key", Type: 0xc0, SeqNo: 1, SessionID: 123, Length: new(uint32)}})
@@ -62,8 +62,8 @@ func TestRecordJSONRoundTrips(t *testing.T) {
 	ts := time.Date(2026, 9, 4, 2, 11, 7, 412_000_000, time.UTC)
 	want := Record{TS: ts, Event: EventAccount, Flags: "stop", Attribution: "resolved", TaskID: "43",
 		Principal: "user:alice@example.com",
-		Device:    &Device{NAS: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
-		Session:   &Session{CtxID: "ctx1", Port: "vty0", RemAddr: "198.51.100.4", Privilege: 15},
+		Device:    &Device{Address: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
+		Session:   &Session{CtxID: "ctx1", Port: "vty0", RemAddr: "198.51.100.4", PrivLvl: 15},
 		AcctRecord: &AcctRecord{Raw: []string{"task_id=43", "cmd=show"}, Vector: []string{"show"},
 			PrivLvl: 15, StartTime: 1757041502, StopTime: 1757041502}}
 
@@ -144,7 +144,7 @@ func TestSubjectsAndDirectoryShapes(t *testing.T) {
 	l := NewJSONLines(&b)
 	l.Emit(Record{TS: time.Unix(1_000_000, 0), Event: EventMint, Verdict: VerdictPermit, Reason: GrantsMatched,
 		Principal: "user:alice@corp.example.com",
-		Auth: &Auth{Method: "cert", Directory: &Directory{Source: "grace", VerifiedAt: "1970-01-12T13:46:40Z",
+		Auth: &Auth{Method: "certificate", Directory: &Directory{Source: "grace", VerifiedAt: "1970-01-12T13:46:40Z",
 			Server: "ldaps://dc-01", Site: "us-west"}},
 		Policy: &Policy{Bundle: "sha256:b", Subjects: []string{"netops_oncall", "netops_ro"}}})
 	var m map[string]any
@@ -206,7 +206,7 @@ func TestRevocationNamesAnOIDCSession(t *testing.T) {
 
 func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 	b, err := json.Marshal(Record{Event: EventIssue,
-		Auth: &Auth{Method: "cert", DirectoryPassword: &DirectoryPassword{AMR: []string{"pwd", "otp"},
+		Auth: &Auth{Method: "certificate", DirectoryPassword: &DirectoryPassword{AMR: []string{"pwd", "otp"},
 			AuthTime: "2026-10-14T00:00:00Z", EntrySHA256: "ab"}},
 		SignIn: &SignIn{Source: "192.0.2.0/32", Failed: "second_factor_skew", SkewSeconds: -90}})
 	if err != nil {
@@ -226,7 +226,7 @@ func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 		want string
 	}{
 		{"sign_in source only", SignIn{Source: "192.0.2.0/32"}, `{"source":"192.0.2.0/32"}`},
-		{"second_factor_reset created", SecondFactorReset{Created: true, Origin: "offline uid 0"},
+		{"reset_second_factor created", ResetSecondFactor{Created: true, Origin: "offline uid 0"},
 			`{"created":true,"origin":"offline uid 0"}`},
 	} {
 		got, err := json.Marshal(c.v)
@@ -239,11 +239,11 @@ func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 		v    any
 		want string
 	}{
-		{"sign_in_unlock", SignInUnlock{Failures: new(3), Origin: "offline uid 0"}, `{"failures":3,"origin":"offline uid 0"}`},
+		{"unlock_sign_in", UnlockSignIn{Failures: new(3), Origin: "offline uid 0"}, `{"failures":3,"origin":"offline uid 0"}`},
 		{"inventory_sync", InventorySync{Operation: "approve_inventory", ListID: "3f2a9c01d4e5b678", Count: 2, Devices: []string{"leaf-07", "leaf-08"}, Run: "0123456789abcdef"},
 			`{"operation":"approve_inventory","list_id":"3f2a9c01d4e5b678","count":2,"devices":["leaf-07","leaf-08"],"run":"0123456789abcdef"}`},
 		{"inventory_sync of a sync", InventorySync{Operation: "sync", Run: "0123456789abcdef"}, `{"operation":"sync","run":"0123456789abcdef"}`},
-		{"enrollments_import", EnrollmentsImport{Records: 2, ExportedAt: "2026-10-14T00:00:00Z", Origin: "o"},
+		{"import_enrollments", ImportEnrollments{Records: 2, ExportedAt: "2026-10-14T00:00:00Z", Origin: "o"},
 			`{"records":2,"exported_at":"2026-10-14T00:00:00Z","origin":"o"}`},
 	} {
 		got, err := json.Marshal(c.v)
@@ -251,15 +251,15 @@ func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 			t.Errorf("%s: %s %v, want %s", c.name, got, err, c.want)
 		}
 	}
-	b, _ = json.Marshal(Record{Event: EventSignInUnlock, SignInUnlock: &SignInUnlock{Failures: new(1), Origin: "o"},
-		SecondFactorReset: &SecondFactorReset{Origin: "o"}, EnrollmentsImport: &EnrollmentsImport{Origin: "o"}})
-	for _, want := range []string{`"sign_in_unlock":`, `"second_factor_reset":`, `"enrollments_import":`} {
+	b, _ = json.Marshal(Record{Event: EventUnlockSignIn, UnlockSignIn: &UnlockSignIn{Failures: new(1), Origin: "o"},
+		ResetSecondFactor: &ResetSecondFactor{Origin: "o"}, ImportEnrollments: &ImportEnrollments{Origin: "o"}})
+	for _, want := range []string{`"unlock_sign_in":`, `"reset_second_factor":`, `"import_enrollments":`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("record %s lacks %s", b, want)
 		}
 	}
-	if EventEnroll != "enroll" || EventSecondFactorReset != "second_factor_reset" ||
-		EventSignInUnlock != "sign_in_unlock" || EventInventorySync != "sync_inventory" || EventEnrollmentsImport != "enrollments_import" {
+	if EventEnroll != "enroll" || EventResetSecondFactor != "reset_second_factor" ||
+		EventUnlockSignIn != "unlock_sign_in" || EventInventorySync != "sync_inventory" || EventImportEnrollments != "import_enrollments" {
 		t.Error("an event is not spelled as §5.7 spells it")
 	}
 }
@@ -268,16 +268,16 @@ func TestATCPRecordIsUnchangedAndATLSOneSaysSo(t *testing.T) {
 	var b bytes.Buffer
 	em := NewJSONLines(&b)
 	em.Emit(Record{TS: time.Unix(0, 0).UTC(), Event: EventRedeem,
-		Device: &Device{NAS: "10.0.0.1", Name: "leaf-01", Platform: "arista_eos", KeyRef: "k", KeyVersion: 1}})
-	if strings.Contains(b.String(), "transport") || strings.Contains(b.String(), "cert_sha256") {
+		Device: &Device{Address: "10.0.0.1", Name: "leaf-01", Platform: "arista_eos", KeyRef: "k", KeyVersion: 1}})
+	if strings.Contains(b.String(), "transport") || strings.Contains(b.String(), "cert_fingerprint") {
 		t.Fatalf("a TCP record gained a field: %s", b.String())
 	}
 	b.Reset()
 	em.Emit(Record{TS: time.Unix(0, 0).UTC(), Event: EventUnvalidated,
-		Device: &Device{NAS: "10.0.0.9", Name: "tls-1", Platform: "arista_eos", Transport: "tls", CertSHA256: "ab"},
+		Device: &Device{Address: "10.0.0.9", Name: "tls-1", Platform: "arista_eos", Transport: "tls", CertFingerprint: "ab"},
 		Unvalidated: &Unvalidated{Source: "10.0.0.9", Diagnosis: "tls_refused", Transport: "tls",
-			TLSOutcome: "certificate_expired", Detail: "x509: certificate has expired", CertSHA256: "ab"}})
-	for _, want := range []string{`"transport":"tls"`, `"cert_sha256":"ab"`, `"tls_outcome":"certificate_expired"`,
+			TLSOutcome: "certificate_expired", Detail: "x509: certificate has expired", CertFingerprint: "ab"}})
+	for _, want := range []string{`"transport":"tls"`, `"cert_fingerprint":"ab"`, `"tls_outcome":"certificate_expired"`,
 		`"detail":"x509: certificate has expired"`} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("%s lacks %s", b.String(), want)

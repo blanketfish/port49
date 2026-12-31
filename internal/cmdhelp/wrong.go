@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/blanketfish/port49/internal/renames"
 )
 
 // Parse parses args on fs, whose name is the command as it is typed. Asked for the help, it calls
@@ -55,6 +57,9 @@ func Reason(fs *flag.FlagSet, err error) string {
 	if m := noFlag.FindStringSubmatch(s); m != nil {
 		if !IsName(m[1]) {
 			return "there is no such flag"
+		}
+		if e, ok := renames.Lookup(fs.Name(), "--"+m[1]); ok {
+			return e.Message()
 		}
 		return "there is no flag " + Dashed(m[1])
 	}

@@ -24,11 +24,11 @@ broker:
 broker_ca:
   short: "The CA of the broker's certificate. The file is refused if anyone else can write it."
   full: "The CA file port49 checks the broker's certificate against. Like the config file, it is refused if anyone else can write it. port49 also trusts the CA certificates the broker sent when you last logged in, if it sent any."
-cert: "Your certificate file, for `method: x509`."
+cert: "Your certificate file, for `method: certificate`."
 key: "Your private key: a file, or a key reference on a hardware token."
 method:
-  short: "How you sign in: `x509` (your certificate), `oidc` (your identity provider) or `directory` (password and authenticator code)."
-  full: "How `port49 login` authenticates: `x509` (default), `oidc` (a sign-in at your identity provider, for which the broker issues a certificate) or `directory` (a sign-in by directory password, name and authenticator code)."
+  short: "How you sign in: `certificate` (your certificate), `oidc` (your identity provider) or `directory_password` (password and authenticator code)."
+  full: "How `port49 login` authenticates: `certificate` (default), `oidc` (a sign-in at your identity provider, for which the broker issues a certificate) or `directory_password` (a sign-in by directory password, name and authenticator code)."
 sign_in_name:
   short: "The name to offer at the directory sign-in. Without it, your user name on this computer."
   full: "The name the directory knows you by, offered at the directory sign-in's name prompt. Default: your login name."
@@ -40,11 +40,11 @@ broker_crl:
   full: "Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: `check` (default) refuses a revoked certificate and says when it can't get a list, `require` also refuses when it can't get a list, `off` checks nothing, so a revoked certificate is accepted until it expires."
 touch_key:
   short: "The key to touch when a device or an admin command asks for it, as a `pkcs11:` reference on the same security key. `port49 hwkey setup` finds it."
-  full: "A second key on the hardware token that holds your login key (`key`, or `issued_key` with `oidc` or `directory`), as a `pkcs11:` key reference. On any other token it is not used. port49 asks you to touch it when a device or an admin command needs a touch."
-issued_key_store: "Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`."
-issued_key:
-  short: "With `issued_key_store: pkcs11`: the key on your security key that the broker makes a certificate for. port49 does not make the key."
-  full: "The key on your hardware token that the broker issues a certificate for, as a `pkcs11:` key reference. Required with `issued_key_store: pkcs11`. With `auto` it is used only if `touch_key` is set too. The other stores ignore it. port49 does not make the key."
+  full: "A second key on the hardware token that holds your login key (`key`, or `sign_in_key` with `oidc` or `directory_password`), as a `pkcs11:` key reference. On any other token it is not used. port49 asks you to touch it when a device or an admin command needs a touch."
+sign_in_key_store: "Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`."
+sign_in_key:
+  short: "With `sign_in_key_store: pkcs11`: the key on your security key that the broker makes a certificate for. port49 does not make the key."
+  full: "The key on your hardware token that the broker issues a certificate for, as a `pkcs11:` key reference. Required with `sign_in_key_store: pkcs11`. With `auto` it is used only if `touch_key` is set too. The other stores ignore it. port49 does not make the key."
 module-path:
   short: "Part of a `pkcs11:` reference: the library that talks to your security key, as in `pkcs11:token=NAME;id=%10?module-path=/usr/lib/libykcs11.so`. `port49 hwkey setup` writes it for you."
   full: "Part of a `pkcs11:` key reference, written after a `?`, as in `pkcs11:token=NAME;id=%10?module-path=/usr/lib/libykcs11.so`: the absolute path of the PKCS#11 module (the library file) that talks to your security key. A reference without it is refused. port49 also refuses a module that another user could replace: the file, any link to it and each folder above it must belong to you or root and not be writable by others (on macOS, the `admin` group may write). `port49 hwkey setup` finds the module and writes the reference for you."

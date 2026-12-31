@@ -129,8 +129,8 @@ func TestTheRefusedShapeFailsClosedForThatSubjectOnly(t *testing.T) {
   - {name: r, privilege: readonly, permit: ["show interfaces **"], deny: ["show interfaces terse"]}
   - {name: ok, privilege: readonly, permit: ["show version"]}
 subjects:
-  - {name: s, identity: ["user:a@example.com"], username: a, token_ttl: 60s}
-  - {name: t, identity: ["user:b@example.com"], username: b, token_ttl: 60s}
+  - {name: s, principal: ["user:a@example.com"], username: a, token_ttl: 60s}
+  - {name: t, principal: ["user:b@example.com"], username: b, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [r]}
   - {subject: t, scope: all_devices, roles: [ok]}
@@ -166,8 +166,8 @@ func TestALevelWithNoBitsFailsClosedForThatSubjectOnly(t *testing.T) {
   - {name: r, privilege: unmapped, permit: ["show **"]}
   - {name: ok, privilege: readonly, permit: ["show version"]}
 subjects:
-  - {name: s, identity: ["user:a@example.com"], username: a, token_ttl: 60s}
-  - {name: t, identity: ["user:b@example.com"], username: b, token_ttl: 60s}
+  - {name: s, principal: ["user:a@example.com"], username: a, token_ttl: 60s}
+  - {name: t, principal: ["user:b@example.com"], username: b, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [r]}
   - {subject: t, scope: all_devices, roles: [ok]}
@@ -247,7 +247,7 @@ func TestARoleCannotSetAProjectedAttribute(t *testing.T) {
 // lands in that template's class whatever the reply says (I9).
 func TestATemplateUsernameIsReserved(t *testing.T) {
 	for _, u := range []string{"remote", "p49-admin", "p49-remote", "root"} {
-		_, err := parseSet([]byte(scopeOK+roleOK+"subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: "+
+		_, err := parseSet([]byte(scopeOK+roleOK+"subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: "+
 			u+", token_ttl: 60s}\n"+grantOK), env())
 		if err == nil || !strings.Contains(err.Error(), "is reserved") {
 			t.Errorf("%s: %v", u, err)
@@ -293,7 +293,7 @@ subjects:
 `)
 	roles := []string{"ro", "narrow", "op", "refused"}
 	for i := range 20 {
-		fmt.Fprintf(&b, "  - {name: s%d, identity: [\"user:u%d@example.com\"], username: u%d, token_ttl: 60s}\n", i, i, i)
+		fmt.Fprintf(&b, "  - {name: s%d, principal: [\"user:u%d@example.com\"], username: u%d, token_ttl: 60s}\n", i, i, i)
 	}
 	b.WriteString("grants:\n")
 	for i := range 20 {
@@ -341,8 +341,8 @@ func TestTheMemoKeysOnTheLevel(t *testing.T) {
   - {name: ro, privilege: readonly, permit: ["show **", "clear **"]}
   - {name: op, privilege: operator}
 subjects:
-  - {name: s, identity: ["user:a@example.com"], username: a, token_ttl: 60s}
-  - {name: t, identity: ["user:b@example.com"], username: b, token_ttl: 60s}
+  - {name: s, principal: ["user:a@example.com"], username: a, token_ttl: 60s}
+  - {name: t, principal: ["user:b@example.com"], username: b, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [ro]}
   - {subject: t, scope: all_devices, roles: [ro, op]}
@@ -474,7 +474,7 @@ func TestExplainStatesDecision21sLimitOnAProjectedJunos(t *testing.T) {
 	for _, line := range []string{"show version", ""} {
 		e, err := p.Explain("s", "", "srx-fw-04", line, noon)
 		got := strings.Join(e.Caveats, "\n")
-		for _, want := range []string{"a session ceiling, a revocation, a username change and the session-ceiling warning",
+		for _, want := range []string{"the end of the longest session, a revocation, a username change and the warning before a session ends",
 			"authorization-time-interval", "L36-juniper_", "L40-juniper_", "close it on the device", "idle-timeout"} {
 			if err != nil || !strings.Contains(got, want) {
 				t.Errorf("%q: want %q in\n%s (%v)", line, want, got, err)
@@ -984,7 +984,7 @@ func parseEntry(t *testing.T, body string) *Policy {
 }
 
 // The entry deny closes NETCONF for that subject, and a deny of `show
-// configuration` beneath view-configuration is Ryan's operator error: each a
+// configuration` beneath view-configuration is the owner's operator error: each a
 // warning, failing nothing; policy diff prints the ones a change brings
 // (decision 44 ruling 4).
 func TestTheEntryDenyWarnings(t *testing.T) {

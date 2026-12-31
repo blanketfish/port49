@@ -18,8 +18,8 @@ _intro:
     Paths below use `[]` for an item of a list and `<name>` for a name you choose. A key that holds a
     block has no entry of its own; look at the keys under it. Durations need a unit, for example `60s`.
 
-    An adapter is port49's settings for one platform. A platform set is a numbered
-    version of all the adapters port49 ships. Most policies set nothing under `platforms:`.
+    port49 has settings for each platform it knows. A platform set is a numbered
+    version of all the platform settings port49 ships. Most policies set nothing under `platforms:`.
 
     A session-only platform here is one that gets all its command rules at login and never asks about a
     single command. Junos is one: it gets your `permit` and `deny` rules at login.
@@ -30,7 +30,7 @@ _intro:
 
 platform_set:
   short: "Which version of port49's platform settings the policy uses, for example `1.4.0`, the newest. It changes only when you change it. port49 refuses a policy without it. [Move to a newer set](../../operate/policy/platform-sets.md)."
-  full: "Required. The version of the platform set this policy uses, for example `1.4.0`, the newest. An upgrade of port49 keeps using it, so the adapters change only when you change this. A policy with no `platform_set` is refused, and the error names the line to write. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships."
+  full: "Required. The version of the platform set this policy uses, for example `1.4.0`, the newest. An upgrade of port49 keeps using it, so the platform settings change only when you change this. A policy with no `platform_set` is refused, and the error names the line to write. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships."
 
 defaults.per_login_mfa.accept:
   short: "Which second factors count at each device login: `hardware_key_touch`, `idp_mfa` or both."
@@ -86,7 +86,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "For an attribute that names a device role, its values from least access to most, for example `network-operator` before `network-admin`. A value you don't list counts as more access than every listed one. `priv-lvl` ranks by its number and may not be listed."
 "platforms.<name>.device_config":
   short: "The configuration the device needs. `port49 platform show` prints it."
-  full: "The configuration a device needs for this adapter to work, one printable ASCII line per item. `port49 platform show` prints it."
+  full: "The configuration a device needs for these settings to work, one printable ASCII line per item. `port49 platform show` prints it."
 "platforms.<name>.redact.[].match":
   short: "Which commands hold a secret to hide in the log, as words: `*` for one word, `**` for any number."
   full: "Words that select the command this pattern applies to, `*` for one word and `**` for any number, at most two `**`. No regex or class."
@@ -98,7 +98,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "Remove every word from this position on; the first argument is `1`, and `0` is refused. Give `from` or `after`, not both."
 "platforms.<name>.verified":
   short: "port49's own. Not allowed in your file."
-  full: "Says how far port49 has tested a shipped adapter in its lab. Not allowed in a policy file, because port49 has not tested an adapter you write."
+  full: "Says how far port49 has tested the shipped settings in its lab. Not allowed in a policy file, because port49 has not tested settings you write."
 "platforms.<name>.unreachable":
   short: "For each level, the commands the device itself refuses. port49 uses it to report rules that can never work."
   full: "For each level, the commands the device itself refuses at that level, as rules. port49 uses them to report `permit` rules that can never have an effect."
@@ -146,7 +146,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "For a session-only platform: permission bits port49 may send when the policy permits some of the commands that only that bit allows (see `carve_outs`). port49 then denies the rest of the bit's commands at login. It has no effect if you drop `rpc_entry_denies`. You may remove a bit but not add one."
 "platforms.<name>.replace":
   short: "`true` drops port49's settings for this platform and starts from the generic ones."
-  full: "Set `true` to discard the shipped adapter of this name and start from the generic adapter. The shipped `unreachable` and `fallback` stay, and so do the limits on what you may change. Not with `based_on`."
+  full: "Set `true` to discard the shipped settings of this name and start from the generic ones. The shipped `unreachable` and `fallback` stay, and so do the limits on what you may change. Not with `based_on`."
 "platforms.<name>.based_on":
   short: "Start this new platform from one that port49 ships."
   full: "Start this new platform from another platform in your `platform_set`. Not for a name the set already ships, and not with `replace`."
@@ -224,17 +224,17 @@ defaults.per_login_mfa.applies_to_machines:
   short: "The subject's name, which grants use."
   full: "The subject's name. Required and unique."
 "subjects.[].group":
-  short: "A directory group of people, as a DN or a name. Set `group`, `machine_group` or `identity`, one of them."
-  full: "A directory group of people, as a DN or a group name. Give `group` or `identity` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`."
+  short: "A directory group of people, as a DN or a name. Set `group`, `machine_group` or `principal`, one of them."
+  full: "A directory group of people, as a DN or a group name. Give `group` or `principal` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`."
 "subjects.[].machine_group":
   short: "A directory group of workloads."
-  full: "A directory group of workloads, which needs a `directory` block on the broker's `x509` machines verifier. Not with `group`. Do not set `username`."
-"subjects.[].identity":
+  full: "A directory group of workloads, which needs a `directory` block on the broker's `certificate` machines verifier. Not with `group`. Do not set `username`."
+"subjects.[].principal":
   short: "People or workloads by name: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Don't mix people and workloads."
   full: "A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject."
 "subjects.[].username":
-  short: "The username the device sees, for an `identity` with no directory. Lowercase, and used by nobody else."
-  full: "The username the device sends, for an `identity` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user."
+  short: "The username the device sees, for a `principal` with no directory. Lowercase, and used by nobody else."
+  full: "The username the device sends, for a `principal` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user."
 "subjects.[].enable":
   short: "What `enable` on a device asks for: `none` (enable is refused), `auto` or `token`."
   full: "What the enable command on a device takes to give the subject more privilege: `none` (default), `auto` or `token`."
@@ -243,17 +243,17 @@ defaults.per_login_mfa.applies_to_machines:
   full: "How long a device token lives, `30s` to `900s`. Required on a subject a grant names."
 "subjects.[].api":
   short: "What the subject may ask the broker to do for others. The rights are in the next rows."
-  full: "The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `lift_revocations`, `forget_principals`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `sync_inventory` and `read_key_status`."
+  full: "The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `undo_revocations`, `forget_principal`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `sync_inventory` and `read_key_status`."
 "subjects.[].api.revoke_others":
   short: "End other people's access with `port49 revoke`. Everyone can end their own without it."
-  full: "Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `lift_revocations`."
+  full: "Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `undo_revocations`."
 "subjects.[].api.explain_others":
   short: "Ask `port49 explain` about someone else."
   full: "Lets the subject ask the broker `port49 explain --principal` about another person. Without it, a subject can only ask about themself. It needs no press of the security key."
-"subjects.[].api.lift_revocations":
-  short: "Undo a revocation with `port49 revoke --lift`. This gives access back."
-  full: "Lets the subject undo a revocation with `port49 revoke --lift`, and list revocations with `--list`. Each lift needs a press of the person's security key. It is a right of its own because lifting is the one call that gives access back."
-"subjects.[].api.forget_principals":
+"subjects.[].api.undo_revocations":
+  short: "Undo a revocation with `port49 revoke --undo`. This gives access back."
+  full: "Lets the subject undo a revocation with `port49 revoke --undo`, and list revocations with `--list`. Each undo needs a press of the person's security key. It is a right of its own because undoing is the one call that gives access back."
+"subjects.[].api.forget_principal":
   short: "Run `port49 directory forget`."
   full: "Lets the subject run `port49 directory forget`, which makes port49 forget which directory entry belongs to a person or workload. Needs a press of the person's security key."
 "subjects.[].api.reset_second_factor":
@@ -263,8 +263,8 @@ defaults.per_login_mfa.applies_to_machines:
   short: "Run `port49 directory unlock` after too many failed sign-ins."
   full: "Lets the subject run `port49 directory unlock`, which clears someone's failed password sign-ins so they can try again. Needs a press of the person's security key."
 "subjects.[].api.import_enrollments":
-  short: "Run `port49 directory import`, which replaces everyone's second factors."
-  full: "Lets the subject run `port49 directory import`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key."
+  short: "Run `port49 directory import-enrollments`, which replaces everyone's second factors."
+  full: "Lets the subject run `port49 directory import-enrollments`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key."
 "subjects.[].api.sync_inventory":
   short: "Run `port49 inventory sync` from your own computer. To approve what waits, a press of your security key too."
   full: "Lets the subject run `port49 inventory sync` through the broker: start a sync, do a dry run with `--dry-run`, and see what waits. That needs no press of the security key. To approve waiting changes and removals with `--approve ID`, the subject needs a press of the person's security key too, so a script with this right can start a sync and never approve one. Nobody has this right unless the policy gives it."
@@ -295,8 +295,8 @@ defaults.per_login_mfa.applies_to_machines:
   short: "Who the test is about. Set this or `principal`."
   full: "The subject the test runs as. Give `subject` or `principal`, one of the two."
 "tests.[].principal":
-  short: "One person or workload the test is about, as in `identity`."
-  full: "A principal identity the test runs as, in any form `identity` takes."
+  short: "One person or workload the test is about, as in `principal`."
+  full: "A principal identity the test runs as, in any form `principal` takes."
 "tests.[].device":
   short: "The device, by its inventory name."
   full: "The inventory device the test runs against. Required."
@@ -309,7 +309,7 @@ defaults.per_login_mfa.applies_to_machines:
 "tests.[].reason":
   short: "With a command: the [reason code](../reason-codes.md) the answer must have, for example `no_grants_matched`."
   full: "Optional, with a command. The reason code the decision must carry for the test to pass, on a permit or a deny: for example `no_grants_matched` or `permit_dominates`. A code that is not on the reason codes page is refused at load. Not allowed on a session test."
-"tests.[].level":
+"tests.[].privilege":
   short: "Session: the privilege level the token must have."
   full: "Session test: the privilege level the subject's token must have."
 "tests.[].max_privilege":
@@ -339,10 +339,10 @@ defaults.per_login_mfa.applies_to_machines:
   full: "The deny rule as written in the role. It must exist."
 "acknowledge.[].platform":
   short: "The platform whose settings you changed. Set it with `field` and `sha256`."
-  full: "Names an adapter edit by its platform. Give `platform`, `field` and `sha256` together."
+  full: "Names a change of a platform's settings by its platform. Give `platform`, `field` and `sha256` together."
 "acknowledge.[].field":
   short: "The setting you changed."
-  full: "The adapter key the edit changed."
+  full: "The key under `platforms.<name>` that changed."
 "acknowledge.[].sha256":
   short: "The digest `port49 policy diff` prints for the new value."
   full: "The digest `port49 policy diff` prints for the key's new value, 64 lowercase hex digits. The entry acknowledges that edit and no later one."

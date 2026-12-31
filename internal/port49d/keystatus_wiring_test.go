@@ -138,7 +138,7 @@ func TestAKeyStatusFollowsADevicesPacketThroughTheRealProcesses(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			writePolicyFile(t, regexp.MustCompile(`(?m)^policy: \{file: ([^,]+),`).FindStringSubmatch(string(raw))[1], next)
+			writePolicyFile(t, regexp.MustCompile(`(?m)^policy_file: (\S+)$`).FindStringSubmatch(string(raw))[1], next)
 			defer func() {
 				if t.Failed() {
 					for _, l := range strings.Split(out.String(), "\n") {

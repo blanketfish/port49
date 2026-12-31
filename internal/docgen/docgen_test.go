@@ -125,7 +125,7 @@ func TestKeysShowEachIdentityListItsOwnKeys(t *testing.T) {
 		keys[k.Path] = true
 	}
 	const h, m = "broker.identity.humans.[].", "broker.identity.machines.[]."
-	for _, tail := range []string{"type", "trust_anchor_file", "issuer", "algorithms", "ca_file"} {
+	for _, tail := range []string{"type", "client_ca_file", "issuer", "algorithms", "ca_file"} {
 		if !keys[h+tail] || !keys[m+tail] {
 			t.Errorf("both lists take %s: humans %v, machines %v", tail, keys[h+tail], keys[m+tail])
 		}

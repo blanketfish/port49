@@ -51,7 +51,7 @@ func l80EtcdUp(t *testing.T, l *lab, q *qualEnv, e *l73Env) *l80EtcdStack {
 		t.Fatal(err)
 	}
 	daemonStore := fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
-		"      daemon: {cert_file: %s, key_file: %s}\n      hold_ttl: 20s\n", re.client, re.ca, re.daemC, re.daemK)
+		"      port49d: {cert_file: %s, key_file: %s}\n      hold_ttl: 20s\n", re.client, re.ca, re.daemC, re.daemK)
 	brokerStore := fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
 		"      broker: {cert_file: %s, key_file: %s}\n      hold_ttl: 20s\n", re.client, re.ca, re.brokC, re.brokK)
 	text, policy, err := l80EtcdDaemonYAML(q.cfgText, daemonStore)

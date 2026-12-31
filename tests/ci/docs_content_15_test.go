@@ -10,7 +10,7 @@ func init() {
 	)
 	// The outage sections are on troubleshoot/etcd.md.
 	mustSay["troubleshoot/etcd.md"] = append(mustSay["troubleshoot/etcd.md"],
-		"port49_store_directory_reachable", "/readyz", "staleness_ceiling",
+		"port49_store_directory_reachable", "/readyz", "stale_after",
 	)
 	mustSay["install/tls.md"] = append(mustSay["install/tls.md"],
 		"identity_mismatch", "tls mutual-authentication certificate-id", "no_client_certificate", "listen: none",

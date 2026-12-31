@@ -25,7 +25,7 @@ func TestATLSDeviceWhoseNameIsHiddenIsMarked(t *testing.T) {
 	keys := []Key{{Ref: "prod_key", Versions: []Version{{Number: 2, State: "current"}, {Number: 1, State: "accept"}}}}
 	at := func(ago time.Duration, name, nas string, version int) decision.Record {
 		r := validated(t0.Add(-ago), name, version)
-		r.Device.NAS = nas
+		r.Device.Address = nas
 		return r
 	}
 	leaf := at(time.Second, plain, "10.0.0.4", 2)

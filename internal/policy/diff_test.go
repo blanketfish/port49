@@ -20,7 +20,7 @@ roles:
   - {name: read_only, privilege: readonly, permit: [show **]}
   - {name: cve, deny: [show chassis **]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [read_only, cve]}
 `
@@ -81,7 +81,7 @@ func TestTheDiffReportsWhatItCannotEnumerate(t *testing.T) {
 	before := mustParse(t, diffBase)
 	after := mustParse(t, strings.Replace(strings.Replace(diffBase,
 		"privilege: readonly, permit: [show **]}", "privilege: admin, permit: [show **, \"copy * /^scp:/\"]}", 1),
-		"grants:\n", "  - {name: ops, identity: \"user:ops@example.com\", username: ops, token_ttl: 60s}\ngrants:\n"+
+		"grants:\n", "  - {name: ops, principal: \"user:ops@example.com\", username: ops, token_ttl: 60s}\ngrants:\n"+
 			"  - {subject: ops, scope: all_devices, roles: [read_only]}\n", 1))
 	d := Compare(before, after, noon)
 	if len(d.Levels) == 0 || d.Levels[0].OldLevel != "readonly" || d.Levels[0].NewLevel != "admin" {
@@ -111,7 +111,7 @@ roles:
   - {name: backup, privilege: readonly, permit: ["copy /^scp:/ *"]}
   - {name: guard, deny: [copy * startup-config]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [backup, guard]}
 `
@@ -148,7 +148,7 @@ roles:
   - {name: cve, deny: [show chassis **]}
   - {name: ir, permit: [show chassis hardware]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [read_only, cve]}
   - {subject: noc, scope: all_devices, roles: [ir], expires: 2026-01-01}
@@ -218,7 +218,7 @@ func TestTheGateSeesAReleaseAndANewCause(t *testing.T) {
 	if d := Compare(mustParse(t, quarantining), mustParse(t, acked), noon); d.Unacknowledged() != 0 {
 		t.Fatalf("a test acknowledges it: %+v", d.Changes)
 	}
-	second := strings.Replace(quarantining, "grants:\n", "  - {name: ops, identity: \"user:ops@example.com\", username: ops, token_ttl: 60s}\ngrants:\n"+
+	second := strings.Replace(quarantining, "grants:\n", "  - {name: ops, principal: \"user:ops@example.com\", username: ops, token_ttl: 60s}\ngrants:\n"+
 		"  - {subject: ops, scope: all_devices, roles: [read_only]}\n", 1)
 	q := Compare(mustParse(t, quarantining), mustParse(t, second), noon).Quarantined
 	if len(q) != 4 || len(q[0].Entries) != 1 || !strings.Contains(q[0].Entries[0].Cause, `"ops"`) {
@@ -323,29 +323,29 @@ func TestTheGateFailsALevelOrCeilingRaise(t *testing.T) {
 		"campus-sw-7": `, reply: ["priv-lvl=15", "roles=network-admin"]`,
 		"nx-01":       `, reply: ["shell:roles*network-admin"]`,
 	}
-	d := Compare(mustParse(t, diffBase), mustParse(t, raised+levelTest("level: admin, max_privilege: none, priv_lvl: 15", adminReply)), noon)
+	d := Compare(mustParse(t, diffBase), mustParse(t, raised+levelTest("privilege: admin, max_privilege: none, priv_lvl: 15", adminReply)), noon)
 	if d.UnacknowledgedLevels() != 0 {
 		t.Fatalf("a session test acknowledges the raise: %+v", d.Levels)
 	}
-	d = Compare(mustParse(t, diffBase), mustParse(t, raised+levelTest("level: admin", nil)), noon)
+	d = Compare(mustParse(t, diffBase), mustParse(t, raised+levelTest("privilege: admin", nil)), noon)
 	if d.UnacknowledgedLevels() != 4 {
 		t.Fatalf("the level alone does not acknowledge the device privilege's rise: %+v", d.Levels)
 	}
-	d = Compare(mustParse(t, diffBase), mustParse(t, raised+levelTest("level: admin, max_privilege: none, priv_lvl: 15", nil)), noon)
+	d = Compare(mustParse(t, diffBase), mustParse(t, raised+levelTest("privilege: admin, max_privilege: none, priv_lvl: 15", nil)), noon)
 	if d.UnacknowledgedLevels() != 2 {
 		t.Fatalf("where the role rose, the level and priv_lvl do not acknowledge it: %+v", d.Levels)
 	}
-	d = Compare(mustParse(t, diffBase), mustParse(t, raised+"tests:\n  - {subject: noc, device: leaf-01, level: admin, priv_lvl: 15, "+
+	d = Compare(mustParse(t, diffBase), mustParse(t, raised+"tests:\n  - {subject: noc, device: leaf-01, privilege: admin, priv_lvl: 15, "+
 		`reply: ["priv-lvl=15", "roles=network-admin"]}`+"\n"), noon)
 	if d.UnacknowledgedLevels() != 3 {
 		t.Fatalf("a test on one group acknowledges that group alone: %+v", d.Levels)
 	}
-	d = Compare(mustParse(t, ceilinged), mustParse(t, diffBase+levelTest("level: readonly, max_privilege: none", nil)), noon)
+	d = Compare(mustParse(t, ceilinged), mustParse(t, diffBase+levelTest("privilege: readonly, max_privilege: none", nil)), noon)
 	if d.UnacknowledgedLevels() != 0 {
 		t.Fatalf("a session test asserting no ceiling acknowledges its removal: %+v", d.Levels)
 	}
-	d = Compare(mustParse(t, ceilinged), mustParse(t, diffBase+"tests:\n  - {subject: noc, device: leaf-01, level: readonly}\n"+
-		"  - {subject: noc, device: nx-01, level: readonly}\n"), noon)
+	d = Compare(mustParse(t, ceilinged), mustParse(t, diffBase+"tests:\n  - {subject: noc, device: leaf-01, privilege: readonly}\n"+
+		"  - {subject: noc, device: nx-01, privilege: readonly}\n"), noon)
 	if d.UnacknowledgedLevels() != 4 {
 		t.Fatalf("a level alone does not acknowledge a ceiling's removal: %+v", d.Levels)
 	}
@@ -621,7 +621,7 @@ func TestASessionAckHoldsOnlyAtItsInstant(t *testing.T) {
 	}
 	later := "tests:\n"
 	for _, device := range []string{"leaf-01", "nx-01", "xe-01", "srx-lab-01"} {
-		later += "  - {subject: noc, device: " + device + ", level: admin, max_privilege: none, priv_lvl: 15" + reply[device] + "}\n"
+		later += "  - {subject: noc, device: " + device + ", privilege: admin, max_privilege: none, priv_lvl: 15" + reply[device] + "}\n"
 	}
 	d := Compare(mustParseOlder(t, diffBase), mustParseOlder(t, after+later), noon)
 	atNoon, afterwards := 0, 0
@@ -649,7 +649,7 @@ roles:
   - {name: ops, privilege: readonly, permit: ["**"]}
   - {name: guard, deny: ["/^(wri|rel)/ **"]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [ops, guard]}
 `
@@ -681,7 +681,7 @@ func TestAnExpansionAckHoldsOnlyAtItsInstant(t *testing.T) {
 			"  - {name: adm, privilege: admin}\n", 1)
 	after = strings.Replace(after, "roles: [read_only, cve]}\n", "roles: [read_only, cve, ir]}\n"+
 		"  - {subject: noc, scope: all_devices, roles: [adm], expires: 2026-10-01}\n", 1)
-	test := after + "tests:\n  - {subject: noc, device: leaf-01, command: \"show chassis hardware\", expect: permit, level: readonly}\n"
+	test := after + "tests:\n  - {subject: noc, device: leaf-01, command: \"show chassis hardware\", expect: permit, privilege: readonly}\n"
 	d := Compare(mustParse(t, diffBase), mustParse(t, test), noon)
 	for _, c := range d.Changes {
 		if c.Gated && c.Acknowledged && c.At.Equal(noon) {
@@ -805,17 +805,17 @@ func TestTheGateComparesPrincipals(t *testing.T) {
 			t.Errorf("only the principal who gained a subject is gated: %+v", p)
 		}
 	}
-	acked := mallory + "tests:\n  - {principal: \"user:mallory@example.com\", device: leaf-01, level: readonly}\n"
+	acked := mallory + "tests:\n  - {principal: \"user:mallory@example.com\", device: leaf-01, privilege: readonly}\n"
 	if n := gated(Compare(mustParse(t, diffBase), mustParse(t, acked), noon)); n != 0 {
 		t.Fatalf("a session test naming the principal acknowledges it: %d", n)
 	}
-	subjectTest := mallory + "tests:\n  - {subject: noc, device: leaf-01, level: readonly}\n"
+	subjectTest := mallory + "tests:\n  - {subject: noc, device: leaf-01, privilege: readonly}\n"
 	if n := gated(Compare(mustParse(t, diffBase), mustParse(t, subjectTest), noon)); n != 1 {
 		t.Fatalf("a subject test does not: %d", n)
 	}
 
 	two := diffBase + "  - {subject: adm, scope: all_devices, roles: [boss]}\n"
-	two = strings.Replace(two, "subjects:\n", "subjects:\n  - {name: adm, identity: \"user:adm@example.com\", username: adm, token_ttl: 60s}\n", 1)
+	two = strings.Replace(two, "subjects:\n", "subjects:\n  - {name: adm, principal: \"user:adm@example.com\", username: adm, token_ttl: 60s}\n", 1)
 	two = strings.Replace(two, "roles:\n", "roles:\n  - {name: boss, privilege: admin, permit: [\"**\"]}\n", 1)
 	swapped := strings.Replace(strings.Replace(two, "user:adm@example.com", "user:TMP", 1), "user:noc@example.com", "user:adm@example.com", 1)
 	swapped = strings.Replace(swapped, "user:TMP", "user:noc@example.com", 1)
@@ -829,11 +829,11 @@ func TestTheGateComparesPrincipals(t *testing.T) {
 		t.Fatalf("username: %+v", d.Subjects)
 	}
 	if n := gated(Compare(mustParse(t, diffBase), mustParse(t, renamed+
-		"tests:\n  - {principal: \"user:noc@example.com\", device: leaf-01, level: readonly}\n"), noon)); n != 0 {
+		"tests:\n  - {principal: \"user:noc@example.com\", device: leaf-01, privilege: readonly}\n"), noon)); n != 0 {
 		t.Fatalf("a principal session test acknowledges a username change: %d", n)
 	}
 
-	removed := strings.Replace(diffBase, "identity: \"user:noc@example.com\"", "identity: [\"user:noc@example.com\", \"user:old@example.com\"]", 1)
+	removed := strings.Replace(diffBase, "principal: \"user:noc@example.com\"", "principal: [\"user:noc@example.com\", \"user:old@example.com\"]", 1)
 	if d := Compare(mustParse(t, removed), mustParse(t, diffBase), noon); gated(d) != 0 || len(d.Principals) != 1 {
 		t.Fatalf("a removal is reported and passes: %+v", d.Principals)
 	}
@@ -885,20 +885,20 @@ func TestRemovingAJunosPrivilegeAttributeFailsTheGate(t *testing.T) {
 // one lost is reported (review M6).
 func TestTheGateComparesAPIRights(t *testing.T) {
 	gated := func(d Diff) int { return d.UnacknowledgedPrincipals() }
-	rights := strings.Replace(diffBase, "token_ttl: 60s}", "token_ttl: 60s, api: [explain_others, revoke_others, lift_revocations]}", 1)
+	rights := strings.Replace(diffBase, "token_ttl: 60s}", "token_ttl: 60s, api: [explain_others, revoke_others, undo_revocations]}", 1)
 	d := Compare(mustParse(t, diffBase), mustParse(t, rights), noon)
-	if gated(d) != 1 || len(d.Subjects) != 1 || strings.Join(d.Subjects[0].APIGained, " ") != "explain_others lift_revocations revoke_others" {
+	if gated(d) != 1 || len(d.Subjects) != 1 || strings.Join(d.Subjects[0].APIGained, " ") != "explain_others revoke_others undo_revocations" {
 		t.Fatalf("subjects %+v", d.Subjects)
 	}
 	for _, test := range []string{
-		"  - {subject: noc, device: leaf-01, api: [revoke_others, lift_revocations, explain_others]}\n",
-		"  - {principal: \"user:noc@example.com\", device: nx-01, api: [explain_others, lift_revocations, revoke_others]}\n",
+		"  - {subject: noc, device: leaf-01, api: [revoke_others, undo_revocations, explain_others]}\n",
+		"  - {principal: \"user:noc@example.com\", device: nx-01, api: [explain_others, undo_revocations, revoke_others]}\n",
 	} {
 		if n := gated(Compare(mustParse(t, diffBase), mustParse(t, rights+"tests:\n"+test), noon)); n != 0 {
 			t.Fatalf("%s: %d", test, n)
 		}
 	}
-	if n := gated(Compare(mustParse(t, diffBase), mustParse(t, rights+"tests:\n  - {subject: noc, device: leaf-01, api: [lift_revocations]}\n"), noon)); n != 1 {
+	if n := gated(Compare(mustParse(t, diffBase), mustParse(t, rights+"tests:\n  - {subject: noc, device: leaf-01, api: [undo_revocations]}\n"), noon)); n != 1 {
 		t.Fatalf("a test asserting another list fails and acknowledges nothing: %d", n)
 	}
 	if d := Compare(mustParse(t, rights), mustParse(t, diffBase), noon); gated(d) != 0 || len(d.Subjects) != 1 {
@@ -907,16 +907,16 @@ func TestTheGateComparesAPIRights(t *testing.T) {
 	// A principal moved to a subject with rights its old one lacked needs the
 	// rights asserted by a test naming it.
 	two := rights + "  - {subject: ops, scope: all_devices, roles: [read_only]}\n"
-	two = strings.Replace(two, "subjects:\n", "subjects:\n  - {name: ops, identity: \"user:ops@example.com\", username: ops, token_ttl: 60s}\n", 1)
-	moved := strings.Replace(two, "identity: \"user:ops@example.com\"", "identity: [\"user:ops@example.com\", \"user:eve@example.com\"]", 1)
-	moved = strings.Replace(moved, "identity: \"user:noc@example.com\"", "identity: [\"user:noc@example.com\"]", 1)
+	two = strings.Replace(two, "subjects:\n", "subjects:\n  - {name: ops, principal: \"user:ops@example.com\", username: ops, token_ttl: 60s}\n", 1)
+	moved := strings.Replace(two, "principal: \"user:ops@example.com\"", "principal: [\"user:ops@example.com\", \"user:eve@example.com\"]", 1)
+	moved = strings.Replace(moved, "principal: \"user:noc@example.com\"", "principal: [\"user:noc@example.com\"]", 1)
 	eveToNoc := strings.Replace(strings.Replace(moved, ", \"user:eve@example.com\"", "", 1),
-		"identity: [\"user:noc@example.com\"]", "identity: [\"user:noc@example.com\", \"user:eve@example.com\"]", 1)
-	levelOnly := eveToNoc + "tests:\n  - {principal: \"user:eve@example.com\", device: leaf-01, level: readonly}\n"
+		"principal: [\"user:noc@example.com\"]", "principal: [\"user:noc@example.com\", \"user:eve@example.com\"]", 1)
+	levelOnly := eveToNoc + "tests:\n  - {principal: \"user:eve@example.com\", device: leaf-01, privilege: readonly}\n"
 	if n := gated(Compare(mustParse(t, moved), mustParse(t, levelOnly), noon)); n != 1 {
 		t.Fatalf("a principal test without api: does not acknowledge the rights it gained: %d", n)
 	}
-	withAPI := eveToNoc + "tests:\n  - {principal: \"user:eve@example.com\", device: leaf-01, level: readonly, api: [explain_others, lift_revocations, revoke_others]}\n"
+	withAPI := eveToNoc + "tests:\n  - {principal: \"user:eve@example.com\", device: leaf-01, privilege: readonly, api: [explain_others, undo_revocations, revoke_others]}\n"
 	if n := gated(Compare(mustParse(t, moved), mustParse(t, withAPI), noon)); n != 0 {
 		t.Fatalf("one asserting them does: %d", n)
 	}
@@ -1076,7 +1076,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: rw, privilege: readonly, permit: ["**"], deny: [interface @management **, "configure **", "reload **"]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [rw]}
 `
@@ -1222,7 +1222,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: rw, privilege: readonly, permit: ["**"], deny: ["reload **", "configure **"]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [rw]}
 `
@@ -1270,7 +1270,7 @@ func TestAChangedGroupIsGated(t *testing.T) {
 		t.Fatalf("%+v", d.Subjects)
 	}
 	tested := loadDiff(t, `subjects: [{name: oncall, group: netops-admins, token_ttl: 5m}]`+grantOnCall+
-		"\ntests: [{subject: oncall, device: leaf-01, level: readonly}]")
+		"\ntests: [{subject: oncall, device: leaf-01, privilege: readonly}]")
 	if d := Compare(before, tested, noon); d.UnacknowledgedPrincipals() != 0 {
 		t.Fatalf("a session test naming the subject acknowledges it: %+v", d.Subjects)
 	}

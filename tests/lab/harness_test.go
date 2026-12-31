@@ -1066,7 +1066,7 @@ func (l *lab) derivedConfigCmd(suffix, attrs, cmdAttrs, extra string) (string, e
 	}
 	// A broker block makes its policy_file port49d's policy, and the device key sets are then that file's
 	// (decision 53 ruling 3): port49d refuses a keys: block of its own beside it.
-	if strings.Contains(out, "\n  policy_file: ") {
+	if strings.Contains(out, "\npolicy_file: ") {
 		out = strings.Replace(out, "keys:\n"+l28Anchor, "", 1)
 	}
 	path := filepath.Join(dir, name+".yaml")
@@ -1086,7 +1086,7 @@ func (l *lab) derivedConfigCmd(suffix, attrs, cmdAttrs, extra string) (string, e
 // `inventory_file:` line is given a private copy too; the standing config,
 // with no broker, is left reading the repository's file.
 func privatePolicy(cfg, dir string) (string, error) {
-	cfg, found, err := privateCopy(cfg, "  policy_file: ", dir, "policy.yaml")
+	cfg, found, err := privateCopy(cfg, "\npolicy_file: ", dir, "policy.yaml")
 	if err != nil || !found {
 		return cfg, err
 	}
@@ -2654,7 +2654,7 @@ func splitDaemonYAML(base string, n splitNode, policy, inventory, store string) 
 			return "", err
 		}
 	}
-	return out + "\npolicy:\n  file: " + policy + "\n  watch_interval: 1s\n" + store, nil
+	return out + "\npolicy_file: " + policy + "\npolicy_watch_interval: 1s\n" + store, nil
 }
 
 // splitBrokerYAML writes port49-broker.yaml: slice/broker.yaml's block with
@@ -2670,12 +2670,17 @@ func splitBrokerYAML(base, sliceBroker string, o splitBrokerOpts) (string, error
 	for _, ln := range strings.Split(strings.TrimRight(sliceBroker, "\n"), "\n") {
 		switch {
 		case strings.HasPrefix(ln, "  revocations_file:"):
-		case strings.HasPrefix(ln, "  policy_file:"):
-			block = append(block, "  policy_file: "+o.Policy)
-		case strings.HasPrefix(ln, "  tls_") || strings.HasPrefix(ln, "  client_ca_file:"):
+		case strings.HasPrefix(ln, "policy_file:"):
+			block = append(block, "policy_file: "+o.Policy, "policy_watch_interval: 1s")
+		case strings.HasPrefix(ln, "  tls_"):
 			if o.PKI != "" {
 				k, v, _ := strings.Cut(strings.TrimSpace(ln), ": ")
 				ln = "  " + k + ": " + filepath.Join(o.PKI, filepath.Base(v))
+			}
+			block = append(block, ln)
+		case clientCALine.MatchString(ln):
+			if o.PKI != "" {
+				ln = clientCAConfigLine(filepath.Join(o.PKI, filepath.Base(clientCALine.FindStringSubmatch(ln)[1])))
 			}
 			block = append(block, ln)
 		default:
@@ -2684,7 +2689,7 @@ func splitBrokerYAML(base, sliceBroker string, o splitBrokerOpts) (string, error
 	}
 	return "metrics_listen: \"" + o.Metrics + "\"\ninventory_file: " + o.Inventory + "\n" +
 		"encryption:\n  current: {id: lab1, secret_ref: env:PORT49_LAB_ENC_KEY}\n" +
-		strings.Join(block, "\n") + "\n  state_dir: " + o.State + "\n  policy_watch_interval: 1s\n" +
+		strings.Join(block, "\n") + "\n  state_dir: " + o.State + "\n" +
 		o.Store + "lab:\n" + base[cut:], nil
 }
 

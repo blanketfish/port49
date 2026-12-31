@@ -134,14 +134,14 @@ func workloadE2EFiles(files map[string]string, roleBlock string, roleNames ...st
 		return fmt.Errorf("workloadE2EFiles takes one role, or the CLI role and the Junos role: %q", roleNames)
 	}
 	b := files["port49-broker.yaml"]
-	i := strings.Index(b, "  client_ca_file:")
-	if i < 0 {
+	m := clientCALine.FindStringSubmatchIndex(b)
+	if m == nil {
 		return errors.New("port49-broker.yaml has no client_ca_file to replace")
 	}
-	j := strings.Index(b[i:], "\n") + i + 1
-	anchor := strings.TrimSpace(strings.TrimPrefix(b[i:j-1], "  client_ca_file:"))
-	files["port49-broker.yaml"] = b[:i] + "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: " + anchor + "}\n" +
-		"    machines:\n      - {type: x509, trust_anchor_file: " + oxidizedAnchor + ", spiffe_trust_domains: [port49.lab]}\n" + b[j:]
+	i, j := m[0], m[1]+1
+	anchor := b[m[2]:m[3]]
+	files["port49-broker.yaml"] = b[:i] + "  identity:\n    humans:\n      - {type: certificate, client_ca_file: " + anchor + "}\n" +
+		"    machines:\n      - {type: certificate, client_ca_file: " + oxidizedAnchor + ", spiffe_trust_domains: [port49.lab]}\n" + b[j:]
 	// One role goes to every device. Two go as examples/oxidized/policy.yaml grants them: the CLI role to the
 	// platforms that ask for commands, the Junos role, at readonly, to Junos, which is sent its rules at login.
 	grants := fmt.Sprintf("  - {subject: svc_oxidized, scope: all_devices, roles: [%s], max_privilege: admin}\n", roleNames[0])
@@ -155,7 +155,7 @@ func workloadE2EFiles(files map[string]string, roleBlock string, roleNames ...st
 	for _, add := range []struct{ key, entries string }{
 		{"scopes:\n", scopes},
 		{"roles:\n", roleBlock},
-		{"subjects:\n", fmt.Sprintf("  - {name: svc_oxidized, identity: [%q], username: %s, token_ttl: 900s}\n", l48ID, oxidizedUser)},
+		{"subjects:\n", fmt.Sprintf("  - {name: svc_oxidized, principal: [%q], username: %s, token_ttl: 900s}\n", l48ID, oxidizedUser)},
 		{"grants:\n", grants},
 	} {
 		if !strings.Contains(files["policy.yaml"], add.key) {

@@ -22,7 +22,7 @@ scopes:
   - {name: all_devices, match: {}}
 roles:
   - {name: look, privilege: readonly, permit: [show **], attributes: {`+role+`}}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [look], attributes: {`+grant+`}}]
 `), Env{Devices: []admission.Device{{Name: "mx1", Platform: "junos_old"}, {Name: "mx2", Platform: "junos_old"}}})
 	if err != nil {

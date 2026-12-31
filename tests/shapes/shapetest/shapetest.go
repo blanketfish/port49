@@ -399,7 +399,7 @@ func AdminSetup(t *testing.T, dir string) (rootsFile string, policySubject strin
 	if err := os.WriteFile(rootsFile, piv.Anchors(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return rootsFile, `  - {name: operator, identity: ["user:` + testpki.ComposeOperator + `"], username: operator, token_ttl: 15m, api: [revoke_others, lift_revocations]}`
+	return rootsFile, `  - {name: operator, principal: ["user:` + testpki.ComposeOperator + `"], username: operator, token_ttl: 15m, api: [revoke_others, undo_revocations]}`
 }
 
 // ShippedRoots is where every broker looks for Yubico's attestation roots when its config does not say.
@@ -436,7 +436,7 @@ func WithGrantedSubject(policyYAML, name, identity, scope, role string) (string,
 	if strings.Count(policyYAML, "subjects:\n") != 1 || strings.Count(policyYAML, "\ngrants:\n") != 1 {
 		return "", fmt.Errorf("shapetest: the policy has no single `subjects:` and `grants:` line to add %s after", name)
 	}
-	subject := `  - {name: ` + name + `, identity: ["` + identity + `"], username: ` + name + `, token_ttl: 15m}`
+	subject := `  - {name: ` + name + `, principal: ["` + identity + `"], username: ` + name + `, token_ttl: 15m}`
 	grant := `  - {subject: ` + name + `, scope: ` + scope + `, roles: [` + role + `]}`
 	return strings.NewReplacer("subjects:\n", "subjects:\n"+subject+"\n", "\ngrants:\n", "\ngrants:\n"+grant+"\n").Replace(policyYAML), nil
 }
@@ -493,7 +493,7 @@ func OfflineRevoked(t *testing.T, brokerDir, brokerAddr, principal string) {
 func OfflineLifted(t *testing.T, brokerDir, brokerAddr, principal string) {
 	t.Helper()
 	if it := mintAs(t, brokerDir, principal, brokerAddr, "smoke1"); it.Login == "" {
-		t.Fatalf("a mint by %s after the lift: verdict %q, reason %q; want a token", principal, it.Verdict, it.Reason)
+		t.Fatalf("a mint by %s after the undo: verdict %q, reason %q; want a token", principal, it.Verdict, it.Reason)
 	}
 }
 

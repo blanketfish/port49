@@ -27,7 +27,7 @@
 # runs both in one namespace). A restore without them starts nothing. If your etcd is elsewhere, name that
 # namespace here, or restore etcd from its own snapshot (backup-cronjob.yaml). A restore of `port49-etcd`
 # from THIS backup is a store restore (design §13, "A restore rolls the marks back too"): it loses
-# revocations and lifts made since and brings back redeemed tokens; README.md gives the steps. Prefer
+# revocations and undos made since and brings back redeemed tokens; README.md gives the steps. Prefer
 # the snapshot CronJob with --bump-revision for etcd, and this backup for the other volumes.
 apiVersion: velero.io/v1
 kind: Schedule

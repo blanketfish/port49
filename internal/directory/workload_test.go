@@ -224,7 +224,7 @@ func TestTheResolverLeavesAWorkloadsDeclaredUsernameToTheBroker(t *testing.T) {
 }
 
 // A mapped workload's entry always needs one canonical username_attribute
-// value, unique among entries, even where its identity subject declares a
+// value, unique among entries, even where its principal subject declares a
 // username: the resolver never sees the subject, so the entry is refused
 // identity_unmapped or username_collision (decision 41 ruling 4; final review
 // M-4).

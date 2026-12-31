@@ -162,7 +162,7 @@ func (p *Policy) explain(subject string, m *Member, device, line string, now tim
 	}
 	if !dialect.ShowsServerMsg && dialect.Authorizes("commands") {
 		e.Caveats = append(e.Caveats, fmt.Sprintf("%s never displays port49's server_msg: it prints its own error "+
-			"for a denied command, so the session-ceiling warning, a context_stale notice and a credential_revoked "+
+			"for a denied command, so the warning before a session ends, a context_stale notice and a credential_revoked "+
 			"notice reach nobody there (tests/lab/results/L2-cisco_nxos.md)", d.Platform))
 	}
 	if line == "" {
@@ -445,7 +445,7 @@ func (e Explanation) RenderWithoutAttributes(w io.Writer) { e.render(w, false) }
 func (e Explanation) render(w io.Writer, attributes bool) {
 	if !e.Revoked.IsZero() {
 		fmt.Fprintf(w, "deny %s\n  a revocation stands against %s since %s: the broker mints nothing for it until "+
-			"an operator lifts it (port49 revoke --lift)\n", decision.CredentialRevoked, e.Subject,
+			"an operator undoes it (port49 revoke --undo)\n", decision.CredentialRevoked, e.Subject,
 			e.Revoked.UTC().Format(time.RFC3339))
 		return
 	}

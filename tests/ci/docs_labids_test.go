@@ -13,7 +13,7 @@ import (
 	"github.com/blanketfish/port49/internal/docgen"
 )
 
-// "L15 means nothing to the uninitiated" (Ryan, 2026-11-08): every lab ID a reader can see on the site is a
+// "L15 means nothing to the uninitiated" (the owner, 2026-11-08): every lab ID a reader can see on the site is a
 // link to its section of the lab register page, so a reader who meets one can learn what it is. The rewriter
 // (go run ./internal/docgen/cmd/linklabids) links the hand-written pages, generators link their own, and
 // these tests keep it so.

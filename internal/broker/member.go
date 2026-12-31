@@ -89,7 +89,7 @@ func (b *Broker) workloadMapped(principal string) bool {
 }
 
 // workloadMember is a workload's directory answer as pol judges it (decision
-// 41 ruling 4). Its username is the one its identity subject declares, when
+// 41 ruling 4). Its username is the one its principal subject declares, when
 // that subject declares one; else its entry's, refused
 // directory.ErrUsernameTaken when a subject declares that, the declared one
 // standing (decision 38 ruling 3).
@@ -178,7 +178,7 @@ func directoryAuth(a *directory.Answer) *decision.Directory {
 // storedMemberOf is principal's membership as the store holds it, for a
 // revocation's answer: it never asks a server, since a revocation must not
 // wait on the directory. With none stored, or none readable, it is
-// identity subjects alone.
+// principal subjects alone.
 func (b *Broker) storedMemberOf(ctx context.Context, principal string) policy.Member {
 	if b.workloadMapped(principal) {
 		if m, err := b.storedWorkload(ctx, principal); err == nil {

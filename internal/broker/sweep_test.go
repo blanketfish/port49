@@ -24,7 +24,7 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
 grants:
   - {subject: netops, scope: dc, roles: [network_admin], max_privilege: admin}
 `

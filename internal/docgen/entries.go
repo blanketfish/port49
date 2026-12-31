@@ -52,8 +52,8 @@ func blocksOf(page string, paths ...string) []Extra {
 }
 
 // apiRights are the values of a subject's `api` list, in the order the loader lists them.
-var apiRights = []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightLiftRevocations,
-	policy.RightForgetPrincipals, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
+var apiRights = []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightUndoRevocations,
+	policy.RightForgetPrincipal, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
 	policy.RightImportEnrollments, policy.RightSyncInventory, policy.RightReadKeyStatus}
 
 // Extras lists every row a config page has besides its keys.
@@ -71,7 +71,7 @@ func buildExtras() []Extra {
 		out = append(out, e)
 		after = e.Path
 	}
-	return append(out, Extra{Page: clientPage, Path: "module-path", Type: "part of a key reference", After: "issued_key"})
+	return append(out, Extra{Page: clientPage, Path: "module-path", Type: "part of a key reference", After: "sign_in_key"})
 }
 
 // Entries is the rows of s's page, in order: its keys, with each extra after the key it follows.

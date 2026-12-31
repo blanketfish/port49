@@ -1328,13 +1328,13 @@ A per-user check and guide for the security key that `hardware_key_touch` needs 
 
     | ID | Claim to measure | What rests on it | Platforms |
     |---|---|---|---|
-    | **L91** | `port49 hwkey status` and `setup` on a real YubiKey, on the SER8 (needs Ryan at the SER8, where he is away long-term from 2026-11-02; the agent never runs ykman, and nothing writes to the token). (a) `status` before setup, with slots 9a and 9c made as L86's runbook made them and the config's `issued_key`/`touch_key` removed: PASS iff exit 1, the config checks FAIL and the slot checks pass, no PIN is asked, and no serial is printed. (b) `setup`: PASS iff exit 0, only `issued_key` and `touch_key` change in the config, and `ykman piv info` (Ryan types it) reads the same before and after. (c) Whether libykcs11 lists a slot's key with no certificate in it, if the token has such a slot: an observation, recorded as "no such slot" otherwise. (d) `status` after setup, with an agent logged in: PASS iff exit 0 and the agent check reads `touch_key: true`. (e) `status --json`: PASS iff the keys are snake_case and neither the serial nor the PIN appears. | Decision 55 rulings 16 and 17; plan 13's "set up your key" page | YubiKey 5 (firmware operator-reported), libykcs11 (version recorded), SER8 |
+    | **L91** | `port49 hwkey status` and `setup` on a real YubiKey, on the SER8 (needs a person at the SER8; the agent never runs ykman, and nothing writes to the token). (a) `status` before setup, with slots 9a and 9c made as L86's runbook made them and the config's `issued_key`/`touch_key` removed: PASS iff exit 1, the config checks FAIL and the slot checks pass, no PIN is asked, and no serial is printed. (b) `setup`: PASS iff exit 0, only `issued_key` and `touch_key` change in the config, and `ykman piv info` (Ryan types it) reads the same before and after. (c) Whether libykcs11 lists a slot's key with no certificate in it, if the token has such a slot: an observation, recorded as "no such slot" otherwise. (d) `status` after setup, with an agent logged in: PASS iff exit 0 and the agent check reads `touch_key: true`. (e) `status --json`: PASS iff the keys are snake_case and neither the serial nor the PIN appears. | Decision 55 rulings 16 and 17; plan 13's "set up your key" page | YubiKey 5 (firmware operator-reported), libykcs11 (version recorded), SER8 |
 
   - Commit: `docs: decision 55 rulings 16 and 17, port49 hwkey setup and status, and lab row L91`.
 
 - [ ] **Step 1a: Derive the L91 fixtures from the raw token facts, with the serial masked (Ryan, 2026-11-02).**
 
-  Ryan is away from the SER8 long-term, so L91 cannot run on the real token. He captured raw token facts to `~/.cache/port49-l91-raw` on beehive: `attest-9a.pem`, `attest-9c.pem`, `attest-9e.pem` and `attest-f9.pem` (the slot attestations and the device's attestation certificate), `piv-info.txt`, `tokens.txt` (`pkcs11-tool -L`) and `objects.txt` (`pkcs11-tool -O`).
+  L91 cannot run on the real token yet. Ryan captured raw token facts to `~/.cache/port49-l91-raw` on beehive: `attest-9a.pem`, `attest-9c.pem`, `attest-9e.pem` and `attest-f9.pem` (the slot attestations and the device's attestation certificate), `piv-info.txt`, `tokens.txt` (`pkcs11-tool -L`) and `objects.txt` (`pkcs11-tool -O`).
   - **These files hold the token's serial.** No agent prints, copies or commits them, or reads their contents into a note, a log, a commit, a test message or this plan. The raw directory stays outside the repository.
   - `piv-info.txt` is not used: no port49 code reads ykman's output.
 
@@ -1453,7 +1453,7 @@ A per-user check and guide for the security key that `hardware_key_touch` needs 
 
   - `tests/lab/l60/l91_test.go` follows `l86_test.go`, under the same build tags. `make l86-build` gains the L91 cells in the same compiled `bin/l86/l60.test`, so Ryan runs this tree's binary.
     - It records each command's stdout and stderr through `redact`.
-    - For (b), it asks Ryan to type `ykman piv info` in his own terminal before and after, and to answer whether the two listings match. It records only his yes or no, never the listing.
+    - For (b), it asks Ryan to type `ykman piv info` in their own terminal before and after, and to answer whether the two listings match. It records only his yes or no, never the listing.
     - It writes `tests/lab/results/L91-ser8.md`.
   - **Occupancy, the sentinel and the watchdog:**
     - `TestL91` takes `/tmp/port49-lab.lock` itself and holds it to the end, as L86's cells do (`L86-runbook.md`, lines 67–69). "INVALID: the lab is occupied" stops it, and nothing is killed.
@@ -1461,7 +1461,7 @@ A per-user check and guide for the security key that `hardware_key_touch` needs 
     - The lead runs a background stall watchdog for the whole session, re-armed on wake.
   - `tests/lab/L91-runbook.md` marks every "Ryan types this" step, as `L86-runbook.md` does.
   - The runbook runs `bin/l86/l60.test -test.run '^TestL91$' -test.count=1 -test.v`, anchored. No Makefile target runs it on a token.
-  - The run is Ryan's, on the SER8. He is away from it long-term (2026-11-02), so this plan ships the harness and runbook, and L91 stays **open, "needs Ryan at the SER8"**. TODO(L91) stands until his note and the §15 Status exist. The Step 1a fixtures are the token's captured facts, not a measurement of `hwkey`, and they close no cell.
+  - The run is Ryan's, on the SER8. They run it later, so this plan ships the harness and runbook, and L91 stays **open, "needs Ryan at the SER8"**. TODO(L91) stands until their note and the §15 Status exist. The Step 1a fixtures are the token's captured facts, not a measurement of `hwkey`, and they close no cell.
 
 - [ ] **Step 7: Commit.**
 

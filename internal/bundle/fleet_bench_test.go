@@ -22,10 +22,10 @@ func BenchmarkInventoryReloadFleet(b *testing.B) {
 		"roles:\n  - {name: load_admin, privilege: admin, permit: [\"**\"]}\n  - {name: load_read, privilege: readonly, permit: [\"show **\"]}\n" +
 		"  - {name: load_denies, deny: [\"show users\"]}\nsubjects:\n")
 	for p := range principals {
-		fmt.Fprintf(&t, "  - {name: svc_%02d, identity: [\"user:svc%02d@example.com\"], username: svc%02d, token_ttl: 900s}\n", p, p, p)
+		fmt.Fprintf(&t, "  - {name: svc_%02d, principal: [\"user:svc%02d@example.com\"], username: svc%02d, token_ttl: 900s}\n", p, p, p)
 	}
 	for h := range humans {
-		fmt.Fprintf(&t, "  - {name: human_%03d, identity: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
+		fmt.Fprintf(&t, "  - {name: human_%03d, principal: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
 	}
 	t.WriteString("grants:\n")
 	for p := range principals {
@@ -111,10 +111,10 @@ func variedFleet(n int, mfaScope bool) (string, []admission.Device) {
 		"  - {name: load_site, privilege: readonly, permit: [\"show version\", \"show interfaces **\"]}\n" +
 		"  - {name: load_denies, deny: [\"show users\"]}\nsubjects:\n")
 	for p := range editPrincipals {
-		fmt.Fprintf(&b, "  - {name: svc_%02d, identity: [\"user:svc%02d@example.com\"], username: svc%02d, token_ttl: 900s}\n", p, p, p)
+		fmt.Fprintf(&b, "  - {name: svc_%02d, principal: [\"user:svc%02d@example.com\"], username: svc%02d, token_ttl: 900s}\n", p, p, p)
 	}
 	for h := range editHumans {
-		fmt.Fprintf(&b, "  - {name: human_%03d, identity: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
+		fmt.Fprintf(&b, "  - {name: human_%03d, principal: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
 	}
 	b.WriteString("grants:\n")
 	expires := func(i int) string {
@@ -196,7 +196,7 @@ func noAccessFleet(b *testing.B, serial bool) {
 		fmt.Fprintf(&t, "  - {name: s%03d, match: {site: site%03d}, on_missing: exclude}\n", s, s)
 	}
 	t.WriteString("roles: [{name: r, privilege: readonly, permit: [\"show **\"]}]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\ngrants:\n")
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\ngrants:\n")
 	for s := range sites {
 		fmt.Fprintf(&t, "  - {subject: s, scope: s%03d, roles: [r]}\n", s)
 	}

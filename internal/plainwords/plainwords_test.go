@@ -7,7 +7,7 @@ func TestFind(t *testing.T) {
 		"The circuit is open and the Runner lost the keyspace.":         3,
 		"Its mint gate is closed, and the listener fails closed.":       2,
 		"A pin does not open (decision 57, L93).":                       3,
-		"Sessions past `session.staleness_ceiling` are refused.":        0,
+		"Sessions past `session.stale_after` are refused.":              0,
 		"port49d is turning devices away. Fix it, or add a replica.":    0,
 		"The `pins` feed has stopped; drain_unparseable is a stage.":    0,
 		"Runners, circuits, breakers, fences and keyspaces.":            5,

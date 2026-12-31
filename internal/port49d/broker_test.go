@@ -62,9 +62,9 @@ func brokerConfigWith(t *testing.T, policyBody string, others []string) config.C
 		Broker: &config.BrokerConfig{Listen: "127.0.0.1:0", TLSCertFile: filepath.Join(dir, testpki.LabServerCert),
 			TLSKeyFile: filepath.Join(dir, testpki.LabServerKey), ClientCAFile: filepath.Join(dir, testpki.LabCA),
 			PolicyFile: pol, BatchMax: 10, RevocationsFile: filepath.Join(dir, "revocations.json"),
-			MaxConnsPerPrincipal: 4, MaxPendingConnsPerSource: 16,
+			MaxConnectionsPerPrincipal: 4, MaxPendingConnectionsPerSource: 16,
 			CertificateStatus: &config.CertificateStatusConfig{Disabled: true}},
-		// config.Load mirrors broker.policy_file here (plan 7e).
+		// config.Load mirrors policy_file here (plan 7e).
 		Policy: &config.PolicyConfig{File: pol, WatchInterval: 5 * time.Second},
 	}
 	if _, err := initRevocations(cfg.Broker.RevocationsFile, testInitConfig); err != nil {
@@ -110,7 +110,7 @@ const minimalPolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 ` + runKeys
 
@@ -121,7 +121,7 @@ const sharedUsernamePolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com", "user:bob@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com", "user:bob@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 ` + runKeys
 
@@ -269,7 +269,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: op, privilege: unmapped, permit: [show **]}
   - {name: adm, privilege: admin, permit: ["**"]}
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [op]}
   - {subject: s, scope: all_devices, roles: [adm], expires: `+lapse.Format(time.RFC3339)+`}
@@ -481,17 +481,17 @@ inventory_file: %s
 encryption:
   current: {id: v1, secret_ref: env:T_RUN_ENC}
 accounting: {spool_path: %s}
+policy_file: %s
+policy_watch_interval: 1s
 broker:
   listen: %q
   tls_cert_file: %s
   tls_key_file: %s
-  client_ca_file: %s
-  policy_file: %s
+  identity: {humans: [{type: certificate, client_ca_file: %s}]}
   revocations_file: %s
-  policy_watch_interval: 1s
   certificate_status:
-%s`, inv, filepath.Join(dir, "acct.jsonl"), b.Listen, b.TLSCertFile, b.TLSKeyFile, b.ClientCAFile,
-		b.PolicyFile, b.RevocationsFile, certStatusYAML(t, b.CertificateStatus))+extra), 0o600); err != nil {
+%s`, inv, filepath.Join(dir, "acct.jsonl"), b.PolicyFile, b.Listen, b.TLSCertFile, b.TLSKeyFile, b.ClientCAFile,
+		b.RevocationsFile, certStatusYAML(t, b.CertificateStatus))+extra), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return cfgPath
@@ -578,7 +578,7 @@ func TestAPolicyWithNoKeysBlockRefusesTheStart(t *testing.T) {
 			t.Fatal(err)
 		}
 		body := string(raw)
-		body = body[:strings.Index(body, "broker:\n")] + "policy: {file: " + b.PolicyFile + ", watch_interval: 1s}\n" +
+		body = body[:strings.Index(body, "broker:\n")] +
 			"inventory: {max_removed_percent: 100}\n"
 		if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
 			t.Fatal(err)

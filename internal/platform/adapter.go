@@ -67,10 +67,10 @@ func ParseSpecs(raw []byte) (map[string]Spec, error) {
 		return nil, err
 	}
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return nil, errors.New("an adapter file is one YAML document; remove the `---` separator and what follows it")
+		return nil, errors.New("a file of platform settings is one YAML document; remove the `---` separator and what follows it")
 	}
 	if len(f.Platforms) == 0 {
-		return nil, errors.New("an adapter file defines its platforms under a `platforms:` key, and this one defines none")
+		return nil, errors.New("a file of platform settings defines its platforms under a `platforms:` key, and this one defines none")
 	}
 	return f.Platforms, nil
 }
@@ -921,7 +921,7 @@ func validateProjection(field func(string) string, d Dialect) error {
 	// With no ceiling bits a level would be projected against nothing the
 	// adapter says; every projected level names its bits.
 	if len(d.CeilingBits) == 0 {
-		return fmt.Errorf("%s is required with command_projection: each level's ceiling in permission bits",
+		return fmt.Errorf("%s is required with command_projection: the permission bits each level may have at most",
 			field("privilege"))
 	}
 	for _, level := range sortedKeys(d.CeilingBits) {
@@ -1005,8 +1005,8 @@ func MonotoneBits(name string, d Dialect, order []string) error {
 			high := d.ExpandBits(d.CeilingBits[higher])
 			for _, bit := range low {
 				if !slices.Contains(high, bit) {
-					return fmt.Errorf("platforms.%s.privilege.%s: %s is not in %s's bits, above it; a level's ceiling "+
-						"holds no bit the levels above it lack", name, lower, bit, higher)
+					return fmt.Errorf("platforms.%s.privilege.%s: %s is not in %s's bits, above it; a level "+
+						"may hold no bit that the levels above it lack", name, lower, bit, higher)
 				}
 			}
 		}

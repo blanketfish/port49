@@ -60,7 +60,7 @@ func parseOffline(proc, defCfg string, args []string, out io.Writer) (f offlineF
 	fs.StringVar(&f.issuer, "cert-issuer", "", "To lock out one certificate: its issuer, spelled as in the log, such as "+
 		"\"CN=Example CA,O=Example\". Needs --cert-serial.")
 	fs.StringVar(&f.serial, "cert-serial", "", "With --cert-issuer: the certificate's serial number, in hex.")
-	fs.BoolVar(&f.lift, "lift", false, "Undo a revocation instead.")
+	fs.BoolVar(&f.lift, "undo", false, "Undo a revocation instead.")
 	fs.BoolVar(&f.list, "list", false, "List the revocations in force, and where each came from.")
 	if !parseAll(fs, args) {
 		return f, 2, true
@@ -72,7 +72,7 @@ func parseOffline(proc, defCfg string, args []string, out io.Writer) (f offlineF
 		return f, cmdhelp.Wrong(fs, "this is the break-glass form for when every %s is down: add --offline. With one "+
 			"running, use port49 revoke, which asks the broker API with a security key press", proc), true
 	case f.list && (named || f.lift):
-		return f, cmdhelp.Wrong(fs, "--list takes no principal, certificate or --lift"), true
+		return f, cmdhelp.Wrong(fs, "--list takes no principal, certificate or --undo"), true
 	case f.list:
 		return f, 0, false
 	case (f.principal != "") == byCert, byCert && (f.issuer == "" || f.serial == ""):
@@ -126,7 +126,7 @@ func offlineRevoke(args []string, log, out io.Writer) int {
 				if errors.As(err, &wo) {
 					what := "revoked"
 					if *lift {
-						what = "lifted"
+						what = "undone"
 					}
 					fmt.Fprintf(out, "%snothing was %s: %v\n", offlineSay, what, offlineOwnerHint(wo))
 					return 1
@@ -163,7 +163,7 @@ func offlineRevoke(args []string, log, out io.Writer) int {
 				stateMarksFile, err)
 		}
 		fmt.Fprintf(out, "%s%s\n%s; every other host's broker.state_dir/%s still holds it: its next runner puts it "+
-			"back; once a port49-broker runs, lift it again with port49 revoke --lift\n", offlineSay,
+			"back; once a port49-broker runs, undo it again with port49 revoke --undo\n", offlineSay,
 			rep.LiftedText(), copied, stateMarksFile)
 		if rep.Partial() {
 			return 1
@@ -320,7 +320,7 @@ func offlineFailed(lift bool, err error) string {
 		cause = u
 	}
 	if lift {
-		return fmt.Sprintf("%sthe lift did not finish (%v): the mark may still stand; the same command is safe to run "+
+		return fmt.Sprintf("%sthe undo did not finish (%v): the mark may still stand; the same command is safe to run "+
 			"again; with no broker host, delete the mark as etcd's root under rv/", offlineSay, cause)
 	}
 	return fmt.Sprintf("%sthe revocation did not finish (%v): the mark may or may not have landed, and no token was "+
@@ -458,7 +458,7 @@ func emptyOfflinePolicy() *policy.Policy {
 const noPolicyBody = "platform_set: " + platform.DefaultSet + `
 scopes: [{name: none, match: {}}]
 roles: [{name: none, privilege: readonly, permit: []}]
-subjects: [{name: none, identity: ["app:offline-no-policy"], username: none, token_ttl: 60s}]
+subjects: [{name: none, principal: ["app:offline-no-policy"], username: none, token_ttl: 60s}]
 grants: [{subject: none, scope: none, roles: [none]}]
 `
 

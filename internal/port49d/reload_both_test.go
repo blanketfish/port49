@@ -320,7 +320,7 @@ const dcUnmapped = unmappedLevel + `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}, {name: dc, match: {site: dc1}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}, {name: u, privilege: unmapped, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}, {subject: s, scope: dc, roles: [u]}]
 key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 ` + runKeys
@@ -354,7 +354,7 @@ func TestACombinedReloadIsBoundedOnThePolicysEffect(t *testing.T) {
 	rig.writeInventory(t, moved)
 	rig.sighupWithBound(t, 0) // at 10 one quarantined device is let go (bundle.OverLimit)
 	out := rig.out.String()
-	if !strings.Contains(out, "refused together") || !strings.Contains(out, "broker.policy_file ") ||
+	if !strings.Contains(out, "refused together") || !strings.Contains(out, "policy_file ") ||
 		!strings.Contains(out, "it quarantines 1: leaf1") ||
 		!strings.Contains(out, "the refused files are still on disk and are NOT what is serving") ||
 		rig.b.Policy.Load().Bundle != serving {

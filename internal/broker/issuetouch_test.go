@@ -294,7 +294,7 @@ func (r *touchRig) denies(t *testing.T, event, reason string) int {
 	return n
 }
 
-// lastTouchWhy is certificate_touch.why on the last issue_touch_refused record of
+// lastTouchWhy is issue_touch.why on the last issue_touch_refused record of
 // event: a fixed word, never the cause the answer gives.
 func (r *touchRig) lastTouchWhy(t *testing.T, event string) string {
 	t.Helper()
@@ -302,7 +302,7 @@ func (r *touchRig) lastTouchWhy(t *testing.T, event string) string {
 	for i := len(recs) - 1; i >= 0; i-- {
 		rec := recs[i]
 		if rec["event"] == event && rec["reason"] == "issue_touch_refused" {
-			ct, _ := rec["certificate_touch"].(map[string]any)
+			ct, _ := rec["issue_touch"].(map[string]any)
 			why, _ := ct["why"].(string)
 			return why
 		}
@@ -365,7 +365,7 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 	type refused struct {
 		name string
 		p    func(t *testing.T, c *mfaConn) proof
-		why  string // the fixed word the record carries as certificate_touch.why
+		why  string // the fixed word the record carries as issue_touch.why
 	}
 	cases := []refused{
 		{"a proof for another request's CSR", func(t *testing.T, c *mfaConn) proof { return proof{over: csrFor(t, r.sess, "another")} }, "bad_signature"},
@@ -393,7 +393,7 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 			return proof{key: twoTouch, atts: [][]byte{r.slotCert(t, otherDev, otherDevKey, &twoTouch.PublicKey, pivattest.TouchAlways),
 				r.device.Raw, r.atts[2]}}
 		}, "touch_slot_chain"},
-		{"a session slot whose key is not the CSR's", func(t *testing.T, c *mfaConn) proof { return proof{key: elseKey, atts: elseAtts} }, "session_key"},
+		{"a sign-in slot whose key is not the CSR's", func(t *testing.T, c *mfaConn) proof { return proof{key: elseKey, atts: elseAtts} }, "sign_in_key"},
 		{"a device the roots do not cover", func(t *testing.T, c *mfaConn) proof {
 			return proof{key: rogueTouch, atts: [][]byte{r.slotCert(t, rogueDev, rogueDevKey, &rogueTouch.PublicKey, pivattest.TouchAlways),
 				rogueDev.Raw, r.slotCert(t, rogueDev, rogueDevKey, r.sess.Public(), pivattest.TouchNever)}}
@@ -420,7 +420,7 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 				t.Errorf("%s, %s: %d new deny records, want 1", rt.name, tc.name, n-before)
 			}
 			if got := r.lastTouchWhy(t, rt.event); got != tc.why {
-				t.Errorf("%s, %s: the record's certificate_touch.why is %q, want %q", rt.name, tc.name, got, tc.why)
+				t.Errorf("%s, %s: the record's issue_touch.why is %q, want %q", rt.name, tc.name, got, tc.why)
 			}
 			rt.untouched()
 		}
@@ -488,7 +488,7 @@ func TestTheIssueTouchCounterCountsEachOutcomeWithItsWord(t *testing.T) {
 		outcome, why string
 		n            int
 	}{{"proved", "none", n + 1}, {"required", "none", n}, {"refused", "bad_signature", n}, {"refused", "touch_policy", n},
-		{"unavailable", "none", n}, {"refused", "session_key", 0}} {
+		{"unavailable", "none", n}, {"refused", "sign_in_key", 0}} {
 		if got := count(want.outcome, want.why); got != want.n {
 			t.Errorf("port49_issue_touch_total{outcome=%q,why=%q} is %d, want %d", want.outcome, want.why, got, want.n)
 		}

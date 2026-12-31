@@ -52,7 +52,7 @@ func TestRevocationsFileRefusesTheDefaultPaths(t *testing.T) {
 	defer UseLayout(l)()
 	for name, path := range map[string]string{"policy": l.PolicyFile(), "inventory": l.InventoryFile()} {
 		body := "broker:\n  revocations_file: " + path + "\n"
-		written := "inventory_file: " + l.InventoryFile() + "\nbroker:\n  policy_file: " + l.PolicyFile() + "\n  revocations_file: " + path + "\n"
+		written := "inventory_file: " + l.InventoryFile() + "\npolicy_file: " + l.PolicyFile() + "\nbroker:\n  revocations_file: " + path + "\n"
 		_, errWritten := RevocationsFile([]byte(written))
 		_, errDefault := RevocationsFile([]byte(body))
 		if errWritten == nil {
@@ -91,7 +91,7 @@ func TestStoreRolesSeesTheDefaultedEtcdIdentities(t *testing.T) {
 	l := layoutIn(t)
 	defer UseLayout(l)()
 	d, err := StoresBlocksFor([]byte(minimalDaemon), RoleDaemon)
-	if err != nil || d.Directory.Etcd.Daemon.CertFile != l.EtcdCert("port49d") || d.Directory.Etcd.CAFile != l.EtcdCA() {
+	if err != nil || d.Directory.Etcd.Port49d.CertFile != l.EtcdCert("port49d") || d.Directory.Etcd.CAFile != l.EtcdCA() {
 		t.Fatalf("port49d.yaml: %+v, %v", d.Directory.Etcd, err)
 	}
 	b, err := StoresBlocksFor([]byte(minimalBroker), RoleBroker)

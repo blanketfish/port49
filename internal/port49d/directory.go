@@ -116,7 +116,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		fmt.Fprintf(w, "%s: directory: bind simple as %s: the weakest of the three; its password is "+
 			"read from %s\n", proc, d.Bind.BindDN, d.Bind.PasswordRef)
 	}
-	mapping := "no certificate mapping (no x509 verifier)"
+	mapping := "no certificate mapping (no certificate verifier)"
 	if d.Mapping.Kind != "" {
 		strength := "weak, pinned to " + strings.Join(d.Mapping.Issuers, "; ")
 		if d.Mapping.Kind.Strong() {
@@ -130,7 +130,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		"holding one value are both refused (identity_ambiguous, username_collision) until it is fixed\n", proc,
 		d.PrincipalAttribute, d.UsernameAttribute)
 	fmt.Fprintf(w, "%s: directory: grace %s; pre-warm %s; the scheduled refresh every %s stamps refreshed_at "+
-		"(session.staleness_ceiling denies a session past it)\n", proc, d.Grace, every(d.PrewarmInterval),
+		"(session.stale_after denies a session past it)\n", proc, d.Grace, every(d.PrewarmInterval),
 		cfg.Broker.RefreshInterval)
 	sayUnmappedGroups(w, proc, cfg, pol)
 	if wm := d.Workload; wm != nil {
@@ -139,7 +139,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		fmt.Fprintf(w, "%s: directory: workload certificates map by spiffe_id (weak, pinned to %s) through %s under "+
 			"%s; every workload this verifier accepts must have exactly one entry holding its SPIFFE ID: none is "+
 			"refused identity_unmapped, two or more identity_ambiguous, and while the directory is down past grace it is refused "+
-			"directory_unavailable; username from the identity subject listing the SPIFFE ID, else from %s; an entry "+
+			"directory_unavailable; username from the principal subject listing the SPIFFE ID, else from %s; an entry "+
 			"holding a SPIFFE ID in %s is never a person's; machine_group subjects match them, group subjects never\n",
 			proc, strings.Join(wm.Issuers, "; "), wm.Attribute, wm.UserFilter, d.UsernameAttribute, wm.Attribute)
 		warm := fmt.Sprintf("pre-warm %s keeps mapped workloads verified (machine_group members and each spiffe:// "+
@@ -154,7 +154,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		fmt.Fprintf(w, "%s: directory: a mapped workload mints only while a server answers or its membership was "+
 			"verified within grace (%s): past it its mints are refused directory_unavailable (port49 workload exits "+
 			"75); its live device sessions go unstamped from the first scheduled refresh that cannot verify it, and "+
-			"deny context_stale once port49d's session.staleness_ceiling has passed since the last one that did; %s\n",
+			"deny context_stale once port49d's session.stale_after has passed since the last one that did; %s\n",
 			proc, d.Grace, warm)
 		fmt.Fprintf(w, "%s: directory: %s must be writable only by directory administrators: whoever can write it on "+
 			"an entry chooses which workload takes that entry's groups\n", proc, wm.Attribute)
@@ -190,7 +190,7 @@ func every(d time.Duration) string {
 // scheduled runs the scheduled refresh every interval until ctx ends, in
 // every process that mints, with a directory or without: it is what stamps
 // refreshed_at, so without it every context goes context_stale at
-// session.staleness_ceiling. A pass that stops is said; the next runs on
+// session.stale_after. A pass that stops is said; the next runs on
 // schedule.
 func scheduled(ctx context.Context, brk *broker.Broker, interval time.Duration, say func(string, ...any)) {
 	// The pin re-seal shares the pass with the stamping refresh: it gets half
@@ -267,8 +267,8 @@ func prewarm(ctx context.Context, r *directory.Resolver, live *policy.Live, inte
 // brokerLimits are the broker listener's limits: the config's, and with a
 // directory the mapping's budget at bind, its query_timeout plus 1s.
 func brokerLimits(cfg config.Config, brk *broker.Broker) broker.ListenerLimits {
-	lim := broker.ListenerLimits{MaxPendingPerSource: cfg.Broker.MaxPendingConnsPerSource,
-		MaxPerPrincipal:  cfg.Broker.MaxConnsPerPrincipal,
+	lim := broker.ListenerLimits{MaxPendingPerSource: cfg.Broker.MaxPendingConnectionsPerSource,
+		MaxPerPrincipal:  cfg.Broker.MaxConnectionsPerPrincipal,
 		HandshakeTimeout: broker.DefaultListenerLimits.HandshakeTimeout}
 	if brk.Directory != nil {
 		lim.MapTimeout = brk.Directory.Cfg.QueryTimeout + time.Second

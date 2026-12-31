@@ -474,7 +474,7 @@ roles:
 subjects:
   - {name: ops, group: secret-group, token_ttl: 60s}
   - {name: oncall, group: oncall-group, token_ttl: 60s, api: [explain_others, revoke_others]}
-  - {name: ci, identity: ["app:ci-runner"], username: ci, token_ttl: 60s}
+  - {name: ci, principal: ["app:ci-runner"], username: ci, token_ttl: 60s}
 grants:
   - {subject: ops, scope: all_devices, roles: [ro], max_privilege: readonly}
   - {subject: oncall, scope: eos, roles: [network_admin]}
@@ -737,7 +737,7 @@ func TestRevokeMineNeedsNoDirectory(t *testing.T) {
 	}
 }
 
-// A machine principal (an app: identity subject) mints under a directory
+// A machine principal (an app: principal subject) mints under a directory
 // without the directory being asked (pre-flight I-10).
 func TestAMachinePrincipalMintsWithoutTheDirectory(t *testing.T) {
 	f, res := groupFixture(t, nil, directory.ErrUnavailable)
@@ -848,7 +848,7 @@ func TestAReloadBetweenTheMemberAndTheHoldRefusesARefresh(t *testing.T) {
 	f, _ := groupFixture(t, map[string]directory.Answer{corpAlice: a}, nil)
 	before := f.memberContext(t, a, "leaf1", f.now.Add(-time.Hour))
 	f.reloadDir(t, aliceDeclared)
-	_, err := f.b.RefreshSession(context.Background(), member(a), &a, store.Credential{Method: "cert"}, f.b.Now(), nil, nil, "", nil)
+	_, err := f.b.RefreshSession(context.Background(), member(a), &a, store.Credential{Method: "certificate"}, f.b.Now(), nil, nil, "", nil)
 	if !errors.Is(err, directory.ErrUsernameTaken) {
 		t.Fatalf("%v", err)
 	}

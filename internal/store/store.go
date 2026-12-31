@@ -1510,7 +1510,7 @@ func CheckRevocation(r Revocation) error {
 // Revocation kinds (spec §5.1.4; plan 7a).
 const (
 	RevocationPrincipal = "principal"
-	RevocationCert      = "cert"
+	RevocationCert      = "certificate"
 )
 
 // Revocation is a standing refusal of a principal, or of one certificate
@@ -1667,7 +1667,7 @@ func (c Context) HasCeiling() bool { return !c.SessionExpires.IsZero() && !c.Aut
 // it carries a privilege ceiling at all. A zero MaxPrivilege is a token minted
 // without one, not a ceiling of zero — the same reading HasCeiling gives a zero
 // SessionExpires, and it is stated here once because two paths ask: the enable
-// path refuses an escalation above it (spec §7, `ceiling_exceeded`) and the
+// path refuses an escalation above it (spec §7, `max_privilege_exceeded`) and the
 // authorizer clamps a granted level to it (spec §5.3).
 //
 // Reading zero as a ceiling of zero would split those two. A policy engine that

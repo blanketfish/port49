@@ -22,7 +22,7 @@ func init() {
 	)
 	// The restore steps moved to operate/servers/restore.md, and why a restored token is refused to agents/restores.md.
 	mustSay["operate/servers/restore.md"] = append(mustSay["operate/servers/restore.md"],
-		"port49 directory import",
+		"port49 directory import-enrollments",
 		"restore-unspent",
 		"export-enrollments",
 		"!!! warning \"Unmeasured\"",
@@ -49,7 +49,7 @@ func init() {
 	// The lines and metrics a restore leaves moved to the log-lines page with their entry.
 	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"],
 		"port49_redemption_restore_unjudged", "port49_store_restore_detected",
-		"the session store was restored from a snapshot", "port49_broker_mint_gate_closed", "Don't delete `restore.json`",
+		"the session store was restored from a snapshot", "port49_broker_minting_paused", "Don't delete `restore.json`",
 	)
 	mustSay["agents/reference/log-lines.md"] = append(mustSay["agents/reference/log-lines.md"],
 		"port49_store_restore_detected_timestamp_seconds", "port49_redemption_restored_refused_total",

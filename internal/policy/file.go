@@ -109,7 +109,7 @@ type fileSubject struct {
 	Name         string        `yaml:"name"`
 	Group        string        `yaml:"group"`
 	MachineGroup string        `yaml:"machine_group"`
-	Identity     stringList    `yaml:"identity"`
+	Principal    stringList    `yaml:"principal"`
 	Username     string        `yaml:"username"`
 	Enable       string        `yaml:"enable"`
 	TokenTTL     time.Duration `yaml:"token_ttl"`
@@ -134,7 +134,7 @@ type fileTest struct {
 	Reason    string `yaml:"reason"`
 	// Level and MaxPrivilege are a session test's assertions (spec §12,
 	// "Policy tests"); MaxPrivilege `none` asserts no ceiling.
-	Level        string `yaml:"level"`
+	Privilege    string `yaml:"privilege"`
 	MaxPrivilege string `yaml:"max_privilege"`
 	// PrivLvl is a number 0-15 or `none`; Enable is none, auto or token.
 	PrivLvl string `yaml:"priv_lvl"`

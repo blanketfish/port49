@@ -10,7 +10,7 @@ const maxPolicySize = 1 << 20
 // inventory is a few megabytes.
 const maxInventorySize = 64 << 20
 
-// readPolicyFile reads broker.policy_file behind the write fence (spec
+// readPolicyFile reads policy_file behind the write fence (spec
 // §5.1.3; fence.Read).
 func readPolicyFile(path string) ([]byte, error) {
 	return fence.Read(path, maxPolicySize, "policy file")

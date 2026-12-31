@@ -326,7 +326,7 @@ func l106Run1(t *testing.T, l *lab) {
 	shA.Close()
 
 	// (d) lift, then A has two sessions and C its one (C's is still open from the start).
-	liftText, liftOK := bobAdmin.cli("--lift", "--principal", slicePrincipal)
+	liftText, liftOK := bobAdmin.cli("--undo", "--principal", slicePrincipal)
 	note("(d) lift: ok %v: %s", liftOK, l106Say(liftText))
 	aliceSock2, _, stopAlice2 := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
 	defer stopAlice2()
@@ -372,7 +372,7 @@ func l106Run1(t *testing.T, l *lab) {
 	// every session of A's with the documented command, and then tries new channels.
 	fRound := func(tag string, only func(listed, procs string) []string) l106NewChan {
 		n := l106NewChan{Tried: true}
-		bobAdmin.cli("--lift", "--principal", slicePrincipal)
+		bobAdmin.cli("--undo", "--principal", slicePrincipal)
 		sock, _, stopSock := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
 		defer stopSock()
 		goSh := login(sliceUser, sock)
@@ -521,7 +521,7 @@ func l106Run1(t *testing.T, l *lab) {
 				}
 			}}, &run)
 	}
-	bobAdmin.cli("--lift", "--principal", slicePrincipal)
+	bobAdmin.cli("--undo", "--principal", slicePrincipal)
 
 	// (e) A in again, port49d stopped, break-glass closes it.
 	aliceSock3, _, stopAlice3 := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)

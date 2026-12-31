@@ -15,7 +15,7 @@ var commandPurposes = map[string]string{
 	"port49d healthcheck":              "Check that port49d is running, for a container's health check.",
 	"port49d check-config":             "Check that port49d could start with this config. It starts nothing.",
 	"port49d key":                      "Make the key files port49 needs. It prints no key.",
-	"port49d key sealing":              "Make the key that port49d and the broker encrypt their stored records with.",
+	"port49d key encryption":           "Make the key that port49d and the broker encrypt their stored records with.",
 	"port49d key device":               "Make a TACACS+ key for your devices, in a file of its own.",
 	"port49d key inventory":            "Make the key pair the inventory service signs its inventory with.",
 	"port49d inventory":                "Check the list of devices that port49d would take.",
@@ -25,7 +25,7 @@ var commandPurposes = map[string]string{
 	"port49d key issuing-ca stage":     "Add the next issuing CA to the Secret that comes in on standard input, and print the result.",
 	"port49d key issuing-ca switch":    "Make the staged issuing CA the one that signs, in the Secret that comes in, and print the result.",
 	"port49d key issuing-ca finish":    "Drop the previous issuing CA from the Secret that comes in, and print the result.",
-	"port49d keys-diagnose":            "Find which TACACS+ key a device is using, from a packet capture.",
+	"port49d key diagnose":             "Find which TACACS+ key a device is using, from a packet capture.",
 	"port49d store-roles":              "Print the commands that create port49's users and roles in etcd.",
 	"port49d store-status":             "Show whether a running port49d can reach its stores.",
 	"port49d init-issuing-ca":          "Create the CA the broker signs people's certificates with. Run it once.",
@@ -46,14 +46,14 @@ var commandPurposes = map[string]string{
 var commandUsage = map[string]string{
 	"port49d":                          "port49d [--config FILE]\nport49d --version\nport49d COMMAND [FLAGS]",
 	"port49d init-revocations":         "port49d init-revocations [--config FILE]",
-	"port49d revoke":                   "port49d revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49d revoke --offline [--config FILE] --list",
+	"port49d revoke":                   "port49d revoke --offline [--config FILE] [--undo] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49d revoke --offline [--config FILE] --list",
 	"port49d init-enrollments":         "port49d init-enrollments [--config FILE]",
 	"port49d export-enrollments":       "port49d export-enrollments [--config FILE] [--out FILE]",
 	"port49d healthcheck":              "port49d healthcheck [--ready] [--config FILE]",
 	"port49d check-config":             "port49d check-config [--config FILE] [--as-root]",
-	"port49d key":                      "port49d key sealing|device|inventory [FLAGS]",
-	"port49d key sealing":              "port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]\n                    [--daemon-user USER] [--broker-user USER]",
-	"port49d key device":               "port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]",
+	"port49d key":                      "port49d key encryption|device|inventory [FLAGS]",
+	"port49d key encryption":           "port49d key encryption [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]\n                    [--port49d-user USER] [--broker-user USER]",
+	"port49d key device":               "port49d key device NAME [--dir DIR] [--owner USER] [--group GROUP]",
 	"port49d key inventory":            "port49d key inventory --dir DIR",
 	"port49d inventory":                "port49d inventory compare [FLAGS] URL",
 	"port49d inventory compare":        "port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] [--as-root] URL",
@@ -62,19 +62,19 @@ var commandUsage = map[string]string{
 	"port49d key issuing-ca stage":     "port49d key issuing-ca stage",
 	"port49d key issuing-ca switch":    "port49d key issuing-ca switch",
 	"port49d key issuing-ca finish":    "port49d key issuing-ca finish",
-	"port49d keys-diagnose":            "port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]",
+	"port49d key diagnose":             "port49d key diagnose --device NAME --capture FILE|- [--config FILE]",
 	"port49d store-roles":              "port49d store-roles [--config FILE] [--broker-config FILE]",
-	"port49d store-status":             "port49d store-status [--metrics HOST:PORT]",
+	"port49d store-status":             "port49d store-status [--config FILE]",
 	"port49d init-issuing-ca":          "port49d init-issuing-ca [--config FILE]",
 	"port49d rotate-issuing-ca":        "port49d rotate-issuing-ca [--config FILE]",
 	"port49-broker":                    "port49-broker [--config FILE]\nport49-broker --version\nport49-broker COMMAND [FLAGS]",
-	"port49-broker revoke":             "port49-broker revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49-broker revoke --offline [--config FILE] --list",
+	"port49-broker revoke":             "port49-broker revoke --offline [--config FILE] [--undo] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49-broker revoke --offline [--config FILE] --list",
 	"port49-broker check-config":       "port49-broker check-config [--config FILE] [--as-root]",
 	"port49-broker init-enrollments":   "port49-broker init-enrollments [--config FILE]",
 	"port49-broker export-enrollments": "port49-broker export-enrollments [--config FILE] [--out FILE]",
 	"port49-broker forget-issuing-ca":  "port49-broker forget-issuing-ca --current sha256:HEX [--config FILE]",
 	"port49-broker healthcheck":        "port49-broker healthcheck [--ready] [--config FILE]",
-	"port49-broker store-status":       "port49-broker store-status [--metrics HOST:PORT]",
+	"port49-broker store-status":       "port49-broker store-status [--config FILE]",
 	"port49-broker init-issuing-ca":    "port49-broker init-issuing-ca [--config FILE]",
 	"port49-broker rotate-issuing-ca":  "port49-broker rotate-issuing-ca [--config FILE]",
 }
@@ -89,16 +89,16 @@ var commandNotes = map[string]string{
 	"port49d revoke": "For a port49d that runs the broker itself. While it is running, use `port49 revoke` instead: this " +
 		"command refuses. Run it as the user port49d runs as, then start port49d, which loads the change before it " +
 		"answers a device.\n\n" +
-		"It locks the person or certificate out until someone lifts it, and that includes your own.",
+		"It locks the person or certificate out until someone undoes it, and that includes your own.",
 	"port49d init-enrollments": "For a port49d that runs the broker itself, with directory password sign-in. Run it as the " +
 		"user port49d runs as. If the store is already there, it changes nothing and exits 1.",
-	"port49d export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key port49d " +
+	"port49d export-enrollments": "Restore it with `port49 directory import-enrollments`. It opens only with the encryption key port49d " +
 		"has now, so keep that key too.",
 	"port49d check-config": "Run it after an edit and before a restart, as the user port49d runs as, because it checks that " +
 		"this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the " +
 		"config uses, and says which ones the config leaves to a default.",
 	"port49d key": "Each command refuses to replace a file that is already there.",
-	"port49d key sealing": "It writes the same key to two files, one for port49d and one for the broker. Every host that " +
+	"port49d key encryption": "It writes the same key to two files, one for port49d and one for the broker. Every host that " +
 		"uses the same store needs the same key, so run this on one host and --import the file on the others.\n\n" +
 		"Records made with one key can't be read with another. Keep a safe copy, and don't make a new key to replace a " +
 		"lost one until you have looked for the copy. It never replaces a file, and needs root to give the files to " +
@@ -143,7 +143,7 @@ var commandNotes = map[string]string{
 		"kept. Restart the brokers one after the other. Run again on a Secret that is switched already, it changes nothing and exits 0.",
 	"port49d key issuing-ca finish": "Run it a day after the last restart that followed `switch`, when every certificate " +
 		"the old CA signed has expired. A broker trusts the old CA until it is restarted: look at when the pods started with `kubectl -n port49 get pods`. Run again on a Secret that is finished already, it changes nothing and exits 0.",
-	"port49d keys-diagnose": "Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port " +
+	"port49d key diagnose": "Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port " +
 		"49'. It prints the key's name and version, never the key or the packet.",
 	"port49d store-roles": "It changes nothing and doesn't contact etcd. Read what it prints, then run it as etcd's root user. " +
 		"With two stores, it prints one part for each.",
@@ -161,15 +161,15 @@ var commandNotes = map[string]string{
 	"port49-broker": "With no command it runs the broker, until you stop it.",
 	"port49-broker revoke": "While a broker is running, use `port49 revoke` instead. It writes to the etcd store, and port49d " +
 		"follows it from there. Run it as the user the broker runs as.\n\n" +
-		"It locks the person or certificate out until someone lifts it, and that includes your own.\n\n" +
-		"After --lift, another host's broker can put the revocation back when it starts. Once a broker is running, lift it " +
-		"again with `port49 revoke --lift`.",
+		"It locks the person or certificate out until someone undoes it, and that includes your own.\n\n" +
+		"After --undo, another host's broker can put the revocation back when it starts. Once a broker is running, undo it " +
+		"again with `port49 revoke --undo`.",
 	"port49-broker check-config": "Run it after an edit and before a restart, as the user the broker runs as, because it checks " +
 		"that this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the " +
 		"config uses, and says which ones the config leaves to a default.",
 	"port49-broker init-enrollments": "Needed only with directory password sign-in. Run it on one broker, as the user the " +
 		"broker runs as. If the store is already there, it changes nothing and exits 1.",
-	"port49-broker export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key the " +
+	"port49-broker export-enrollments": "Restore it with `port49 directory import-enrollments`. It opens only with the encryption key the " +
 		"broker has now, so keep that key too.",
 	"port49-broker forget-issuing-ca": "Use it once the CA the brokers hold is the one you want and the store records another: after a restore " +
 		"from a snapshot older than a rotation, or when no copy of the old CA is left. Every certificate the recorded CA " +
@@ -199,7 +199,7 @@ var commandExamples = map[string]string{
 	"port49d export-enrollments":       "sudo -u port49d port49d export-enrollments > enrollments.sealed",
 	"port49d healthcheck":              "port49d healthcheck --ready",
 	"port49d check-config":             "sudo -u port49d port49d check-config",
-	"port49d key sealing":              "sudo port49d key sealing",
+	"port49d key encryption":           "sudo port49d key encryption",
 	"port49d key device":               "sudo port49d key device leafs-v1",
 	"port49d key inventory":            "sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing",
 	"port49d inventory compare":        "sudo -u port49d port49d inventory compare https://port49-inventory.example.com:8445",
@@ -208,7 +208,7 @@ var commandExamples = map[string]string{
 	"port49d key issuing-ca stage":     "kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage | kubectl replace -f -",
 	"port49d key issuing-ca switch":    "kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca switch | kubectl replace -f -",
 	"port49d key issuing-ca finish":    "kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca finish | kubectl replace -f -",
-	"port49d keys-diagnose":            "sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap",
+	"port49d key diagnose":             "sudo -u port49d port49d key diagnose --device leaf1 --capture - < leaf1.pcap",
 	"port49d store-roles":              "port49d store-roles",
 	"port49d store-status":             "port49d store-status",
 	"port49d init-issuing-ca":          "sudo -u port49d port49d init-issuing-ca",
@@ -233,7 +233,7 @@ var commandExits = map[string]string{
 	"port49d export-enrollments":       "0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.",
 	"port49d healthcheck":              "0 the check passed; 1 it failed, or the flags are wrong.",
 	"port49d check-config":             "0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.",
-	"port49d key sealing":              "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
+	"port49d key encryption":           "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key device":               "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key inventory":            "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d inventory compare":        "0 port49d would accept the list, nothing stops and nothing works differently; 1 the lists could not be compared, and it says why; 2 the flags are wrong; 3 a login would stop, some device would work differently, port49d would refuse the list, or the policy of its next start can't be known.",
@@ -242,7 +242,7 @@ var commandExits = map[string]string{
 	"port49d key issuing-ca stage":     "0 done; 1 nothing was printed, and it says why; 2 the flags are wrong.",
 	"port49d key issuing-ca switch":    "0 done; 1 nothing was printed, and it says why; 2 the flags are wrong.",
 	"port49d key issuing-ca finish":    "0 done; 1 nothing was printed, and it says why; 2 the flags are wrong.",
-	"port49d keys-diagnose":            "0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.",
+	"port49d key diagnose":             "0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.",
 	"port49d store-status":             "0 every store answers; 3 a store does not answer, or is not open yet; 1 port49d did not answer, or is busy with another store-status; 2 the flags are wrong.",
 	"port49-broker store-status":       "0 every store answers; 3 a store does not answer, or is not open yet; 1 the broker did not answer, or is busy with another store-status; 2 the flags are wrong.",
 	"port49d init-issuing-ca":          "0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.",

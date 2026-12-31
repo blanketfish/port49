@@ -64,7 +64,7 @@ func TestAWorkloadCertificateIsAMachine(t *testing.T) {
 	wca := f.withWorkload(t)
 	cc, err := f.b.CertCallerOf(chainState(f.workloadCert(t, wca, workloadID), wca), f.now)
 	if err != nil || cc.Domain != DomainMachines || cc.Principal != workloadID || cc.Legacy != "" ||
-		cc.Cred.Method != "cert" || cc.Leaf == nil {
+		cc.Cred.Method != "certificate" || cc.Leaf == nil {
 		t.Fatalf("%+v %v", cc, err)
 	}
 }
@@ -98,7 +98,7 @@ func TestWithNoHumanX509OnlyTheWorkloadAnchorAccepts(t *testing.T) {
 	f.withWorkload(t)
 	f.b.NoX509 = true
 	if _, err := f.b.CertCallerOf(f.state(f.alice), f.now); !errors.Is(err, ErrUntrusted) ||
-		!strings.Contains(err.Error(), "no human x509 verifier") {
+		!strings.Contains(err.Error(), "no human certificate verifier") {
 		t.Fatalf("got %v", err)
 	}
 }

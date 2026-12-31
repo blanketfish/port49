@@ -70,7 +70,7 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: oidc_alice, identity: ["user:alice@corp.example.com"], username: alice, token_ttl: 300s}
+  - {name: oidc_alice, principal: ["user:alice@corp.example.com"], username: alice, token_ttl: 300s}
 grants:
   - {subject: oidc_alice, scope: all_devices, roles: [network_admin], max_privilege: admin}
 key_groups: [{match: {cidr: 172.30.49.0/24}, key_ref: k}]
@@ -81,7 +81,7 @@ keys:
 
 // rewriteBrokerConfig turns deploy/compose's port49-broker.yaml (certificate
 // clients alone, in a broker.identity block) into the L62 broker: the realm
-// as a second human provider beside the x509 entry, and certificate issuance,
+// as a second human provider beside the certificate entry, and certificate issuance,
 // its CA made by init-issuing-ca. The x509 anchor the original named stays, as
 // L56's does, and so does everything else in its identity block (the
 // attestation roots among it).
@@ -100,12 +100,12 @@ func rewriteBrokerConfig(base string) (string, error) {
 			}
 			identity = i
 		case strings.HasPrefix(l, "  client_ca_file:"):
-			return "", errors.New("port49-broker.yaml still has the broker.client_ca_file shorthand, not a broker.identity block")
+			return "", errors.New("port49-broker.yaml still has a client_ca_file in the broker block, not a broker.identity block")
 		case identity >= 0 && strings.HasPrefix(l, "    issuance:"):
 			return "", errors.New("port49-broker.yaml's broker.identity already has issuance")
 		case identity >= 0 && strings.Contains(l, "type: oidc"):
 			return "", errors.New("port49-broker.yaml's broker.identity already has an oidc entry")
-		case identity >= 0 && x509At < 0 && strings.HasPrefix(l, "      - ") && strings.Contains(l, "type: x509"):
+		case identity >= 0 && x509At < 0 && strings.HasPrefix(l, "      - ") && strings.Contains(l, "type: certificate"):
 			x509At = i
 		}
 	}
@@ -113,7 +113,7 @@ func rewriteBrokerConfig(base string) (string, error) {
 		return "", errors.New("port49-broker.yaml has no broker.identity block to add the realm to")
 	}
 	if x509At < 0 {
-		return "", errors.New("port49-broker.yaml's broker.identity has no x509 entry under humans")
+		return "", errors.New("port49-broker.yaml's broker.identity has no certificate entry under humans")
 	}
 	oidc := []string{
 		"      - type: oidc",

@@ -50,7 +50,7 @@ var hasPKCS11 = clientkey.HasPKCS11
 // hwkeySetupAdvice is what to do when this computer is not set up for a
 // security key.
 const hwkeySetupAdvice = "run `port49 hwkey setup` with your security key plugged in (it checks the key and writes " +
-	"issued_key and touch_key to your config file), then run `port49 login` again"
+	"sign_in_key and touch_key to your config file), then run `port49 login` again"
 
 // touchRequired is whether the broker asked for a touch with every certificate.
 func touchRequired(c api.Config) bool {
@@ -59,7 +59,7 @@ func touchRequired(c api.Config) bool {
 
 // requireSecurityKey is the first check of a login at a broker that needs a
 // touch, made from the configuration alone, before the key is opened and before
-// any prompt: the login key must be a security key's (issued_key, in a pkcs11
+// any prompt: the login key must be a security key's (sign_in_key, in a pkcs11
 // store) with a touch_key beside it. hasModule is whether this port49 can talk
 // to a security key (hasPKCS11).
 func requireSecurityKey(sf *sessionFlags, hasModule bool) error {
@@ -70,12 +70,12 @@ func requireSecurityKey(sf *sessionFlags, hasModule bool) error {
 		return errors.New(lead + "this port49 was built without security key support (the static build, as in the " +
 			"container image); use the client release")
 	case named != storeAuto && named != storePKCS:
-		return fmt.Errorf("%sissued_key_store is %s, which keeps your login key off your security key: set it to auto "+
+		return fmt.Errorf("%ssign_in_key_store is %s, which keeps your login key off your security key: set it to auto "+
 			"or pkcs11, and %s", lead, named, hwkeySetupAdvice)
 	case sf.issuedKey == "" || sf.touchKey == "":
-		return fmt.Errorf("%syour config file names no security key for it (issued_key and touch_key): %s", lead, hwkeySetupAdvice)
+		return fmt.Errorf("%syour config file names no security key for it (sign_in_key and touch_key): %s", lead, hwkeySetupAdvice)
 	case !strings.HasPrefix(sf.issuedKey, "pkcs11:"):
-		return fmt.Errorf("%sissued_key is not a security key (a pkcs11: reference): %s", lead, hwkeySetupAdvice)
+		return fmt.Errorf("%ssign_in_key is not a security key (a pkcs11: reference): %s", lead, hwkeySetupAdvice)
 	}
 	return nil
 }
@@ -140,7 +140,7 @@ func newTouchSigner(sf *sessionFlags, session hwkey.Key, conf api.Config, stderr
 		}
 	}()
 	if same, why := agent.SameToken(session, tk); !same {
-		return fail("the key you sign in with (issued_key) and the key you touch (touch_key) are not on one security "+
+		return fail("the key you sign in with (sign_in_key) and the key you touch (touch_key) are not on one security "+
 			"key (%s); %s", printsafe.Line(why, 200), hwkeySetupAdvice)
 	}
 	keys := hwkeysetup.Keys{Session: session, Touch: tk, SessionSlot: "", RootsFrom: sf.broker}
@@ -180,7 +180,7 @@ func (t *touchSigner) unlock(pin []byte) error {
 		return nil
 	}
 	if r, can := t.key.(interface{ ReadLogin() }); can {
-		r.ReadLogin() // the token was logged in by the session key's PIN
+		r.ReadLogin() // the token was logged in by the sign-in key's PIN
 	}
 	return nil
 }

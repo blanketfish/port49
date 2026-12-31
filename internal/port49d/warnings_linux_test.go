@@ -86,7 +86,7 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	t.Run("people's", func(t *testing.T) {
 		d := newDriftTree(t)
 		overwrite(t, d.b.ClientCAFile, string(expired.PEM()))
-		wantWarning(t, d, regexp.MustCompile(`broker\.client_ca_file `+regexp.QuoteMeta(d.b.ClientCAFile)+
+		wantWarning(t, d, regexp.MustCompile(`broker\.identity\.humans\[\]\.client_ca_file `+regexp.QuoteMeta(d.b.ClientCAFile)+
 			`: the CA certificate "CN=Staff CA" expired at \S+, so everyone who signs in with a certificate from it is `+
 			`refused\. Put the CA's renewed certificate in the file and restart \(with the memory store, a restart ends `+
 			`every session\)`))
@@ -94,7 +94,7 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	t.Run("people's before its time", func(t *testing.T) {
 		d := newDriftTree(t)
 		overwrite(t, d.b.ClientCAFile, string(caAt(t, now.Add(time.Hour), now.Add(2*time.Hour)).PEM()))
-		wantWarning(t, d, regexp.MustCompile(`broker\.client_ca_file .* is not valid until \S+, so everyone who signs `+
+		wantWarning(t, d, regexp.MustCompile(`broker\.identity\.humans\[\]\.client_ca_file .* is not valid until \S+, so everyone who signs `+
 			`in with a certificate from it is refused until then\. Check this host's clock`))
 	})
 	t.Run("devices'", func(t *testing.T) {
@@ -137,10 +137,10 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	})
 	t.Run("workloads'", func(t *testing.T) {
 		good := caAt(t, now.Add(-time.Hour), now.Add(time.Hour))
-		f := &brokerFiles{human: namedAnchor{key: "broker.client_ca_file", file: "/h.pem", cert: good.Cert},
-			workload: &namedAnchor{key: "broker.identity.machines[].trust_anchor_file", file: "/w.pem", cert: expired.Cert}}
+		f := &brokerFiles{human: namedAnchor{key: "broker.identity.humans[].client_ca_file", file: "/h.pem", cert: good.Cert},
+			workload: &namedAnchor{key: "broker.identity.machines[].client_ca_file", file: "/w.pem", cert: expired.Cert}}
 		got := brokerWarnings(config.Config{Broker: &config.BrokerConfig{}}, f, now)
-		if len(got) != 1 || !strings.HasPrefix(got[0], "broker.identity.machines[].trust_anchor_file /w.pem: ") ||
+		if len(got) != 1 || !strings.HasPrefix(got[0], "broker.identity.machines[].client_ca_file /w.pem: ") ||
 			!strings.Contains(got[0], "so every workload that signs in with a certificate from it is refused") {
 			t.Errorf("got %q", got)
 		}
@@ -153,8 +153,8 @@ func TestAnIdPSecondFactorNobodyIsAskedForIsAWarning(t *testing.T) {
 	tree := func(t *testing.T) *driftTree {
 		d := newDriftTree(t)
 		d.setConfig(t, func(s string) string {
-			return strings.Replace(s, "  client_ca_file: "+d.b.ClientCAFile+"\n", "  identity:\n    humans:\n"+
-				"      - {type: x509, trust_anchor_file: "+d.b.ClientCAFile+"}\n"+
+			return strings.Replace(s, "  identity: {humans: [{type: certificate, client_ca_file: "+d.b.ClientCAFile+"}]}\n", "  identity:\n    humans:\n"+
+				"      - {type: certificate, client_ca_file: "+d.b.ClientCAFile+"}\n"+
 				"      - {type: oidc, issuer: \"https://127.0.0.1:1\", client_id: port49-cli, principal_claim: email, "+
 				"principal_domains: [example.com]}\n    per_login_mfa:\n      idp_mfa: {}\n", 1)
 		})

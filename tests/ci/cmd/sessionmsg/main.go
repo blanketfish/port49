@@ -7,7 +7,7 @@
 //	sessionmsg -env NAME       free text in an environment variable (a pull request's body)
 //
 // It prints commit names or a file name, never the matched text. Old history keeps its trailers
-// (no rewrite, Ryan 2026-10-15), so CI checks only the pull request's own range.
+// (no rewrite, the owner 2026-10-15), so CI checks only the pull request's own range.
 package main
 
 import (

@@ -384,7 +384,7 @@ reclaimPolicy: Delete
 	case o.SecretsFromExamples:
 		// Every Secret of the chart, the device keys too, is made by the shipped External Secrets examples (eso.go).
 		chartSecrets["port49-device-keys"] = map[string]string{"core_v1": s.pkiFile("keys/tacacs_v1")}
-		// The encryption key of `port49d key sealing` is 32 raw bytes, not the stack's 32 letters: it must come through the store byte for byte.
+		// The encryption key of `port49d key encryption` is 32 raw bytes, not the stack's 32 letters: it must come through the store byte for byte.
 		raw := make([]byte, 32)
 		for raw[31] == 0 || raw[31] == '\n' {
 			if _, err := rand.Read(raw); err != nil {
@@ -442,7 +442,7 @@ reclaimPolicy: Delete
 	if o.DeviceAddr != "" {
 		deviceNet, deviceAddr = o.DeviceNet, o.DeviceAddr
 	}
-	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, identity: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
+	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, principal: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
 	pol, err = smokePolicy(pol, deviceNet, o.KeysFrom != nil || o.SecretsFromExamples)
 	if err != nil {
 		t.Fatalf("the shipped policy: %v", err)
@@ -482,7 +482,7 @@ config:
       certificate_status: {disabled: true}
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
+          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
           - {type: oidc, issuer: `+s.idp.URL+`, client_id: port49-cli, principal_claim: email,
              principal_domains: [example.com], ca_file: /etc/port49/sign-in-ca/idp-ca.pem}
         issuance: {}

@@ -12,7 +12,7 @@ scopes:
   - {name: old, match: {site: campus}}
   - {name: attach_only, match: {}, attached_roles: {humans: [r]}}
 roles: [{name: r, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants:
   - {subject: s, scope: dc1, roles: [r]}
   - {subject: s, scope: old, roles: [r], expires: "2026-01-01T00:00:00Z"}

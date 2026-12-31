@@ -84,8 +84,8 @@ per certificate a day. Alert on its increase.
 broker:
   identity:
     machines:
-      - type: x509
-        trust_anchor_file: /etc/port49/workload-ca.pem
+      - type: certificate
+        client_ca_file: /etc/port49/workload-ca.pem
         spiffe_trust_domains: [corp.example.com]
 ```
 
@@ -298,11 +298,11 @@ it listed and leaves it alone. Only IP literals are visited.
         - `port49 token` retries it for up to 30 seconds. If it still fails, run it again.
 
         The broker's stderr says `mints wait for a takeover to judge bundle ...` and then
-        `mints open: ...`, and `port49_broker_mint_gate_closed` reads 1 meanwhile. `/readyz` stays
+        `mints open: ...`, and `port49_broker_minting_paused` reads 1 meanwhile. `/readyz` stays
         200. A rolling restart on the same policy is never held.
 
         A broker whose policy file differs from that of the broker holding the region's records stays held until the files agree (its
-        `port49_policy_bundle_matches_runner` is 0). When that broker took over and could not check
+        `port49_policy_matches_upkeep_broker` is 0). When that broker took over and could not check
         every context (the directory or the IdP unreachable), it says `N live context(s)
         left unjudged at the takeover`. Its own broker mints, and the other replicas stay held
         until its settle pass records the bundle.

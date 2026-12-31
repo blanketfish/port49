@@ -175,20 +175,20 @@ subjects:
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="subjects-name"></a>`subjects.[].name` | string |  | The subject's name, which grants use. |
-| <a id="subjects-group"></a>`subjects.[].group` | string |  | A directory group of people, as a DN or a name. Set `group`, `machine_group` or `identity`, one of them. |
+| <a id="subjects-group"></a>`subjects.[].group` | string |  | A directory group of people, as a DN or a name. Set `group`, `machine_group` or `principal`, one of them. |
 | <a id="subjects-machine_group"></a>`subjects.[].machine_group` | string |  | A directory group of workloads. |
-| <a id="subjects-identity"></a>`subjects.[].identity` | string or list of string |  | People or workloads by name: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Don't mix people and workloads. |
-| <a id="subjects-username"></a>`subjects.[].username` | string |  | The username the device sees, for an `identity` with no directory. Lowercase, and used by nobody else. |
+| <a id="subjects-principal"></a>`subjects.[].principal` | string or list of string |  | People or workloads by name: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Don't mix people and workloads. |
+| <a id="subjects-username"></a>`subjects.[].username` | string |  | The username the device sees, for a `principal` with no directory. Lowercase, and used by nobody else. |
 | <a id="subjects-enable"></a>`subjects.[].enable` | string | `none` | What `enable` on a device asks for: `none` (enable is refused), `auto` or `token`. |
 | <a id="subjects-token_ttl"></a>`subjects.[].token_ttl` | duration |  | How long a token can be used to log in, `30s` to `900s`. Needed on a subject that has a grant. |
 | <a id="subjects-api"></a>`subjects.[].api` | list of string |  | What the subject may ask the broker to do for others. The rights are in the next rows. |
 | <a id="subjects-api-revoke_others"></a>`revoke_others` | right in `api` |  | End other people's access with `port49 revoke`. Everyone can end their own without it. |
 | <a id="subjects-api-explain_others"></a>`explain_others` | right in `api` |  | Ask `port49 explain` about someone else. |
-| <a id="subjects-api-lift_revocations"></a>`lift_revocations` | right in `api` |  | Undo a revocation with `port49 revoke --lift`. This gives access back. |
-| <a id="subjects-api-forget_principals"></a>`forget_principals` | right in `api` |  | Run `port49 directory forget`. |
+| <a id="subjects-api-undo_revocations"></a>`undo_revocations` | right in `api` |  | Undo a revocation with `port49 revoke --undo`. This gives access back. |
+| <a id="subjects-api-forget_principal"></a>`forget_principal` | right in `api` |  | Run `port49 directory forget`. |
 | <a id="subjects-api-reset_second_factor"></a>`reset_second_factor` | right in `api` |  | Run `port49 directory reset-second-factor` for someone who lost their authenticator. |
 | <a id="subjects-api-unlock_sign_in"></a>`unlock_sign_in` | right in `api` |  | Run `port49 directory unlock` after too many failed sign-ins. |
-| <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` |  | Run `port49 directory import`, which replaces everyone's second factors. |
+| <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` |  | Run `port49 directory import-enrollments`, which replaces everyone's second factors. |
 | <a id="subjects-api-sync_inventory"></a>`sync_inventory` | right in `api` |  | Run `port49 inventory sync` from your own computer. To approve what waits, a press of your security key too. |
 | <a id="subjects-api-read_key_status"></a>`read_key_status` | right in `api` |  | Run `port49 keys status` to see how far a change to a new key is. No press of the security key. |
 
@@ -227,12 +227,12 @@ tests:
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="tests-subject"></a>`tests.[].subject` | string |  | Who the test is about. Set this or `principal`. |
-| <a id="tests-principal"></a>`tests.[].principal` | string |  | One person or workload the test is about, as in `identity`. |
+| <a id="tests-principal"></a>`tests.[].principal` | string |  | One person or workload the test is about, as in `principal`. |
 | <a id="tests-device"></a>`tests.[].device` | string | required | The device, by its inventory name. |
 | <a id="tests-command"></a>`tests.[].command` | string |  | The command. Without one, the test is about the session. |
 | <a id="tests-expect"></a>`tests.[].expect` | string |  | `permit` or `deny`. Needed with a command. |
 | <a id="tests-reason"></a>`tests.[].reason` | string |  | With a command: the [reason code](../reason-codes.md) the answer must have, for example `no_grants_matched`. |
-| <a id="tests-level"></a>`tests.[].level` | string |  | Session: the privilege level the token must have. |
+| <a id="tests-privilege"></a>`tests.[].privilege` | string |  | Session: the privilege level the token must have. |
 | <a id="tests-max_privilege"></a>`tests.[].max_privilege` | string |  | Session: the highest level the token must allow, or `none`. |
 | <a id="tests-priv_lvl"></a>`tests.[].priv_lvl` | string |  | Session: the `priv-lvl` (0 to 15) in the reply, or `none`. |
 | <a id="tests-enable"></a>`tests.[].enable` | string |  | Session: `none`, `auto` or `token`. |

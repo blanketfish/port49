@@ -53,7 +53,7 @@ scopes:
   - {name: all_devices, match: {}}
   - {name: core_tier, match: {tier: core}, on_missing: exclude, security_log: true, per_login_mfa: {accept: [hardware_key_touch]}}
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 key_groups: [{match: {attributes: {site: room}}, key_ref: k}, {match: {attributes: {site: core}}, key_ref: core}]
 ` + runKeys + "  core:\n    current: {version: 1, secret_ref: env:PORT49_KEY_CORE}\n"
@@ -439,7 +439,7 @@ func randomPolicy(rnd *rand.Rand) string {
 	b.WriteString("roles:\n  - {name: r1, privilege: readonly, permit: [\"show **\"]}\n  - {name: r2, privilege: readonly, permit: [\"show **\"], max_session_age: 5m}\n" +
 		"  - {name: r3, privilege: readonly, permit: [\"show **\"], deny: [\"show secret\"]}\n")
 	b.WriteString("subjects:\n  - {name: g1, group: ga, token_ttl: 5m}\n  - {name: g2, group: gb, token_ttl: 5m}\n  - {name: g3, group: gc, token_ttl: 5m}\n" +
-		"  - {name: n, identity: [\"user:n@example.com\"], username: nn, token_ttl: 5m}\n")
+		"  - {name: n, principal: [\"user:n@example.com\"], username: nn, token_ttl: 5m}\n")
 	b.WriteString("grants:\n")
 	scopes, roles := []string{"s0", "s1", "s2", "s3"}, []string{"r1", "r2", "r3"}
 	for _, sub := range []string{"g1", "g2", "g3", "n"} {

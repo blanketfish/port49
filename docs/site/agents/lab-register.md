@@ -398,7 +398,7 @@ Results notes: [L61-keycloak.md](https://github.com/blanketfish/port49/blob/main
 
 ### [L62](#l62): A real TPM 2.0 for issued keys {#l62}
 
-**Closed**, measured 2026-10-15. A real TPM 2.0 through `/dev/tpmrm0` on the lab's dedicated machine, for a non-root user in `tss`: whether `issued_key_store: tpm` creates a key under the ECC SRK, signs a TLS 1.3 handshake and a refresh, survives an agent restart and a reboot, and is refused (cannot load) on another machine given the same key file.
+**Closed**, measured 2026-10-15. A real TPM 2.0 through `/dev/tpmrm0` on the lab's dedicated machine, for a non-root user in `tss`: whether `sign_in_key_store: tpm` creates a key under the ECC SRK, signs a TLS 1.3 handshake and a refresh, survives an agent restart and a reboot, and is refused (cannot load) on another machine given the same key file.
 
 Results notes: [L62-ser8.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L62-ser8.md)
 

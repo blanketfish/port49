@@ -133,9 +133,9 @@ func keptSayerAs(out io.Writer, proc, self, when, also string) func([]store.Revo
 		said = set.String()
 		if len(kept) > 0 {
 			fmt.Fprintf(out, "%s: store: %d revocation(s) %s enforces are missing from the store "+
-				"%s (an etcd restore, or lifted on port49-broker while the feed was down) and stay in force "+
-				"here (to release one lifted on purpose, revoke it again on port49-broker, then lift it with "+
-				"port49 revoke --lift%s): %s\n", proc, len(kept), self, when, also, namedMarks(kept))
+				"%s (an etcd restore, or undone on port49-broker while the feed was down) and stay in force "+
+				"here (to release one undone on purpose, revoke it again on port49-broker, then undo it with "+
+				"port49 revoke --undo%s): %s\n", proc, len(kept), self, when, also, namedMarks(kept))
 		}
 	}
 }

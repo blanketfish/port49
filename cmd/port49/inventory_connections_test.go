@@ -25,24 +25,24 @@ func TestInventoryDiffCountsChangedKeys(t *testing.T) {
 		return code, out.String() + errOut.String()
 	}
 	old, new := write("k1.yaml", pinned("prod_key", 4)), write("k2.yaml", pinned("lab_key", 4))
-	code, out := diff(old, new)
+	code, out := diff("--old", old, "--new", new)
 	m := regexp.MustCompile(`inventory\.approve_changes: ([0-9a-f]{16}) in port49d\.yaml`).FindStringSubmatch(out)
 	if code != 1 || m == nil || !strings.Contains(out, "refused: the new inventory gives 4 devices another TACACS+ key, "+
 		"transport or address, more than inventory.max_connection_changes (3): key prod_key → lab_key: 4 devices (sw1, sw2, sw3, sw4)") {
 		t.Fatalf("exit %d: %s", code, out)
 	}
-	if code, out := diff("--max-connection-changes", "4", old, new); code != 0 {
+	if code, out := diff("--max-connection-changes", "4", "--old", old, "--new", new); code != 0 {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 	cfg := write("allow.yaml", "inventory: {approve_changes: "+m[1]+"}\n")
-	if code, out := diff("--config", cfg, old, new); code != 0 {
+	if code, out := diff("--port49d-config", cfg, "--old", old, "--new", new); code != 0 {
 		t.Fatalf("the ID is not read from the config: exit %d: %s", code, out)
 	}
-	if code, _ := diff("--config", cfg, new, old); code != 1 {
+	if code, _ := diff("--port49d-config", cfg, "--old", new, "--new", old); code != 1 {
 		t.Fatal("the ID lets the way back through")
 	}
-	for _, args := range [][]string{{"--max-connection-changes", "-1"}, {"--config", cfg, "--max-connection-changes", "4"}} {
-		if code, out := diff(append(args, old, new)...); code != 2 {
+	for _, args := range [][]string{{"--max-connection-changes", "-1"}, {"--port49d-config", cfg, "--max-connection-changes", "4"}} {
+		if code, out := diff(append(args, "--old", old, "--new", new)...); code != 2 {
 			t.Fatalf("%v: exit %d: %s", args, code, out)
 		}
 	}

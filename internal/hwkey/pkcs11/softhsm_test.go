@@ -445,7 +445,7 @@ func (p *plugged) plug() {
 	}
 }
 
-// Two Signers on one token re-probe side by side (touch_key and issued_key,
+// Two Signers on one token re-probe side by side (touch_key and sign_in_key,
 // decision 45). A Signer must not close, on a later re-probe, the session
 // handle it lost with the token: the module may have given the number to the
 // other Signer's new session.

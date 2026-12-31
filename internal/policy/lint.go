@@ -25,20 +25,20 @@ type Finding struct {
 
 // The finding kinds.
 const (
-	FindingAttachedPermit      = "attached_permit"
-	FindingGrantlessSubject    = "grantless_subject"
-	FindingAPIRights           = "api_rights"
-	FindingGroupSubject        = "group_subject"
-	FindingMandatoryAttribute  = "mandatory_attribute"
-	FindingAttributeShadowed   = "attribute_shadowed"
-	FindingIncomparableVersion = "incomparable_version"
-	FindingDenyWidened         = "deny_widened"
-	FindingPermitJoinedName    = "permit_joined_name"
-	FindingNoTests             = "no_tests"
-	FindingCeilingIndistinct   = "ceiling_indistinct"
-	FindingAcknowledgeStale    = "acknowledge_stale"
-	FindingPlatformOverride    = "platform_override_redundant"
-	FindingRuleSecretLiteral   = "rule_secret_literal"
+	FindingAttachedPermit         = "attached_permit"
+	FindingGrantlessSubject       = "grantless_subject"
+	FindingAPIRights              = "api_rights"
+	FindingGroupSubject           = "group_subject"
+	FindingMandatoryAttribute     = "mandatory_attribute"
+	FindingAttributeShadowed      = "attribute_shadowed"
+	FindingIncomparableVersion    = "incomparable_version"
+	FindingDenyWidened            = "deny_widened"
+	FindingPermitJoinedName       = "permit_joined_name"
+	FindingNoTests                = "no_tests"
+	FindingMaxPrivilegeIndistinct = "max_privilege_indistinct"
+	FindingAcknowledgeStale       = "acknowledge_stale"
+	FindingPlatformOverride       = "platform_override_redundant"
+	FindingRuleSecretLiteral      = "rule_secret_literal"
 	// FindingDeviceConfigSecretLiteral is a `platforms:` block's device_config
 	// line carrying a value redaction hides (spec §5.8).
 	FindingDeviceConfigSecretLiteral = "device_config_secret_literal"
@@ -63,10 +63,10 @@ const (
 	// neither asks port49 about a command nor has them projected into its
 	// session reply: they decide nothing there (spec §9, "CI").
 	FindingUnenforcedRules = "unenforced_rules"
-	// FindingPinAbsent is a scope pinning a name the inventory lacks: it
+	// FindingScopeNameAbsent is a scope pinning a name the inventory lacks: it
 	// selects nothing there. A warning, not a failure, since a device may be
 	// pinned before it is onboarded (spec §10).
-	FindingPinAbsent = "pin_absent"
+	FindingScopeNameAbsent = "scope_name_absent"
 	// FindingScopeValueAbsent is a scope matching a value of another attribute
 	// that no device in the inventory has. A warning, since a site may be
 	// written down before its devices arrive (spec §12).
@@ -95,7 +95,7 @@ const (
 	// FindingNoAdmin is a policy where no subject of people holds revoke_others, so nobody can end another
 	// person's access. It fails policy test; the daemons start anyway and say it (spec §12; decision 86).
 	FindingNoAdmin = "no_admin"
-	// FindingOneAdminPerson is a policy whose only admin is one person named by identity:, with no group holding
+	// FindingOneAdminPerson is a policy whose only admin is one person named by principal:, with no group holding
 	// the right. A warning (spec §12; decision 86).
 	FindingOneAdminPerson = "one_admin_person"
 )
@@ -257,7 +257,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 	out = append(out, p.AbsentScopeValues(false)...)
 	out = append(out, p.JunosLoginsRefused()...)
 	for _, f := range p.indistinctCeilings() {
-		add(FindingCeilingIndistinct, "%s", f)
+		add(FindingMaxPrivilegeIndistinct, "%s", f)
 	}
 	secrets := p.HiddenValues()
 	for _, a := range p.acked {
@@ -933,7 +933,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 }
 
 // ReplySizeWarning follows the size of a reply that is, or may be, over 255
-// bytes. Ryan saw the lock-out on hardware Junos in production; the lab saw
+// bytes. the owner saw the lock-out on hardware Junos in production; the lab saw
 // none on two VM images (L78, open for hardware).
 const ReplySizeWarning = ". Over 255 bytes may lock the user out: that limit is from a production report on Junos " +
 	"hardware, and which total it counts isn't known, so before you deploy read " + replySizePage
@@ -1002,7 +1002,7 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now
 		says += fmt.Sprintf(", and %s %d with the session warning", bound, most)
 	case !known && n <= 255 && n+extra > 255:
 		says += fmt.Sprintf(", and %s %d with the session warning, if your port49d.yaml sends it to this platform: "+
-			"pass --config to check", bound, n+extra)
+			"pass --port49d-config to check", bound, n+extra)
 	}
 	shared := p.sharesDevice(sub, d, now)
 	if shared {
@@ -1018,7 +1018,7 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now
 }
 
 // sharesDevice is whether another subject that one principal can match beside
-// sub has a grant on d at now. A principal is in one identity list at most, so
+// sub has a grant on d at now. A principal is in one principal list at most, so
 // one of the two is a group's, and both are people's or both workloads'
 // (subjectsOf).
 func (p *Policy) sharesDevice(sub *Subject, d admission.Device, now time.Time) bool {

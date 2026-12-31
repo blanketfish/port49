@@ -41,7 +41,7 @@ func TestBrowserCommand(t *testing.T) {
 }
 
 func TestPickProvider(t *testing.T) {
-	one := api.Config{Methods: []string{"x509", "oidc"}, OIDC: []api.OIDCProvider{{Issuer: "https://a"}}}
+	one := api.Config{Methods: []string{"certificate", "oidc"}, OIDC: []api.OIDCProvider{{Issuer: "https://a"}}}
 	two := api.Config{Methods: []string{"oidc"}, OIDC: []api.OIDCProvider{{Issuer: "https://a"}, {Issuer: "https://b"}}}
 	if p, err := pickProvider(one, ""); err != nil || p.Issuer != "https://a" {
 		t.Fatalf("one: %v %v", p, err)
@@ -54,8 +54,8 @@ func TestPickProvider(t *testing.T) {
 		issuer string
 		want   string
 	}{
-		"none listed":  {api.Config{Methods: []string{"x509"}}, "", "takes no OIDC login"},
-		"two unnamed":  {two, "", "name one with --issuer or oidc_issuer"},
+		"none listed":  {api.Config{Methods: []string{"certificate"}}, "", "takes no OIDC login"},
+		"two unnamed":  {two, "", "name one with --oidc-issuer or oidc_issuer"},
 		"not listed":   {two, "https://c", "does not list https://c"},
 		"by its slash": {one, "https://a/", "does not list"},
 	} {
@@ -88,7 +88,7 @@ func TestTheLoginFlagsAreOneMethodsOrTheOthers(t *testing.T) {
 	}{
 		{[]string{"--oidc", "--cert", "c.pem"}, "--cert and --key are a certificate login's"},
 		{[]string{"--sign-in"}, "--sign-in is --oidc's"},
-		{[]string{"--issuer", "https://a"}, "--issuer is --oidc's"},
+		{[]string{"--oidc-issuer", "https://a"}, "--oidc-issuer is --oidc's"},
 	} {
 		// An empty config file of its own: the test's default path may hold
 		// another test's, and a missing --config is its own refusal.

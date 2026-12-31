@@ -15,9 +15,9 @@ const classAgesBody = scopeOK + `roles:
   - {name: view, privilege: readonly, permit: ["show **"]}
   - {name: forever, privilege: admin, permit: ["**"], max_session_age: never}
 subjects:
-  - {name: s_ops, identity: ["user:ops@example.com"], username: ops, token_ttl: 60s}
-  - {name: s_view, identity: ["user:view@example.com"], username: view, token_ttl: 60s}
-  - {name: s_forever, identity: ["user:forever@example.com"], username: forever, token_ttl: 60s}
+  - {name: s_ops, principal: ["user:ops@example.com"], username: ops, token_ttl: 60s}
+  - {name: s_view, principal: ["user:view@example.com"], username: view, token_ttl: 60s}
+  - {name: s_forever, principal: ["user:forever@example.com"], username: forever, token_ttl: 60s}
 grants:
   - {subject: s_ops, scope: all_devices, roles: [ops]}
   - {subject: s_view, scope: all_devices, roles: [view]}
@@ -67,7 +67,7 @@ func TestANeverClassWritesNoIdleTimeout(t *testing.T) {
 func TestASharedClassTakesTheLeast(t *testing.T) {
 	body := strings.Replace(classAgesBody, "  - {name: view,", "  - {name: brief, privilege: operator, permit: [\"show **\"], "+
 		"max_session_age: 30m}\n  - {name: view,", 1)
-	body = strings.Replace(body, "subjects:\n", "subjects:\n  - {name: s_brief, identity: [\"user:brief@example.com\"], username: brief, token_ttl: 60s}\n", 1)
+	body = strings.Replace(body, "subjects:\n", "subjects:\n  - {name: s_brief, principal: [\"user:brief@example.com\"], username: brief, token_ttl: 60s}\n", 1)
 	body += "  - {subject: s_brief, scope: all_devices, roles: [brief]}\n"
 	if got := classAges(t, platform.BitDeliveryLocalUserName, body).ByClass["p49-operator"]; got != 30*time.Minute {
 		t.Errorf("p49-operator = %v, want 30m", got)
@@ -122,7 +122,7 @@ func contains(lines []string, want string) bool {
 func TestAQuarantinedDeviceLandsNoSessionAndFailsNothing(t *testing.T) {
 	body := strings.Replace(classAgesBody, "roles:\n", "roles:\n  - {name: risky, privilege: admin, permit: [\"**\"], max_session_age: 5m}\n", 1)
 	body = strings.Replace(body, "scopes:\n", "scopes:\n  - {name: lab, match: {site: lab}}\n", 1)
-	body = strings.Replace(body, "subjects:\n", "subjects:\n  - {name: s_risky, identity: [\"user:risky@example.com\"], username: risky, token_ttl: 60s}\n", 1)
+	body = strings.Replace(body, "subjects:\n", "subjects:\n  - {name: s_risky, principal: [\"user:risky@example.com\"], username: risky, token_ttl: 60s}\n", 1)
 	body += "  - {subject: s_risky, scope: lab, roles: [risky], max_privilege: operator}\n"
 	p := parseProjected(t, platform.BitDeliveryLocalUserName, body)
 	if _, q := p.Quarantined("srx-lab-01", noon); !q {

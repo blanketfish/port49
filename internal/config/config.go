@@ -16,6 +16,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/blanketfish/port49/internal/printsafe"
 	"io"
 	"io/fs"
 	"net/url"
@@ -103,29 +104,29 @@ type LabConfig struct {
 
 // SessionConfig is the set of clocks a context lives by (spec §5.6).
 type SessionConfig struct {
-	// StalenessCeiling denies a context whose `refreshed_at` is older than
+	// StaleAfter denies a context whose `refreshed_at` is older than
 	// this, `context_stale`. Default 4h (plan 7g; OR-1): the broker's
 	// scheduled refresh stamps `refreshed_at` every `broker.refresh_interval`.
 	// An explicit `0s` turns it off, which every start says. The YAML key is
 	// read through sessionYAML alone (a pointer there tells 0s from absent),
 	// so this field takes none.
-	StalenessCeiling time.Duration `yaml:"-"`
+	StaleAfter time.Duration `yaml:"-"`
 
 	// GraceWindow is how long past `session_expires` a context is kept: the
 	// authorizer denies through it and then deletes the context (plan 7b);
 	// the broker's refresh resumes inside it.
 	GraceWindow time.Duration `yaml:"grace_window"`
 
-	// CeilingWarning is how long before session_expires a permitted reply
+	// EndWarning is how long before session_expires a permitted reply
 	// carries the warning in server_msg (spec §5.6; decision 33). Default
 	// 30m, long enough to finish a change; 0s turns it off; at most 24h. It
 	// is read through sessionYAML, so an explicit 0s is told from absent.
-	CeilingWarning time.Duration `yaml:"-"`
-	// CeilingWarningPlatforms are platforms the operator adds to the
-	// warning's allow-list (platform.CeilingWarning), unmeasured by L34.
+	EndWarning time.Duration `yaml:"-"`
+	// EndWarningPlatforms are platforms the operator adds to the
+	// warning's allow-list (platform.EndWarning), unmeasured by L34.
 	// Each is a platform name's shape, unchecked against the set: an
 	// operator may name a variant.
-	CeilingWarningPlatforms []string `yaml:"ceiling_warning_platforms"`
+	EndWarningPlatforms []string `yaml:"end_warning_platforms"`
 
 	// MaxSessionAgeDefault is the `max_session_age` a mint uses when policy
 	// names none; `session_expires = auth_time + max_session_age`.
@@ -176,19 +177,22 @@ type BrokerConfig struct {
 	// followed.
 	TLSKeyFile string `yaml:"tls_key_file"`
 	// ClientCAFile is the one trust anchor client certificates are verified
-	// against: broker.client_ca_file when there is no broker.identity, else
-	// the x509 human verifier's trust_anchor_file, "" when there is none
+	// against: the x509 human verifier's client_ca_file, "" when there is none
 	// (plan 7h). It must hold exactly one certificate (broker.LoadTLS).
-	ClientCAFile string `yaml:"client_ca_file"`
-	// Identity is broker.identity resolved (plan 7h): the verifier lists,
-	// or the shorthand of client_ca_file alone. Always set once checked.
-	// ClientCAFile is then its x509 anchor, "" on an OIDC-only broker.
+	ClientCAFile string `yaml:"-"`
+	// SpentClientCAFile is the broker-wide client_ca_file that broker.identity replaced: read only to be refused with the
+	// lines to write in its place.
+	SpentClientCAFile string `yaml:"client_ca_file" docgen:"skip"`
+	// Identity is broker.identity resolved (plan 7h): the verifier lists.
+	// Always set once checked. ClientCAFile is then its x509 anchor, "" on an
+	// OIDC-only broker.
 	Identity    *oidc.Config  `yaml:"-"`
 	IdentitySet *identityYAML `yaml:"identity"`
 	// WorkloadCAFile is the workload verifier's trust anchor file (plan 8):
-	// broker.identity.machines[].trust_anchor_file, "" without one.
+	// broker.identity.machines[].client_ca_file, "" without one.
 	WorkloadCAFile string `yaml:"-"`
-	PolicyFile     string `yaml:"policy_file"`
+	// PolicyFile is policy_file at the top level of the file, set from there (the in-process broker's policy).
+	PolicyFile string `yaml:"-"`
 	// BatchMax caps the devices in one mint request; a larger sweep pages
 	// (design §17). Default 100.
 	BatchMax int `yaml:"batch_max"`
@@ -201,7 +205,7 @@ type BrokerConfig struct {
 	// part-way for two intervals, or a SIGHUP sent mid-write, loads what is
 	// there. The file and its directory must be writable by port49d's user or
 	// root alone, or it is refused (spec §5.1.3).
-	PolicyWatchInterval time.Duration `yaml:"policy_watch_interval"`
+	PolicyWatchInterval time.Duration `yaml:"-"`
 	// RevocationsFile is where port49d keeps the revocations `port49 revoke`
 	// puts in force (plan 7a), so a restart forgets none. Required. Its
 	// directory must exist and be writable by port49d's user or root alone,
@@ -213,15 +217,15 @@ type BrokerConfig struct {
 	// marker beside a file that loads with none. port49d writes the file, 0600
 	// and atomically, after every revocation and lift.
 	RevocationsFile string `yaml:"revocations_file"`
-	// MaxConnsPerPrincipal caps one principal's held broker connections; a
+	// MaxConnectionsPerPrincipal caps one principal's held broker connections; a
 	// new one closes the oldest idle one of its certificate, else the
 	// principal's oldest idle one, and is refused 503 when all are busy
 	// (spec §13 decision 32). Default 4; 1 to 64.
-	MaxConnsPerPrincipal int `yaml:"max_conns_per_principal"`
-	// MaxPendingConnsPerSource caps the broker connections one address holds
+	MaxConnectionsPerPrincipal int `yaml:"max_connections_per_principal"`
+	// MaxPendingConnectionsPerSource caps the broker connections one address holds
 	// that are not bound to a principal; the next is reset. Default 16; 1 to
 	// 256.
-	MaxPendingConnsPerSource int `yaml:"max_pending_conns_per_source"`
+	MaxPendingConnectionsPerSource int `yaml:"max_pending_connections_per_source"`
 	// CertificateStatus is required (plan 7b); see CertificateStatusConfig.
 	CertificateStatus *CertificateStatusConfig `yaml:"certificate_status"`
 	// StateDir is where port49-broker keeps the CRLs it verified,
@@ -253,20 +257,14 @@ const (
 )
 
 // PolicyConfig is the policy file a process admits from, quarantines by and
-// redacts with: broker.policy_file with a broker in the process, or policy:
-// in a port49d.yaml with none (plan 7e).
+// redacts with: policy_file at the top level, which a port49d.yaml with
+// keys: leaves out and a port49-broker.yaml never does (plan 7e).
 type PolicyConfig struct {
 	File          string
 	WatchInterval time.Duration
 	// Start is the policy to start with in place of File's, nil for File's: port49d's copy from its last run, where it
 	// refused what File still has.
 	Start []byte
-}
-
-// policyYAML is policy:, the policy a port49d with no broker admits from.
-type policyYAML struct {
-	File          string        `yaml:"file"`
-	WatchInterval time.Duration `yaml:"watch_interval"`
 }
 
 // CertificateStatusConfig is broker.certificate_status (spec §5.1.4;
@@ -346,13 +344,13 @@ type EtcdConfig struct {
 	CAFile    string   `yaml:"ca_file"`
 	// Prefix is the keyspace: default /port49/, and it must start with /.
 	Prefix string `yaml:"prefix"`
-	// Daemon and Broker are each component's own identity, its CN etcd's
-	// user. Each file names its own alone: port49d.yaml the daemon's, and
+	// Port49d and Broker are each component's own identity, its CN etcd's
+	// user. Each file names its own alone: port49d.yaml port49d's, and
 	// port49-broker.yaml the broker's (plan 7e, Ruling 1).
-	Daemon EtcdIdentity  `yaml:"daemon"`
-	Broker *EtcdIdentity `yaml:"broker"`
+	Port49d EtcdIdentity  `yaml:"port49d"`
+	Broker  *EtcdIdentity `yaml:"broker"`
 	// Roles is enforced (the default) or unenforced: whether port49d
-	// refuses to start when the daemon's identity can do more than its role.
+	// refuses to start when port49d's identity can do more than its role.
 	Roles string `yaml:"roles"`
 	// CallTimeout bounds each token and context call: default 500ms, 10ms to 5s.
 	CallTimeout time.Duration `yaml:"call_timeout"`
@@ -477,25 +475,25 @@ type PlatformConfig struct {
 // an absent key (take the default) is distinguishable from an explicit zero
 // (which would mean "never reset" in the limiter, and is refused).
 type limitsYAML struct {
-	PerNASConnections    int            `yaml:"per_nas_connections"`
-	MaxConnections       int            `yaml:"max_connections"`
-	IdleTimeout          time.Duration  `yaml:"idle_timeout"`
-	MalformedBackoffBase time.Duration  `yaml:"malformed_backoff_base"`
-	MalformedBackoffMax  time.Duration  `yaml:"malformed_backoff_max"`
-	MalformedWindow      *time.Duration `yaml:"malformed_window"`
-	AuthFailureDelayBase time.Duration  `yaml:"auth_failure_delay_base"`
-	AuthFailureDelayMax  time.Duration  `yaml:"auth_failure_delay_max"`
-	AuthFailureWindow    *time.Duration `yaml:"auth_failure_window"`
+	MaxConnectionsPerDevice int            `yaml:"max_connections_per_device"`
+	MaxConnections          int            `yaml:"max_connections"`
+	IdleTimeout             time.Duration  `yaml:"idle_timeout"`
+	MalformedBackoffBase    time.Duration  `yaml:"malformed_backoff_base"`
+	MalformedBackoffMax     time.Duration  `yaml:"malformed_backoff_max"`
+	MalformedWindow         *time.Duration `yaml:"malformed_window"`
+	AuthFailureDelayBase    time.Duration  `yaml:"auth_failure_delay_base"`
+	AuthFailureDelayMax     time.Duration  `yaml:"auth_failure_delay_max"`
+	AuthFailureWindow       *time.Duration `yaml:"auth_failure_window"`
 }
 
-// sessionYAML mirrors the session block. ceiling_warning is a pointer so an
+// sessionYAML mirrors the session block. end_warning is a pointer so an
 // absent key (take the 30m default) is told from an explicit 0s (off), as
-// limitsYAML does for its windows; staleness_ceiling is one for the same
+// limitsYAML does for its windows; stale_after is one for the same
 // reason (absent takes the 4h default).
 type sessionYAML struct {
-	SessionConfig    `yaml:",inline"`
-	CeilingWarning   *time.Duration `yaml:"ceiling_warning"`
-	StalenessCeiling *time.Duration `yaml:"staleness_ceiling"`
+	SessionConfig `yaml:",inline"`
+	EndWarning    *time.Duration `yaml:"end_warning"`
+	StaleAfter    *time.Duration `yaml:"stale_after"`
 }
 
 type fileConfig struct {
@@ -509,21 +507,22 @@ type fileConfig struct {
 	// replaced by the two bounds below, and a daemon that starts on a stale
 	// config is a daemon whose receipt window is not what the operator
 	// believes (spec §13, decision 15).
-	ReceiptTTL     time.Duration             `yaml:"receipt_ttl"`
-	ReceiptIdleTTL time.Duration             `yaml:"receipt_idle_ttl"`
-	ReceiptMaxAge  time.Duration             `yaml:"receipt_max_age"`
-	ContextIdleTTL time.Duration             `yaml:"context_idle_ttl"`
-	Accounting     AccountingConfig          `yaml:"accounting"`
-	DecisionLog    *decisionLogYAML          `yaml:"decision_log"`
-	Platforms      map[string]PlatformConfig `yaml:"platforms"`
-	Encryption     encryptionYAML            `yaml:"encryption"`
-	Session        sessionYAML               `yaml:"session"`
-	Token          TokenConfig               `yaml:"token"`
-	Broker         *BrokerConfig             `yaml:"broker"`
-	Lab            *LabConfig                `yaml:"lab"`
-	InventoryOpts  inventoryYAML             `yaml:"inventory"`
-	Stores         storesYAML                `yaml:"stores"`
-	Policy         *policyYAML               `yaml:"policy"`
+	ReceiptTTL          time.Duration             `yaml:"receipt_ttl"`
+	ReceiptIdleTTL      time.Duration             `yaml:"receipt_idle_ttl"`
+	ReceiptMaxAge       time.Duration             `yaml:"receipt_max_age"`
+	ContextIdleTTL      time.Duration             `yaml:"context_idle_ttl"`
+	Accounting          AccountingConfig          `yaml:"accounting"`
+	DecisionLog         *decisionLogYAML          `yaml:"decision_log"`
+	Platforms           map[string]PlatformConfig `yaml:"platforms"`
+	Encryption          encryptionYAML            `yaml:"encryption"`
+	Session             sessionYAML               `yaml:"session"`
+	Token               TokenConfig               `yaml:"token"`
+	Broker              *BrokerConfig             `yaml:"broker"`
+	Lab                 *LabConfig                `yaml:"lab"`
+	InventoryOpts       inventoryYAML             `yaml:"inventory"`
+	Stores              storesYAML                `yaml:"stores"`
+	PolicyFile          string                    `yaml:"policy_file"`
+	PolicyWatchInterval time.Duration             `yaml:"policy_watch_interval"`
 	// KeySecretRefs is where a policy's key references may point (decision 53
 	// ruling 12); nil takes secretref.DefaultAllowance's values.
 	KeySecretRefs *secretref.Allowance `yaml:"key_secret_refs"`
@@ -559,7 +558,7 @@ type InventoryLimits struct {
 // TLS with its own certificate, and fetches a new document when it changes.
 // Every document, from the service, from state_dir or from mirror_dir, is
 // verified against verify_key_files (spec §13, decision 30) and applied
-// against port49d's own broker.policy_file (decision 29).
+// against port49d's own policy_file (decision 29).
 type InventoryServiceConfig struct {
 	URL         string `yaml:"url"`
 	CAFile      string `yaml:"ca_file"`
@@ -582,7 +581,7 @@ type Config struct {
 	// Role is which process the file was loaded for: Load's is RoleDaemon,
 	// LoadBroker's RoleBroker.
 	Role Role
-	// Policy is the policy file in force: broker.policy_file with a broker
+	// Policy is the policy file in force: policy_file with a broker
 	// block, policy: with none, and nil with neither.
 	Policy *PolicyConfig
 	// Paths are the files and folders the config used, with the ones it left to a default marked: what
@@ -609,7 +608,7 @@ type Config struct {
 	ContextIdleTTL time.Duration
 	Accounting     AccountingConfig
 	Session        SessionConfig
-	// StalenessOff is session.staleness_ceiling set to 0s explicitly, for the
+	// StalenessOff is session.stale_after set to 0s explicitly, for the
 	// start line that says the check is off.
 	StalenessOff bool
 	Token        TokenConfig
@@ -670,11 +669,11 @@ type Config struct {
 
 const defaultWindow = 10 * time.Minute
 
-// defaultCeilingWarning and maxCeilingWarning bound session.ceiling_warning
+// defaultEndWarning and maxEndWarning bound session.end_warning
 // (spec §5.6; decision 33).
 const (
-	defaultCeilingWarning = 30 * time.Minute
-	maxCeilingWarning     = platform.MaxCeilingWarning
+	defaultEndWarning = 30 * time.Minute
+	maxEndWarning     = platform.MaxEndWarning
 )
 
 // platformNameShape is how an inventory writes a platform, as the policy
@@ -685,9 +684,9 @@ var platformNameShape = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 // sets none (spec §5.6: "The default is 12h").
 const DefaultMaxSessionAge = 12 * time.Hour
 
-// DefaultStalenessCeiling is session.staleness_ceiling where the file sets
+// DefaultStaleAfter is session.stale_after where the file sets
 // none (plan 7g; OR-1): the scheduled refresh keeps contexts well under it.
-const DefaultStalenessCeiling = 4 * time.Hour
+const DefaultStaleAfter = 4 * time.Hour
 
 // MaxSessionAge reads session.max_session_age_default from a port49d.yaml's
 // bytes, with Load's default and its refusal of a value that is not
@@ -769,7 +768,7 @@ func RevocationsFile(raw []byte) (string, error) {
 	if c.Accounting.SpoolPath == "" {
 		c.Accounting.SpoolPath = Layout.SpoolFile()
 	}
-	if err := ownRevocationsFile(c, *f.Broker); err != nil {
+	if err := ownRevocationsFile(c, withPolicyOf(*f.Broker, &f)); err != nil {
 		return "", err
 	}
 	return f.Broker.RevocationsFile, nil
@@ -872,11 +871,11 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		ContextIdleTTL: orD(f.ContextIdleTTL, 12*time.Hour),
 		Lab:            f.Lab,
 		Session: SessionConfig{
-			StalenessCeiling:        DefaultStalenessCeiling,
-			GraceWindow:             orD(f.Session.GraceWindow, 10*time.Minute),
-			MaxSessionAgeDefault:    orD(f.Session.MaxSessionAgeDefault, DefaultMaxSessionAge),
-			CeilingWarning:          defaultCeilingWarning,
-			CeilingWarningPlatforms: f.Session.CeilingWarningPlatforms,
+			StaleAfter:           DefaultStaleAfter,
+			GraceWindow:          orD(f.Session.GraceWindow, 10*time.Minute),
+			MaxSessionAgeDefault: orD(f.Session.MaxSessionAgeDefault, DefaultMaxSessionAge),
+			EndWarning:           defaultEndWarning,
+			EndWarningPlatforms:  f.Session.EndWarningPlatforms,
 		},
 		Token:       TokenConfig{CandidateCap: orI(f.Token.CandidateCap, 8)},
 		encCurrent:  f.Encryption.Current,
@@ -897,7 +896,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}
 	// inventory.service is applied against the policy in force (decision
 	// 29), whichever block names it.
-	hasPolicy := f.Broker != nil || f.Policy != nil
+	hasPolicy := f.Broker != nil || f.PolicyFile != ""
 	switch svc := f.InventoryOpts.Service; {
 	case svc != nil && c.InventoryFile != "":
 		return Config{}, fmt.Errorf("config: name inventory_file or inventory.service, not both: the two could " +
@@ -908,8 +907,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	case svc != nil:
 		if !hasPolicy {
 			return Config{}, fmt.Errorf("config: inventory.service needs a policy: the inventory service sends " +
-				"devices, and the policy says which key each one uses; set policy.file, or broker.policy_file with a " +
-				"broker: block")
+				"devices, and the policy says which key each one uses; set policy_file")
 		}
 		if c.InventoryService, err = checkService(*svc, f, role); err != nil {
 			return Config{}, err
@@ -931,17 +929,17 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	} {
 		if k.set && role == RoleDaemon && !hasPolicy {
 			c.Notices = append(c.Notices, k.key+" does nothing in this config: it limits a reload of "+
-				"the inventory, and with no `broker:` or `policy:` block port49d reads the inventory only at start")
+				"the inventory, and with no `broker:` block or `policy_file` port49d reads the inventory only at start")
 		}
 	}
-	if f.Session.CeilingWarning != nil {
-		c.Session.CeilingWarning = *f.Session.CeilingWarning
+	if f.Session.EndWarning != nil {
+		c.Session.EndWarning = *f.Session.EndWarning
 	}
-	if sc := f.Session.StalenessCeiling; sc != nil {
-		c.Session.StalenessCeiling = *sc
+	if sc := f.Session.StaleAfter; sc != nil {
+		c.Session.StaleAfter = *sc
 		c.StalenessOff = *sc == 0
 	}
-	if err := checkSessionWarning(c.Session.CeilingWarning, c.Session.CeilingWarningPlatforms); err != nil {
+	if err := checkSessionWarning(c.Session.EndWarning, c.Session.EndWarningPlatforms); err != nil {
 		return Config{}, err
 	}
 	if err := checkPositive(c); err != nil {
@@ -977,7 +975,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			"policy_file and state_dir")
 	}
 	if f.Broker != nil {
-		if c.Broker, err = checkBroker(c, *f.Broker, role); err != nil {
+		if c.Broker, err = checkBroker(c, withPolicyOf(*f.Broker, &f), role); err != nil {
 			return Config{}, err
 		}
 		// One process: the ceiling and the broker's clocks are one file's, so
@@ -985,32 +983,24 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		// ceiling (it is port49d's), so a split deployment is compared by
 		// neither (pre-flight I-15).
 		if role == RoleDaemon {
-			if err := checkCeilingAgainstBroker(c.Session.StalenessCeiling, c.Broker); err != nil {
+			if err := checkCeilingAgainstBroker(c.Session.StaleAfter, c.Broker); err != nil {
 				return Config{}, err
 			}
 		}
 	}
 	switch {
-	case f.Policy != nil && f.Broker != nil:
-		// Under the broker's role brokerRefusals has refused policy: already.
-		return Config{}, errors.New("config: policy: beside a broker: block: the in-process broker's policy is " +
-			"broker.policy_file; remove policy:")
 	case f.Broker != nil:
 		c.Policy = &PolicyConfig{File: c.Broker.PolicyFile, WatchInterval: c.Broker.PolicyWatchInterval}
-	case f.Policy != nil:
-		p := PolicyConfig{File: f.Policy.File, WatchInterval: orD(f.Policy.WatchInterval, 5*time.Second)}
-		if p.File == "" {
-			return Config{}, errors.New("config: policy.file is required when policy: is present: name the policy " +
-				"file port49d admits from")
-		}
+	case f.PolicyFile != "":
+		p := PolicyConfig{File: f.PolicyFile, WatchInterval: orD(f.PolicyWatchInterval, 5*time.Second)}
 		if p.WatchInterval < time.Second || p.WatchInterval > 5*time.Minute {
-			return Config{}, fmt.Errorf("config: policy.watch_interval must be between 1s and 5m; got %s",
+			return Config{}, fmt.Errorf("config: policy_watch_interval must be between 1s and 5m; got %s",
 				p.WatchInterval)
 		}
 		c.Policy = &p
 	}
 	if c.Stores, err = checkStores(f.Stores, func(at string, s storeYAML, session bool) (StoreConfig, error) {
-		return checkStore(at, s, session, role, f.Broker != nil, f.Policy != nil)
+		return checkStore(at, s, session, role, f.Broker != nil, f.PolicyFile != "")
 	}); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
 	}
@@ -1023,6 +1013,11 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}
 
 	switch {
+	case f.Keys != nil && f.PolicyFile == "" && f.PolicyWatchInterval != 0:
+		// `policy:` beside `keys:` was refused; the interval is the same line moved, so it is too.
+		return Config{}, errors.New("config: policy_watch_interval has no policy_file to apply to: keys: is the lab's " +
+			"mode and reads no policy file. Remove policy_watch_interval, or move keys: into a policy file and name it " +
+			"with policy_file")
 	case f.Keys != nil && c.Policy != nil: // `keys: {}` too (pre-flight M10)
 		return Config{}, fmt.Errorf("config: keys: belongs in the policy file when port49d has a policy: move the "+
 			"block into %s and remove it here", c.Policy.File)
@@ -1256,13 +1251,13 @@ func daemonDefaults(c *Config, f fileConfig) error {
 	c.ReceiptMaxAge = orD(f.ReceiptMaxAge, 2*time.Hour)
 	c.Accounting = f.Accounting
 	c.Limits = limits.Config{
-		PerNASConnections:    orI(f.Limits.PerNASConnections, 32),
-		MaxConnections:       f.Limits.MaxConnections,
-		IdleTimeout:          orD(f.Limits.IdleTimeout, 30*time.Second),
-		MalformedBackoffBase: orD(f.Limits.MalformedBackoffBase, 100*time.Millisecond),
-		MalformedBackoffMax:  orD(f.Limits.MalformedBackoffMax, 5*time.Second),
-		MalformedWindow:      malformedWindow,
-		AuthFailureDelayBase: orD(f.Limits.AuthFailureDelayBase, 500*time.Millisecond),
+		MaxConnectionsPerDevice: orI(f.Limits.MaxConnectionsPerDevice, 32),
+		MaxConnections:          f.Limits.MaxConnections,
+		IdleTimeout:             orD(f.Limits.IdleTimeout, 30*time.Second),
+		MalformedBackoffBase:    orD(f.Limits.MalformedBackoffBase, 100*time.Millisecond),
+		MalformedBackoffMax:     orD(f.Limits.MalformedBackoffMax, 5*time.Second),
+		MalformedWindow:         malformedWindow,
+		AuthFailureDelayBase:    orD(f.Limits.AuthFailureDelayBase, 500*time.Millisecond),
 		// 2s, not 5s: the ceiling has to stay under the reply timeout of the
 		// devices being answered, or the FAIL it delays arrives after the
 		// device has given up and is read as an unreachable server — which
@@ -1300,11 +1295,22 @@ func resolveKeys(c *Config, raw []byte) error {
 	return nil
 }
 
+// withPolicyOf is b with the policy_file and policy_watch_interval of the file it sits in, which are the broker's.
+func withPolicyOf(b BrokerConfig, f *fileConfig) BrokerConfig {
+	b.PolicyFile, b.PolicyWatchInterval = f.PolicyFile, f.PolicyWatchInterval
+	return b
+}
+
 // checkBroker checks a broker: block and applies its defaults. Under the
 // broker's role broker.state_dir takes the revocations file's place
 // (Ruling 12): required, absolute, a directory that exists.
 func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
-	id, err := checkIdentity(b.IdentitySet, b.ClientCAFile)
+	if b.SpentClientCAFile != "" {
+		return nil, fmt.Errorf("config: the client_ca_file line under broker: is gone: a broker needs broker.identity, which says how people sign in. "+
+			"Under broker:, replace that line with these lines:\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: %s}",
+			printsafe.Line(b.SpentClientCAFile, 300))
+	}
+	id, err := checkIdentity(b.IdentitySet)
 	if err != nil {
 		return nil, err
 	}
@@ -1314,7 +1320,7 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	}
 	required := []struct{ key, v string }{
 		{"broker.listen", b.Listen}, {"broker.tls_cert_file", b.TLSCertFile}, {"broker.tls_key_file", b.TLSKeyFile},
-		{"broker.policy_file", b.PolicyFile},
+		{"policy_file", b.PolicyFile},
 	}
 	fix := "is required when broker: is present"
 	if role == RoleBroker {
@@ -1376,20 +1382,20 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	}
 	b.PolicyWatchInterval = orD(b.PolicyWatchInterval, 5*time.Second)
 	if b.PolicyWatchInterval < time.Second || b.PolicyWatchInterval > 5*time.Minute {
-		return nil, fmt.Errorf("config: broker.policy_watch_interval must be between 1s and 5m; got %s",
+		return nil, fmt.Errorf("config: policy_watch_interval must be between 1s and 5m; got %s",
 			b.PolicyWatchInterval)
 	}
 	// orI maps 0 alone to the default, so a negative value reaches the
 	// bound and is refused.
-	b.MaxConnsPerPrincipal = orI(b.MaxConnsPerPrincipal, 4)
-	if b.MaxConnsPerPrincipal < 1 || b.MaxConnsPerPrincipal > 64 {
-		return nil, fmt.Errorf("config: broker.max_conns_per_principal must be between 1 and 64; got %d",
-			b.MaxConnsPerPrincipal)
+	b.MaxConnectionsPerPrincipal = orI(b.MaxConnectionsPerPrincipal, 4)
+	if b.MaxConnectionsPerPrincipal < 1 || b.MaxConnectionsPerPrincipal > 64 {
+		return nil, fmt.Errorf("config: broker.max_connections_per_principal must be between 1 and 64; got %d",
+			b.MaxConnectionsPerPrincipal)
 	}
-	b.MaxPendingConnsPerSource = orI(b.MaxPendingConnsPerSource, 16)
-	if b.MaxPendingConnsPerSource < 1 || b.MaxPendingConnsPerSource > 256 {
-		return nil, fmt.Errorf("config: broker.max_pending_conns_per_source must be between 1 and 256; got %d",
-			b.MaxPendingConnsPerSource)
+	b.MaxPendingConnectionsPerSource = orI(b.MaxPendingConnectionsPerSource, 16)
+	if b.MaxPendingConnectionsPerSource < 1 || b.MaxPendingConnectionsPerSource > 256 {
+		return nil, fmt.Errorf("config: broker.max_pending_connections_per_source must be between 1 and 256; got %d",
+			b.MaxPendingConnectionsPerSource)
 	}
 	if role == RoleDaemon {
 		if err := ownRevocationsFile(c, b); err != nil {
@@ -1400,11 +1406,11 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	switch {
 	case b.CertificateStatus == nil && x509:
 		return nil, fmt.Errorf("config: broker.certificate_status is required when people or workloads sign " +
-			"in with certificates (broker.client_ca_file, or type x509 under broker.identity): set crls or ocsp, which " +
+			"in with certificates (type certificate under broker.identity): set crls or ocsp, which " +
 			"say whether a certificate was revoked. {disabled: true} checks neither, so a certificate your CA revoked " +
 			"keeps working until you also run `port49 revoke --cert`; use it only for a trial")
 	case b.CertificateStatus != nil && !x509:
-		return nil, errors.New("config: broker.certificate_status: no x509 verifier is configured, so no client " +
+		return nil, errors.New("config: broker.certificate_status: no certificate verifier is configured, so no client " +
 			"certificate is checked; remove it")
 	case b.CertificateStatus != nil:
 		cs := *b.CertificateStatus
@@ -1515,13 +1521,12 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 		{"receipt_idle_ttl", f.ReceiptIdleTTL != 0, "receipts are port49d's"},
 		{"receipt_max_age", f.ReceiptMaxAge != 0, "receipts are port49d's"},
 		{"platforms", len(f.Platforms) > 0, "session services are port49d's"},
-		{"policy:", f.Policy != nil, "port49-broker's policy is broker.policy_file"},
 		{"broker.revocations_file", f.Broker != nil && f.Broker.RevocationsFile != "",
 			"on etcd the store keeps the revocations"},
-		{"stores.directory.etcd.daemon", f.Stores.Directory != nil && f.Stores.Directory.Etcd != nil &&
-			(f.Stores.Directory.Etcd.Daemon != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
-		{"stores.session.etcd.daemon", f.Stores.Session != nil && f.Stores.Session.Etcd != nil &&
-			(f.Stores.Session.Etcd.Daemon != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
+		{"stores.directory.etcd.port49d", f.Stores.Directory != nil && f.Stores.Directory.Etcd != nil &&
+			(f.Stores.Directory.Etcd.Port49d != EtcdIdentity{}), "port49d's etcd identity is port49d's alone"},
+		{"stores.session.etcd.port49d", f.Stores.Session != nil && f.Stores.Session.Etcd != nil &&
+			(f.Stores.Session.Etcd.Port49d != EtcdIdentity{}), "port49d's etcd identity is port49d's alone"},
 		{"lab.fault_file", lab.FaultFile != "", "the lab's fault switch is port49d's"},
 		{"lab.session_attributes", len(lab.SessionAttributes) > 0, "the lab's answers are port49d's"},
 		{"lab.command_attributes", len(lab.CommandAttributes) > 0, "the lab's answers are port49d's"},
@@ -1606,7 +1611,7 @@ func (c Config) Keyring() map[string]keyring.Set {
 
 // KeySecretRefsOf reads key_secret_refs from a port49d.yaml's bytes, with
 // Load's defaults and checks and no secret read, as InventoryLimitsOf reads its
-// bound: what `port49 policy test --config` holds a policy's key references
+// bound: what `port49 policy test --port49d-config` holds a policy's key references
 // to. A typo is an error, never the default.
 func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 	f, _, err := decodeDefaulted(raw, RoleDaemon)
@@ -1624,33 +1629,33 @@ func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 	return allow, nil
 }
 
-// SessionWarningOf reads session.ceiling_warning and
-// session.ceiling_warning_platforms from a port49d.yaml's bytes, with Load's
-// default and checks and no secret read: what `port49 policy test --config`
+// SessionWarningOf reads session.end_warning and
+// session.end_warning_platforms from a port49d.yaml's bytes, with Load's
+// default and checks and no secret read: what `port49 policy test --port49d-config`
 // adds to the size of a login reply.
 func SessionWarningOf(raw []byte) (within time.Duration, platforms []string, err error) {
 	f, _, err := decodeDefaulted(raw, RoleDaemon)
 	if err != nil {
 		return 0, nil, err
 	}
-	within = defaultCeilingWarning
-	if f.Session.CeilingWarning != nil {
-		within = *f.Session.CeilingWarning
+	within = defaultEndWarning
+	if f.Session.EndWarning != nil {
+		within = *f.Session.EndWarning
 	}
-	if err := checkSessionWarning(within, f.Session.CeilingWarningPlatforms); err != nil {
+	if err := checkSessionWarning(within, f.Session.EndWarningPlatforms); err != nil {
 		return 0, nil, err
 	}
-	return within, f.Session.CeilingWarningPlatforms, nil
+	return within, f.Session.EndWarningPlatforms, nil
 }
 
 func checkSessionWarning(within time.Duration, platforms []string) error {
-	if within < 0 || within > maxCeilingWarning {
-		return fmt.Errorf("config: session.ceiling_warning is %s: set 0s to turn the warning off, or up to %s",
-			within, maxCeilingWarning)
+	if within < 0 || within > maxEndWarning {
+		return fmt.Errorf("config: session.end_warning is %s: set 0s to turn the warning off, or up to %s",
+			within, maxEndWarning)
 	}
 	for i, p := range platforms {
 		if !platformNameShape.MatchString(p) {
-			return fmt.Errorf("config: session.ceiling_warning_platforms[%d] is %q: a platform name is lowercase "+
+			return fmt.Errorf("config: session.end_warning_platforms[%d] is %q: a platform name is lowercase "+
 				"letters, digits and underscores, beginning with a letter", i, p)
 		}
 	}
@@ -1742,7 +1747,7 @@ func serviceDefaults(s *InventoryServiceConfig, f fileConfig, role Role) []servi
 		at, store = "stores.session", f.Stores.Session
 	}
 	if store != nil && store.Backend == BackendEtcd && store.Etcd != nil {
-		id, who := &store.Etcd.Daemon, "daemon"
+		id, who := &store.Etcd.Port49d, "port49d"
 		if role == RoleBroker {
 			id, who = store.Etcd.Broker, "broker"
 		}
@@ -1776,9 +1781,9 @@ func ownRevocationsFile(c Config, b BrokerConfig) error {
 		return fmt.Errorf("config: broker.revocations_file: %w", err)
 	}
 	others := []struct{ key, path string }{
-		{"broker.policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
-		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.client_ca_file", b.ClientCAFile},
-		{"broker.identity.machines[].trust_anchor_file", b.WorkloadCAFile},
+		{"policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
+		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.identity.humans[].client_ca_file", b.ClientCAFile},
+		{"broker.identity.machines[].client_ca_file", b.WorkloadCAFile},
 		{"inventory_file", c.InventoryFile}, {"accounting.spool_path", c.Accounting.SpoolPath},
 	}
 	for _, iss := range identityIssuers(&b) {
@@ -1864,9 +1869,9 @@ func checkCertificateStatus(cs *CertificateStatusConfig, b BrokerConfig) error {
 	}
 	others := []namedPath{
 		{"broker.revocations_file", b.RevocationsFile}, {"broker.revocations_file's marker", marker},
-		{"broker.policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
-		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.client_ca_file", b.ClientCAFile},
-		{"broker.identity.machines[].trust_anchor_file", b.WorkloadCAFile},
+		{"policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
+		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.identity.humans[].client_ca_file", b.ClientCAFile},
+		{"broker.identity.machines[].client_ca_file", b.WorkloadCAFile},
 	}
 	for _, iss := range identityIssuers(&b) {
 		others = append(others, namedPath{"broker.identity's kept keys for " + iss,
@@ -2047,7 +2052,7 @@ func decodeFile(raw []byte, f *fileConfig) error {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(f); err != nil && err != io.EOF {
-		return fmt.Errorf("%w; %s", decodeFault(err), yamlfault.Fix(err))
+		return fmt.Errorf("%w%s", decodeFault(err), yamlfault.Suffix(err))
 	}
 	if err := yamlfault.OneDocument(dec); err != nil {
 		return fmt.Errorf("%w; port49d.yaml is one document: remove the `---` and everything after it", err)
@@ -2207,11 +2212,11 @@ func checkStoreShape(at string, s storeYAML, session bool) (StoreConfig, error) 
 		name string
 		id   EtcdIdentity
 	}
-	if e.Daemon != (EtcdIdentity{}) {
+	if e.Port49d != (EtcdIdentity{}) {
 		ids = append(ids, struct {
 			name string
 			id   EtcdIdentity
-		}{at + ".etcd.daemon", e.Daemon})
+		}{at + ".etcd.port49d", e.Port49d})
 	}
 	if e.Broker != nil {
 		ids = append(ids, struct {
@@ -2313,7 +2318,7 @@ func checkStoreShape(at string, s storeYAML, session bool) (StoreConfig, error) 
 // checkStore is checkStoreShape and then the role's requirements (plan 7e,
 // Rulings 1, 2): no host holds both etcd identities.
 //   - port49d on etcd names its own identity alone, the policy it admits
-//     from under policy:, and no broker: block;
+//     from by policy_file, and no broker: block;
 //   - port49-broker names its own identity alone, and runs on etcd;
 func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasPolicy bool) (StoreConfig, error) {
 	out, err := checkStoreShape(at, s, session)
@@ -2334,8 +2339,8 @@ func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasP
 			return StoreConfig{}, errors.New(at + ".etcd.broker is missing: port49-broker signs in to etcd as a user of " +
 				"its own; set cert_file and key_file there to that user's certificate and key")
 		}
-		if e.Daemon != (EtcdIdentity{}) {
-			return StoreConfig{}, errors.New(at + ".etcd.daemon: the daemon's identity is port49d's alone; remove " +
+		if e.Port49d != (EtcdIdentity{}) {
+			return StoreConfig{}, errors.New(at + ".etcd.port49d: port49d's etcd identity is port49d's alone; remove " +
 				"it from port49-broker.yaml")
 		}
 		if s.Etcd.HealthSet != nil {
@@ -2350,18 +2355,18 @@ func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasP
 		if hasBroker {
 			return StoreConfig{}, errors.New(at + ".backend: etcd runs the broker as its own process: " +
 				"move the broker: block, with " + at + ".etcd.broker, into port49-broker.yaml and start port49-broker; " +
-				"name the policy port49d admits from under policy: (file, watch_interval)")
+				"name the policy port49d admits from in policy_file")
 		}
 		if !hasPolicy {
 			return StoreConfig{}, errors.New(at + ".backend etcd needs a policy: it says which devices port49d serves " +
-				"and with which keys; set policy.file to the same policy file port49-broker uses")
+				"and with which keys; set policy_file to the same policy file port49-broker uses")
 		}
 		if e.Broker != nil {
 			return StoreConfig{}, errors.New(at + ".etcd.broker: the broker's identity is port49-broker's alone; " +
 				"remove it from port49d.yaml")
 		}
-		if e.Daemon == (EtcdIdentity{}) {
-			return StoreConfig{}, errors.New(at + ".etcd.daemon is missing: port49d signs in to etcd as a user of its " +
+		if e.Port49d == (EtcdIdentity{}) {
+			return StoreConfig{}, errors.New(at + ".etcd.port49d is missing: port49d signs in to etcd as a user of its " +
 				"own; set cert_file and key_file there to that user's certificate and key")
 		}
 		// The checks are port49d's, so the bound is too: the broker cannot
@@ -2506,7 +2511,7 @@ func resolveSessionServices(c *Config, overrides map[string]PlatformConfig) erro
 	sort.Strings(names) // one bad key in a map: report the same one every run
 	for _, name := range names {
 		if !platform.Known(name) {
-			return fmt.Errorf("config: platforms: %q is not a platform port49 ships an adapter for; known platforms are %s",
+			return fmt.Errorf("config: platforms: %q is not a platform port49 ships settings for; known platforms are %s",
 				name, strings.Join(platform.Names(), ", "))
 		}
 		svc := overrides[name].SessionServices
@@ -2559,19 +2564,19 @@ func checkPositive(c Config) error {
 			return fmt.Errorf("config: %s must be greater than zero; got %s", f.name, f.d)
 		}
 	}
-	// staleness_ceiling is the one duration here whose zero is meaningful: an
+	// stale_after is the one duration here whose zero is meaningful: an
 	// explicit 0s means the check is off (omitting the key takes the 4h
 	// default). A positive one still has to outlast a refresh interval — under
 	// a minute it denies everyone `context_stale` about as fast as the broker
 	// can refresh them.
-	if c.Session.StalenessCeiling < 0 {
-		return fmt.Errorf("config: session.staleness_ceiling must not be negative; got %s (set it to 0s to disable the check)",
-			c.Session.StalenessCeiling)
+	if c.Session.StaleAfter < 0 {
+		return fmt.Errorf("config: session.stale_after must not be negative; got %s (set it to 0s to disable the check)",
+			c.Session.StaleAfter)
 	}
-	if c.Session.StalenessCeiling > 0 && c.Session.StalenessCeiling < time.Minute {
-		return fmt.Errorf("config: session.staleness_ceiling is %s: set it to at least 1m, or set it to 0s to "+
-			"disable the staleness check; a ceiling shorter than a refresh interval denies every live context context_stale",
-			c.Session.StalenessCeiling)
+	if c.Session.StaleAfter > 0 && c.Session.StaleAfter < time.Minute {
+		return fmt.Errorf("config: session.stale_after is %s: set it to at least 1m, or set it to 0s to "+
+			"disable the staleness check; a stale_after shorter than a refresh interval denies every live context context_stale",
+			c.Session.StaleAfter)
 	}
 	if c.Token.CandidateCap < 1 {
 		return fmt.Errorf("config: token.candidate_cap must be at least 1; got %d", c.Token.CandidateCap)
@@ -2599,8 +2604,8 @@ func checkPositive(c Config) error {
 		return fmt.Errorf("config: receipt_idle_ttl (%s) is longer than receipt_max_age (%s): "+
 			"the window can never slide, so the idle bound does nothing", c.ReceiptIdleTTL, c.ReceiptMaxAge)
 	}
-	if c.Limits.PerNASConnections < 1 {
-		return fmt.Errorf("config: limits.per_nas_connections must be at least 1; got %d", c.Limits.PerNASConnections)
+	if c.Limits.MaxConnectionsPerDevice < 1 {
+		return fmt.Errorf("config: limits.max_connections_per_device must be at least 1; got %d", c.Limits.MaxConnectionsPerDevice)
 	}
 	return nil
 }
@@ -2614,11 +2619,11 @@ func checkCeilingAgainstBroker(ceiling time.Duration, b *BrokerConfig) error {
 		return nil
 	}
 	if b.RefreshInterval > ceiling/2 {
-		return fmt.Errorf("config: broker.refresh_interval %s: above half session.staleness_ceiling (%s); a context "+
+		return fmt.Errorf("config: broker.refresh_interval %s: above half session.stale_after (%s); a context "+
 			"would go stale between two passes", b.RefreshInterval, ceiling)
 	}
 	if b.Directory != nil && b.Directory.Grace > ceiling {
-		return fmt.Errorf("config: broker.directory.grace %s: above session.staleness_ceiling (%s), a grace mint would "+
+		return fmt.Errorf("config: broker.directory.grace %s: above session.stale_after (%s), a grace mint would "+
 			"be stale at its first command", b.Directory.Grace, ceiling)
 	}
 	return nil

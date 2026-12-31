@@ -65,7 +65,7 @@ class WorkloadTest(unittest.TestCase):
         argv = fake.argvs(self.dir)[0]
         self.assertEqual(argv[:2], ["workload", "token"])
         self.assertIn("--devices-file", argv)
-        self.assertEqual(argv[argv.index("--format") + 1], "json")
+        self.assertIn("--json", argv)
         self.assertNotIn("leaf1", argv)  # names travel in the file, never a flag
         self.assertEqual(fake.device_files(self.dir), [["leaf1", "leaf2", "core1"]])
 
@@ -116,13 +116,33 @@ class WorkloadTest(unittest.TestCase):
             self.assertEqual(argv[argv.index(flag) + 1], value)
         self.assertIn("--enable", argv)
 
+    def test_a_length_of_time_is_taken_as_well_as_seconds(self):
+        for given, want in [(300, "300s"), ("300", "300s"), ("5m", "5m"), ("1h30m", "1h30m"), (2.9, "2s")]:
+            self.workload({"stdout": json.dumps(MINTED)}, deadline=given).tokens(["leaf1"], ttl=given)
+            argv = fake.argvs(self.dir)[-1]
+            self.assertEqual(argv[argv.index("--ttl") + 1], want)
+            self.assertEqual(argv[argv.index("--deadline") + 1], want)
+
+    def test_a_length_that_is_not_one_is_refused_before_the_cli_runs(self):
+        for bad in ("five minutes", "5 m", "-1m", "m", True, "\u00b2", float("inf"), float("nan"), -1):
+            with self.assertRaises(ValueError) as cm:
+                self.workload({"stdout": json.dumps(MINTED)}).tokens(["leaf1"], ttl=bad)
+            self.assertIn("number of seconds", str(cm.exception))
+
+    def test_zero_is_not_given(self):
+        for zero in (0, "0", " 0 ", 0.0):
+            self.workload({"stdout": json.dumps(MINTED)}, deadline=zero).tokens(["leaf1"], ttl=zero)
+            argv = fake.argvs(self.dir)[-1]
+            self.assertNotIn("--ttl", argv)
+            self.assertNotIn("--deadline", argv)
+
     def test_no_token_in_errors(self):
         with self.assertRaises(Port49Error) as cm:
             self.workload({"stdout": "LOGINTOKEN{", "code": 0}).tokens(["leaf1"])
         self.assertNotIn("LOGINTOKEN", str(cm.exception))
 
     def test_identity(self):
-        obj = {"principal": "spiffe://corp/oxidized", "method": "cert", "subject": "svc"}
+        obj = {"principal": "spiffe://corp/oxidized", "method": "certificate", "subject": "svc"}
         self.assertEqual(self.workload({"stdout": json.dumps(obj)}).identity(), obj)
         argv = fake.argvs(self.dir)[0]
         self.assertEqual(argv[:2], ["workload", "identity"])

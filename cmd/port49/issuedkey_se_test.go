@@ -298,7 +298,7 @@ func TestLoginDeleteKeyRemovesThisMacsKeysAfterAsking(t *testing.T) {
 	deleteSE = func(l string) error { deleted = append(deleted, l); return deleteErr }
 	conf := func(store string) string {
 		cfg := filepath.Join(privateDir(t), "config.yaml")
-		if err := os.WriteFile(cfg, []byte("broker: "+broker+"\nissued_key_store: "+store+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(cfg, []byte("broker: "+broker+"\nsign_in_key_store: "+store+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return cfg
@@ -337,7 +337,7 @@ func TestLoginDeleteKeyRemovesThisMacsKeysAfterAsking(t *testing.T) {
 	deleted, deleteErr = nil, nil
 	for _, store := range []string{"file", "auto", "tpm"} {
 		if code, _, errb := login("y\n", store); code != 2 || len(deleted) != 0 ||
-			!strings.Contains(errb, "issued_key_store: secure_enclave") || strings.Contains(errb, "[y/N]") {
+			!strings.Contains(errb, "sign_in_key_store: secure_enclave") || strings.Contains(errb, "[y/N]") {
 			t.Fatalf("%s: code %d deleted %v stderr %q", store, code, deleted, errb)
 		}
 	}

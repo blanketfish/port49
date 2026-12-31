@@ -40,7 +40,7 @@ can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v port49_port49d-keys:/k --entrypoint port49d port49-setup:dev \
-      key device tacacs_v2 --dir /k --device-owner 0 --device-group 65532
+      key device tacacs_v2 --dir /k --owner 0 --group 65532
     ```
 
     In the policy its path is `/etc/port49/keys/tacacs_v2`. Save a copy with your other secrets:
@@ -56,7 +56,7 @@ can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)
     Put your saved `~/port49-secrets` back first. **Where you run kubectl and helm**, make the key:
 
     ```sh title="Where you run kubectl and helm"
-    port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
+    port49d key device core_v2 --dir ~/port49-secrets --owner "$(id -un)" --group "$(id -gn)"
     ```
 
     **With External Secrets,** save it in Vault:

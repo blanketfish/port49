@@ -242,8 +242,8 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			k := unclearKey{among: strings.Join(among, "\x00"), ref: r.Device.KeyRef, version: r.Device.KeyVersion}
 			if others {
 				k.logged = r.Device.Name
-				if r.Device.NAS != "" {
-					k.logged += " at " + r.Device.NAS
+				if r.Device.Address != "" {
+					k.logged += " at " + r.Device.Address
 				}
 			}
 			if u, ok := unclear[k]; !ok || r.TS.After(u.at) {

@@ -20,7 +20,7 @@ import (
 )
 
 // workloadPolicy is testPolicy with svc_oxidized: the workload's SPIFFE ID
-// and an app: client, one subject (spec §2's multi-identity subject).
+// and an app: client, one subject (spec §2's multi-principal subject).
 const workloadPolicy = `
 platform_set: 1.4.0
 scopes:
@@ -29,8 +29,8 @@ roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
   - {name: backup, privilege: admin, permit: ["show running-config", "show version"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
-  - {name: svc_oxidized, identity: ["spiffe://corp.example.com/host/oxidized-01", "app:Oxidized-01"],
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
+  - {name: svc_oxidized, principal: ["spiffe://corp.example.com/host/oxidized-01", "app:Oxidized-01"],
      username: svc-oxidized, token_ttl: 60s}
 grants:
   - {subject: netops, scope: all_devices, roles: [network_admin], max_privilege: admin}
@@ -58,7 +58,7 @@ func TestAWorkloadMints(t *testing.T) {
 	if mint["principal"] != workloadID {
 		t.Fatalf("the mint record %v", mint)
 	}
-	if auth, _ := mint["auth"].(map[string]any); auth["method"] != "cert" {
+	if auth, _ := mint["auth"].(map[string]any); auth["method"] != "certificate" {
 		t.Fatalf("auth %v", mint["auth"])
 	}
 }
@@ -117,7 +117,7 @@ func TestTwoIdentitiesOfOneSubjectMintOneUsername(t *testing.T) {
 func TestADirectoryUsernameAWorkloadDeclaresIsTheDirectorysCollision(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(workloadPolicy,
-		`  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}`,
+		`  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}`,
 		`  - {name: netops, group: secret-group, enable: token, token_ttl: 60s}`, 1))
 	withDirectory(f, map[string]directory.Answer{alicePrincipal: answerFor(alicePrincipal, "svc-oxidized")}, nil)
 	res := f.post(context.Background(), f.state(f.alice), mintLeaf1, "k1")
@@ -135,7 +135,7 @@ func TestIdentityAnswersAWorkload(t *testing.T) {
 	res := f.call(context.Background(), chainState(w, wca), "GET", "/v1/identity", "")
 	var id api.Identity
 	if res.Code != http.StatusOK || json.Unmarshal(res.Body.Bytes(), &id) != nil || id.Principal != workloadID ||
-		id.Subject != "svc_oxidized" || id.Method != "cert" || len(id.GroupDNs) != 0 {
+		id.Subject != "svc_oxidized" || id.Method != "certificate" || len(id.GroupDNs) != 0 {
 		t.Fatalf("%s", answer(res))
 	}
 }
@@ -189,7 +189,7 @@ func TestAttachedRolesComposeByTheWorkloadsDomain(t *testing.T) {
 }
 
 // methods names how a person authenticates (decision 40 ruling 12): a broker
-// whose one x509 verifier is the workloads' offers people oidc alone.
+// whose one certificate verifier is the workloads' offers people oidc alone.
 func TestConfigMethodsNameAPersonsMethods(t *testing.T) {
 	f, _, _ := newWorkloadFixture(t)
 	f.withOIDC(t)
@@ -218,7 +218,7 @@ func TestTheServersPoolHoldsBothAnchors(t *testing.T) {
 	f.withOIDC(t)
 	srv, err = f.b.Server("127.0.0.1:0", tls.Certificate{}, nil)
 	if err != nil || srv.TLSConfig.ClientAuth != tls.VerifyClientCertIfGiven {
-		t.Fatalf("a broker whose one x509 verifier is the workloads': %v", err)
+		t.Fatalf("a broker whose one certificate verifier is the workloads': %v", err)
 	}
 	only := x509.NewCertPool()
 	only.AddCert(wca.Cert)

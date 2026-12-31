@@ -9,7 +9,7 @@ import (
 )
 
 // chainWords names each link of a chain: the touch slot's attestation, the
-// device certificate, the session slot's attestation.
+// device certificate, the sign-in slot's attestation.
 func chainWords(chain []string, err error, describe func(*x509.Certificate) string) string {
 	if err != nil {
 		return "error: " + err.Error()

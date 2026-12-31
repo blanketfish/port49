@@ -66,7 +66,7 @@ func TestTheDocsDescribeTheseDefaults(t *testing.T) {
 
 	setKeyEnv(t)
 	body := strings.Replace(sample, `listen: ":4949"`+"\n", "", 1)
-	body = strings.Replace(body, "limits: {per_nas_connections: 4}\n", "", 1)
+	body = strings.Replace(body, "limits: {max_connections_per_device: 4}\n", "", 1)
 	invPath := write(t, "inventory.yaml", inv)
 	c, err := Load(write(t, "port49d.yaml", fmt.Sprintf(body, invPath)))
 	if err != nil {
@@ -84,9 +84,9 @@ func TestTheDocsDescribeTheseDefaults(t *testing.T) {
 	want := map[string]string{
 		"inventory.max_removed_percent":                 strconv.Itoa(bc.MaxRemovedPercent),
 		"broker.batch_max":                              strconv.Itoa(b.BatchMax),
-		"broker.policy_watch_interval":                  shown(b.PolicyWatchInterval),
-		"broker.max_conns_per_principal":                strconv.Itoa(b.MaxConnsPerPrincipal),
-		"broker.max_pending_conns_per_source":           strconv.Itoa(b.MaxPendingConnsPerSource),
+		"policy_watch_interval":                         shown(b.PolicyWatchInterval),
+		"broker.max_connections_per_principal":          strconv.Itoa(b.MaxConnectionsPerPrincipal),
+		"broker.max_pending_connections_per_source":     strconv.Itoa(b.MaxPendingConnectionsPerSource),
 		"broker.refresh_interval":                       shown(b.RefreshInterval),
 		"broker.identity.clock_skew":                    shown(id.Timing.ClockSkew),
 		"broker.identity.max_token_age":                 shown(id.Timing.MaxTokenAge),
@@ -95,25 +95,25 @@ func TestTheDocsDescribeTheseDefaults(t *testing.T) {
 		"broker.identity.issuance.certificate_lifetime": shown(id.Issuance.CertificateLifetime),
 	}
 	for key, v := range map[string]string{
-		"listen":                          c.Listen,
-		"metrics_listen":                  c.MetricsListen,
-		"limits.per_nas_connections":      strconv.Itoa(c.Limits.PerNASConnections),
-		"limits.idle_timeout":             shown(c.Limits.IdleTimeout),
-		"limits.malformed_backoff_base":   shown(c.Limits.MalformedBackoffBase),
-		"limits.malformed_backoff_max":    shown(c.Limits.MalformedBackoffMax),
-		"limits.malformed_window":         shown(c.Limits.MalformedWindow),
-		"limits.auth_failure_delay_base":  shown(c.Limits.AuthFailureDelayBase),
-		"limits.auth_failure_delay_max":   shown(c.Limits.AuthFailureDelayMax),
-		"limits.auth_failure_window":      shown(c.Limits.AuthFailureWindow),
-		"receipt_idle_ttl":                shown(c.ReceiptIdleTTL),
-		"receipt_max_age":                 shown(c.ReceiptMaxAge),
-		"context_idle_ttl":                shown(c.ContextIdleTTL),
-		"accounting.spool_path":           c.Accounting.SpoolPath,
-		"session.grace_window":            shown(c.Session.GraceWindow),
-		"session.max_session_age_default": shown(c.Session.MaxSessionAgeDefault),
-		"session.ceiling_warning":         shown(c.Session.CeilingWarning),
-		"session.staleness_ceiling":       shown(c.Session.StalenessCeiling),
-		"token.candidate_cap":             strconv.Itoa(c.Token.CandidateCap),
+		"listen":                            c.Listen,
+		"metrics_listen":                    c.MetricsListen,
+		"limits.max_connections_per_device": strconv.Itoa(c.Limits.MaxConnectionsPerDevice),
+		"limits.idle_timeout":               shown(c.Limits.IdleTimeout),
+		"limits.malformed_backoff_base":     shown(c.Limits.MalformedBackoffBase),
+		"limits.malformed_backoff_max":      shown(c.Limits.MalformedBackoffMax),
+		"limits.malformed_window":           shown(c.Limits.MalformedWindow),
+		"limits.auth_failure_delay_base":    shown(c.Limits.AuthFailureDelayBase),
+		"limits.auth_failure_delay_max":     shown(c.Limits.AuthFailureDelayMax),
+		"limits.auth_failure_window":        shown(c.Limits.AuthFailureWindow),
+		"receipt_idle_ttl":                  shown(c.ReceiptIdleTTL),
+		"receipt_max_age":                   shown(c.ReceiptMaxAge),
+		"context_idle_ttl":                  shown(c.ContextIdleTTL),
+		"accounting.spool_path":             c.Accounting.SpoolPath,
+		"session.grace_window":              shown(c.Session.GraceWindow),
+		"session.max_session_age_default":   shown(c.Session.MaxSessionAgeDefault),
+		"session.end_warning":               shown(c.Session.EndWarning),
+		"session.stale_after":               shown(c.Session.StaleAfter),
+		"token.candidate_cap":               strconv.Itoa(c.Token.CandidateCap),
 	} {
 		want[key] = v
 	}

@@ -57,7 +57,7 @@ port49-inventory listens on 9051. Its `/readyz` is 200 once it has an inventory 
     the second. Each restart throws away what the process holds in memory, including its cached directory
     membership and the directory entries it tied each principal to.
 
-    The restarted process serves from its saved copy of the store only up to `session.staleness_ceiling`. An
+    The restarted process serves from its saved copy of the store only up to `session.stale_after`. An
     etcd outage must never put port49d in a restart loop.
 
 !!! warning "The shipped compose.yaml probes with `--ready`, and `docker stack deploy` acts on it"

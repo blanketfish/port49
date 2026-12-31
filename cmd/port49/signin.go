@@ -118,7 +118,7 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 		name = typed
 	}
 	if strings.TrimSpace(name) == "" {
-		return api.IssueResponse{}, errors.New("a directory username is needed: type it, or give --name or sign_in_name")
+		return api.IssueResponse{}, errors.New("a directory username is needed: type it, or give --sign-in-name or sign_in_name")
 	}
 	password, err := readSecret("password: ", stderr)
 	if err != nil {

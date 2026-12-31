@@ -45,7 +45,7 @@ ykman piv info
 - **`PIV` is `Disabled` for USB:** port49 can't find the YubiKey. Turn it on with `ykman config usb --enable PIV`. If someone else manages your
   YubiKey, ask them first.
 - **Slot `9a` or `9c` already holds a key:** something else may use it. Leave it alone. Step 2 finds another slot for the touch key. For the sign-in key, add
-  `--session-slot 9e` to `port49 hwkey setup`.
+  `--sign-in-slot 9e` to `port49 hwkey setup`.
 
 !!! warning "Change the factory PIN, PUK and management key first"
     A new YubiKey has the PIN `123456` and the PUK `12345678`, and its management key is known too. Anyone who holds the YubiKey can use them:
@@ -70,7 +70,7 @@ YubiKey:
 port49 hwkey setup
 ```
 
-- **If both keys are there,** it writes them to your config file, as [`issued_key`](../reference/config/client.md#issued_key) and
+- **If both keys are there,** it writes them to your config file, as [`sign_in_key`](../reference/config/client.md#sign_in_key) and
   [`touch_key`](../reference/config/client.md#touch_key).
 - **If a key is missing,** it prints the `ykman` commands that make it. Touch the YubiKey each time it blinks. Run them once, then run
   `port49 hwkey setup` again. Plug in one YubiKey only.

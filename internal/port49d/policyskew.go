@@ -30,7 +30,7 @@ type bundleStore interface {
 // keepBundle records the bundle this replica serves, leased for ttl and
 // renewed every third of it and at every swap, and gauges whether it is
 // the runner's (plan 7e, Ruling 8; pre-flight I3): each replica reads its
-// own broker.policy_file, and propagation can skew them past any settle
+// own policy_file, and propagation can skew them past any settle
 // window. A mismatch is said once per pair of bundles. A store that does
 // not answer leaves the gauge as it was: the record lapses on its own.
 // readKeys is the round's last read, in what is left of its time
@@ -58,7 +58,7 @@ func keepBundle(ctx context.Context, raw bundleStore, who string, live *policy.L
 			m.PolicyBundleMatchesRunner.Set(b2f(match))
 			if pair := mine + " " + theirs; !match && pair != said {
 				fmt.Fprintf(out, "port49-broker: policy: this replica serves bundle %s and the runner (%s) serves "+
-					"bundle %s; set the same broker.policy_file content and broker.policy_watch_interval on every "+
+					"bundle %s; set the same policy_file content and policy_watch_interval on every "+
 					"replica\n", mine, lineHolder(holder), lineBundle(theirs))
 				said = pair
 			} else if match {
@@ -193,7 +193,7 @@ func flagSkew(ctx context.Context, st startRecorder, bundle string, out io.Write
 // and a takeover that purges would purge every token minted before it.
 // Its own runner's takeover opens it (runner.tookOver), and so does
 // meta/judged naming the bundle, not in doubt (openAtJudged): a rolling
-// restart is never held. closed, the gauge port49_broker_mint_gate_closed,
+// restart is never held. closed, the gauge port49_broker_minting_paused,
 // reads 1 while either holds mints; nil sets nothing.
 type skewGate struct {
 	flagged  atomic.Pointer[string]
@@ -338,7 +338,7 @@ func openAtJudged(ctx context.Context, judged judgedReader, gate *skewGate, live
 // edited, then fixed), is tried again every wait until it lands or ctx
 // ends (re-review 2, M-8): a replica that cannot flag its skew mints
 // nothing under it (broker.Broker.MintGate). The gate's gauge,
-// port49_broker_mint_gate_closed, reads 1 while it waits (re-review 3,
+// port49_broker_minting_paused, reads 1 while it waits (re-review 3,
 // I-4); readiness never shows it, a store fault being an alarm (design
 // §12).
 func flagSwap(ctx context.Context, st startRecorder, gate *skewGate, who, bundle string, ttl, call, wait time.Duration,
@@ -400,8 +400,7 @@ func keepDaemonBundle(ctx context.Context, judged judgedBundleReader, live *poli
 			m.PolicyBundleMatchesRunner.Set(b2f(match))
 			if pair := mine + " " + theirs; !match && pair != said {
 				fmt.Fprintf(out, "port49d: policy: this port49d serves bundle %s and the bundle last judged by "+
-					"the runner is %s; set the same policy file on port49d (policy.file) as on every port49-broker "+
-					"(broker.policy_file)\n", mine, lineBundle(theirs))
+					"the runner is %s; set the same policy_file on port49d as on every port49-broker\n", mine, lineBundle(theirs))
 				said = pair
 			} else if match {
 				said = ""

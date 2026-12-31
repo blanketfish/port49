@@ -79,7 +79,7 @@ func guardAtStart(ctx context.Context, cfg config.Config, judged judgedReader, p
 // that could not be read, holds the start: the runner is not started, the
 // API is not served and /readyz answers 503 (broker.ReadyStarting), with
 // port49_policy_file_refused at 1 for a refusal. Meanwhile it reads
-// broker.policy_file every policy_watch_interval, as a start compiles it
+// policy_file every policy_watch_interval, as a start compiles it
 // (startPolicy), and runs the guard again; each refusal and each fault is
 // said once per version. Once a version passes it is put in force in live,
 // said as a start says it, and the start goes on. It returns ctx.Err() if

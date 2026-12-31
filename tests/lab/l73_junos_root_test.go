@@ -327,7 +327,7 @@ func (o l73RootOutcome) Facts() []string {
 			"the folder as listed by root: "+oneLine(o.Listing))
 	}
 	if o.ClientMade {
-		facts = append(facts, "the client key and certificate were placed in a root-owned folder through the root shell: the device's own openssl made the key in place, "+o.ClientKey+" (`"+l73ClientDir+"/client.key`, mode 600), nothing read it back or copied it, only its request left the device and the lab intermediate's signed certificate was copied beside it as `client.crt`. The names client.key and client.crt are inferred from Juniper's RADSEC page. No committed record shows which issued leaf the device sent (the PKI-store leaf or this one): the decision log carries one cert_sha256 per record and the issued leaves' fingerprints are not recorded, so the names are unmeasured")
+		facts = append(facts, "the client key and certificate were placed in a root-owned folder through the root shell: the device's own openssl made the key in place, "+o.ClientKey+" (`"+l73ClientDir+"/client.key`, mode 600), nothing read it back or copied it, only its request left the device and the lab intermediate's signed certificate was copied beside it as `client.crt`. The names client.key and client.crt are inferred from Juniper's RADSEC page. No committed record shows which issued leaf the device sent (the PKI-store leaf or this one): the decision log carries one cert_fingerprint per record and the issued leaves' fingerprints are not recorded, so the names are unmeasured")
 	}
 	if o.OpenSSLHelp != "" {
 		facts = append(facts, "the root shell's `openssl help` lists: "+oneLine(o.OpenSSLHelp))

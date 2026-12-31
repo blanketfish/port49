@@ -46,7 +46,7 @@ func TestL80EtcdConfigsLoadInTheirRoles(t *testing.T) {
 	}
 	ca, cert, key := write("ca.pem", "x\n"), write("c.pem", "x\n"), write("c-key.pem", "x\n")
 	daemonStore := "\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + ca +
-		"\n      daemon: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 20s\n"
+		"\n      port49d: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 20s\n"
 	brokerStore := "\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + ca +
 		"\n      broker: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 20s\n"
 	daemon, policy, err := l80EtcdDaemonYAML(qual, daemonStore)
@@ -98,9 +98,8 @@ func TestL80EtcdDaemonYAMLRefusesWhatItCannotDerive(t *testing.T) {
 	for name, in := range map[string]string{
 		"no broker block":    "listen: x\n",
 		"no policy_file":     "broker:\n  listen: x\n",
-		"already has policy": "broker:\n  policy_file: p\npolicy: {file: q}\n",
-		"already has stores": "broker:\n  policy_file: p\nstores: {}\n",
-		"two brokers":        "broker:\n  policy_file: p\nbroker:\n  policy_file: q\n",
+		"already has stores": "policy_file: p\nbroker:\n  listen: x\nstores: {}\n",
+		"two brokers":        "policy_file: p\nbroker:\n  listen: x\nbroker:\n  listen: y\n",
 	} {
 		if _, _, err := l80EtcdDaemonYAML(in, "\nstores: {}\n"); err == nil {
 			t.Errorf("%s: no error", name)

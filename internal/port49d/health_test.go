@@ -199,7 +199,7 @@ func (p tokPinger) PingToken(context.Context) error { return p.err }
 // A killed etcd leader does not fail close_after checks in a row at the
 // default interval (Ruling 3, the default's tested reason): an election
 // must not close the listeners. If this fails, the run it found goes to
-// Ryan with OR-1; the default is not raised quietly.
+// the owner with OR-1; the default is not raised quietly.
 func TestAKilledLeaderDoesNotFailFiveChecksInARow(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the default interval for 15s")
@@ -236,7 +236,7 @@ func TestAKilledLeaderDoesNotFailFiveChecksInARow(t *testing.T) {
 	t.Logf("after the leader was killed: %d of %d checks failed, the longest run %d", failed, total, worst)
 	if worst >= 5 {
 		t.Fatalf("%d failed checks in a row after a leader was killed: the default close_after (5) would close the "+
-			"listeners on an election; report to Ryan (OR-1), do not raise the default", worst)
+			"listeners on an election; report to the owner (OR-1), do not raise the default", worst)
 	}
 }
 
@@ -248,7 +248,7 @@ func TestAKilledLeaderDoesNotFailFiveChecksInARow(t *testing.T) {
 // on that member; every replica sees the same member, so a long run would take
 // the whole fleet dark while etcd has quorum. A proxy in front of one
 // member's client endpoint holds its bytes. The test measures: a run of 5 or
-// more is the finding (report it to Ryan with OR-1, do not raise the default
+// more is the finding (report it to the owner with OR-1, do not raise the default
 // and do not rerun it into passing).
 func TestAHungMinorityMemberDoesNotFailFiveChecksInARow(t *testing.T) {
 	if testing.Short() {
@@ -287,7 +287,7 @@ func TestAHungMinorityMemberDoesNotFailFiveChecksInARow(t *testing.T) {
 	t.Logf("with one member hung: %d of %d checks failed, the longest run %d", failed, total, worst)
 	if worst >= 5 {
 		t.Fatalf("%d failed checks in a row with one member hung and quorum healthy: the default close_after (5) "+
-			"would take every replica dark with etcd up; report to Ryan (OR-1), do not raise the default", worst)
+			"would take every replica dark with etcd up; report to the owner (OR-1), do not raise the default", worst)
 	}
 }
 

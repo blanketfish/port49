@@ -1,6 +1,6 @@
 // The L86 session harness (spec §15 L86): an admin call's touch on a real
 // YubiKey. It lives beside the L60 harness because it is the same kind of run:
-// Ryan's own terminal, a real token, a broker served in-process, and `port49`
+// the owner's own terminal, a real token, a broker served in-process, and `port49`
 // driven as a child process (the harness uses neither ykman, pkcs11-tool nor
 // tpm2). tests/lab/L86-runbook.md is the order the cells run in.
 //
@@ -9,14 +9,14 @@
 //	(a) TestL86A  two admin calls 5 s apart: each needs its own touch
 //	(b) TestL86B  no touch: the time to failure, the words, no mark
 //	(c) TestL86C  the real OIDC path: the lab's Keycloak, `port49 login --oidc` with
-//	              issued_key_store: pkcs11 (slot 9e), one admin call, one touch
+//	              sign_in_key_store: pkcs11 (slot 9e), one admin call, one touch
 //	    TestL86C9eFallback  the proxy: a lab-CA certificate in 9e; does not close (c)
 //	(d) TestL86D  the key unplugged: the CLI says to insert it, nothing is sent
 //
 // Each cell records PASS or FAIL on a line `L86 <cell> verdict: ...`, with the
 // libykcs11 package version and the firmware, in the test log and in
 // observations.log in the lab directory (the lead writes L86-ser8.md from
-// them). A PIN goes only from Ryan's keyboard to port49's own prompt. A token,
+// them). A PIN goes only from the owner's keyboard to port49's own prompt. A token,
 // a challenge, a signature and a response are never read: port49's stdout and
 // stderr are recorded line by line through redact, which also masks a serial
 // and any long opaque value, and the decision log is read for event names only.
@@ -46,7 +46,7 @@ import (
 const (
 	gateL86       = "PORT49_L86"
 	gateL86Prep   = "PORT49_L86_PREP"
-	envFirmware   = "PORT49_L86_FIRMWARE" // typed by Ryan from their own tool: port49 does not report it
+	envFirmware   = "PORT49_L86_FIRMWARE" // typed by the owner from their own tool: port49 does not report it
 	envSlot9eID   = "PORT49_L86_SLOT_9E_ID"
 	defaultSlot9e = "04" // libykcs11's CKA_ID for PIV slot 9e (9a 01, 9c 02, 9d 03)
 	fileSlot9e    = "slot9e.pem"
@@ -68,7 +68,7 @@ const (
 // l86Policy is labPolicy with the broker API's two admin rights on the subject:
 // the person who revokes and lifts, and the only one the lab has.
 func l86Policy(touch bool) string {
-	return strings.Replace(labPolicy(touch), "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, lift_revocations, sync_inventory]}", 1)
+	return strings.Replace(labPolicy(touch), "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, undo_revocations, sync_inventory]}", 1)
 }
 
 // l86Verdict is one cell's result.
@@ -98,7 +98,7 @@ func l86VerdictA(c1, c2, c3 result, blinkedAgain int) l86Verdict {
 	case c3.code != 0:
 		return l86Verdict{false, fmt.Sprintf("the third, touched, call exited %d", c3.code)}
 	}
-	return l86Verdict{true, fmt.Sprintf("each call took its own touch; Ryan saw the second blink again: %d (1 yes, 0 no)", blinkedAgain)}
+	return l86Verdict{true, fmt.Sprintf("each call took its own touch; the owner saw the second blink again: %d (1 yes, 0 no)", blinkedAgain)}
 }
 
 // noRevocationWords is what `revoke --list` prints for an empty store
@@ -125,12 +125,12 @@ func l86VerdictB(c result, list result, target string) l86Verdict {
 	return l86Verdict{true, fmt.Sprintf("exit 1 with the timeout line after %s; no mark", c.took.Round(100*time.Millisecond))}
 }
 
-// l86VerdictC: the session key was issued by the OIDC sign-in (the login exited 0,
+// l86VerdictC: the sign-in key was issued by the OIDC sign-in (the login exited 0,
 // said the certificate is the sign-in's, asked the token's PIN once, and the
 // broker's log holds a permitted issue record), and the admin call with that key
-// succeeds with one touch. The cell pins issued_key_store: pkcs11, which refuses
+// succeeds with one touch. The cell pins sign_in_key_store: pkcs11, which refuses
 // rather than falls back, so the key is the token's; login says "the key is the
-// one issued_key names" only when it chose the store itself, never under a
+// one sign_in_key names" only when it chose the store itself, never under a
 // pinned store (L86 run 2026-11-01). The one PIN prompt is the token's own
 // evidence: no other store asks for a PIN.
 func l86VerdictC(login, call result, issued bool, pinPrompts, touches int) l86Verdict {
@@ -140,15 +140,15 @@ func l86VerdictC(login, call result, issued bool, pinPrompts, touches int) l86Ve
 	case !strings.Contains(login.stdout, signedInWords):
 		return l86Verdict{false, "the login did not say a certificate was issued for the sign-in"}
 	case pinPrompts != 1:
-		return l86Verdict{false, fmt.Sprintf("Ryan counted %d PIN prompts, want 1: the token's key asks once", pinPrompts)}
+		return l86Verdict{false, fmt.Sprintf("the owner counted %d PIN prompts, want 1: the token's key asks once", pinPrompts)}
 	case !issued:
 		return l86Verdict{false, "the broker's log has no permitted issue record: the certificate was not issued by this sign-in"}
 	case call.code != 0:
 		return l86Verdict{false, fmt.Sprintf("the admin call exited %d", call.code)}
 	case touches != 1:
-		return l86Verdict{false, fmt.Sprintf("Ryan counted %d touches, want 1", touches)}
+		return l86Verdict{false, fmt.Sprintf("the owner counted %d touches, want 1", touches)}
 	}
-	return l86Verdict{true, "the OIDC-issued session key in the token's slot made the admin call succeed with one touch"}
+	return l86Verdict{true, "the OIDC-issued sign-in key in the token's slot made the admin call succeed with one touch"}
 }
 
 // l86VerdictC9e is the proxy's: a lab-CA certificate in slot 9e, no OIDC. It can fail
@@ -158,7 +158,7 @@ func l86VerdictC9e(c result, touches int) l86Verdict {
 	case c.code != 0:
 		return l86Verdict{false, fmt.Sprintf("the call exited %d", c.code)}
 	case touches != 1:
-		return l86Verdict{false, fmt.Sprintf("Ryan counted %d touches, want 1", touches)}
+		return l86Verdict{false, fmt.Sprintf("the owner counted %d touches, want 1", touches)}
 	}
 	return l86Verdict{true, "the call succeeded with one touch (proxy: does not close (c))"}
 }
@@ -180,7 +180,7 @@ func l86VerdictD(c result, grown []string, refused int) l86Verdict {
 	return l86Verdict{true, "the CLI said to insert the key and the broker's log grew by no admin record"}
 }
 
-// l86Firmware checks the firmware string Ryan typed: three numbers, as the
+// l86Firmware checks the firmware string the owner typed: three numbers, as the
 // token's own tool prints it.
 func l86Firmware(s string) (string, error) {
 	s = strings.TrimSpace(s)
@@ -287,7 +287,7 @@ func (h *lab) labLock(t *testing.T, name string) {
 	h.onKill = append(h.onKill, func() { f.Close() }) // a killed process lets the lock go too; say so explicitly
 }
 
-// l86Versions records the firmware Ryan named and libykcs11's package
+// l86Versions records the firmware the owner named and libykcs11's package
 // version, from the package manager's metadata (no token is touched).
 func (h *lab) l86Versions() error {
 	h.t.Helper()
@@ -295,7 +295,7 @@ func (h *lab) l86Versions() error {
 	if err != nil {
 		return fmt.Errorf("INVALID: %v (the register needs the firmware recorded; RUNBOOK step 3)", err)
 	}
-	h.obs("firmware_operator_reported_from_ykman", fw) // typed by Ryan: port49 does not read it
+	h.obs("firmware_operator_reported_from_ykman", fw) // typed by the owner: port49 does not read it
 	h.obs("libykcs11_module", h.module)
 	out, err := exec.Command("dpkg-query", "-W", "-f=${Version}", "ykcs11").Output()
 	if err != nil || len(out) == 0 {
@@ -314,7 +314,7 @@ type l86Cell struct {
 }
 
 // l86Begin is what every cell starts with: the gate, the terminal, the token's
-// module, the lab lock, and the versions (the firmware as Ryan reported it from
+// module, the lab lock, and the versions (the firmware as the owner reported it from
 // ykman, the libykcs11 package's).
 func l86Begin(t *testing.T, cell string) *lab {
 	t.Helper()
@@ -416,7 +416,7 @@ func l86CheckSlot(open func() error) error {
 
 // l86Start sets the cell up: the terminal, the lock, the versions, the lab CA,
 // a broker under the admin policy with Yubico's roots, and one login on
-// sessionID with the touch key on slot 9c. Ryan types the PIN at port49's own
+// sessionID with the touch key on slot 9c. the owner types the PIN at port49's own
 // prompt.
 func l86Start(t *testing.T, cell, sessionID string) *l86Cell {
 	t.Helper()
@@ -494,8 +494,8 @@ func TestL86B(t *testing.T) {
 
 // Cell (c): the real OIDC path (row L86 (c); L60 cell (g)'s open issued-key cell). The
 // lab's Keycloak and an in-process broker that verifies its ID tokens and issues
-// certificates; `port49 login --oidc` with issued_key_store: pkcs11, so the session key
-// is the key Ryan made in slot 9e and the certificate is the broker's, issued for the
+// certificates; `port49 login --oidc` with sign_in_key_store: pkcs11, so the sign-in key
+// is the key the owner made in slot 9e and the certificate is the broker's, issued for the
 // sign-in; then one admin call with the same token's touch key, one touch.
 func TestL86C(t *testing.T) {
 	h := l86Begin(t, "c")
@@ -515,13 +515,13 @@ func TestL86C(t *testing.T) {
 	if err := cfg.writeConfig(h.home); err != nil {
 		t.Fatalf("INVALID: the cell's config: %v", err)
 	}
-	h.obs("scope", "the real OIDC path: Keycloak realm "+kcRealm+", sign-in as "+l86OIDCUser+", issued_key_store: pkcs11 "+
+	h.obs("scope", "the real OIDC path: Keycloak realm "+kcRealm+", sign-in as "+l86OIDCUser+", sign_in_key_store: pkcs11 "+
 		"(slot 9e, CKA_ID "+id+"), touch key slot 9c")
 	h.step("1", "port49 login --oidc prints an address: open it in your browser, sign in as %s "+
 		"(password: see the runbook), then type your PIN at port49's own prompt (the key in slot 9e signs the "+
 		"certificate request). %s", l86OIDCUser, pinHelp)
 	login := h.port49(runOpts{deadline: oidcDeadline, terminal: true}, "login", "--oidc", "--no-browser",
-		"--broker-ca", b.serverCA, "--oidc-ca", k.caFile, "--redirect-port", strconv.Itoa(kcRedirectPort), onSock(c.sock))
+		"--broker-ca", b.serverCA, "--oidc-ca", k.caFile, "--oidc-redirect-port", strconv.Itoa(kcRedirectPort), onSock(c.sock))
 	login.stderr = l86LoginWords(login.stderr)
 	h.obsResult("login", login)
 	pinPrompts := h.askInt("How many times did port49 ask for the PIN?")
@@ -542,7 +542,7 @@ func TestL86C(t *testing.T) {
 }
 
 // TestL86C9eFallback is the proxy for cell (c): the same admin path with a lab-CA
-// certificate Ryan imported into slot 9e (TestL86Prep9e), no OIDC. It measures the
+// certificate the owner imported into slot 9e (TestL86Prep9e), no OIDC. It measures the
 // admin path's half only. Its result is recorded as "proxy, does not close (c)": a
 // row is not closed on a proxy. Run it only when the Keycloak stack cannot be had.
 func TestL86C9eFallback(t *testing.T) {
@@ -585,7 +585,7 @@ func TestL86D(t *testing.T) {
 }
 
 // TestL86Prep9e makes the certificate for slot 9e's public key (read from the
-// token with no PIN) from the lab CA and prints the import command Ryan runs.
+// token with no PIN) from the lab CA and prints the import command the owner runs.
 // It writes nothing to the token.
 func TestL86Prep9e(t *testing.T) {
 	gate(t, gateL86Prep, "makes slot 9e's certificate from the lab CA; prints the ykman import")

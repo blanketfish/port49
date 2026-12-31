@@ -172,7 +172,7 @@ func (r *fakeRouter) record(event, verdict, reason, user string) {
 		"event":   event,
 		"verdict": verdict,
 		"reason":  reason,
-		"device":  map[string]any{"nas": r.node, "name": r.node},
+		"device":  map[string]any{"address": r.node, "name": r.node},
 		"session": map[string]any{"ctx_id": "ctx", "username": user},
 	}
 	b, _ := json.Marshal(rec)

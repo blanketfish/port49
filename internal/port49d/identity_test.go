@@ -42,7 +42,7 @@ func TestTheIdentityStartLines(t *testing.T) {
 	announceIdentity(&out, "port49-broker", cfg, nil)
 	got := out.String()
 	for _, want := range []string{
-		"port49-broker: identity: humans: x509 (trust anchor /etc/port49/clients-ca.pem); oidc " + iss.URL +
+		"port49-broker: identity: humans: certificate (client CA /etc/port49/clients-ca.pem); oidc " + iss.URL +
 			" (client_id port49-cli, principal from email in corp.example.com, email_verified required; algorithms RS256)\n",
 		"port49-broker: identity: machines: oidc " + iss.URL + " (audience api://port49-svc; clients oxidized (sub " +
 			"5f3c2d1e-0000-4000-8000-000000000049); principal app:<azp>; algorithms RS256)\n",
@@ -56,13 +56,6 @@ func TestTheIdentityStartLines(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("the start lines lack %q:\n%s", want, got)
 		}
-	}
-	cfg.Broker.Identity = &oidc.Config{X509AnchorFile: "/etc/port49/clients-ca.pem", Shorthand: true}
-	out = syncBuffer{}
-	announceIdentity(&out, "port49d", cfg, nil)
-	if !strings.Contains(out.String(), "identity: humans: x509 from broker.client_ca_file (no broker.identity is "+
-		"configured); no OIDC verifier") {
-		t.Fatalf("the shorthand's line:\n%s", out.String())
 	}
 }
 
@@ -249,8 +242,8 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: a, identity: ["system:serviceaccount:netops:oxidized"], username: a, token_ttl: 60s}
-  - {name: b, identity: ["system:serviceaccount:kube-system:default"], username: b, token_ttl: 60s}
+  - {name: a, principal: ["system:serviceaccount:netops:oxidized"], username: a, token_ttl: 60s}
+  - {name: b, principal: ["system:serviceaccount:kube-system:default"], username: b, token_ttl: 60s}
 grants:
   - {subject: a, scope: all_devices, roles: [r], max_privilege: admin}
   - {subject: b, scope: all_devices, roles: [r], max_privilege: admin}

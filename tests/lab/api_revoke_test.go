@@ -209,7 +209,7 @@ func TestAPIRevokeEndToEnd(t *testing.T) {
 			listCell = "`--list` **does not name** `api user:" + oncallEmail + "`: " + l29Cell(listText)
 		}
 		agentSaid, agentGone, _ := revokedMint(aliceSock, alicePID, l.p.node, "the principal's", fail)
-		liftText, ok := bob.cli("--lift", "--principal", slicePrincipal)
+		liftText, ok := bob.cli("--undo", "--principal", slicePrincipal)
 		if !ok {
 			fail("the on-call's lift: %s", liftText)
 		}
@@ -232,7 +232,7 @@ func TestAPIRevokeEndToEnd(t *testing.T) {
 			}
 		}
 		for _, want := range []string{"principal api_right_missing", "key api_right_missing", "self credential_revoked",
-			"key credential_revoked", "principal credential_revoked", "principal revocation_lifted"} {
+			"key credential_revoked", "principal credential_revoked", "principal revocation_undone"} {
 			if bys[want] == 0 {
 				fail("no revoke record %q: %v", want, bys)
 			}

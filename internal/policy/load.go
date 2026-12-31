@@ -32,6 +32,7 @@ import (
 	"github.com/blanketfish/port49/internal/k8sid"
 	"github.com/blanketfish/port49/internal/keyset"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/renames"
 	"github.com/blanketfish/port49/internal/spiffe"
 	"github.com/blanketfish/port49/internal/token"
 	"github.com/blanketfish/port49/internal/yamlfault"
@@ -224,7 +225,7 @@ type Subject struct {
 }
 
 // GroupKey is the key a group subject was written with: "group",
-// "machine_group", or "" for an identity subject.
+// "machine_group", or "" for a principal subject.
 func (s *Subject) GroupKey() string {
 	switch {
 	case s.Group == "":
@@ -249,12 +250,12 @@ type Grant struct {
 // test, which asserts Level, MaxPrivilege or both.
 type Test struct {
 	Subject, Principal, Device, Command, Expect, Reason string
-	// Level is the level the roles compose to on the device, and
+	// Privilege is the level the roles compose to on the device, and
 	// MaxPrivilege the ceiling the grants compose to there, `none` for no
 	// ceiling; PrivLvl is the device privilege the session lands at, a
 	// number or `none` (Policy.devicePrivLvl), and Enable the subject's
 	// mechanism. Empty asserts nothing.
-	Level, MaxPrivilege, PrivLvl, Enable string
+	Privilege, MaxPrivilege, PrivLvl, Enable string
 	// Reply is the exact session reply, in order, with the placeholders
 	// empty, where AssertsReply.
 	Reply        []string
@@ -308,8 +309,8 @@ const (
 	RightRevokeOthers  = "revoke_others"
 	RightExplainOthers = "explain_others"
 
-	RightLiftRevocations   = "lift_revocations"
-	RightForgetPrincipals  = "forget_principals"
+	RightUndoRevocations   = "undo_revocations"
+	RightForgetPrincipal   = "forget_principal"
 	RightResetSecondFactor = "reset_second_factor"
 	RightUnlockSignIn      = "unlock_sign_in"
 	RightImportEnrollments = "import_enrollments"
@@ -322,13 +323,21 @@ const (
 	RightReadKeyStatus = "read_key_status"
 )
 
-var apiRights = []string{RightRevokeOthers, RightExplainOthers, RightLiftRevocations, RightForgetPrincipals,
+var apiRights = []string{RightRevokeOthers, RightExplainOthers, RightUndoRevocations, RightForgetPrincipal,
 	RightResetSecondFactor, RightUnlockSignIn, RightImportEnrollments, RightSyncInventory, RightReadKeyStatus}
+
+// oldRightHint is ": `old` is now called `new`" for a right that was renamed, and nothing for any other word.
+func oldRightHint(r string) string {
+	if e, ok := renames.Lookup("policy rights", r); ok {
+		return ": " + e.Message()
+	}
+	return ""
+}
 
 // AdminRights are the admin-level rights (spec §2): each needs a security key
 // press on top of the right (§5.1.6), so each is refused where no attestation
 // roots are loaded.
-var AdminRights = []string{RightRevokeOthers, RightLiftRevocations, RightForgetPrincipals, RightResetSecondFactor,
+var AdminRights = []string{RightRevokeOthers, RightUndoRevocations, RightForgetPrincipal, RightResetSecondFactor,
 	RightUnlockSignIn, RightImportEnrollments, RightSyncInventory}
 
 // Design §8: device tokens live 30–900s.
@@ -608,11 +617,11 @@ func (p *Policy) buildPlatforms(f file) error {
 		case name == genericPlatform:
 			// An acknowledge: entry names the generic adapter as platform
 			// generic (§12), so a block of that name would be read as it.
-			return fmt.Errorf("%s: generic is reserved: it names the generic adapter a platform with no adapter "+
+			return fmt.Errorf("%s: generic is reserved: it names the generic settings that a platform with none of its own "+
 				"gets, which a set ships and a block does not change; name the platform as the inventory does", at)
 		case b.Verified != nil:
-			return fmt.Errorf("%s: verified is port49's own claim about its lab; an adapter written "+
-				"here is unverified until it is contributed and measured, so remove the key", at)
+			return fmt.Errorf("%s: verified is port49's own claim about its lab; settings written "+
+				"here are unverified until they are contributed and measured, so remove the key", at)
 		case b.UnreachableNote != nil:
 			return fmt.Errorf("%s: unreachable_note is port49's own record of a block's unreachable rules the set "+
 				"did not measure; write the rules under unreachable", at)
@@ -1324,7 +1333,7 @@ func (p *Policy) checkPlaceholder(at, key, a string) error {
 	for _, name2 := range platforms {
 		if p.dialect(name2).BearsPrivilege(name) {
 			return fmt.Errorf("%s: %s is not listed inert on %s, so it takes no placeholder: only an "+
-				"attribute an adapter holds to carry no privilege may", at, name, platformName(name2))
+				"attribute that the platform's settings list as inert may", at, name, platformName(name2))
 		}
 	}
 	return nil
@@ -1365,7 +1374,7 @@ func (p *Policy) checkInertOnProjected(at, key, a string) error {
 		if d := p.dialect(plat); d.Projected() && d.BearsPrivilege(name) {
 			return fmt.Errorf("%s: %s is not listed inert on %s, whose reply is its projection's: whether the "+
 				"device reads it is unmeasured, and one it read would stand beside what the projection proved, so "+
-				"only an attribute the adapter lists inert is set there", at, name, plat)
+				"only an attribute the platform's settings list inert is set there", at, name, plat)
 		}
 	}
 	return nil
@@ -1500,17 +1509,17 @@ func (p *Policy) buildScopes(f file) error {
 // no recognized form is itself a load error.
 func identityDomain(id string) (string, error) {
 	if strings.IndexFunc(id, func(r rune) bool { return r < 0x21 || r > 0x7e }) >= 0 {
-		return "", fmt.Errorf("identity %q must be printable ASCII with no spaces", id)
+		return "", fmt.Errorf("principal %q must be printable ASCII with no spaces", id)
 	}
 	switch {
 	case strings.HasPrefix(id, "user:") && len(id) > len("user:"):
 		email := strings.TrimPrefix(id, "user:")
 		if !strings.Contains(email, "@") {
-			return "", fmt.Errorf("identity %q: a human principal is `user:<email>`, as the x509 and OIDC "+
+			return "", fmt.Errorf("principal %q: a human principal is `user:<email>`, as the certificate and OIDC "+
 				"verifiers give it", id)
 		}
 		if lower := strings.ToLower(email); lower != email {
-			return "", fmt.Errorf("identity %q must be lower-case, because certificate identities are compared "+
+			return "", fmt.Errorf("principal %q must be lower-case, because certificate identities are compared "+
 				"lower-case: write \"user:%s\"", id, lower)
 		}
 		return DomainHumans, nil
@@ -1519,7 +1528,7 @@ func identityDomain(id string) (string, error) {
 		// verifier checks it, so a policy naming one it can never give
 		// fails CI rather than minting for no one (decision 40 ruling 4).
 		if _, err := spiffe.ParseWorkload(id); err != nil {
-			return "", fmt.Errorf("identity %q: a workload certificate's principal is its SPIFFE ID, "+
+			return "", fmt.Errorf("principal %q: a workload certificate's principal is its SPIFFE ID, "+
 				"spiffe://<trust domain>/<path>, verbatim: %w", id, err)
 		}
 		return DomainMachines, nil
@@ -1528,14 +1537,14 @@ func identityDomain(id string) (string, error) {
 		// checks it, so a policy naming one no cluster can give fails CI
 		// (decision 49 ruling 8).
 		if _, err := k8sid.Parse(id); err != nil {
-			return "", fmt.Errorf("identity %q: a service account's principal is "+
+			return "", fmt.Errorf("principal %q: a service account's principal is "+
 				"system:serviceaccount:<namespace>:<name>, as its cluster names it: %w", id, err)
 		}
 		return DomainMachines, nil
 	case strings.HasPrefix(id, "app:") && len(id) > len("app:"):
 		return DomainMachines, nil
 	}
-	return "", fmt.Errorf("identity %q is in no recognized form: user:<email>, spiffe://…, "+
+	return "", fmt.Errorf("principal %q is in no recognized form: user:<email>, spiffe://…, "+
 		"system:serviceaccount:<namespace>:<name>, or app:<client_id>", id)
 }
 
@@ -1549,16 +1558,16 @@ func (p *Policy) buildSubjects(f file) error {
 		if _, dup := p.subs[s.Name]; dup {
 			return fmt.Errorf("subject %q is declared twice", s.Name)
 		}
-		sub := &Subject{Name: s.Name, Group: cmp.Or(s.Group, s.MachineGroup), Identity: s.Identity,
+		sub := &Subject{Name: s.Name, Group: cmp.Or(s.Group, s.MachineGroup), Identity: s.Principal,
 			Username: s.Username, Enable: s.Enable, TokenTTL: s.TokenTTL, API: s.API}
 		switch {
 		case s.Group != "" && s.MachineGroup != "":
 			return fmt.Errorf("subject %q: group names people and machine_group names workloads; a subject is one "+
 				"trust domain, so give each its own subject", s.Name)
-		case sub.Group != "" && len(s.Identity) > 0:
-			return fmt.Errorf("subject %q: a subject is a group or a list of identities, not both", s.Name)
-		case sub.Group == "" && len(s.Identity) == 0:
-			return fmt.Errorf("subject %q: give it a group or an identity list", s.Name)
+		case sub.Group != "" && len(s.Principal) > 0:
+			return fmt.Errorf("subject %q: a subject is a group or a list of principals, not both", s.Name)
+		case sub.Group == "" && len(s.Principal) == 0:
+			return fmt.Errorf("subject %q: give it a group or a principal list", s.Name)
 		case sub.Group != "":
 			// A group: is resolved through the directory, whose members are
 			// people, each username from the same query (spec §2). A
@@ -1581,11 +1590,11 @@ func (p *Policy) buildSubjects(f file) error {
 				return fmt.Errorf("subject %q: a group's usernames come from the directory, one per member; "+
 					"remove username", s.Name)
 			case s.Username != "":
-				return fmt.Errorf("subject %q: a machine_group's members take the username their identity subject "+
+				return fmt.Errorf("subject %q: a machine_group's members take the username their principal subject "+
 					"declares, or their entry's; remove username", s.Name)
 			}
 		}
-		for _, id := range s.Identity {
+		for _, id := range s.Principal {
 			domain, err := identityDomain(id)
 			if err != nil {
 				return fmt.Errorf("subject %q: %w", s.Name, err)
@@ -1597,9 +1606,9 @@ func (p *Policy) buildSubjects(f file) error {
 			sub.Domain = domain
 			if other, dup := p.byID[id]; dup {
 				if other == s.Name {
-					return fmt.Errorf("identity %q is listed twice in subject %q; list it once", id, s.Name)
+					return fmt.Errorf("principal %q is listed twice in subject %q; list it once", id, s.Name)
 				}
-				return fmt.Errorf("identity %q is listed by both subject %q and subject %q; a principal must "+
+				return fmt.Errorf("principal %q is listed by both subject %q and subject %q; a principal must "+
 					"resolve to one subject", id, other, s.Name)
 			}
 			p.byID[id] = s.Name
@@ -1610,7 +1619,7 @@ func (p *Policy) buildSubjects(f file) error {
 		}
 		// Whether a username is required depends on whether a grant names the
 		// subject, which checkMinters settles once the grants are read.
-		if len(s.Identity) > 0 && s.Username != "" {
+		if len(s.Principal) > 0 && s.Username != "" {
 			if token.ReservedUsername(s.Username) {
 				return fmt.Errorf("subject %q: username %q is reserved: `remote`, every p49-* name and every "+
 					"platform's system user are the device's own accounts, and a session under one lands in that "+
@@ -1618,7 +1627,7 @@ func (p *Policy) buildSubjects(f file) error {
 			}
 			if !token.CanonicalUsername(s.Username) {
 				return fmt.Errorf("subject %q: username %q must be printable ASCII and already canonical — lower "+
-					"case, no DOMAIN\\ prefix, no @suffix — because the daemon looks tokens up by the canonical form "+
+					"case, no DOMAIN\\ prefix, no @suffix — because port49d looks tokens up by the canonical form "+
 					"of what the device sends", s.Name, s.Username)
 			}
 			if other, dup := users[s.Username]; dup {
@@ -1640,7 +1649,7 @@ func (p *Policy) buildSubjects(f file) error {
 		}
 		for i, r := range s.API {
 			if !slices.Contains(apiRights, r) {
-				return fmt.Errorf("subject %q: api[%d] is not a right; the rights are %s", s.Name, i,
+				return fmt.Errorf("subject %q: api[%d] is not a right%s; the rights are %s", s.Name, i, oldRightHint(r),
 					strings.Join(apiRights, ", "))
 			}
 		}
@@ -1789,7 +1798,7 @@ func (p *Policy) buildGrants(f file) error {
 }
 
 // checkMinters requires what minting needs of every subject a grant names: a
-// username for an identity-list subject, which has no directory to derive one
+// username for a principal-list subject, which has no directory to derive one
 // from, and a token_ttl. A subject no grant names mints nothing — spec §2's
 // API-only subjects — and needs neither.
 func (p *Policy) checkMinters(file) error {
@@ -1806,7 +1815,7 @@ func (p *Policy) checkMinters(file) error {
 			// A machine has no directory entry, so it declares its username
 			// (spec §2). A human identity declares one too when no directory
 			// supplies it (plan 7g, Ruling 16).
-			return fmt.Errorf("subject %q: username is required: a grant names it, and an identity-list subject "+
+			return fmt.Errorf("subject %q: username is required: a grant names it, and a principal-list subject "+
 				"has no directory to derive one from", s.Name)
 		}
 		if s.TokenTTL == 0 {
@@ -1839,13 +1848,13 @@ func (p *Policy) buildTests(f file) error {
 			return fmt.Errorf("%s: subject %q is not declared", row, t.Subject)
 		case t.Device == "":
 			return fmt.Errorf("%s: device is required", row)
-		case strings.TrimSpace(t.Command) == "" && t.Level == "" && t.MaxPrivilege == "" && t.PrivLvl == "" &&
+		case strings.TrimSpace(t.Command) == "" && t.Privilege == "" && t.MaxPrivilege == "" && t.PrivLvl == "" &&
 			t.Enable == "" && t.Reply == nil && t.API == nil && t.PerLoginMFA == nil:
-			return fmt.Errorf("%s: command is required, or a session test's level, max_privilege, priv_lvl, enable, "+
+			return fmt.Errorf("%s: command is required, or a session test's privilege, max_privilege, priv_lvl, enable, "+
 				"reply, api or per_login_mfa", row)
 		case strings.TrimSpace(t.Command) == "" && (t.Expect != "" || t.Reason != ""):
 			return fmt.Errorf("%s: a session test takes no expect or reason: it passes where the subject is "+
-				"minted a token with the level and ceiling it names", row)
+				"minted a token with the privilege and max_privilege it names", row)
 		case strings.TrimSpace(t.Command) != "" && t.Expect != "permit" && t.Expect != "deny":
 			return fmt.Errorf("%s: expect is permit or deny", row)
 		case t.Reason != "" && !decision.Known(decision.Reason(t.Reason)):
@@ -1858,8 +1867,8 @@ func (p *Policy) buildTests(f file) error {
 				return fmt.Errorf("%s: principal: %w", row, err)
 			}
 		}
-		if err := p.checkLevel(t.Level); err != nil {
-			return fmt.Errorf("%s: level: %w", row, err)
+		if err := p.checkLevel(t.Privilege); err != nil {
+			return fmt.Errorf("%s: privilege: %w", row, err)
 		}
 		if t.MaxPrivilege != NoCeiling {
 			if err := p.checkLevel(t.MaxPrivilege); err != nil {
@@ -1873,7 +1882,7 @@ func (p *Policy) buildTests(f file) error {
 			return fmt.Errorf("%s: enable is none, auto or token", row)
 		}
 		test := Test{Subject: t.Subject, Principal: t.Principal, Device: t.Device, Command: t.Command,
-			Expect: t.Expect, Reason: t.Reason, Level: t.Level, MaxPrivilege: t.MaxPrivilege, PrivLvl: t.PrivLvl,
+			Expect: t.Expect, Reason: t.Reason, Privilege: t.Privilege, MaxPrivilege: t.MaxPrivilege, PrivLvl: t.PrivLvl,
 			Enable: t.Enable, AssertsReply: t.Reply != nil}
 		if t.Reply != nil {
 			test.Reply = append([]string{}, (*t.Reply)...)
@@ -1881,7 +1890,7 @@ func (p *Policy) buildTests(f file) error {
 		if t.API != nil {
 			for j, r := range *t.API {
 				if !slices.Contains(apiRights, r) {
-					return fmt.Errorf("%s: api[%d] is not a right; the rights are %s", row, j, strings.Join(apiRights, ", "))
+					return fmt.Errorf("%s: api[%d] is not a right%s; the rights are %s", row, j, oldRightHint(r), strings.Join(apiRights, ", "))
 				}
 			}
 			test.API, test.AssertsAPI = slices.Clone(*t.API), true
@@ -1914,7 +1923,7 @@ func (p *Policy) buildAcknowledgments(f file) error {
 		}
 		switch {
 		case kinds != 1:
-			return fmt.Errorf("acknowledge[%d]: name a deny by role and rule, an adapter edit by platform, field and sha256, "+
+			return fmt.Errorf("acknowledge[%d]: name a deny by role and rule, a change of a platform's settings by platform, field and sha256, "+
 				"or a move to another key by key_from, key_to and devices, one of the three", i)
 		case byKey && (a.KeyFrom == "" || a.KeyTo == "" || a.KeyFrom == a.KeyTo):
 			return fmt.Errorf("acknowledge[%d]: key_from and key_to are required, and name two different key sets", i)
@@ -1926,8 +1935,8 @@ func (p *Policy) buildAcknowledgments(f file) error {
 			return fmt.Errorf("acknowledge[%d]: role and rule are required: the entry names the exact deny it "+
 				"acknowledges", i)
 		case byAdapter && (a.Platform == "" || !slices.Contains(platform.SpecKeys(), a.Field)):
-			return fmt.Errorf("acknowledge[%d]: platform and field are required, and field is one of an adapter's "+
-				"keys: %s", i, strings.Join(platform.SpecKeys(), ", "))
+			return fmt.Errorf("acknowledge[%d]: platform and field are required, and field is one of the "+
+				"keys under platforms.<name>: %s", i, strings.Join(platform.SpecKeys(), ", "))
 		case byAdapter && !sha256Hex.MatchString(a.Sha256):
 			return fmt.Errorf("acknowledge[%d]: sha256 is required: the digest `port49 policy diff` prints for the "+
 				"key's new value, 64 lower-case hex digits, so the entry acknowledges that edit and no later one", i)
@@ -2107,7 +2116,7 @@ func (p *Policy) ConfigDialect(platformName string) (platform.Dialect, error) {
 	return d, nil
 }
 
-// SubjectOf names the subject a principal resolves to, by its identity lists.
+// SubjectOf names the subject a principal resolves to, by its principal lists.
 // A group subject is matched through a Member (SubjectsOf).
 func (p *Policy) SubjectOf(principal string) (string, bool) {
 	name, ok := p.byID[principal]

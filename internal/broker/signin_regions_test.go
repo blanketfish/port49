@@ -171,11 +171,11 @@ func TestUnlockWithAFailedClearRecordsNoCount(t *testing.T) {
 	if err != nil || !strings.Contains(text, "unknown") || strings.Contains(text, "cleared 0") {
 		t.Fatalf("%q %v", text, err)
 	}
-	recs := eventsOf(f.records(t), decision.EventSignInUnlock)
+	recs := eventsOf(f.records(t), decision.EventUnlockSignIn)
 	if len(recs) != 1 {
 		t.Fatalf("%v", recs)
 	}
-	if _, has := recs[0]["sign_in_unlock"].(map[string]any)["failures"]; has {
+	if _, has := recs[0]["unlock_sign_in"].(map[string]any)["failures"]; has {
 		t.Fatalf("a failed clear recorded a count: %v", recs[0])
 	}
 	if at, err := f.b.Enrollments.GetUnlock(context.Background(), alicePrincipal); err != nil || at.IsZero() {

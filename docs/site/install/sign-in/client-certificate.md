@@ -20,10 +20,10 @@ On **every broker server**:
 broker:
   identity:
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
+      - {type: certificate, client_ca_file: /etc/port49/broker/client-ca.pem}
 ```
 
-[`trust_anchor_file`](../../reference/config/port49d.md#broker-identity-humans-trust_anchor_file) holds one CA certificate. This is how port49
+[`client_ca_file`](../../reference/config/port49d.md#broker-identity-humans-client_ca_file) holds one CA certificate. This is how port49
 ships, so with systemd and containers you only need the file in place. With Helm it is the key `people-ca.pem` of the Secret
 `port49-sign-in-ca`, named by `broker.signInCASecret`, and the path is `/etc/port49/sign-in-ca/people-ca.pem`.
 
@@ -106,8 +106,8 @@ The broker trusts one CA at a time. At the restart, everyone with a certificate 
 3. Run [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config), and restart every broker as in step 3 above.
 4. People run [`port49 login`](../../reference/commands/port49.md#port49-login) with their new certificate.
 
-!!! warning "Nothing warns you before this CA ends"
-    Put the date in your calendar. When it ends, everyone with a certificate is refused.
+When this CA ends, everyone with a certificate is refused. The alert [`port49_trusted_ca_expiring`](../../reference/alerts.md#port49_trusted_ca_expiring)
+opens a ticket 90 days before.
 
 We ran this with containers. We haven't tested it with systemd or Helm.
 

@@ -75,7 +75,7 @@ func TestStoreStatusAnswerReadsEachStore(t *testing.T) {
 
 	text, degraded, err := st.answer(context.Background())
 	if err != nil || degraded || !strings.Contains(text, "directory  etcd    1/1 members  reachable  cache 1m") ||
-		!strings.Contains(text, "(snapshot)  feeds down: marks  2 logouts pending") ||
+		!strings.Contains(text, "(snapshot)  feeds down: revocations  2 logouts pending") ||
 		!strings.Contains(text, "session    etcd    1/1 members  reachable") {
 		t.Fatalf("%q degraded=%v %v", text, degraded, err)
 	}

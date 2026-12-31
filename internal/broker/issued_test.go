@@ -82,7 +82,7 @@ func TestAnIssuedCertificateMintsAsItsSignIn(t *testing.T) {
 	recs := eventsOf(f.records(t), decision.EventMint)
 	auth, _ := recs[len(recs)-1]["auth"].(map[string]any)
 	o, _ := auth["oidc"].(map[string]any)
-	if auth["method"] != "cert" || o["sid"] != "s-sub-alice" || o["issuer"] != iss.URL {
+	if auth["method"] != "certificate" || o["sid"] != "s-sub-alice" || o["issuer"] != iss.URL {
 		t.Fatalf("the mint record's auth: %v", auth)
 	}
 	toks, err := f.st.Candidates(context.Background(), store.TokenKey{NAS: "leaf1", Username: "alice"})
@@ -611,7 +611,7 @@ func TestTheOperatorLinesNameTheLogoutRecoveryWhenAnIssuedRefreshCannotMark(t *t
 	}
 	out := said.String()
 	for _, w := range []string{"backchannel_logout", "port49 revoke --principal " + alicePrincipal + "`",
-		"port49 revoke --lift --principal " + alicePrincipal,
+		"port49 revoke --undo --principal " + alicePrincipal,
 		"`port49 revoke --list` shows no mark for " + alicePrincipal} {
 		if !strings.Contains(out, w) {
 			t.Fatalf("the operator's line lacks %q: %s", w, out)

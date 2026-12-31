@@ -51,7 +51,7 @@ A script should read a command's exit code, not its text: the words are for a pe
 | [`port49 directory forget`](#port49-directory-forget) | Forget which directory entry belongs to a person or workload. |
 | [`port49 directory reset-second-factor`](#port49-directory-reset-second-factor) | Let someone who lost their authenticator set up a new one. |
 | [`port49 directory unlock`](#port49-directory-unlock) | Clear someone's failed password sign-ins, so they can try again. |
-| [`port49 directory import`](#port49-directory-import) | Restore people's second factors from an export. |
+| [`port49 directory import-enrollments`](#port49-directory-import-enrollments) | Restore people's second factors from an export. |
 
 ## port49 version {#port49-version}
 
@@ -77,8 +77,8 @@ Run it on: your computer.
 
 ```text title="Usage"
 port49 login [--config FILE] [--broker URL] [--broker-ca FILE] [--broker-crl check|require|off]
-             [--oidc [--issuer URL] [--oidc-ca FILE] [--redirect-port PORT] [--no-browser] [--sign-in] |
-             --directory [--name NAME] [--sign-in] | --cert FILE --key FILE] [--touch-key REF]
+             [--oidc [--oidc-issuer URL] [--oidc-ca FILE] [--oidc-redirect-port PORT] [--no-browser] [--sign-in] |
+             --directory [--sign-in-name NAME] [--sign-in] | --cert FILE --key FILE] [--touch-key REF]
 port49 login [--config FILE] [--broker URL] --delete-key
 ```
 
@@ -95,16 +95,16 @@ If an agent is already running for the same broker and certificate, this refresh
 | `--broker-crl` | `check\|require\|off` | Whether to check that the broker's certificate is not revoked. `check` refuses a revoked one and warns if it can't tell, `require` refuses both, and `off` doesn't check. Default: check. |
 | `--cert` | `FILE` | Your own client certificate, a PEM file. Leave it out if it is on the security key that --key names. |
 | `--config` | `FILE` | Your config file. Default: the file $PORT49_CONFIG names, or ~/.port49/config.yaml. |
-| `--delete-key` | nothing | Instead of signing in, delete this Mac's Secure Enclave keys for the broker and their certificate. At a terminal it asks first. Your next login makes a new key. Only with issued_key_store: secure_enclave. |
+| `--delete-key` | nothing | Instead of signing in, delete this Mac's Secure Enclave keys for the broker and their certificate. At a terminal it asks first. Your next login makes a new key. Only with sign_in_key_store: secure_enclave. |
 | `--directory` | nothing | Sign in with your directory password and authenticator code. It asks for both, and helps you set up an authenticator the first time. |
-| `--issuer` | `URL` | With --oidc: the issuer URL of the identity provider to use. Needed only when the broker lists more than one. |
 | `--key` | `FILE` | The private key of --cert: a PEM file only you can read, or a pkcs11: or tpm: reference to a key in hardware. |
-| `--name` | `NAME` | The directory username to offer at the --directory prompt, not your e-mail address. Default: sign_in_name in your config file, or your user name on this computer. |
 | `--no-browser` | nothing | With --oidc: print the address to sign in at, and open no browser. |
 | `--oidc` | nothing | Sign in at your identity provider, in a browser. |
 | `--oidc-ca` | `FILE` | With --oidc: a PEM file with the CA that issued the identity provider's certificate. Needed only when this computer doesn't already trust it. |
-| `--redirect-port` | `PORT` | With --oidc: the port on this computer that the browser returns to. Default: 18749, the port the guides register. 0 picks any free port, for an identity provider that accepts any. |
+| `--oidc-issuer` | `URL` | With --oidc: the issuer URL of the identity provider to use. Needed only when the broker lists more than one. |
+| `--oidc-redirect-port` | `PORT` | With --oidc: the port on this computer that the browser returns to. Default: 18749, the port the guides register. 0 picks any free port, for an identity provider that accepts any. |
 | `--sign-in` | nothing | With --oidc or --directory: sign in again even if your certificate is still good. Run `port49 logout` first, which stops the running agent. |
+| `--sign-in-name` | `NAME` | The directory username to offer at the --directory prompt, not your e-mail address. Default: sign_in_name in your config file, or your user name on this computer. |
 | `--touch-key` | `REF` | The key to touch when a device asks for a second factor at each login: a pkcs11: reference on the same security key as --key. `port49 hwkey setup` finds it for you. |
 
 Example:
@@ -273,7 +273,7 @@ Run it on: the machine your job runs on.
 ```text title="Usage"
 port49 workload token --broker URL --broker-ca FILE (--cert FILE --key FILE [--touch-key REF] | --token-file FILE)
                       [--broker-crl check|require|off] [--deadline DURATION] [--enable] [--ttl DURATION]
-                      [--purpose TEXT] [--format tsv|json] [--out FILE]
+                      [--purpose TEXT] [--json] [--out FILE]
                       (--scope NAME | [--devices-file FILE] [DEVICE...])
 ```
 
@@ -288,7 +288,7 @@ Each output line holds a password. Under cron, use --out, because cron mails wha
 | `--deadline` | `DURATION` | How long to keep trying while the broker can't answer. Default: 2m. |
 | `--devices-file` | `FILE` | A file of device names, one a line. Lines that start with # are skipped. Names on the command line are added to it. |
 | `--enable` | nothing | Also get a token for each device's enable prompt. You get one only where the policy says enable: token. |
-| `--format` | `tsv\|json` | The format of the output. tsv is one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time. json also says why a device got none. Default: tsv. |
+| `--json` | nothing | Print JSON, which also says why a device got no token. Default: one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time. |
 | `--key` | `FILE` | The private key of --cert: a PEM file only its owner can read, or a pkcs11: or tpm: reference to a key in hardware. Nobody is there to type a PIN, so a pkcs11: reference must name a file that holds it (pin-source=file:///PATH). |
 | `--out` | `FILE` | The file to write the tokens to. Only you can read it, and each run replaces it. If no device gets a token, the old file stays. Default: standard output. |
 | `--purpose` | `TEXT` | A few words on what the tokens are for, such as "nightly backup". They are written to the decision log, so put no secret in them. They don't affect access. |
@@ -385,16 +385,16 @@ Check a policy file, and run the tests written in it.
 Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
-port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
+port49 policy test --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
 ```
 
 It also fails on problems no test covers, such as a device port49d would refuse, a deny rule that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
+| `--port49d-config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
 
 Example:
 
@@ -447,7 +447,7 @@ Compare two versions of a policy, and list who gains or loses what.
 Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
-port49 policy diff --old FILE --new FILE --inventory FILE [--config PORT49D_YAML]
+port49 policy diff --old FILE --new FILE --inventory FILE [--port49d-config PORT49D_YAML]
 ```
 
 It fails on new access that no test in the new policy expects. Run it in CI on every policy change.
@@ -456,10 +456,10 @@ It also fails if many devices would get another TACACS+ key, because their login
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Read from this port49d.yaml how many devices may get another TACACS+ key (inventory.max_connection_changes). Default: 3 devices. No secret is read. |
 | `--inventory` | `FILE` | The inventory file to check both with. If you run the inventory service, save one with `port49 inventory export`. |
 | `--new` | `FILE` | The policy file after the change. |
 | `--old` | `FILE` | The policy file before the change. |
+| `--port49d-config` | `PORT49D_YAML` | Read from this port49d.yaml how many devices may get another TACACS+ key (inventory.max_connection_changes). Default: 3 devices. No secret is read. |
 
 Example:
 
@@ -480,31 +480,32 @@ Show what a new inventory changes, and whether port49d would accept it.
 Run it on: your computer, in your policy folder (your computer, with --service).
 
 ```text title="Usage"
-port49 inventory diff --policy FILE [--new-policy FILE]
-                      [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
-                      OLD_INVENTORY NEW_INVENTORY
+port49 inventory diff --old FILE --new FILE --policy FILE [--new-policy FILE]
+                      [--max-removed-percent N] [--max-connection-changes N] | [--port49d-config PORT49D_YAML]
 port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
 ```
 
-Give two files, or use --service to compare an older published inventory with the current one. With --service it waits up to 1 minute for an answer.
+Give two files with --old and --new, or use --service to compare an older published inventory with the current one. With --service it waits up to 1 minute for an answer.
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name under readers. |
-| `--config` | `PORT49D_YAML` | Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read. |
 | `--from` | `SEQUENCE` | With --service: the number of the older published inventory to compare with, 1 or more. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--max-connection-changes` | `N` | Refuse a new inventory that gives more than this many devices another TACACS+ key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes). Default: 3. |
 | `--max-removed-percent` | `N` | Refuse a new inventory that takes more than this percent of the devices out of service, except that one device always goes while another stays (0 refuses even one). port49d does the same for an inventory file, so use the number in your port49d.yaml (inventory.max_removed_percent). Default: 10. |
+| `--new` | `FILE` | The inventory file you want to use. |
 | `--new-policy` | `FILE` | The policy file to check the new inventory with, when the policy changes too. Default: --policy. |
+| `--old` | `FILE` | The inventory file in use now. |
 | `--policy` | `FILE` | The policy file to check the inventories with. |
+| `--port49d-config` | `PORT49D_YAML` | Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |
 
 Example:
 
 ```sh title="On your computer, in your policy folder"
-port49 inventory diff --policy policy.yaml inventory.yaml inventory-new.yaml
+port49 inventory diff --policy policy.yaml --old inventory.yaml --new inventory-new.yaml
 ```
 
 ## port49 inventory sync {#port49-inventory-sync}
@@ -676,17 +677,17 @@ Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFORM | --all --dir EMPTY_DIR |
-                       --classes --config PORT49D_YAML PLATFORM)
+                       --classes --port49d-config PORT49D_YAML PLATFORM)
 ```
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--all` | nothing | Write every platform, one file each, in the directory --dir names. |
 | `--classes` | nothing | Print the login classes to configure on the device instead, as set commands. The explanation goes to standard error. Only for a platform that needs them, such as Junos. |
-| `--config` | `PORT49D_YAML` | With --classes: your port49d.yaml, for the session time limit to put in the classes. No secret is read. |
 | `--dir` | `EMPTY_DIR` | With --all: the directory to write to. It must exist and be empty. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
+| `--port49d-config` | `PORT49D_YAML` | With --classes: your port49d.yaml, for the session time limit to put in the classes. No secret is read. |
 | `--set` | `VERSION` | The version of port49's built-in platform definitions to read. Default: the newest. Use --policy and --inventory instead to see your policy's own version and changes. |
 
 Example:
@@ -727,7 +728,7 @@ Check a device's saved configuration against what port49 needs on it.
 Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
-port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAML]
+port49 devices check-config --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
                             (--device NAME CONFIGFILE | --batch CONFIGFILE...)
 ```
 
@@ -736,10 +737,10 @@ It reads the file and never contacts the device. Passwords and keys in the file 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--batch` | nothing | Check many files. Each must be named after its device: leaf1 or leaf1.conf for leaf1. |
-| `--config` | `PORT49D_YAML` | Your port49d.yaml. Needed for a platform whose login classes port49 checks, such as Junos, and refused for any other unless you use --batch. Only its session time limit is used, and no secret is read. |
 | `--device` | `NAME` | The device the configuration file is from, by its name in the inventory. Use this to check one file. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
+| `--port49d-config` | `PORT49D_YAML` | Your port49d.yaml. Needed for a platform whose login classes port49 checks, such as Junos, and refused for any other unless you use --batch. Only its session time limit is used, and no secret is read. |
 
 Example:
 
@@ -846,18 +847,18 @@ Check your security key, and save its two keys in your config file.
 Run it on: your computer.
 
 ```text title="Usage"
-port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL]
+port49 hwkey setup [--module PATH] [--security-key N] [--sign-in-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL]
 ```
 
-It changes nothing on the security key. If something is missing there, it prints the ykman commands that add it. It writes issued_key and touch_key to your config file only when every check passes, and asks before it replaces a key already there.
+It changes nothing on the security key. If something is missing there, it prints the ykman commands that add it. It writes sign_in_key and touch_key to your config file only when every check passes, and asks before it replaces a key already there.
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--broker` | `URL` | The broker to get those CA certificates from, https://HOST:PORT. Default: the broker in your config file. |
 | `--module` | `PATH` | The PKCS#11 library that talks to your security key (libykcs11). Default: the one your config file's keys name, or one found on this computer. |
 | `--roots` | `FILE` | A PEM file with Yubico's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
-| `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a. |
-| `--token` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
+| `--security-key` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
+| `--sign-in-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a. |
 | `--touch-slot` | `SLOT` | The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. port49 never replaces a key that is already in a slot. |
 
 Example:
@@ -881,7 +882,7 @@ Check that your security key is ready for port49. It changes nothing.
 Run it on: your computer.
 
 ```text title="Usage"
-port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL] [--json]
+port49 hwkey status [--module PATH] [--security-key N] [--sign-in-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL] [--json]
 ```
 
 | Flag | Takes | Meaning |
@@ -890,8 +891,8 @@ port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-
 | `--json` | nothing | Print the result as JSON. |
 | `--module` | `PATH` | The PKCS#11 library that talks to your security key (libykcs11). Default: the one your config file's keys name, or one found on this computer. |
 | `--roots` | `FILE` | A PEM file with Yubico's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
-| `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a. |
-| `--token` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
+| `--security-key` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
+| `--sign-in-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a. |
 | `--touch-slot` | `SLOT` | The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. port49 never replaces a key that is already in a slot. |
 
 Example:
@@ -919,14 +920,15 @@ port49 revoke --principal PRINCIPAL [--yes]
 port49 revoke (--cert FILE | --cert-issuer DN --cert-serial HEX)
 port49 revoke --device NAME --username NAME
 port49 revoke --sid SID --sid-issuer ISSUER
-port49 revoke --lift (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
+port49 revoke --undo (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
+port49 revoke --undo --unknown-kind KIND --unknown-key KEY
 port49 revoke --list
 port49 revoke --mine [--device NAME --username NAME]
 ```
 
-Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, --lift needs lift_revocations, and --list needs either. Every change except --mine also needs a press of your security key.
+Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, --undo needs undo_revocations, and --list needs either. Every change except --mine also needs a press of your security key.
 
-Revoking someone else's principal, or any certificate, locks it out until someone lifts it. Naming your own principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has revoke_others. The other forms end sessions, and the person can sign in again.
+Revoking someone else's principal, or any certificate, locks it out until someone undoes it. Naming your own principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has revoke_others. The other forms end sessions, and the person can sign in again.
 
 port49 can't close a session on a device. It refuses the next command, but a device that asks port49 only at login, such as Junos, lets the session go on. The output lists those sessions. Close them on the device.
 
@@ -934,16 +936,18 @@ If every broker is down, use `port49-broker revoke --offline` on the broker's ho
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--cert` | `FILE` | Lock out the one certificate in this file, PEM or DER, until someone lifts it. Its owner's other certificates keep working. |
+| `--cert` | `FILE` | Lock out the one certificate in this file, PEM or DER, until someone undoes it. Its owner's other certificates keep working. |
 | `--cert-issuer` | `DN` | The same without the file: the certificate's issuer, spelled as in the log, such as "CN=Example CA,O=Example". Needs --cert-serial. |
 | `--cert-serial` | `HEX` | With --cert-issuer: the certificate's serial number, in hex. |
 | `--device` | `NAME` | End one session: the device, by its name in the inventory. Needs --username. If the session is still open on the device, its owner's next login there lets it back in. |
-| `--lift` | nothing | Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. |
 | `--list` | nothing | List the revocations in force. Only --principal and certificate revocations are on it. |
 | `--mine` | nothing | End all your own sessions and delete your unused tokens. Add --device and --username to end just one. Your next login to a device also lets back in any session still open there under your user name. If someone else used your token, close their session on the device first. |
-| `--principal` | `PRINCIPAL` | Lock out this person or workload everywhere, until someone lifts it. Your own is not locked. Name them as the log does, such as user:alice@example.com. |
+| `--principal` | `PRINCIPAL` | Lock out this person or workload everywhere, until someone undoes it. Your own is not locked. Name them as the log does, such as user:alice@example.com. |
 | `--sid` | `SID` | End what one sign-in at the identity provider started: its session ID (sid), from the log. Needs --sid-issuer. |
 | `--sid-issuer` | `ISSUER` | With --sid: the identity provider's issuer URL, as the log names it. |
+| `--undo` | nothing | Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. |
+| `--unknown-key` | `KEY` | With --undo and --unknown-kind: the entry's key, as --list prints it. |
+| `--unknown-kind` | `KIND` | With --undo and --unknown-key: remove an entry that --list shows as unknown kind, named as --list prints it. |
 | `--username` | `NAME` | With --device: the user name on the device. |
 | `--yes` | nothing | With --principal: don't ask before revoking. It asks only at a terminal. |
 
@@ -951,7 +955,8 @@ Example:
 
 ```sh title="On your computer"
 port49 revoke --principal user:alice@example.com
-port49 revoke --lift --principal user:alice@example.com
+port49 revoke --undo --principal user:alice@example.com
+port49 revoke --undo --unknown-kind KIND --unknown-key KEY
 ```
 
 Exit codes:
@@ -973,7 +978,7 @@ Run it on: your computer.
 port49 directory forget PRINCIPAL
 ```
 
-Use it when someone's directory entry was deleted and made again, so port49 refuses the new one. First confirm that the new entry is the same person: the next sign-in ties the name to whatever entry the directory returns. Needs the forget_principals right and a press of your security key.
+Use it when someone's directory entry was deleted and made again, so port49 refuses the new one. First confirm that the new entry is the same person: the next sign-in ties the name to whatever entry the directory returns. Needs the forget_principal right and a press of your security key.
 
 Example:
 
@@ -1021,14 +1026,14 @@ Example:
 port49 directory unlock user:alice@example.com
 ```
 
-## port49 directory import {#port49-directory-import}
+## port49 directory import-enrollments {#port49-directory-import-enrollments}
 
 Restore people's second factors from an export.
 
 Run it on: your computer.
 
 ```text title="Usage"
-port49 directory import [--replace] < FILE
+port49 directory import-enrollments [--replace] < FILE
 ```
 
 It replaces every second factor the broker holds with those in the export. Make an export on the broker's host with `port49-broker export-enrollments` (or `port49d export-enrollments`, if port49d runs the broker). Needs the import_enrollments right and a press of your security key.
@@ -1040,7 +1045,7 @@ It replaces every second factor the broker holds with those in the export. Make 
 Example:
 
 ```sh title="On your computer"
-port49 directory import < enrollments.sealed
+port49 directory import-enrollments < enrollments.sealed
 ```
 
 ## Exit codes and JSON

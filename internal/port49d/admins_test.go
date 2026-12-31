@@ -22,7 +22,7 @@ import (
 const (
 	nobody       = ""
 	onePerson    = ", api: [revoke_others]"
-	twoPeople    = onePerson + "}, {name: t, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 60s, api: [revoke_others]"
+	twoPeople    = onePerson + "}, {name: t, principal: [\"user:bob@example.com\"], username: bob, token_ttl: 60s, api: [revoke_others]"
 	noAdminLine  = "port49d: policy: no_admin: nobody can end another person's access, for instance when a laptop is stolen"
 	oneAdminLine = "port49d: policy: one_admin_person: the only admin is user:alice@example.com"
 )
@@ -159,8 +159,8 @@ func TestCheckConfigPassesAPolicyWithAdminsAndRoots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientCA := regexp.MustCompile(`(?m)^  client_ca_file: .*\n`)
-	identity := "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: " + b.ClientCAFile + "}\n" +
+	clientCA := regexp.MustCompile(`(?m)^  identity: \{humans: .*\n`)
+	identity := "  identity:\n    humans:\n      - {type: certificate, client_ca_file: " + b.ClientCAFile + "}\n" +
 		"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: " + shippedRootsCopy(t) + "}\n"
 	if !clientCA.Match(raw) {
 		t.Fatal("the run config has no client_ca_file to replace")

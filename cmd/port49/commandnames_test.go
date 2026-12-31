@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/port49d"
+	"github.com/blanketfish/port49/internal/renames"
 )
 
 // A refusal that names a command must name one that works. The broker told an operator at 3am to run
@@ -15,7 +16,7 @@ import (
 // `port49-broker init-enrollments`). Every `port49 directory <sub>` that server code or the spec
 // names is one the CLI accepts.
 func TestEveryDirectorySubcommandARefusalNamesIsOneTheCLIAccepts(t *testing.T) {
-	real := map[string]bool{"forget": true, "unlock": true, "reset-second-factor": true, "import": true}
+	real := map[string]bool{"forget": true, "unlock": true, "reset-second-factor": true, "import-enrollments": true}
 	var files []string
 	for _, g := range []string{"../../internal/broker/*.go", "../../internal/port49d/*.go", "../../internal/directory/*.go"} {
 		m, _ := filepath.Glob(g)
@@ -41,6 +42,9 @@ func TestEveryDirectorySubcommandARefusalNamesIsOneTheCLIAccepts(t *testing.T) {
 			// old form to say it is gone
 			lineStart := strings.LastIndex(text[:m[0]], "\n") + 1
 			lineEnd := m[1] + strings.Index(text[m[1]:]+"\n", "\n")
+			if _, old := renames.CommandHint("port49 directory", sub); old && strings.Contains(f, "docs/design/") {
+				continue // the design records decisions under the names of their day
+			}
 			if !real[sub] && !strings.Contains(text[lineStart:lineEnd], "(socket)") {
 				t.Errorf("%s names `%s`, which the CLI does not accept (init-enrollments and export run on the broker host as port49-broker or port49d)", f, name)
 			}
@@ -99,6 +103,10 @@ func TestEveryServerSubcommandNamedIsOneTheBinaryHas(t *testing.T) {
 					continue
 				}
 				seen++
+				// The design records decisions under the names of their day; a name the renames table lists is one of those.
+				if _, old := renames.CommandHint(bin, sub); old && strings.Contains(f, "docs/design/") {
+					continue
+				}
 				if !sets[bin][sub] {
 					t.Errorf("%s:%d names `%s %s`, which %s does not have", f, n+1, bin, sub, bin)
 				}

@@ -233,15 +233,15 @@ func checkInventoryKeyChange(t *testing.T, r renderer) {
 	_, first := signingKey(t)
 	_, second := signingKey(t)
 	values := func(public, backup string) string {
-		return inventoryValues(t, map[string]any{"signingPublicKey": public, "backupSigningPublicKey": backup})
+		return inventoryValues(t, map[string]any{"signingPublicKey": public, "previousSigningPublicKey": backup})
 	}
 	docs := render(t, r, values(second, first))
 	tr := newTree(t)
 	if d, b := tr.load(docs); len(d.InventoryService.VerifyKeyFiles) != 1 || len(b.InventoryService.VerifyKeyFiles) != 1 {
 		t.Error("port49d or the broker accepts the old key")
 	}
-	if cm := at(one(t, docs, "ConfigMap", "t-inventory"), "data"); str(at(cm, "inventory-signing-backup.pub")) != first ||
-		!strings.Contains(str(at(cm, "port49-inventory.yaml")), "/etc/port49-inventory/inventory-signing-backup.pub") {
+	if cm := at(one(t, docs, "ConfigMap", "t-inventory"), "data"); str(at(cm, "inventory-signing-previous.pub")) != first ||
+		!strings.Contains(str(at(cm, "port49-inventory.yaml")), "/etc/port49-inventory/inventory-signing-previous.pub") {
 		t.Error("the service can't open what it saved with the old key")
 	}
 	template := func(values, name string) any {
@@ -274,7 +274,8 @@ func inventoryRefusals(t *testing.T) map[string]inventoryRefusal {
 		"the private key":                      {on(map[string]any{"signingPublicKey": key}), "inventoryService.signingPublicKey isn't a public key"},
 		"both keys":                            {on(map[string]any{"signingPublicKey": pub + key}), "inventoryService.signingPublicKey isn't a public key"},
 		"no https":                             {on(map[string]any{"url": "port49-inventory.port49.svc.cluster.local:8443"}), "inventoryService.url has to begin with https://"},
-		"a path":                               {on(map[string]any{"backupSigningPublicKey": "signing.pub"}), "inventoryService.backupSigningPublicKey isn't a public key"},
+		"a path":                               {on(map[string]any{"previousSigningPublicKey": "signing.pub"}), "inventoryService.previousSigningPublicKey isn't a public key"},
+		"the old name of the previous key":     {on(map[string]any{"backupSigningPublicKey": pub}), "backupSigningPublicKey is now called inventoryService.previousSigningPublicKey"},
 		"a file beside it":                     {on(nil) + "config: {port49d: {inventory_file: /x}}\n", "can't name an inventory_file"},
 		"the broker's file":                    {on(nil) + "config: {broker: {inventory_file: /x}}\n", "can't name an inventory_file"},
 		"port49d's service beside the file":    {"config: {port49d: {inventory: {service: {url: 'https://x:8443'}}}}\n", "--reset-then-reuse-values --set config.port49d.inventory.service=null"},

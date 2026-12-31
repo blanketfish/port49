@@ -12,13 +12,13 @@ type AdminState int
 const (
 	// EnoughAdmins: a group of people holds revoke_others, or two named people do.
 	EnoughAdmins AdminState = iota
-	// OneAdminPerson: the only admin is one person named by identity:, and no group holds the right.
+	// OneAdminPerson: the only admin is one person named by principal:, and no group holds the right.
 	OneAdminPerson
 	// NoAdmin: no subject of people holds revoke_others. A workload does not count.
 	NoAdmin
 )
 
-// Admins counts the policy's admins: the subjects of people (identity: user:... or group:) that hold revoke_others.
+// Admins counts the policy's admins: the subjects of people (principal: user:... or group:) that hold revoke_others.
 // A group counts as enough, since port49 can't count its members here.
 func (p *Policy) Admins() AdminState {
 	people := p.adminPeople()
@@ -69,10 +69,10 @@ func (p *Policy) AdminFinding() (kind, message string) {
 	case NoAdmin:
 		return FindingNoAdmin, "nobody can end another person's access, for instance when a laptop is stolen. " +
 			"Give at least one person that right: add api: [revoke_others] to their entry under subjects. " +
-			"Not in the policy yet? Add an entry such as {name: admins, identity: [\"user:you@example.com\"], api: [revoke_others]}, " +
+			"Not in the policy yet? Add an entry such as {name: admins, principal: [\"user:you@example.com\"], api: [revoke_others]}, " +
 			"or one with group: for a directory group"
 	case OneAdminPerson:
-		return FindingOneAdminPerson, fmt.Sprintf("the only admin is %s, named by identity:, and no group holds revoke_others. "+
+		return FindingOneAdminPerson, fmt.Sprintf("the only admin is %s, named by principal:, and no group holds revoke_others. "+
 			"That is fine for a trial. Before production, give a group the right too, so that someone else can end "+
 			"another person's access when that person is away or locked out", p.oneAdminName())
 	}

@@ -170,10 +170,10 @@ roles:
 subjects:
 `)
 	for p := range loadPrincipals {
-		fmt.Fprintf(&b, "  - {name: svc_%02d, identity: [\"user:%s\"], username: svc%02d, token_ttl: 900s}\n", p, loadPrincipalEmail(p), p)
+		fmt.Fprintf(&b, "  - {name: svc_%02d, principal: [\"user:%s\"], username: svc%02d, token_ttl: 900s}\n", p, loadPrincipalEmail(p), p)
 	}
 	for h := range loadHumans {
-		fmt.Fprintf(&b, "  - {name: human_%03d, identity: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
+		fmt.Fprintf(&b, "  - {name: human_%03d, principal: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
 	}
 	b.WriteString("grants:\n")
 	for p := range loadPrincipals {
@@ -1170,8 +1170,10 @@ func (r *loadRun) writeFile(name, body string) string {
 // directory across the members, the session store beside it.
 func (r *loadRun) loadStoresYAML(role string) string {
 	id, key := r.pki.daemon, r.pki.daemonKey
+	name := "port49d" // the etcd identity's key in the config
 	if role == "broker" {
 		id, key = r.pki.broker, r.pki.brokerKey
+		name = "broker"
 	}
 	var eps []string
 	for _, m := range r.dirMembers {
@@ -1181,7 +1183,7 @@ func (r *loadRun) loadStoresYAML(role string) string {
 		"      %s: {cert_file: %s, key_file: %s}\n      call_timeout: %s\n"+
 		"  session:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
 		"      %s: {cert_file: %s, key_file: %s}\n      hold_ttl: 15s\n",
-		strings.Join(eps, ", "), r.pki.ca, role, id, key, loadCallTimeout, r.sess.client, r.pki.ca, role, id, key)
+		strings.Join(eps, ", "), r.pki.ca, name, id, key, loadCallTimeout, r.sess.client, r.pki.ca, name, id, key)
 }
 
 func (r *loadRun) daemonYAML(transport string) string {
@@ -1189,7 +1191,8 @@ func (r *loadRun) daemonYAML(transport string) string {
 	y := fmt.Sprintf(`listen: %q
 metrics_listen: %q
 inventory_file: %s
-policy: {file: %s, watch_interval: 5s}
+policy_file: %s
+policy_watch_interval: 5s
 encryption:
   current: {id: load, secret_ref: env:LOAD_ENC_KEY}
 accounting: {spool_path: %s}
@@ -1210,17 +1213,17 @@ func (r *loadRun) brokerYAML(transport string) string {
 inventory_file: %s
 encryption:
   current: {id: load, secret_ref: env:LOAD_ENC_KEY}
+policy_file: %s
+policy_watch_interval: 5s
 broker:
   listen: %q
   tls_cert_file: %s
   tls_key_file: %s
-  client_ca_file: %s
-  policy_file: %s
+  identity: {humans: [{type: certificate, client_ca_file: %s}]}
   state_dir: %s
-  policy_watch_interval: 5s
   certificate_status: {disabled: true}
-`, loadBrokerMetrics, inv, loadBrokerAddr, filepath.Join(r.pki.lab, testpki.LabServerCert),
-		filepath.Join(r.pki.lab, testpki.LabServerKey), filepath.Join(r.pki.lab, testpki.LabCA), r.policyPath,
+`, loadBrokerMetrics, inv, r.policyPath, loadBrokerAddr, filepath.Join(r.pki.lab, testpki.LabServerCert),
+		filepath.Join(r.pki.lab, testpki.LabServerKey), filepath.Join(r.pki.lab, testpki.LabCA),
 		r.mkdir("broker-state")) + r.loadStoresYAML("broker")
 }
 
@@ -1390,7 +1393,7 @@ const loadClientTimeout = 30 * time.Second
 // loadBrokerTransport is a machine principal's transport to the broker. The
 // real agent never opens more than one connection to the broker
 // (internal/agent/agent.go, MaxConnsPerHost: 1), so a burst of forks queues on
-// that one connection; the broker's per-principal cap (max_conns_per_principal,
+// that one connection; the broker's per-principal cap (max_connections_per_principal,
 // spec §13 decision 53 ruling 8) evicts the oldest of a fifth. A transport
 // without the limit would open one connection a concurrent mint and have the
 // broker evict most of them, which the shipped client never does.

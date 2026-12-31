@@ -33,7 +33,7 @@ var startWriters = map[string]struct {
 	"tlsListener.sayUnidentifiable":    {1, "shared, through unidentifiableLine"},
 	"announceDirectory": {11, "sayUnmappedGroups is shared; the rest says the directory settings back, and standing " +
 		"advice about them"},
-	"announceIdentity": {10, "left out: the identity settings said back, and standing advice about them"},
+	"announceIdentity": {9, "left out: the identity settings said back, and standing advice about them"},
 	"announceTransports": {3, "sayUnserved is shared; left out: what the listeners opened, and RFC 9887's advice on " +
 		"running two"},
 	"tlsListener.apply": {5, "sayExpired and sayUnidentifiable are shared; the rest says what was loaded"},
@@ -41,9 +41,9 @@ var startWriters = map[string]struct {
 	"buildBrokerFrom": {14, "shared: the certificate warnings, the CA bundle, the mapped identities, the second factor, " +
 		"the admin touch, the roots file and the x509 notice of require_hardware_key_touch; left out: the directory's and the identity's settings, the issuing CA " +
 		"(a \"not checked\" line) and net/http's log"},
-	"runOnce": {37, "left out: what needs the store (the report of key use among it), a port, the open-file limit or the last run, and the settings " +
+	"runOnce": {38, "left out: what needs the store (the report of key use and the marks of a kind nobody knows among it), a port, the open-file limit or the last run, and the settings " +
 		"said back; coverLines is shared"},
-	"runBroker": {41, "as runOnce"},
+	"runBroker": {42, "as runOnce"},
 }
 
 // saidIn counts the calls in fn that write a line: one given stderr or a writer, or to a say or announce

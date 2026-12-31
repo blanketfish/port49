@@ -90,8 +90,8 @@ func TestDirectoryE2EConfigsLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("port49d's config does not load: %v\n%s", err, moved(files["port49d.yaml"]))
 	}
-	if dm.Session.StalenessCeiling != e2eCeiling {
-		t.Errorf("port49d's staleness ceiling is %s, want %s", dm.Session.StalenessCeiling, e2eCeiling)
+	if dm.Session.StaleAfter != e2eCeiling {
+		t.Errorf("port49d's staleness ceiling is %s, want %s", dm.Session.StaleAfter, e2eCeiling)
 	}
 	// broker.directory is told by its base_dn: stores.directory: is a store.
 	if strings.Contains(files["port49d.yaml"], "base_dn:") {
@@ -99,7 +99,7 @@ func TestDirectoryE2EConfigsLoad(t *testing.T) {
 	}
 }
 
-// The lab policy loads: a group subject with no username, an identity subject
+// The lab policy loads: a group subject with no username, a principal subject
 // with none, each granted network_admin on every device.
 func TestDirectoryE2EPolicyLoads(t *testing.T) {
 	p, err := policy.Parse([]byte(e2ePolicy), policy.Env{})

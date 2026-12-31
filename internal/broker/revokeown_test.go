@@ -23,8 +23,8 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com", "user:alice2@example.com"], username: alice, token_ttl: 60s}
-  - {name: oncall, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [revoke_others]}
+  - {name: netops, principal: ["user:alice@example.com", "user:alice2@example.com"], username: alice, token_ttl: 60s}
+  - {name: oncall, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [revoke_others]}
 grants:
   - {subject: netops, scope: all_devices, roles: [network_admin], max_privilege: admin}
 `
@@ -267,8 +267,8 @@ func TestSelfAndKeyRevocationsSayWhatTheyDid(t *testing.T) {
 	}
 	// A standing mark made over HTTP says where it is lifted (decision 34).
 	mark := RevokeReport{By: ByPrincipal, Request: RevokeRequest{Principal: alice2},
-		Mark: store.Revocation{Kind: store.RevocationPrincipal, At: at}, LiftNote: "the lift is made on X"}
-	if got := mark.Text(); !strings.HasSuffix(got, "\nthe lift is made on X") {
+		Mark: store.Revocation{Kind: store.RevocationPrincipal, At: at}, LiftNote: "the undo is made on X"}
+	if got := mark.Text(); !strings.HasSuffix(got, "\nthe undo is made on X") {
 		t.Fatalf("mark: %s", got)
 	}
 }

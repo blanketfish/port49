@@ -21,7 +21,7 @@ import (
 // liveBrokerHTTPS makes the broker's HTTPS certificate and tls_ca_bundle_file live (decision 82): a renewed pair is served to new
 // connections, and the bundle that GET /v1/config sends is read again against the certificate in use. A pair or a bundle that is
 // half written, missing or wrong never replaces one that works: port49 goes on with the old one and says so, once, at the second
-// look that finds it so. trust_anchor_file is not read again here: it decides who gets in, so it changes at a restart.
+// look that finds it so. client_ca_file is not read again here: it decides who gets in, so it changes at a restart.
 // start is the bundle problem said at the start, "" for none.
 func liveBrokerHTTPS(cfg config.Config, cert tls.Certificate, srv *http.Server, b *broker.Broker, m *metrics.Metrics, lf *liveFiles,
 	bundle []byte, bundleRefused bool) {

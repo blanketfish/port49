@@ -446,9 +446,9 @@ func TestRevokeEndToEnd(t *testing.T) {
 		loginSaid := revokedLogin(t, fail)
 
 		// 3. Lift, and a new login works.
-		liftText, ok := bob.cli("--lift", "--principal", slicePrincipal)
+		liftText, ok := bob.cli("--undo", "--principal", slicePrincipal)
 		if !ok {
-			fail("port49 revoke --lift: %s", liftText)
+			fail("port49 revoke --undo: %s", liftText)
 		}
 		sock2, pid2, stopAgent2 := revokeAgent(t)
 		defer stopAgent2()
@@ -474,7 +474,7 @@ func TestRevokeEndToEnd(t *testing.T) {
 		revokeReport(certText, l.p.node, sessionOnly, "the certificate's", fail)
 		offC := l.mark()
 		certSaid, agent2Gone, agent2After := revokedMint(sock2, pid2, l.p.node, "the certificate's", fail)
-		certLift, ok := bob.cli("--lift", "--cert", filepath.Join(slicePKIDir, testpki.LabClientCert))
+		certLift, ok := bob.cli("--undo", "--cert", filepath.Join(slicePKIDir, testpki.LabClientCert))
 		if !ok {
 			fail("lifting the certificate: %s", certLift)
 		}
@@ -486,7 +486,7 @@ func TestRevokeEndToEnd(t *testing.T) {
 		})
 		certRevokes := 0
 		for _, r := range recs {
-			if str(r, "event") == "revoke" && str(sub(r, "revocation"), "by") == "cert" {
+			if str(r, "event") == "revoke" && str(sub(r, "revocation"), "by") == "certificate" {
 				certRevokes++
 			}
 		}
@@ -527,7 +527,7 @@ func TestRevokeEndToEnd(t *testing.T) {
 			}
 			r := step.got[0]
 			if str(r, "principal") != slicePrincipal || str(sub(r, "auth"), "fingerprint") != fp ||
-				str(sub(r, "auth"), "method") != "cert" {
+				str(sub(r, "auth"), "method") != "certificate" {
 				fail("the mint deny credential_revoked after %s revocation names principal %q, method %q, "+
 					"fingerprint %q; want %q, cert, %q", step.what, str(r, "principal"), str(sub(r, "auth"), "method"),
 					str(sub(r, "auth"), "fingerprint"), slicePrincipal, fp)
@@ -541,7 +541,7 @@ func TestRevokeEndToEnd(t *testing.T) {
 			"| a login with a token minted before it, unspent | refused, `%s` |\n"+
 			"| the agent's next mint | %s: %s; the agent %s; a second `port49 token`: %s |\n"+
 			"| `port49 login` before the lift | %s |\n"+
-			"| `port49 revoke --lift`, then a new agent, a mint and a login | %s |\n"+
+			"| `port49 revoke --undo`, then a new agent, a mint and a login | %s |\n"+
 			"| `port49 revoke --cert` (the agent's certificate), then the agent's mint | %s: %s; the agent %s; a "+
 			"second `port49 token`: %s |\n\n"+
 			"Records: %d revoke for the principal, %d for the certificate, %d authorize_command deny "+

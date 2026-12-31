@@ -23,7 +23,7 @@ It works at their next sign-in. For someone who is signed in already, port49 loo
 
     ```yaml title="policy.yaml"
     subjects:
-      - {name: carol, identity: ["user:carol@example.com"], username: carol, token_ttl: 300s}
+      - {name: carol, principal: ["user:carol@example.com"], username: carol, token_ttl: 300s}
     grants:
       - {subject: carol, scope: all_devices, roles: [helpdesk]}
     ```

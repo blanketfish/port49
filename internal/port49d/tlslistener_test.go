@@ -167,7 +167,7 @@ devices:
 	if st := tlsLogin(t, tlsAddr, p, "alice", mint(t, brokerAddr, pkiDir, "leaf1")); st != wire.AuthenStatusPass {
 		t.Fatalf("login over TLS: %d; log %s", st, log.String())
 	}
-	if !strings.Contains(log.String(), `"transport":"tls"`) || !strings.Contains(log.String(), `"cert_sha256":"`) {
+	if !strings.Contains(log.String(), `"transport":"tls"`) || !strings.Contains(log.String(), `"cert_fingerprint":"`) {
 		t.Fatalf("the redeem record names the transport and the certificate: %s", log.String())
 	}
 
@@ -564,7 +564,7 @@ key_groups:
 		}
 		waitForCount(t, &out, line, n+1)
 	}
-	hup("port49d: policy reload (SIGHUP): broker.policy_file unchanged")
+	hup("port49d: policy reload (SIGHUP): policy_file unchanged")
 	if st, resumed := login(); st != wire.AuthenStatusPass || !resumed {
 		t.Fatalf("a SIGHUP that changes no file keeps the tickets: %d resumed %v", st, resumed)
 	}
@@ -1087,7 +1087,7 @@ func TestRunWithNoBrokerReloadsTheTLSFilesAtSIGHUP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(cfgPath, append(append(raw[:strings.Index(string(raw), "\nbroker:")+1], runDaemonKeys...), p.block("127.0.0.1:0")...), 0o600)
+	os.WriteFile(cfgPath, append(withNoPolicy(raw), p.block("127.0.0.1:0")...), 0o600)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, cfgPath) }()

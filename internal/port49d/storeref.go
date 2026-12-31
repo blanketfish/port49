@@ -39,7 +39,7 @@ func directoryRef(cfg config.Config) storeRef {
 }
 
 // certLabel is the component label of name's identity on this store in
-// port49_store_client_cert_expiry_timestamp_seconds: "daemon" or "broker",
+// port49_store_client_cert_expiry_timestamp_seconds: "port49d" or "broker",
 // with "_directory" after it on a directory store of its own.
 func (r storeRef) certLabel(name string) string {
 	if r.dir {

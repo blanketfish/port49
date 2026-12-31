@@ -274,7 +274,7 @@ func labInventoryText(t *testing.T) string {
 }
 
 // privateDir is tests/lab/logs/<name>, created afresh with mode 0700: port49d
-// reads broker.policy_file behind the write fence, which refuses a file in a
+// reads policy_file behind the write fence, which refuses a file in a
 // directory anyone else could write, and tests/lab/logs is 0775 under the
 // usual desktop umask (privatePolicy).
 func privateDir(t *testing.T, name string) string {
@@ -325,15 +325,15 @@ func (l *lab) serviceConfig(t *testing.T, li *labInventory, policy string) strin
 	if err := os.RemoveAll(state); err != nil {
 		t.Fatal(err)
 	}
-	body += fmt.Sprintf(`broker:
+	body += fmt.Sprintf(`policy_file: %[5]s
+policy_watch_interval: 1s
+broker:
   listen: "127.0.0.1:8449"
   tls_cert_file: %[1]s/%[2]s
   tls_key_file: %[1]s/%[3]s
   client_ca_file: %[1]s/%[4]s
-  policy_file: %[5]s
   revocations_file: %[13]s
   certificate_status: {disabled: true}
-  policy_watch_interval: 1s
 inventory:
   service:
     url: https://%[6]s

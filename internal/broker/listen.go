@@ -47,8 +47,8 @@ type ListenerLimits struct {
 	MapTimeout time.Duration
 }
 
-// DefaultListenerLimits are port49d's defaults (broker.max_pending_conns_per_source,
-// broker.max_conns_per_principal).
+// DefaultListenerLimits are port49d's defaults (broker.max_pending_connections_per_source,
+// broker.max_connections_per_principal).
 var DefaultListenerLimits = ListenerLimits{MaxPendingPerSource: 16, MaxPerPrincipal: 4,
 	HandshakeTimeout: 10 * time.Second}
 
@@ -306,7 +306,7 @@ func (l *Listener) admit(raw net.Conn) *trackedConn {
 		reset(raw)
 		l.m.BrokerConnectionEvents.WithLabelValues("source_cap_refused").Inc()
 		l.say("source_cap", "broker: reset a connection from %s: it holds %d connections not yet "+
-			"authenticated (broker.max_pending_conns_per_source)", src, l.lim.MaxPendingPerSource)
+			"authenticated (broker.max_pending_connections_per_source)", src, l.lim.MaxPendingPerSource)
 		return nil
 	}
 	c := &trackedConn{Conn: raw, l: l, acceptedAt: l.now(), src: src}
@@ -408,7 +408,7 @@ func (l *Listener) handshake(c *trackedConn) {
 		case capped:
 			l.m.BrokerConnectionEvents.WithLabelValues("principal_cap_refused").Inc()
 			l.say("principal_cap", "broker: answering a connection from %s 503 too_many_connections: %s "+
-				"already holds %d connections with a request in flight (broker.max_conns_per_principal)",
+				"already holds %d connections with a request in flight (broker.max_connections_per_principal)",
 				c.src, principal, l.lim.MaxPerPrincipal)
 			l.answerRefused(tc, http.StatusServiceUnavailable, api.Error{Error: "too_many_connections",
 				Detail: "every connection this identity holds has a request in flight; retry shortly"},
@@ -537,7 +537,7 @@ func (l *Listener) bind(c *trackedConn, principal, legacy, certKey string, refus
 	}
 	// The cap is decided before c is charged to anyone: a connection refused
 	// for it stays pending against its source until it closes (forget), so
-	// max_pending_conns_per_source still bounds a flood of them.
+	// max_pending_connections_per_source still bounds a flood of them.
 	var evicted *trackedConn
 	held := l.held[principal]
 	if len(held) >= l.lim.MaxPerPrincipal {
@@ -579,7 +579,7 @@ func (l *Listener) bind(c *trackedConn, principal, legacy, certKey string, refus
 	if evicted != nil {
 		l.m.BrokerConnectionEvents.WithLabelValues("principal_cap_evicted").Inc()
 		l.say("principal_cap", "broker: %s opened more than %d held connections "+
-			"(broker.max_conns_per_principal); its oldest idle one, from %s and open since %s, is closed", principal,
+			"(broker.max_connections_per_principal); its oldest idle one, from %s and open since %s, is closed", principal,
 			l.lim.MaxPerPrincipal, evicted.src, evicted.acceptedAt.UTC().Format(time.RFC3339))
 		_ = evicted.Close()
 	}

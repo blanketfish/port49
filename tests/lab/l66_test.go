@@ -545,7 +545,7 @@ func l66Policy(node string) string {
 		"roles:\n" +
 		"  - {name: network_admin, privilege: admin, permit: [\"**\"]}\n" +
 		"subjects:\n" +
-		"  - {name: slice_operator, identity: [\"user:" + sliceEmail + "\"], username: slice01,\n" +
+		"  - {name: slice_operator, principal: [\"user:" + sliceEmail + "\"], username: slice01,\n" +
 		"     enable: token, token_ttl: 60s}\n" +
 		"grants:\n" +
 		"  - {subject: slice_operator, scope: this_node, roles: [network_admin], max_privilege: admin}\n" + labPolicyKeys

@@ -67,7 +67,7 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 	if err := os.Mkdir(filepath.Join(tab.home, "port49-secrets"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	tab.run("port49d key sealing --id e2 ")
+	tab.run("port49d key encryption --id e2 ")
 	const esoApply = "apply -f external-secret-install.yaml"
 	const exampleEntry = "    - secretKey: encryption.key\n      remoteRef: {key: port49/encryption/c1, property: value, decodingStrategy: Base64}\n"
 	// mine is the reader's copy of the example, made as the README says and edited for what this stack needs (readerCopies), in a folder of its own:

@@ -177,7 +177,7 @@ func (c composeRotator) sh(stdin []byte, script string, args ...string) error {
 
 // WritePolicy is the operator's way (README): write config/policy.yaml, then
 // `docker compose up -d`, whose setup copies it into both -etc volumes. port49d
-// reads it at policy.watch_interval, with no restart.
+// reads it at policy_watch_interval, with no restart.
 func (c composeRotator) WritePolicy(policyYAML []byte) error {
 	if err := os.WriteFile(filepath.Join(c.s.config, "policy.yaml"), policyYAML, 0o644); err != nil {
 		return err
@@ -384,7 +384,7 @@ func TestComposeSmoke(t *testing.T) {
 	for _, lift := range []bool{false, true} {
 		args := []string{"run", "--rm", "--no-deps", "port49-broker", "revoke", "--offline", "--principal", bob}
 		if lift {
-			args = append(args, "--lift")
+			args = append(args, "--undo")
 		}
 		s.run("stop", "port49-broker")
 		s.run(args...)
@@ -443,7 +443,7 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 	var make1, restart1, ready1, delete3 string
 	for _, blk := range steps {
 		switch {
-		case strings.Contains(blk, "key sealing --id e2"):
+		case strings.Contains(blk, "key encryption --id e2"):
 			make1 = blk
 		case strings.Contains(blk, "check-config"):
 			restart1 = blk
@@ -472,7 +472,7 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 			t.Fatalf("the page's block made no %s in %s", key, v)
 		}
 	}
-	// Each component's sealing key has its own name, as `port49d key sealing` writes them: @KEY@ in a
+	// Each component's sealing key has its own name, as `port49d key encryption` writes them: @KEY@ in a
 	// block is "encryption" for port49d and "broker-encryption" for the broker.
 	edit := func(block string) {
 		t.Helper()

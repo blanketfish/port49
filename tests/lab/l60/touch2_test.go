@@ -3,7 +3,7 @@
 // The second L60 touch probe as it ran on 2026-10-13 (tests/lab/results/L60-ser8.md):
 // after an untouched sign, is the token really logged out? Built and run as
 // touch_test.go is (package pkcs11, -overlay, the tag removed); the l60probe
-// tag keeps it out of every other build. The PIN is read from Ryan's terminal
+// tag keeps it out of every other build. The PIN is read from the owner's terminal
 // with echo off, sent once and zeroed; no signature byte is printed.
 
 package pkcs11

@@ -828,7 +828,7 @@ func TestACommandReplyDoesNotRecordALevel(t *testing.T) {
 // login, an operator working steadily is denied "the broker is unreachable" at
 // login plus the ceiling, with no broker to reach — the same failure the idle
 // TTL was made extendable to avoid, wearing a worse message.
-func TestAZeroStalenessCeilingDisablesTheCheck(t *testing.T) {
+func TestAZeroStaleAfterDisablesTheCheck(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	clock := func() time.Time { return now }
 	for _, tt := range []struct {
@@ -868,7 +868,7 @@ func TestAZeroStalenessCeilingDisablesTheCheck(t *testing.T) {
 }
 
 // The granted level never exceeds the ceiling the token was minted with, which
-// is the bound the enable path refuses above (`ceiling_exceeded`, spec §7).
+// is the bound the enable path refuses above (`max_privilege_exceeded`, spec §7).
 func TestTheGrantedLevelIsClampedToMaxPrivilege(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -1170,7 +1170,7 @@ func nilIfEmpty(s string) any {
 	return s
 }
 
-// Inside ceiling_warning, a permitted reply carries the warning in
+// Inside end_warning, a permitted reply carries the warning in
 // server_msg, and the record says so; outside it, nothing (spec §5.6;
 // decision 33; L34).
 func TestAPermitNearTheCeilingWarns(t *testing.T) {
@@ -1181,7 +1181,7 @@ func TestAPermitNearTheCeilingWarns(t *testing.T) {
 		{30 * time.Minute, "port49: session ends in 30m - run 'port49 refresh'"},
 		{10 * time.Second, "port49: session ends in 1m - run 'port49 refresh'"}} {
 		f := newAuthorFixture(t) // its peer is arista_eos
-		f.h.WithCeilingWarning(30*time.Minute, []string{"arista_eos"})
+		f.h.WithEndWarning(30*time.Minute, []string{"arista_eos"})
 		f.putContext(t, f.now.Add(-time.Hour), f.now.Add(tc.left))
 		resp, rec := f.authorize(t, "cmd=show", "cmd-arg=version")
 		if resp.Status != wire.AuthorStatusPassAdd || string(resp.ServerMsg) != tc.want || rec["server_msg"] != nilIfEmpty(tc.want) {
@@ -1191,8 +1191,8 @@ func TestAPermitNearTheCeilingWarns(t *testing.T) {
 		if tc.want != "" {
 			want = 1
 		}
-		if got := testutil.ToFloat64(f.h.metrics.CeilingWarnings); got != want {
-			t.Errorf("%s left: port49_ceiling_warnings_total %v, want %v", tc.left, got, want)
+		if got := testutil.ToFloat64(f.h.metrics.EndWarnings); got != want {
+			t.Errorf("%s left: port49_end_warnings_total %v, want %v", tc.left, got, want)
 		}
 	}
 }
@@ -1201,7 +1201,7 @@ func TestAPermitNearTheCeilingWarns(t *testing.T) {
 // device answers at login (spec §5.6).
 func TestASessionPermitNearTheCeilingWarns(t *testing.T) {
 	f := newAuthorFixture(t)
-	f.h.WithCeilingWarning(30*time.Minute, []string{"arista_eos"})
+	f.h.WithEndWarning(30*time.Minute, []string{"arista_eos"})
 	f.putContext(t, f.now.Add(-time.Hour), f.now.Add(5*time.Minute))
 	if resp, _ := f.authorize(t); resp.Status != wire.AuthorStatusPassAdd ||
 		string(resp.ServerMsg) != "port49: session ends in 5m - run 'port49 refresh'" {
@@ -1210,10 +1210,10 @@ func TestASessionPermitNearTheCeilingWarns(t *testing.T) {
 }
 
 // A denial never carries the warning: its server_msg says why it was denied.
-// Nor does a context with no ceiling, nor a zero ceiling_warning.
+// Nor does a context with no ceiling, nor a zero end_warning.
 func TestTheWarningRidesOnlyOnACeilingedPermit(t *testing.T) {
 	f := newAuthorFixture(t)
-	f.h.WithCeilingWarning(30*time.Minute, []string{"arista_eos"})
+	f.h.WithEndWarning(30*time.Minute, []string{"arista_eos"})
 	f.putContext(t, f.now.Add(-time.Hour), f.now.Add(5*time.Minute))
 	if resp, _ := f.authorize(t, "cmd=reload"); resp.Status != wire.AuthorStatusFail ||
 		strings.Contains(string(resp.ServerMsg), "session ends") {
@@ -1223,13 +1223,13 @@ func TestTheWarningRidesOnlyOnACeilingedPermit(t *testing.T) {
 	if resp, _ := f.authorize(t, "cmd=show"); resp.Status != wire.AuthorStatusPassAdd || len(resp.ServerMsg) != 0 {
 		t.Fatalf("no ceiling: %v %q", resp.Status, resp.ServerMsg)
 	}
-	f.h.WithCeilingWarning(0, []string{"arista_eos"})
+	f.h.WithEndWarning(0, []string{"arista_eos"})
 	f.putContext(t, f.now.Add(-time.Hour), f.now.Add(time.Minute))
 	if resp, _ := f.authorize(t, "cmd=show"); resp.Status != wire.AuthorStatusPassAdd || len(resp.ServerMsg) != 0 {
-		t.Fatalf("ceiling_warning 0s: %v %q", resp.Status, resp.ServerMsg)
+		t.Fatalf("end_warning 0s: %v %q", resp.Status, resp.ServerMsg)
 	}
-	if got := testutil.ToFloat64(f.h.metrics.CeilingWarnings); got != 0 {
-		t.Fatalf("port49_ceiling_warnings_total %v", got)
+	if got := testutil.ToFloat64(f.h.metrics.EndWarnings); got != 0 {
+		t.Fatalf("port49_end_warnings_total %v", got)
 	}
 }
 
@@ -1237,7 +1237,7 @@ func TestTheWarningRidesOnlyOnACeilingedPermit(t *testing.T) {
 // permit, however close the ceiling (pre-flight M10).
 func TestAnUnlistedPlatformGetsNoWarning(t *testing.T) {
 	f := newAuthorFixture(t)
-	f.h.WithCeilingWarning(30*time.Minute, nil)
+	f.h.WithEndWarning(30*time.Minute, nil)
 	f.putContext(t, f.now.Add(-time.Hour), f.now.Add(time.Minute))
 	if resp, _ := f.authorize(t, "cmd=show", "cmd-arg=version"); resp.Status != wire.AuthorStatusPassAdd || len(resp.ServerMsg) != 0 {
 		t.Fatalf("%v %q", resp.Status, resp.ServerMsg)
@@ -1520,7 +1520,7 @@ func TestAStandingMarkDeniesAnUnrevokedContext(t *testing.T) {
 	}
 	resp := h.Handle(context.Background(), peer, req("alice", "vty0", "service=shell", "cmd=show"))
 	if resp.Status == wire.AuthorStatusFail && lastRecord(t, log)["reason"] == "credential_revoked" {
-		t.Fatalf("a lifted mark still denied: %v", lastRecord(t, log))
+		t.Fatalf("a undone mark still denied: %v", lastRecord(t, log))
 	}
 }
 
@@ -1540,8 +1540,8 @@ func authWith(t *testing.T, ceiling uint8, attrs ...string) (*Handler, *memory.S
 // A session authorization above the context's level is permitted (spec §5.2).
 // SR Linux 26.7.2 sends its login START at priv_lvl 0 and its session
 // authorization at 1, above the 0 port49 holds (tests/lab/evidence/L76-nokia_srlinux/decisions.jsonl:
-// every redeem has session.privilege 0, every authorize_session has
-// session.privilege 1 and held_privilege 0); the reply's level is policy's, so
+// every redeem has session.priv_lvl 0, every authorize_session has
+// session.priv_lvl 1 and held_priv_lvl 0); the reply's level is policy's, so
 // the request is not compared. The context afterwards holds the reply's
 // level, clamped to the ceiling, and never the request's: each case asks at 15
 // from a context at 1, and a later command at 15 is permitted only where the
@@ -1612,9 +1612,9 @@ func TestSessionAuthorizationAboveTheContextLevelStillMeetsTheOtherChecks(t *tes
 	}
 }
 
-// session.held_privilege is the context's level when the request arrived, on
+// session.held_priv_lvl is the context's level when the request arrived, on
 // every authorization record whose context was read, permits and denials, and
-// present when it is 0. session.privilege stays the request header's level.
+// present when it is 0. session.priv_lvl stays the request header's level.
 // No context was read on context_missing, so the field is absent there.
 func TestHeldPrivilegeIsRecordedOnEveryAuthorizationRecordWithAContext(t *testing.T) {
 	for _, tc := range []struct {
@@ -1644,15 +1644,15 @@ func TestHeldPrivilegeIsRecordedOnEveryAuthorizationRecordWithAContext(t *testin
 				t.Fatalf("the case does not exercise what it names: %v", rec)
 			}
 			sess := rec["session"].(map[string]any)
-			got, ok := sess["held_privilege"]
+			got, ok := sess["held_priv_lvl"]
 			if !ok || got != float64(tc.held) {
-				t.Fatalf("session.held_privilege: want %d present, got %v (present=%v) in %v", tc.held, got, ok, sess)
+				t.Fatalf("session.held_priv_lvl: want %d present, got %v (present=%v) in %v", tc.held, got, ok, sess)
 			}
-			if sess["privilege"] != float64(tc.lvl) {
-				t.Fatalf("session.privilege must stay the request header's level %d: %v", tc.lvl, sess)
+			if sess["priv_lvl"] != float64(tc.lvl) {
+				t.Fatalf("session.priv_lvl must stay the request header's level %d: %v", tc.lvl, sess)
 			}
 			if _, ok := rec["request"].(map[string]any)["priv_lvl"]; ok {
-				t.Fatalf("request.priv_lvl duplicated session.privilege and is not recorded: %v", rec["request"])
+				t.Fatalf("request.priv_lvl duplicated session.priv_lvl and is not recorded: %v", rec["request"])
 			}
 		})
 	}
@@ -1664,8 +1664,8 @@ func TestHeldPrivilegeIsRecordedOnEveryAuthorizationRecordWithAContext(t *testin
 		if rec["reason"] != "context_missing" {
 			t.Fatalf("%v", rec)
 		}
-		if _, ok := rec["session"].(map[string]any)["held_privilege"]; ok {
-			t.Fatalf("no context was read, so held_privilege is absent: %v", rec["session"])
+		if _, ok := rec["session"].(map[string]any)["held_priv_lvl"]; ok {
+			t.Fatalf("no context was read, so held_priv_lvl is absent: %v", rec["session"])
 		}
 	})
 }

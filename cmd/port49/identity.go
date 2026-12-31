@@ -83,7 +83,7 @@ func printIdentity(w io.Writer, id api.Identity) {
 	if id.ConnectionEndsAt != "" {
 		// max_session_age's end for this connection, not a device session's:
 		// a role's ceiling on a device may end one sooner (pre-flight M16).
-		fmt.Fprintf(w, "; this connection lasts until %s (a device's own session ceiling may end a session "+
+		fmt.Fprintf(w, "; this connection lasts until %s (a device may end its own session "+
 			"sooner)", id.ConnectionEndsAt)
 	}
 	fmt.Fprintln(w)

@@ -125,10 +125,10 @@ func TestAnAttemptGaugesWhatEtcdShowsOnlyAtAServerStart(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if v := testutil.ToFloat64(on.StoreMemberCertExpiry.WithLabelValues("daemon", "1")); v < float64(time.Now().Unix()) {
+	if v := testutil.ToFloat64(on.StoreMemberCertExpiry.WithLabelValues("port49d", "1")); v < float64(time.Now().Unix()) {
 		t.Errorf("member 1 expires at %v, which is in the past", v)
 	}
-	if v := testutil.ToFloat64(on.StoreCACertExpiry.WithLabelValues("daemon")); v < float64(time.Now().Unix()) {
+	if v := testutil.ToFloat64(on.StoreCACertExpiry.WithLabelValues("port49d")); v < float64(time.Now().Unix()) {
 		t.Errorf("the CA expires at %v, which is in the past", v)
 	}
 }

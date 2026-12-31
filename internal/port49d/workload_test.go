@@ -46,9 +46,9 @@ func withWorkloadAnchor(t *testing.T, cfg *config.Config, ca *testpki.CA) string
 // workloadPolicyBody is minimalPolicy with a workload subject naming id.
 func workloadPolicyBody(id string) string {
 	return strings.NewReplacer(
-		`subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]`,
-		`subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s},
-           {name: svc, identity: ["`+id+`"], username: svc-oxidized, token_ttl: 60s}]`,
+		`subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]`,
+		`subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s},
+           {name: svc, principal: ["`+id+`"], username: svc-oxidized, token_ttl: 60s}]`,
 		`grants: [{subject: s, scope: all_devices, roles: [r]}]`,
 		`grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: svc, scope: all_devices, roles: [r]}]`,
 	).Replace(minimalPolicy)
@@ -71,13 +71,13 @@ func TestAWorkloadBrokerBuildsAndSaysWhatItTrusts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if b.Workload == nil || !b.Workload.Anchor.Equal(ca.Cert) || len(anchors) != 2 ||
-		anchors[1].key != "broker.identity.machines[].trust_anchor_file" {
+		anchors[1].key != "broker.identity.machines[].client_ca_file" {
 		t.Fatalf("workload %+v anchors %+v", b.Workload, anchors)
 	}
 	for _, want := range []string{
-		"identity: machines: x509 (trust anchor " + path + "; SPIFFE trust domains corp.example.com; principal: the certificate's one URI SAN)",
+		"identity: machines: certificate (client CA " + path + "; SPIFFE trust domains corp.example.com; principal: the certificate's one URI SAN)",
 		"identity: workload certificates are issued and renewed by your CA, never by port49",
-		"policy: 1 workload identities mint for no one: spiffe://lab.example.net/host/x (subject svc): no machines x509 verifier lists trust domain lab.example.net",
+		"policy: 1 workload identities mint for no one: spiffe://lab.example.net/host/x (subject svc): no machines certificate verifier lists trust domain lab.example.net",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())
@@ -96,7 +96,7 @@ func TestASpiffeIdentityWithNoWorkloadVerifierIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "mint for no one: spiffe://corp.example.com/host/oxidized-01 (subject svc): no "+
-		"broker.identity.machines x509 verifier is configured") {
+		"broker.identity.machines certificate verifier is configured") {
 		t.Fatalf("%s", out.String())
 	}
 }
@@ -131,7 +131,7 @@ func TestAnUnreadableAnchorNamesItsKey(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "gone.pem")
 	cfg.Broker.WorkloadCAFile = missing
 	if err := buildWith(cfg); err == nil || !strings.Contains(err.Error(),
-		"broker.identity.machines[].trust_anchor_file "+missing+": lstat "+missing) {
+		"broker.identity.machines[].client_ca_file "+missing+": lstat "+missing) {
 		t.Fatalf("workload anchor: %v", err)
 	}
 	cfg.Broker.WorkloadCAFile = ""
@@ -154,8 +154,8 @@ func TestAnAnchorSignedByTheOtherRefusesTheStart(t *testing.T) {
 		"the human anchor signs the workload anchor": {root.Cert, sub.Cert},
 		"the workload anchor signs the human anchor": {sub.Cert, root.Cert},
 	} {
-		err := distinctAnchors(namedAnchor{key: "broker.client_ca_file", cert: c.human},
-			namedAnchor{key: "broker.identity.machines[].trust_anchor_file", cert: c.workload})
+		err := distinctAnchors(namedAnchor{key: "broker.identity.humans[].client_ca_file", cert: c.human},
+			namedAnchor{key: "broker.identity.machines[].client_ca_file", cert: c.workload})
 		if err == nil || !strings.Contains(err.Error(), "chains to both anchors and is refused at every request; anchor each "+
 			"list at its own issuing CA") {
 			t.Errorf("%s: %v", name, err)
@@ -190,16 +190,16 @@ func TestCertificateStatusCoversBothAnchors(t *testing.T) {
 	if uncoveredAnchor(ccfg, human.Cert) || !uncoveredAnchor(ccfg, work.Cert) {
 		t.Fatal("coverage: the users' anchor is covered and the workloads' is not")
 	}
-	wa := namedAnchor{key: "broker.identity.machines[].trust_anchor_file", cert: work.Cert}
+	wa := namedAnchor{key: "broker.identity.machines[].client_ca_file", cert: work.Cert}
 	// What the start says follows on_unavailable: refuse answers 503, allow
 	// admits the certificate unchecked.
 	line := anchorCoverLine(wa, ccfg, "refuse")
-	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].trust_anchor_file) "+
+	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].client_ca_file) "+
 		"will be refused (503; final at port49 workload)") || !strings.Contains(line, "turn the CA's CRL on") {
 		t.Fatalf("uncovered, refuse: %q", line)
 	}
 	line = anchorCoverLine(wa, ccfg, "allow")
-	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].trust_anchor_file) "+
+	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].client_ca_file) "+
 		"will be admitted with its revocation status unchecked (on_unavailable: allow)") ||
 		strings.Contains(line, "refused") || !strings.Contains(line, "turn the CA's CRL on") {
 		t.Fatalf("uncovered, allow: %q", line)
@@ -229,7 +229,7 @@ func TestCertificateStatusCoversBothAnchors(t *testing.T) {
 }
 
 // workloadRunConfig is writeRunConfig(b) with the human anchor and a
-// workload anchor at workPath as broker.identity's two x509 verifiers
+// workload anchor at workPath as broker.identity's two certificate verifiers
 // (corp.example.com), in place of client_ca_file.
 func workloadRunConfig(t *testing.T, b *config.BrokerConfig, workPath string) string {
 	t.Helper()
@@ -238,12 +238,12 @@ func workloadRunConfig(t *testing.T, b *config.BrokerConfig, workPath string) st
 	if err != nil {
 		t.Fatal(err)
 	}
-	was := "  client_ca_file: " + b.ClientCAFile + "\n"
+	was := "  identity: {humans: [{type: certificate, client_ca_file: " + b.ClientCAFile + "}]}\n"
 	if !bytes.Contains(raw, []byte(was)) {
 		t.Fatalf("writeRunConfig no longer writes %q", was)
 	}
-	now := "  identity:\n    humans: [{type: x509, trust_anchor_file: " + b.ClientCAFile + "}]\n" +
-		"    machines: [{type: x509, trust_anchor_file: " + workPath + ", spiffe_trust_domains: [corp.example.com]}]\n"
+	now := "  identity:\n    humans: [{type: certificate, client_ca_file: " + b.ClientCAFile + "}]\n" +
+		"    machines: [{type: certificate, client_ca_file: " + workPath + ", spiffe_trust_domains: [corp.example.com]}]\n"
 	if err := os.WriteFile(cfgPath, bytes.Replace(raw, []byte(was), []byte(now), 1), 0o600); err != nil {
 		t.Fatal(err)
 	}

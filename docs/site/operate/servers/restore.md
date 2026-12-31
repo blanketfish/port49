@@ -253,7 +253,7 @@ those that were made while every broker was down. If you lost every broker's `st
       jq -R -c 'fromjson? | select(.event=="revoke") | {ts, reason, principal, revocation}'
     ```
 
-    With containers, read `docker compose logs --no-log-prefix port49-broker` instead. `revocation_lifted` means that access was given back.
+    With containers, read `docker compose logs --no-log-prefix port49-broker` instead. `revocation_undone` means that access was given back.
 
 2. Revoke each one that the brokers can't know, while they are all still stopped. Doing one twice does no harm. For a certificate, use `--cert-issuer` and
    `--cert-serial`. The command is [`port49-broker revoke`](../../reference/commands/port49-broker.md#port49-broker-revoke):
@@ -284,7 +284,7 @@ those that were made while every broker was down. If you lost every broker's `st
 
 ## 5. Start port49
 
-1. Check the policy file ([`policy_file`](../../reference/config/port49d.md#broker-policy_file)) **on every broker host** before any broker starts. At this one start, port49
+1. Check the policy file ([`policy_file`](../../reference/config/port49d.md#policy_file)) **on every broker host** before any broker starts. At this one start, port49
    doesn't compare it with the last policy, and logs `no bundle has been judged on this keyspace`.
 2. **If you changed the encryption key after this snapshot,** with Helm you did this in step 1. With systemd and containers, put the old key's file back and name it as
    [`encryption.previous`](../../reference/config/port49d.md#encryption-previous), on every port49d and broker, before you start anything. `current` stays the new key. Without
@@ -364,8 +364,8 @@ stop working, and people sign in again. **If the old CA leaked, or you aren't su
 
 ## 6. Bring back what changed since the snapshot
 
-- **Access you had given back:** if the broker put an old revocation back, lift it again with
-  [`port49 revoke --lift`](../../reference/commands/port49.md#port49-revoke).
+- **Access you had given back:** if the broker put an old revocation back, undo it again with
+  [`port49 revoke --undo`](../../reference/commands/port49.md#port49-revoke).
 - **Single sessions you had ended,** with `--device`, `--mine` or a logout: they are open again. End them again.
 - **Re-created directory entries:** run [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget) again for each.
 - **Helm:** resume the GitOps controller. Without one, a `helm upgrade` brings back a deleted autoscaler.
@@ -384,10 +384,10 @@ Use this only if people sign in with a directory password, their second factors 
 On **your computer**:
 
 ```sh title="On your computer"
-port49 directory import < enrollments-<date>.json
+port49 directory import-enrollments < enrollments-<date>.json
 ```
 
-[`port49 directory import`](../../reference/commands/port49.md#port49-directory-import) needs admin rights and your security key. It refuses if someone enrolled or was reset after the
+[`port49 directory import-enrollments`](../../reference/commands/port49.md#port49-directory-import-enrollments) needs admin rights and your security key. It refuses if someone enrolled or was reset after the
 export. `--replace` imports anyway: those changes are lost, and an authenticator you had reset works again.
 
 If it lacks the export's encryption key, the message names it. Set that key as `encryption.previous`.

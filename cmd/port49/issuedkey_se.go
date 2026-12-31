@@ -36,7 +36,7 @@ func heldSEPair(sf *sessionFlags) (issuedPair, error) {
 func issuedSEKey(sf *sessionFlags) (hwkey.Key, error) {
 	label, err := seLabel(sf)
 	if err != nil {
-		return nil, fmt.Errorf("issued_key_store is secure_enclave, and %v", err)
+		return nil, fmt.Errorf("sign_in_key_store is secure_enclave, and %v", err)
 	}
 	k, err := openSE(label)
 	if errors.Is(err, secureenclave.ErrNotFound) {
@@ -44,11 +44,11 @@ func issuedSEKey(sf *sessionFlags) (hwkey.Key, error) {
 	}
 	var dup *secureenclave.DuplicateError
 	if errors.As(err, &dup) {
-		return nil, fmt.Errorf("issued_key_store is secure_enclave, and %s: delete them with `port49 login "+
+		return nil, fmt.Errorf("sign_in_key_store is secure_enclave, and %s: delete them with `port49 login "+
 			"--delete-key` and log in again, which makes one", strings.TrimPrefix(dup.Error(), "secureenclave: "))
 	}
 	if err != nil {
-		return nil, fmt.Errorf("issued_key_store is secure_enclave, and the Secure Enclave refused: %w", err)
+		return nil, fmt.Errorf("sign_in_key_store is secure_enclave, and the Secure Enclave refused: %w", err)
 	}
 	return k, nil
 }
@@ -91,8 +91,8 @@ func generateSELocked(sf *sessionFlags, label string) (hwkey.Key, error) {
 // not a failure. The next sign-in makes one key.
 func deleteSecureEnclaveKey(sf *sessionFlags, stdout, stderr io.Writer) int {
 	if sf.issuedKeyStore != storeEncl {
-		fmt.Fprintf(stderr, "port49 login: --delete-key deletes the key of issued_key_store: secure_enclave, and "+
-			"issued_key_store is %s here\n", cmp.Or(sf.issuedKeyStore, storeAuto))
+		fmt.Fprintf(stderr, "port49 login: --delete-key deletes the key of sign_in_key_store: secure_enclave, and "+
+			"sign_in_key_store is %s here\n", cmp.Or(sf.issuedKeyStore, storeAuto))
 		return 2
 	}
 	if err := seAvailable(); err != nil {

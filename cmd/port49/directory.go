@@ -41,7 +41,7 @@ func directoryCmd(args []string, stdout, stderr io.Writer) int {
 			"also replaces, for good, every second factor that can't be decrypted. If an encryption key was removed from the "+
 			"config, put it back instead. If the broker's file of second factors is lost, this starts an empty one, so "+
 			"everyone must set up again.")
-	case "import":
+	case "import-enrollments":
 		replace = fs.Bool("replace", false, "Import even if someone set up or reset a second factor after the export was "+
 			"made. Their change is lost, and an authenticator that was reset since then works again. Without it, the broker refuses such an export.")
 	default:
@@ -65,8 +65,8 @@ func directoryCmd(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "name the person, such as user:alice@example.com, or use --all")
 	case fs.NArg() < want:
 		return cmdhelp.Wrong(fs, "name the person or workload, as the log does, such as user:alice@example.com")
-	case fs.NArg() > want && args[0] == "import":
-		return cmdhelp.Wrong(fs, "%s; the export is read from standard input: port49 directory import < file",
+	case fs.NArg() > want && args[0] == "import-enrollments":
+		return cmdhelp.Wrong(fs, "%s; the export is read from standard input: port49 directory import-enrollments < file",
 			cmdhelp.Extra(fs, 0))
 	case fs.NArg() > want && want == 0:
 		return cmdhelp.Wrong(fs, "name one person or use --all, not both")
@@ -113,7 +113,7 @@ func directoryImport(name string, replace bool, stdout, stderr io.Writer) int {
 			"the file\n", name, api.MaxImportBytes>>20)
 		return 1
 	case len(body) == 0:
-		fmt.Fprintln(stderr, name+": no export on standard input: port49 directory import < enrollments.export")
+		fmt.Fprintln(stderr, name+": no export on standard input: port49 directory import-enrollments < enrollments.export")
 		return 1
 	}
 	path := "/v1/directory/import?replace=false"

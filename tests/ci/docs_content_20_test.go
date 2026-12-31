@@ -17,14 +17,14 @@ func init() {
 		"enrollment_closed", "the password alone is enough", "**Wrong passwords.**", "reset-second-factor --all",
 	)
 	mustSay["install/admin-access.md"] = append(mustSay["install/admin-access.md"],
-		"revoke_others", "lift_revocations", "Choose at least two port49 admins", "group: ", "identity: [", "If your directory is down",
+		"revoke_others", "undo_revocations", "Choose at least two port49 admins", "group: ", "principal: [", "If your directory is down",
 	)
 	mustSay["install/script-identities.md"] = append(mustSay["install/script-identities.md"],
 		"machine_group", "step-ca", "step-ca-workload.tpl", "Use a separate CA", "wWWHomePage",
 	)
 	mustSay["agents/sign-in.md"] = append(mustSay["agents/sign-in.md"],
 		"POST /v1/certificate", "idp_mfa", "`sid`", "trust_domain_unresolved", "jwks_max_age",
-		"certificate_lifetime", "`sub`", "port49 revoke --lift",
+		"certificate_lifetime", "`sub`", "port49 revoke --undo",
 		"certificate_status_unavailable", "issuer_file", "disabled: true", "admitted with its revocation status unchecked",
 		"identity_unmapped", "multi-valued", "X509:<I>", "nested_groups", "enrollment_closed", "new_entries_for",
 		"systemctl reload port49-broker", "kill -s HUP", "attestationRootsConfigMap",

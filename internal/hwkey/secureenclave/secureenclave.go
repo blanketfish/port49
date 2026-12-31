@@ -3,7 +3,7 @@
 // experimental and opt-in: it was built without a Mac to run it on, and L63
 // (whether an unsigned port49 may make and keep such a key at all) is open.
 // It is chosen only by name, a secure-enclave:label=NAME reference or
-// issued_key_store: secure_enclave, and a process that opens or makes a key
+// sign_in_key_store: secure_enclave, and a process that opens or makes a key
 // says so in one line, once. Every Security.framework failure is a refusal
 // naming its OSStatus; nothing here falls back to another store.
 //

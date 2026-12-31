@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/blanketfish/port49/internal/renames"
 )
 
 // Of is err, a yaml.v3 decode error, as it is shown.
@@ -25,6 +27,10 @@ func Of(err error) error {
 	}
 	parts := make([]string, len(te.Errors))
 	for i, e := range te.Errors {
+		if hint, ok := renames.HintEntry(e); ok {
+			parts[i] = hint
+			continue
+		}
 		parts[i] = faultAt(e, typeCategory(e))
 	}
 	return errors.New(strings.Join(parts, "; "))
@@ -51,6 +57,13 @@ func Fix(err error) string {
 		fix := "check the value against the configuration reference"
 		switch typeCategory(e) {
 		case categoryUnknown:
+			if _, renamed := renames.HintEntry(e); renamed {
+				if renames.HintSays(e) {
+					continue // the message already says what to do
+				}
+				fix = "use the new name"
+				break
+			}
 			fix = "check the key's spelling and indentation against the configuration reference"
 		case categoryTwice:
 			fix = "remove one of the two"
@@ -60,6 +73,14 @@ func Fix(err error) string {
 		}
 	}
 	return strings.Join(fixes, "; ")
+}
+
+// Suffix is Fix as the end of a message: "; " and the fix, or nothing when the message already says what to do.
+func Suffix(err error) string {
+	if fix := Fix(err); fix != "" {
+		return "; " + fix
+	}
+	return ""
 }
 
 // Described is err, a yaml.v3 decode error, as a strict decode of a policy
@@ -163,6 +184,9 @@ func describeEntry(e string) string {
 			}
 			return at + "found " + tagWords[tag] + " where " + typeWords(rest[i+len(" into "):]) + " belongs"
 		}
+	}
+	if hint, ok := renames.HintEntry(e); ok {
+		return hint
 	}
 	if entryField.MatchString(rest) {
 		return at + "an unknown field; check the key's spelling and indentation"

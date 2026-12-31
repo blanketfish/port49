@@ -34,13 +34,13 @@ func TestTheWorkloadMappingStartLines(t *testing.T) {
 		"port49-broker: directory: workload certificates map by spiffe_id (weak, pinned to CN=Workloads Issuing CA,O=Corp) " +
 			"through uid under (objectClass=user); every workload this verifier accepts must have exactly one entry " +
 			"holding its SPIFFE ID: none is refused identity_unmapped, two or more identity_ambiguous, and while the " +
-			"directory is down past grace it is refused directory_unavailable; username from the identity subject listing the SPIFFE ID, else from " +
+			"directory is down past grace it is refused directory_unavailable; username from the principal subject listing the SPIFFE ID, else from " +
 			"sAMAccountName; an entry holding a SPIFFE ID in uid is never a person's; machine_group subjects match " +
 			"them, group subjects never\n",
 		"port49-broker: directory: a mapped workload mints only while a server answers or its membership was verified " +
 			"within grace (4h0m0s): past it its mints are refused directory_unavailable (port49 workload exits 75); its " +
 			"live device sessions go unstamped from the first scheduled refresh that cannot verify it, and deny " +
-			"context_stale once port49d's session.staleness_ceiling has passed since the last one that did; pre-warm " +
+			"context_stale once port49d's session.stale_after has passed since the last one that did; pre-warm " +
 			"every 1h0m0s keeps mapped workloads verified (machine_group members and each spiffe:// identity a subject " +
 			"lists, up to prewarm.max_principals (10000) besides the people's)\n",
 		"port49-broker: directory: uid must be writable only by directory administrators: whoever can write it on an " +
@@ -94,7 +94,7 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
+  - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
   - {name: backup_hosts, machine_group: backup-hosts, token_ttl: 5m}
 grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: backup_hosts, scope: all_devices, roles: [r]}]
 ` + runKeys
@@ -110,7 +110,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: backup_hosts, s
 	cfg.Broker.RefreshInterval = 5 * time.Minute
 	var dir syncBuffer
 	announceDirectory(&dir, "port49d", cfg, buildPolicy(t, cfg, strings.Replace(body,
-		`identity: ["user:alice@example.com"], username: alice,`, `identity: ["user:alice@example.com"],`, 1)))
+		`principal: ["user:alice@example.com"], username: alice,`, `principal: ["user:alice@example.com"],`, 1)))
 	if !strings.Contains(dir.String(), want) {
 		t.Fatalf("a directory, no mapping:\n%s", dir.String())
 	}

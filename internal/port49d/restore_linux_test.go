@@ -62,13 +62,13 @@ func TestARestoreUnderARunningDaemonKeepsItsMarks(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitInForce(t, &out, "principal", 1)
-	waitMetric(t, &out, `port49_store_feed_up{feed="marks"} 1`)
+	waitMetric(t, &out, `port49_store_feed_up{feed="revocations"} 1`)
 	restore(t, proxy, root, key)
 	waitFor(t, &out, "store: the marks feed's revision was compacted")
 	waitFor(t, &out, "port49d: store: 1 revocation(s) this port49d enforces are missing from the store as its "+
-		"marks feed reloads (an etcd restore, or lifted on port49-broker while the feed was down) and stay in "+
-		"force here (to release one lifted on purpose, revoke it again on port49-broker, then lift it with "+
-		"port49 revoke --lift, or restart this port49d after checking that the store is reachable, because a start waits for it): principal user:alice@example.com")
+		"marks feed reloads (an etcd restore, or undone on port49-broker while the feed was down) and stay in "+
+		"force here (to release one undone on purpose, revoke it again on port49-broker, then undo it with "+
+		"port49 revoke --undo, or restart this port49d after checking that the store is reachable, because a start waits for it): principal user:alice@example.com")
 	// A mark put after the restore arrives only once the reload is done and
 	// the feed follows again: then both stand.
 	if _, err := root.Put(ctx, bob, mark("bob")); err != nil {
@@ -82,7 +82,7 @@ func TestARestoreUnderARunningDaemonKeepsItsMarks(t *testing.T) {
 	brk := brokerOn(t, srv, daemonCfg)
 	alice := broker.RevokeRequest{Principal: "user:alice@example.com", Origin: "test: the operator"}
 	if _, err := brk.Lift(ctx, alice); !errors.Is(err, broker.ErrNotRevoked) {
-		t.Fatalf("a lift of a mark the store lacks: %v, want ErrNotRevoked", err)
+		t.Fatalf("an undo of a mark the store lacks: %v, want ErrNotRevoked", err)
 	}
 	if _, err := brk.Revoke(ctx, alice); err != nil {
 		t.Fatal(err)

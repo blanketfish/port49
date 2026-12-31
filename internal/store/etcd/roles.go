@@ -493,7 +493,7 @@ func (k keys) beyondDaemon(key, end string, write bool) string {
 			return ""
 		}
 	}
-	return "writes outside the families the daemon writes"
+	return "writes outside the families port49d writes"
 }
 
 // CheckIdentityAt is CheckIdentity for a keyspace holding scope's families
@@ -608,7 +608,7 @@ func (k keys) beyondSessionDaemon(key, end string, write bool) string {
 	}
 	if key < clientv3.GetPrefixRangeEnd(ds) && (end == "\x00" || last > ds) {
 		return "reaches into ds/ past the marks records (ds/m/) and its own (ds/m/port49d@): a broker's " +
-			"snapshot records (ds/b/) hold pins and logout keys the daemon must not read"
+			"snapshot records (ds/b/) hold pins and logout keys port49d must not read"
 	}
 	return k.beyondDaemon(key, end, write)
 }

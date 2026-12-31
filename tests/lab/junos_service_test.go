@@ -149,7 +149,7 @@ func (p junosServicePhaseResult) render() string {
 		fmt.Fprintf(&b, "port49's own record:\n\n```\nevent=authorize_session verdict=%s reason=%s\n"+
 			"    request.service=%q\n    request.raw=%v\n    port=%q rem_addr=%q priv=%v\n```\n\n",
 			str(p.authz, "verdict"), str(p.authz, "reason"), str(req, "service"), strs(req, "raw"),
-			str(s, "port"), str(s, "rem_addr"), s["privilege"])
+			str(s, "port"), str(s, "rem_addr"), s["priv_lvl"])
 	}
 
 	if p.cliAuth != "" {

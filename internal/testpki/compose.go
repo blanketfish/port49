@@ -17,7 +17,7 @@ import (
 // certificate per etcd user (root, port49d, port49-broker), the broker's
 // lab PKI under broker/ for email and for ComposeOperator and ComposeBob,
 // the device key as keys/tacacs_v1, and each component's sealing key as
-// secrets/encryption.key and secrets/broker-encryption.key (the names port49d key sealing writes; files,
+// secrets/encryption.key and secrets/broker-encryption.key (the names port49d key encryption writes; files,
 // never an env file: nothing secret may show in a container's environment).
 // Valid 24h, as WriteLab's (WriteComposeValid asks for another time). Nothing it writes protects anything real: a trial and the
 // tests use it, never a deployment.

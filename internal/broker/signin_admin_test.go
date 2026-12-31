@@ -195,7 +195,7 @@ func TestTheReSealPassNeverRevertsAResetAll(t *testing.T) {
 }
 
 // Reset makes the record reopened for reopen_for with no secret, prints
-// what it removed, and records second_factor_reset with the origin; a
+// what it removed, and records reset_second_factor with the origin; a
 // sign-in then enrolls (the lost phone at 3am).
 func TestResetReopensEnrollment(t *testing.T) {
 	ctx := context.Background()
@@ -211,11 +211,11 @@ func TestResetReopensEnrollment(t *testing.T) {
 	if got.State != store.SecondFactorReopened || len(got.Secret) != 0 || !got.Until.Equal(f.now.Add(f.b.PasswordSignIn.ReopenFor)) {
 		t.Fatalf("%s", shape(got))
 	}
-	recs := eventsOf(f.records(t), decision.EventSecondFactorReset)
+	recs := eventsOf(f.records(t), decision.EventResetSecondFactor)
 	if len(recs) != 1 || recs[0]["principal"] != alicePrincipal {
 		t.Fatalf("%v", recs)
 	}
-	body := recs[0]["second_factor_reset"].(map[string]any)
+	body := recs[0]["reset_second_factor"].(map[string]any)
 	if body["origin"] != "offline uid 0" || body["reopen_until"] != until || body["enrolled_from"] != "192.0.2.0/32" {
 		t.Fatalf("%v", body)
 	}
@@ -328,7 +328,7 @@ func overFile(t *testing.T, f *fixture, path string, keys crypt.Keys) {
 
 // D7: lost → reset --all → the unreadable file sits beside the new one,
 // the gauge reads 1, an enroll for an old entry answers 202, an active
-// factor is untouched, and second_factor_reset {"all": true} is recorded.
+// factor is untouched, and reset_second_factor {"all": true} is recorded.
 func TestResetAllReplacesALostStoreAndOpensTheWindow(t *testing.T) {
 	ctx := context.Background()
 	f, _ := newSignInFixture(t)
@@ -359,9 +359,9 @@ func TestResetAllReplacesALostStoreAndOpensTheWindow(t *testing.T) {
 	if f.b.EnrollmentStoreLost() != "" || testutil.ToFloat64(f.b.Metrics.DirectoryEnrollmentStoreOK) != 1 {
 		t.Fatal("the store is still lost")
 	}
-	recs := eventsOf(f.records(t), decision.EventSecondFactorReset)
+	recs := eventsOf(f.records(t), decision.EventResetSecondFactor)
 	if len(recs) != 1 || recs[0]["principal"] != nil ||
-		recs[0]["second_factor_reset"].(map[string]any)["all"] != true {
+		recs[0]["reset_second_factor"].(map[string]any)["all"] != true {
 		t.Fatalf("%v", recs)
 	}
 	enrollAlice(t, f) // an old entry, no window but --all's: a 202
@@ -465,7 +465,7 @@ func TestResetAllDropsNoActiveFactor(t *testing.T) {
 }
 
 // D7, I15: init-enrollments on an empty store creates the mark, clears
-// lost, sets the gauge 1, records second_factor_reset {"created": true}
+// lost, sets the gauge 1, records reset_second_factor {"created": true}
 // with no principal; a second run is refused and writes nothing; on a
 // tampered file, or a store holding records with no mark, it is refused
 // naming import and reset-second-factor --all.
@@ -490,16 +490,16 @@ func TestInitEnrollmentsCreatesTheStoreOnce(t *testing.T) {
 			t.Errorf("init-enrollments says %q, want it to say %q", text, want)
 		}
 	}
-	recs := eventsOf(f.records(t), decision.EventSecondFactorReset)
+	recs := eventsOf(f.records(t), decision.EventResetSecondFactor)
 	if len(recs) != 1 || recs[0]["principal"] != nil ||
-		recs[0]["second_factor_reset"].(map[string]any)["created"] != true {
+		recs[0]["reset_second_factor"].(map[string]any)["created"] != true {
 		t.Fatalf("%v", recs)
 	}
 	m1, _ := f.b.Enrollments.GetEnrollmentMark(ctx)
 	_, err = f.b.InitEnrollments(ctx, "o")
 	m2, _ := f.b.Enrollments.GetEnrollmentMark(ctx)
 	if err == nil || !strings.Contains(err.Error(), "the enrollment store is already there") || m1.Rev != m2.Rev ||
-		len(eventsOf(f.records(t), decision.EventSecondFactorReset)) != 1 {
+		len(eventsOf(f.records(t), decision.EventResetSecondFactor)) != 1 {
 		t.Fatalf("a second run: %v", err)
 	}
 
@@ -509,7 +509,7 @@ func TestInitEnrollmentsCreatesTheStoreOnce(t *testing.T) {
 	before, _ := os.ReadFile(path)
 	_, err = f.b.InitEnrollments(ctx, "o")
 	after, _ := os.ReadFile(path)
-	if err == nil || !strings.Contains(err.Error(), "port49 directory import") ||
+	if err == nil || !strings.Contains(err.Error(), "port49 directory import-enrollments") ||
 		!strings.Contains(err.Error(), "reset-second-factor --all") || !bytes.Equal(before, after) {
 		t.Fatalf("a tampered file: %v", err)
 	}
@@ -541,7 +541,7 @@ func sealedStore(t *testing.T, f *fixture, withMark bool) {
 // D13: an export holds no secret or entry id in the clear; import into an
 // empty store restores sign-in; import without replace over a later
 // enrollment is refused naming --replace; with replace it replaces;
-// enrollments_import is recorded.
+// import_enrollments is recorded.
 func TestExportImport(t *testing.T) {
 	ctx := context.Background()
 	f, _ := newSignInFixture(t)
@@ -575,11 +575,11 @@ func TestExportImport(t *testing.T) {
 		CSR: csrOf(t, newECKey(t))}); w.Code != 200 {
 		t.Fatalf("sign-in after the import: %s", shown(w))
 	}
-	imports := eventsOf(g.records(t), decision.EventEnrollmentsImport)
+	imports := eventsOf(g.records(t), decision.EventImportEnrollments)
 	if len(imports) != 1 {
 		t.Fatalf("%v", imports)
 	}
-	if body := imports[0]["enrollments_import"].(map[string]any); body["origin"] != "offline uid 0" ||
+	if body := imports[0]["import_enrollments"].(map[string]any); body["origin"] != "offline uid 0" ||
 		body["records"] != float64(1) || body["replaced"] != nil {
 		t.Fatalf("%v", body)
 	}
@@ -601,7 +601,7 @@ func TestExportImport(t *testing.T) {
 	if _, err := g.b.Enrollments.GetSecondFactor(ctx, bobPrincipal); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("--replace kept the later record: %v", err)
 	}
-	if body := eventsOf(g.records(t), decision.EventEnrollmentsImport)[1]["enrollments_import"].(map[string]any); body["replaced"] != true {
+	if body := eventsOf(g.records(t), decision.EventImportEnrollments)[1]["import_enrollments"].(map[string]any); body["replaced"] != true {
 		t.Fatalf("%v", body)
 	}
 
@@ -612,7 +612,7 @@ func TestExportImport(t *testing.T) {
 	}
 }
 
-// Unlock clears the principal's count and records sign_in_unlock with the
+// Unlock clears the principal's count and records unlock_sign_in with the
 // count it held; the next sign-in is judged.
 func TestUnlockClearsTheCount(t *testing.T) {
 	ctx := context.Background()
@@ -632,10 +632,10 @@ func TestUnlockClearsTheCount(t *testing.T) {
 	if err != nil || text != "cleared 5 failed sign-ins for "+alicePrincipal+" here; every region's count starts again" {
 		t.Fatalf("%q, %v", text, err)
 	}
-	recs := eventsOf(f.records(t), decision.EventSignInUnlock)
+	recs := eventsOf(f.records(t), decision.EventUnlockSignIn)
 	if len(recs) != 1 || recs[0]["principal"] != alicePrincipal ||
-		recs[0]["sign_in_unlock"].(map[string]any)["failures"] != float64(5) ||
-		recs[0]["sign_in_unlock"].(map[string]any)["origin"] != "offline uid 0" {
+		recs[0]["unlock_sign_in"].(map[string]any)["failures"] != float64(5) ||
+		recs[0]["unlock_sign_in"].(map[string]any)["origin"] != "offline uid 0" {
 		t.Fatalf("%v", recs)
 	}
 	if w := f.signIn(t, req); w.Code != 200 {

@@ -41,7 +41,7 @@ func TestRealProcessesTurnCoreDumpsOff(t *testing.T) {
 	absent := filepath.Join(t.TempDir(), "absent.yaml")
 	for _, c := range []struct{ proc, args string }{
 		{"port49d", "--config " + absent},
-		{"port49d", "keys-diagnose --config " + absent},
+		{"port49d", "key diagnose --config " + absent},
 		{"port49-broker", "--config " + absent},
 		{"port49-broker", "revoke --offline --config " + absent},
 	} {

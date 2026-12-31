@@ -149,7 +149,7 @@ func (p l3nxTyped) render() string {
 			s := sub(r, "session")
 			fmt.Fprintf(&b, "event=%s verdict=%s reason=%s user=%q port=%q rem_addr=%q priv=%v method=%s\n",
 				str(r, "event"), str(r, "verdict"), str(r, "reason"), str(s, "username"),
-				str(s, "port"), str(s, "rem_addr"), s["privilege"], str(sub(r, "auth"), "method"))
+				str(s, "port"), str(s, "rem_addr"), s["priv_lvl"], str(sub(r, "auth"), "method"))
 		}
 		b.WriteString("```\n\n")
 	}

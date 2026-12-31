@@ -130,7 +130,7 @@ func (r *Resolver) Prewarm(ctx context.Context, groups []string) (PrewarmReport,
 // (design §10; Ruling 20). People take at most prewarm.max_principals, and
 // workloads, the two kinds together, as many again. machineGroups are the
 // policy's machine_group: values and workloads its listed spiffe:// identities
-// (pre-flight I-3: a workload granted by its own identity subject alone is in
+// (pre-flight I-3: a workload granted by its own principal subject alone is in
 // no group); without a mapping neither is read. A workload in both is
 // verified twice, which costs one search pair and no grant.
 func (r *Resolver) PrewarmAll(ctx context.Context, groups, machineGroups, workloads []string) (PrewarmReport, error) {

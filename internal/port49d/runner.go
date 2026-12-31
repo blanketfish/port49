@@ -311,7 +311,7 @@ func (r *runner) duties(ctx context.Context) {
 		}, func(f string, a ...any) { fmt.Fprintf(stderr, "port49-broker: "+f+"\n", a...) })
 	}()
 	// The scheduled refresh runs with no directory too: it stamps
-	// refreshed_at, which session.staleness_ceiling reads. Pre-warm returns
+	// refreshed_at, which session.stale_after reads. Pre-warm returns
 	// at once without one, and its wg.Done runs (pre-flight M-13).
 	go func() { defer wg.Done(); r.scheduledDuty(ctx) }()
 	go func() { defer wg.Done(); r.prewarmDuty(ctx) }()
@@ -548,8 +548,8 @@ func (r *runner) reloadHook(ctx context.Context, rescans prometheus.Counter) fun
 // sayPutBack is the put-back line, naming each mark (re-check R4).
 func sayPutBack(put []store.Revocation) {
 	fmt.Fprintf(stderr, "port49-broker: runner: %d revocation(s) in broker.state_dir/marks.json were missing from the "+
-		"store (an etcd restore, or a lift this replica's watch had not delivered: compacted away, or it stopped first) "+
-		"and are put back: %s; lift any that were lifted on purpose with port49 revoke --lift\n", len(put),
+		"store (an etcd restore, or an undo this replica's watch had not delivered: compacted away, or it stopped first) "+
+		"and are put back: %s; undo any that were undone on purpose with port49 revoke --undo\n", len(put),
 		namedMarks(put))
 }
 

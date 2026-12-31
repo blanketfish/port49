@@ -57,7 +57,7 @@ This page holds the measurements behind the [Arista EOS setup page](../../instal
 - On cEOS 4.36.3M over RFC 9887, break-glass logged in in 2.3 s with port49d stopped and 2.4 s with its listeners closed, and a token login went through the second server in 2.9 s ([L88-arista_ceos-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md)).
 - The reference over TLS on cEOS 4.36.3M passed cells a, b, d, e and f. EOS shows a TLS host without `port 300`, the default ([L88-arista_ceos-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md)).
 - With `single-connection` set, cEOS 4.36.3M over RFC 9887 still opens a new connection for each login while another is in use, so a failing login never held up another session's command. Commands answered in 0.25 s with three failing logins under way ([L94-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md)).
-- Break-glass with `single-connection` on, after port49d reset a de-admitted device's connection, was closed with the fix: on every declined path it logged in within 0.5 s of the key miss ([L31-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md)).
+- With `single-connection` on, after port49d reset the connection of a device it no longer admits, break-glass logged in within 0.5 s of the key miss, on every declined path ([L31-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md)).
 
 ### Taking port49 off
 

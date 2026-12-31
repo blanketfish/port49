@@ -75,8 +75,8 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}, {name: eos, match: {platform: arista_eos}, on_missing: exclude}]
 roles: [{name: r, permit: ["**"], deny: [interface @loopback]}]
 subjects:
-  - {name: c, identity: "user:carol@example.com", username: carol, token_ttl: 60s}
-  - {name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}
+  - {name: c, principal: "user:carol@example.com", username: carol, token_ttl: 60s}
+  - {name: s, principal: "user:alice@example.com", username: alice, token_ttl: 60s}
 grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: c, scope: eos, roles: [r]}]
 `
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -121,7 +121,7 @@ func TestASessionReplyThatWillNotFitIsRefusedAtMint(t *testing.T) {
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"], attributes: {arista_eos: ["home-directory*` + strings.Repeat("x", 225) + ` {principal}"]}}]
-subjects: [{name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:alice@example.com", username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -151,7 +151,7 @@ func TestASessionReplyThatWouldCarryASeparatorIsRefusedAtMint(t *testing.T) {
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"], attributes: {arista_eos: ["home-directory*{device}"]}}]
-subjects: [{name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:alice@example.com", username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {

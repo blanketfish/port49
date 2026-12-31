@@ -46,7 +46,7 @@ func (w wantRecord) lengthKept() bool { return w.typ != wire.TypeAuthen || w.len
 
 var (
 	longHex       = regexp.MustCompile(`[0-9a-fA-F]{32,}`)
-	certHashField = regexp.MustCompile(`"cert_sha256":"[0-9a-fA-F]*"`)
+	certHashField = regexp.MustCompile(`"cert_fingerprint":"sha256:[0-9a-fA-F]*"`)
 )
 
 // printableRuns returns each run of 6 or more printable ASCII bytes in b, so a

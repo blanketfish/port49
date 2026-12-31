@@ -512,7 +512,7 @@ func TestAPartialLogoutSaysTheRecoveryOfItsRecord(t *testing.T) {
 	}
 	out := said.String()
 	if !strings.Contains(out, "if the decision log has a revoke record with origin backchannel_logout for "+alicePrincipal) ||
-		!strings.Contains(out, "--lift") || strings.Contains(out, "only after") {
+		!strings.Contains(out, "--undo") || strings.Contains(out, "only after") {
 		t.Fatalf("the recovery said:\n%s", out)
 	}
 }
@@ -552,7 +552,7 @@ func TestTheAdvisedLiftTimeIsTheLogoutRecordsLife(t *testing.T) {
 		t.Fatalf("PutLogout was given %s, the record's life is %s", st.ttl, f.b.logoutRecordTTL())
 	}
 	if want := now.Add(st.ttl).UTC().Format(time.RFC3339); !strings.Contains(said.String(), "only after "+want) {
-		t.Fatalf("the lift time is not now plus the record's life (%s):\n%s", want, said.String())
+		t.Fatalf("the undo time is not now plus the record's life (%s):\n%s", want, said.String())
 	}
 }
 

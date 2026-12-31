@@ -258,7 +258,7 @@ def in_frames(exc, secret):
 
 
 def permitted(login, enable=None):
-    """`port49 workload token --format json`'s answer for leaf1, permitted."""
+    """`port49 workload token --json`'s answer for leaf1, permitted."""
     it = {"device": "leaf1", "verdict": "permit", "address": "10.0.0.11", "platform": "arista_eos",
           "username": "svc", "login": login, "expires_at": "2026-11-09T10:00:00Z"}
     if enable:

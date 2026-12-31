@@ -197,6 +197,26 @@ func goRenderFull(t *testing.T, valuesFiles ...string) ([]doc, string, error) {
 			}
 			return v, nil
 		},
+		"fromYamlArray": func(s string) []any {
+			var out []any
+			if err := yaml.Unmarshal([]byte(s), &out); err != nil {
+				return []any{err.Error()}
+			}
+			return out
+		},
+		"kindIs": func(kind string, v any) bool {
+			switch v.(type) {
+			case map[string]any:
+				return kind == "map"
+			case []any:
+				return kind == "slice"
+			case string:
+				return kind == "string"
+			}
+			return false
+		},
+		"first":     func(l []any) any { return l[0] },
+		"rest":      func(l []any) []any { return l[1:] },
 		"hasKey":    func(m map[string]any, k string) bool { _, ok := m[k]; return ok },
 		"contains":  func(sub, s string) bool { return strings.Contains(s, sub) },
 		"hasPrefix": func(prefix, s string) bool { return strings.HasPrefix(s, prefix) },

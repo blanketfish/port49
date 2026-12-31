@@ -227,7 +227,7 @@ func (b *Broker) logoutByHandWith(lt oidc.LogoutToken, rep RevokeReport, step fu
 func (b *Broker) logoutUnapplied(principal string, lift time.Time) string {
 	at := lift.UTC().Format(time.RFC3339)
 	return "end " + principal + "'s contexts with `port49 revoke --principal " + principal + "` (api: revoke_others), " +
-		"and lift it with `port49 revoke --lift --principal " + principal + "` (api: lift_revocations) only after " + at +
+		"and undo it with `port49 revoke --undo --principal " + principal + "` (api: undo_revocations) only after " + at +
 		": no logout record refuses the session's held ID token or issued certificate until then; last check that " +
 		"`port49 revoke --list` shows no mark for " + principal + b.revokeIssuedSooner(principal)
 }
@@ -242,7 +242,7 @@ func (b *Broker) revokeIssuedSooner(principal string) string {
 	sooner := b.Now().Add(t.MaxTokenAge + 2*t.ClockSkew).UTC().Format(time.RFC3339)
 	return "; or, sooner: revoke every certificate issued to " + principal + " before the logout, by every " +
 		"broker on this store, each with `port49 revoke --cert-issuer DN --cert-serial HEX`, " +
-		"the DN and serial from each broker's decision-log issue records for " + principal + ", and lift the " +
+		"the DN and serial from each broker's decision-log issue records for " + principal + ", and undo the " +
 		"principal's mark after " + sooner + " instead, when no ID token from before the logout can still be " +
 		"presented; if any broker's issue records cannot be read, wait out the first time"
 }

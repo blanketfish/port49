@@ -51,7 +51,7 @@ const minimalDaemon = "encryption:\n  current: {id: v2, secret_ref: env:PORT49_E
 	"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-0:2379]\n"
 
 const minimalBroker = "encryption:\n  current: {id: v2, secret_ref: env:PORT49_ENC_V2}\n" +
-	"broker:\n  certificate_status: {disabled: true}\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}\n" +
+	"broker:\n  certificate_status: {disabled: true}\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: /etc/port49/broker/client-ca.pem}\n" +
 	"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-0:2379]\n"
 
 func usesOf(c Config) map[string]PathUse {
@@ -74,12 +74,12 @@ func TestADaemonTakesItsFilesFromThePackageLayout(t *testing.T) {
 		t.Fatalf("inventory %q, policy %+v", c.InventoryFile, c.Policy)
 	}
 	e := c.Stores.Directory.Etcd
-	if e.CAFile != l.EtcdCA() || e.Daemon.CertFile != l.EtcdCert("port49d") || e.Daemon.KeyFile != l.EtcdKey("port49d") {
+	if e.CAFile != l.EtcdCA() || e.Port49d.CertFile != l.EtcdCert("port49d") || e.Port49d.KeyFile != l.EtcdKey("port49d") {
 		t.Fatalf("%+v", e)
 	}
 	u := usesOf(c)
-	for _, s := range []string{"inventory_file", "policy.file", "stores.directory.etcd.ca_file",
-		"stores.directory.etcd.daemon.cert_file", "stores.directory.etcd.daemon.key_file"} {
+	for _, s := range []string{"inventory_file", "policy_file", "stores.directory.etcd.ca_file",
+		"stores.directory.etcd.port49d.cert_file", "stores.directory.etcd.port49d.key_file"} {
 		if !u[s].Default {
 			t.Errorf("%s is not marked as a default: %+v", s, u[s])
 		}
@@ -112,7 +112,7 @@ func TestADaemonWithKeysOfItsOwnGetsNoDefaultPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Policy != nil || usesOf(c)["policy.file"].Path != "" {
+	if c.Policy != nil || usesOf(c)["policy_file"].Path != "" {
 		t.Fatalf("policy %+v", c.Policy)
 	}
 }
@@ -136,7 +136,7 @@ func TestAMissingDefaultIsRefusedByNameAsTheDefault(t *testing.T) {
 		file    func(FileLayout) string
 		setting string
 	}{
-		{"policy", FileLayout.PolicyFile, "policy.file"},
+		{"policy", FileLayout.PolicyFile, "policy_file"},
 		{"inventory", FileLayout.InventoryFile, "inventory_file"},
 	} {
 		root := layoutIn(t)
@@ -196,10 +196,10 @@ func TestABrokerTakesItsOwnNames(t *testing.T) {
 	}
 	e := c.Stores.Directory.Etcd
 	if e.CAFile != l.EtcdCA() || e.Broker == nil || e.Broker.CertFile != l.EtcdCert("port49-broker") ||
-		e.Broker.KeyFile != l.EtcdKey("port49-broker") || e.Daemon != (EtcdIdentity{}) {
+		e.Broker.KeyFile != l.EtcdKey("port49-broker") || e.Port49d != (EtcdIdentity{}) {
 		t.Fatalf("%+v", e)
 	}
-	if !usesOf(c)["broker.state_dir"].Default || !usesOf(c)["broker.policy_file"].Default {
+	if !usesOf(c)["broker.state_dir"].Default || !usesOf(c)["policy_file"].Default {
 		t.Fatalf("%+v", c.Paths)
 	}
 }

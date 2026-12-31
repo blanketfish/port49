@@ -38,12 +38,12 @@ sudo journalctl -u port49d -b -o cat | jq -cR 'fromjson? | select(.event == "inv
 | `reason` | Why: one of the [reason codes](reason-codes.md). |
 | `principal` | Who it was about, for example `user:alice@example.com`. |
 | `device.name` | The device's name in your inventory. |
-| `device.nas` | The device's address as port49 saw it. |
+| `device.address` | The device's address as port49 saw it. |
 | `device.platform` | The device's platform in the inventory. |
 | `session.username` | The username the device sent. It is [left out](#usernames-port49d-doesnt-know) when it may be a password. |
 | `session.ctx_id` | The id of one login. It joins the records of that login. |
 | `session.rem_addr` | Where the person connected from, as the device says. |
-| `session.privilege` | The privilege level the device asked at. |
+| `session.priv_lvl` | The privilege level the device asked at. |
 | `request.vector` | The command, as a list of words. |
 | `server_msg` | What the person at the device was told. |
 | `policy.matched_deny.rule` | The deny rule that decided. |
@@ -90,10 +90,10 @@ These decide nothing, so they have no verdict.
 | `account_gap` | Accounting records that port49 received and could not log. For that time, a command missing from the log may still have been run. |
 | `unvalidated` | A packet or connection that port49d refused. `unvalidated.diagnosis` says why. |
 | `inventory_change` | A change of policy or inventory that can affect who gets access to a device. |
-| `directory_forget` | Someone ran `port49 directory forget`. |
-| `second_factor_reset` | Someone reset a person's second factor, or created the store for them. |
-| `sign_in_unlock` | Someone ran `port49 directory unlock`. |
-| `enrollments_import` | Someone ran `port49 directory import`. |
+| `forget_principal` | Someone ran `port49 directory forget`. |
+| `reset_second_factor` | Someone reset a person's second factor, or created the store for them. |
+| `unlock_sign_in` | Someone ran `port49 directory unlock`. |
+| `import_enrollments` | Someone ran `port49 directory import-enrollments`. |
 | `generic_platform` | port49 doesn't know a device's platform and uses generic settings. |
 
 ## Why a TLS connection was refused {#tls_outcome}
@@ -119,17 +119,13 @@ The value is in `unvalidated.tls_outcome` and in the `outcome` label of `port49_
 
 ## Accounting records can repeat {#accounting-at-least-once}
 
-The same `account` record can be in the log twice, for example after a crash. To drop repeats, compare `task_id`, `device.nas`, `flags` and `record.raw` together. `task_id` alone is not enough: a device starts again at 1 with each login.
+The same `account` record can be in the log twice, for example after a crash. To drop repeats, compare `task_id`, `device.address`, `flags` and `record.raw` together. `task_id` alone is not enough: a device starts again at 1 with each login.
 
 ## What the log never holds
 
 The log never has a token, a challenge, or what a person types at a password prompt. A token appears only as its hash, `credential_sha256`.
 
 There is one exception. A password of exactly 30 letters and digits looks like a token, so its hash is logged. For a random password that is no problem. If you made one up yourself, such as for break-glass, choose another length.
-
-!!! warning "If you ran a build of port49 from before December 2026"
-    Those builds logged the hash of every password typed at a login or `enable`, your break-glass password included. etcd's
-    own log can have it too. Change the break-glass password, and keep the old logs secret wherever they were sent.
 
 ### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}
 

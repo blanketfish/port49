@@ -148,9 +148,9 @@ func TestAFailedLoadKeepsTheSnapshot(t *testing.T) {
 func TestFreshnessConfirmsOnlyWhileEveryFeedRuns(t *testing.T) {
 	now := time.Date(2026, 10, 17, 9, 0, 0, 0, time.UTC)
 	f := NewFreshness(func() time.Time { return now })
-	f.Need("pins", "logouts")
+	f.Need("directory_entries", "logouts")
 	f.FeedUp(true)
-	f.Up("pins", true)
+	f.Up("directory_entries", true)
 	f.Checked(nil)
 	if _, ok := f.Age(); ok {
 		t.Fatal("confirmed with the logouts feed down")
@@ -164,8 +164,8 @@ func TestFreshnessConfirmsOnlyWhileEveryFeedRuns(t *testing.T) {
 		t.Fatalf("not confirmed with every feed up; down %v", f.Down())
 	}
 	f.FeedUp(false)
-	f.Up("pins", false)
-	if got := f.Down(); len(got) != 2 || got[0] != "marks" || got[1] != "pins" {
-		t.Fatalf("down %v, want [marks pins]", got)
+	f.Up("directory_entries", false)
+	if got := f.Down(); len(got) != 2 || got[0] != "revocations" || got[1] != "directory_entries" {
+		t.Fatalf("down %v, want [revocations directory_entries]", got)
 	}
 }

@@ -184,7 +184,8 @@
           "properties": {"existingSecret": {"type": "string"}}
         },
         "signingPublicKey": {"type": "string"},
-        "backupSigningPublicKey": {"type": "string"},
+        "previousSigningPublicKey": {"type": "string"},
+        "backupSigningPublicKey": {"description": "Refused by the template, with the new name; the schema lets it through so that real helm says that", "type": "string"},
         "url": {"type": "string"},
         "resources": {"type": "object"},
         "state": {

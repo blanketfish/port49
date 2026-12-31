@@ -198,7 +198,7 @@ func TestCrashTagsNameTheCauseFromAFixedList(t *testing.T) {
 		"port49-broker: issuing CA record differs from the one on disk":                                                                                   "issuer_record",
 		"port49-broker: broker.listen :8443 could not be opened, and port49-broker cannot run without it: address in use":                                 "listener",
 		"port49d: metrics_listen :9050 could not be opened, and port49d cannot run without it: address in use":                                            "metrics_listener",
-		"port49d: policy.file /etc/port49/policy.yaml: the policy declares no keys: block":                                                                "policy",
+		"port49d: policy_file /etc/port49/policy.yaml: the policy declares no keys: block":                                                                "policy",
 		"port49-broker: opening lab.seed_token_file /tmp/x (a symlink): open /tmp/x: read-only file system":                                               "lab_seed_file",
 		"port49-broker: something nobody listed":                                                                                                          "unlisted",
 		"port49-broker: issuance: issuing-ca.pem is missing\nport49-broker: directory store: reading its key window: boom\nchatter":                       "directory_key_window",

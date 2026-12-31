@@ -147,8 +147,8 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		"policy allows (token_ttl), which is also the limit.")
 	purpose := fs.String("purpose", "", "A few words on what the tokens are for, such as \"nightly backup\". They are "+
 		"written to the decision log, so put no secret in them. They don't affect access.")
-	format := fs.String("format", "tsv", "The format of the output. tsv is one line a device: device, address, platform, "+
-		"user name, login token, enable token (with --enable), expiry time. json also says why a device got none.")
+	asJSON := fs.Bool("json", false, "Print JSON, which also says why a device got no token. Default: one line a device: "+
+		"device, address, platform, user name, login token, enable token (with --enable), expiry time.")
 	out := fs.String("out", "", "The file to write the tokens to. Only you can read it, and each run replaces it. If no "+
 		"device gets a token, the old file stays. Default: standard output.")
 	scope := fs.String("scope", "", "Instead of naming devices, get a token for every device in this scope of the policy "+
@@ -157,6 +157,10 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	devices := fs.Args()
+	format := "tsv"
+	if *asJSON {
+		format = "json"
+	}
 	if *devicesFile != "" {
 		more, err := readDevices(*devicesFile)
 		if err != nil {
@@ -166,8 +170,6 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		devices = append(devices, more...)
 	}
 	switch {
-	case *format != "tsv" && *format != "json":
-		return cmdhelp.Wrong(fs, "--format must be tsv or json")
 	case len(devices) == 0 && *scope == "" && *devicesFile != "":
 		return cmdhelp.Wrong(fs, "--devices-file names no device")
 	case len(devices) == 0 && *scope == "":
@@ -194,7 +196,7 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		// broker never tells them apart (decision 42 ruling 2).
 		fmt.Fprintf(stderr, "%s: scope %s: no device it selects is one you hold a grant on, or no scope has that name\n",
 			cmd, safe(*scope))
-		if *format == "json" && *out == "" {
+		if format == "json" && *out == "" {
 			// "Nothing selected", told apart from a failure (decision 46
 			// ruling 10): {"principal": …, "subject": …, "results": [],
 			// "refused": []}, with no "stopped".
@@ -231,7 +233,7 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 			code = max(code, 1)
 			continue
 		}
-		if *format == "tsv" && hasControl(it, *enable) {
+		if format == "tsv" && hasControl(it, *enable) {
 			// One device's line would corrupt the file: leave that device out.
 			fmt.Fprintf(stderr, "%s: %s: left out, a field holds a control character, which TSV cannot carry\n", cmd,
 				safe(it.Device))
@@ -243,7 +245,7 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 	if len(permitted) == 0 {
 		// Nothing to write: the last output stays as it was. Temporary, or
 		// final until someone acts.
-		if *format == "json" && *out == "" && (len(resp.Results) > 0 || stop != nil) {
+		if format == "json" && *out == "" && (len(resp.Results) > 0 || stop != nil) {
 			// The broker answered, or the run stopped: say which and why on
 			// stdout too (decision 46 ruling 10). A file named by --out keeps
 			// its last contents.
@@ -256,7 +258,7 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitFinal
 	}
-	body, err := render(*format, resp, permitted, *enable, stop)
+	body, err := render(format, resp, permitted, *enable, stop)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %s\n", cmd, safe(err.Error()))
 		return exitTemporary
@@ -292,7 +294,7 @@ func hasControl(it api.MintItem, enable bool) bool {
 	return false
 }
 
-// refusedItem is one item --format json did not mint: its words, never a token.
+// refusedItem is one item --json did not mint: its words, never a token.
 type refusedItem struct {
 	Device      string          `json:"device"`
 	Verdict     string          `json:"verdict,omitempty"`
@@ -302,7 +304,7 @@ type refusedItem struct {
 	PerLoginMFA *mfaRequirement `json:"per_login_mfa,omitempty"`
 }
 
-// workloadJSON is --format json's object: the broker's answer with only the
+// workloadJSON is --json's object: the broker's answer with only the
 // minted items in results, and every other in refused (decision 46 ruling 10).
 // Stopped is present only when the run ended before it finished (exits 75, 77
 // and 1 mid-run): the CLI code that stopped it. A scope sweep that stopped does

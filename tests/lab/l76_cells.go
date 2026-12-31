@@ -892,7 +892,7 @@ func l76ChdirNote(outs []string) string {
 	return ""
 }
 
-// l76RedactHashes is l72RedactCredentialHash. cert_sha256, a public
+// l76RedactHashes is l72RedactCredentialHash. cert_fingerprint, a public
 // certificate fingerprint, is left alone. L76 uses it for every decision-log
 // text it keeps; the shared redactor is L72's and L73's.
 func l76RedactHashes(b []byte) []byte {

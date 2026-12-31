@@ -13,7 +13,7 @@ func TestATestOnAQuarantinedDeviceIsADeny(t *testing.T) {
 	p := mustParse(t, unmappedLevel+`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: op, privilege: unmapped, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [op]}]
 tests:
   - {subject: s, device: leaf-01, command: "show version", expect: deny, reason: device_quarantined}
@@ -42,8 +42,8 @@ roles:
   - {name: deny_only, deny: [reload **]}
   - {name: ro, privilege: readonly, permit: [show **], attributes: {arista_eos: ["priv-lvl*2"], all: ["idletime=30"]}}
 subjects:
-  - {name: s, identity: "user:s@example.com", username: s, token_ttl: 60s, api: [revoke_others]}
-  - {name: gone, identity: "user:gone@example.com", username: gone, token_ttl: 60s}
+  - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s, api: [revoke_others]}
+  - {name: gone, principal: "user:gone@example.com", username: gone, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [ro]}
 `)
@@ -67,8 +67,8 @@ grants:
 roles:
   - {name: ro, privilege: readonly, permit: [show **]}
 subjects:
-  - {name: bot, identity: "user:bot@example.com", username: bot, token_ttl: 60s, api: [revoke_others]}
-  - {name: gone, identity: "user:gone@example.com", username: gone, token_ttl: 60s}
+  - {name: bot, principal: "user:bot@example.com", username: bot, token_ttl: 60s, api: [revoke_others]}
+  - {name: gone, principal: "user:gone@example.com", username: gone, token_ttl: 60s}
 `)
 	msgs := map[string]string{}
 	for _, f := range api.Lint(noon) {
@@ -102,7 +102,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: ro, privilege: readonly, permit: [show **]}
   - {name: ir, permit: [show version]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [ro]}
   - {subject: s, scope: all_devices, roles: [ir], attributes: {arista_eos: ["priv-lvl*0"]}, expires: EXPIRES}
@@ -139,7 +139,7 @@ func TestLintReportsAPolicyWithNoTests(t *testing.T) {
 	if !has(mustParse(t, bare)) {
 		t.Fatal("a policy with no tests is reported")
 	}
-	if has(mustParse(t, bare+"tests:\n  - {subject: s, device: leaf-01, level: admin}\n")) {
+	if has(mustParse(t, bare+"tests:\n  - {subject: s, device: leaf-01, privilege: admin}\n")) {
 		t.Fatal("a policy with a test is not")
 	}
 }
@@ -151,11 +151,11 @@ func TestLintReportsACeilingThatDoesNotLimitDevicePrivilege(t *testing.T) {
 	p := mustParseOlder(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: operator}]`)
 	var got []string
 	for _, f := range p.Lint(noon) {
-		if f.Kind == FindingCeilingIndistinct {
+		if f.Kind == FindingMaxPrivilegeIndistinct {
 			got = append(got, f.Message)
 		}
 	}
@@ -167,7 +167,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: operator}]
 		t.Fatalf("got %q", got)
 	}
 	if slices.ContainsFunc(mustParseOlder(t, scopeOK+roleOK+subjOK+grantOK).Lint(noon), func(f Finding) bool {
-		return f.Kind == FindingCeilingIndistinct
+		return f.Kind == FindingMaxPrivilegeIndistinct
 	}) {
 		t.Fatal("no ceiling, nothing to report")
 	}
@@ -184,7 +184,7 @@ roles:
   - {name: no_public, deny: ["snmp-server community public **"]}
   - {name: admin, permit: ["username * secret **", "show **"]}
   - {name: piped, permit: ["show **"], pipe: {permit: ["include key Pipe5ecret"]}}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [admin, no_public, piped]}]
 `)
 	var got []string

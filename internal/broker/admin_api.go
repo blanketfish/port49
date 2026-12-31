@@ -167,10 +167,10 @@ func (b *Broker) revokeCertificate(w http.ResponseWriter, r *http.Request, pol *
 }
 
 // revocationsLift is POST /v1/revocations/lift: a principal, or a
-// certificate by its issuer and serial, under lift_revocations and a touch.
+// certificate by its issuer and serial, under undo_revocations and a touch.
 // revoke_others does not lift: a lift is the one call that weakens (spec §2).
 func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
-	c, ok := b.authenticate(w, r, decision.EventRevoke, "lifted nothing")
+	c, ok := b.authenticate(w, r, decision.EventRevoke, "undid nothing")
 	if !ok {
 		return
 	}
@@ -191,16 +191,20 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 		kind   string
 		target string
 	)
-	bad := "the body is not a lift: name a principal, or a certificate's cert_issuer and cert_serial"
+	bad := "the body is not an undo: name a principal, or a certificate's cert_issuer and cert_serial"
 	if decodeAdminBody(body, &req) == nil {
 		var err error
-		rr, kind, _, err = RevokeRequest{Principal: req.Principal, Issuer: req.CertIssuer, Serial: req.CertSerial}.normal()
+		rr, kind, _, err = RevokeRequest{Principal: req.Principal, Issuer: req.CertIssuer, Serial: req.CertSerial,
+			UnknownKind: req.UnknownKind, UnknownKey: req.UnknownKey}.normal()
 		if err != nil {
 			bad = strings.TrimPrefix(err.Error(), "broker: ")
 		} else {
 			bad = ""
 			target = rr.Principal
-			if kind == store.RevocationCert {
+			if !store.KnownRevocationKind(kind) {
+				rec.Revocation.By, rec.Revocation.Kind, rec.Revocation.Key = ByUnknown, rr.UnknownKind, rr.UnknownKey
+				target = fmt.Sprintf("unknown kind %q: %s", rr.UnknownKind, rr.UnknownKey) // as the agent signs it
+			} else if kind == store.RevocationCert {
 				rec.Revocation.By, rec.Revocation.Issuer, rec.Revocation.Serial = ByCert, rr.Issuer, rr.Serial
 				target = certTargetOf(rr)
 			} else {
@@ -208,14 +212,14 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if !b.adminRight(w, r, c, rec, []string{policy.RightLiftRevocations}, "lifting a revocation") {
+	if !b.adminRight(w, r, c, rec, []string{policy.RightUndoRevocations}, "undoing a revocation") {
 		return
 	}
 	if bad != "" {
 		writeError(w, http.StatusBadRequest, "bad_request", bad)
 		return
 	}
-	if !b.adminGate(w, r, c, body, "lift", target) {
+	if !b.adminGate(w, r, c, body, "undo", target) {
 		return
 	}
 	rr.Origin = origin
@@ -230,20 +234,20 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ErrNotRevoked):
 		writeError(w, http.StatusNotFound, "not_revoked", "no such revocation is in force (`port49 revoke --list`)")
 	case errors.Is(err, ErrRevocationBusy):
-		writeBusy(w, "another revocation or lift is still running, so nothing was lifted; try again")
+		writeBusy(w, "another revocation or undo is still running, so nothing was undone; try again")
 	case errors.Is(err, ErrLiftNotDone):
 		// The store's own words (a role, a key path) go to the log, not to the answer.
-		b.logf("broker: a lift asked by %s was not made: %v", c.principal, err)
+		b.logf("broker: an undo asked by %s was not made: %v", c.principal, err)
 		w.Header().Set("Retry-After", "10")
 		writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable), "the revocation could not be "+
-			"lifted, and stands; try again once the store answers ("+b.proc()+"'s log says why if it keeps failing)")
+			"undone, and stands; try again once the store answers ("+b.proc()+"'s log says why if it keeps failing)")
 	case errors.Is(err, ErrLiftUnrecorded):
-		b.logf("broker: a lift asked by %s may not have been recorded: %v", c.principal, err)
-		writeError(w, http.StatusServiceUnavailable, "revocation_unconfirmed", "the lift may not have been "+
+		b.logf("broker: an undo asked by %s may not have been recorded: %v", c.principal, err)
+		writeError(w, http.StatusServiceUnavailable, "revocation_unconfirmed", "the undo may not have been "+
 			"recorded: the store did not confirm it, so the mark may or may not be gone and this "+b.proc()+
-			" keeps denying what it names; after the heal check `port49 revoke --list` and lift again if it stands")
+			" keeps denying what it names; after the heal check `port49 revoke --list` and undo again if it stands")
 	case err != nil:
-		b.adminFailed(w, "lift", err)
+		b.adminFailed(w, "undo", err)
 	default:
 		if b.OnLift != nil {
 			b.OnLift(rep.Mark)
@@ -254,14 +258,14 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 
 // revocationsList is GET /v1/revocations: every mark in force, as `port49
 // revoke --list` prints it. It reads, so it needs revoke_others or
-// lift_revocations and no touch (spec §2).
+// undo_revocations and no touch (spec §2).
 func (b *Broker) revocationsList(w http.ResponseWriter, r *http.Request) {
 	c, ok := b.authenticate(w, r, decision.EventRevoke, "listed nothing")
 	if !ok {
 		return
 	}
 	rec := decision.Record{TS: b.Now(), Event: decision.EventRevoke, Principal: c.principal}
-	if !b.adminRight(w, r, c, rec, []string{policy.RightRevokeOthers, policy.RightLiftRevocations},
+	if !b.adminRight(w, r, c, rec, []string{policy.RightRevokeOthers, policy.RightUndoRevocations},
 		"listing the revocations") {
 		return
 	}
@@ -295,12 +299,7 @@ func (b *Broker) revocationsList(w http.ResponseWriter, r *http.Request) {
 	}
 	out := api.RevocationList{Marks: []api.Revocation{}, Text: RevocationsText(rs, liftOf)}
 	for _, m := range rs {
-		mark := api.Revocation{Since: m.At.UTC().Format(time.RFC3339), Origin: m.Origin, LandedAfterLift: m.LandedAfterLift}
-		if i := strings.LastIndex(m.Key, "|"); m.Kind == store.RevocationCert && i >= 0 {
-			mark.Kind, mark.CertIssuer, mark.CertSerial = "cert", m.Key[:i], m.Key[i+1:]
-		} else {
-			mark.Kind, mark.Principal = "principal", m.Key
-		}
+		mark := listedMark(m)
 		if m.LandedAfterLift {
 			if l, err := liftOf(m.Kind, m.Key); err == nil {
 				mark.LiftAt, mark.LiftRevision = l.At.UTC().Format(time.RFC3339), l.Revision
@@ -337,10 +336,10 @@ func (b *Broker) directoryHead(w http.ResponseWriter, r *http.Request, event str
 	return adminDirectory{c: c, body: body, origin: "api " + c.principal, decodeFailed: decodeAdminBody(body, v) != nil}, true
 }
 
-// directoryForget is POST /v1/directory/forget (forget_principals, a touch).
+// directoryForget is POST /v1/directory/forget (forget_principal, a touch).
 func (b *Broker) directoryForget(w http.ResponseWriter, r *http.Request) {
 	var req api.PrincipalRequest
-	d, ok := b.directoryHead(w, r, decision.EventDirectoryForget, &req)
+	d, ok := b.directoryHead(w, r, decision.EventForgetPrincipal, &req)
 	if !ok {
 		return
 	}
@@ -354,9 +353,9 @@ func (b *Broker) directoryForget(w http.ResponseWriter, r *http.Request) {
 			bad = ""
 		}
 	}
-	rec := decision.Record{TS: b.Now(), Event: decision.EventDirectoryForget, Principal: principal,
-		Forget: &decision.Forget{Origin: d.origin}}
-	if !b.adminRight(w, r, d.c, rec, []string{policy.RightForgetPrincipals}, "forgetting a directory pin") {
+	rec := decision.Record{TS: b.Now(), Event: decision.EventForgetPrincipal, Principal: principal,
+		ForgetPrincipal: &decision.ForgetPrincipal{Origin: d.origin}}
+	if !b.adminRight(w, r, d.c, rec, []string{policy.RightForgetPrincipal}, "forgetting a directory pin") {
 		return
 	}
 	if bad != "" {
@@ -382,7 +381,7 @@ func (b *Broker) directoryForget(w http.ResponseWriter, r *http.Request) {
 // (reset_second_factor, a touch): one principal, or all.
 func (b *Broker) directoryResetSecondFactor(w http.ResponseWriter, r *http.Request) {
 	var req api.ResetSecondFactorRequest
-	d, ok := b.directoryHead(w, r, decision.EventSecondFactorReset, &req)
+	d, ok := b.directoryHead(w, r, decision.EventResetSecondFactor, &req)
 	if !ok {
 		return
 	}
@@ -404,8 +403,8 @@ func (b *Broker) directoryResetSecondFactor(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	}
-	rec := decision.Record{TS: b.Now(), Event: decision.EventSecondFactorReset,
-		SecondFactorReset: &decision.SecondFactorReset{All: bad == "" && req.All, Origin: d.origin}}
+	rec := decision.Record{TS: b.Now(), Event: decision.EventResetSecondFactor,
+		ResetSecondFactor: &decision.ResetSecondFactor{All: bad == "" && req.All, Origin: d.origin}}
 	if bad == "" && !req.All {
 		rec.Principal = target
 	}
@@ -438,7 +437,7 @@ func (b *Broker) directoryResetSecondFactor(w http.ResponseWriter, r *http.Reque
 // directoryUnlock is POST /v1/directory/unlock (unlock_sign_in, a touch).
 func (b *Broker) directoryUnlock(w http.ResponseWriter, r *http.Request) {
 	var req api.PrincipalRequest
-	d, ok := b.directoryHead(w, r, decision.EventSignInUnlock, &req)
+	d, ok := b.directoryHead(w, r, decision.EventUnlockSignIn, &req)
 	if !ok {
 		return
 	}
@@ -452,8 +451,8 @@ func (b *Broker) directoryUnlock(w http.ResponseWriter, r *http.Request) {
 			bad = ""
 		}
 	}
-	rec := decision.Record{TS: b.Now(), Event: decision.EventSignInUnlock, Principal: principal,
-		SignInUnlock: &decision.SignInUnlock{Origin: d.origin}}
+	rec := decision.Record{TS: b.Now(), Event: decision.EventUnlockSignIn, Principal: principal,
+		UnlockSignIn: &decision.UnlockSignIn{Origin: d.origin}}
 	if !b.adminRight(w, r, d.c, rec, []string{policy.RightUnlockSignIn}, "clearing a sign-in lockout") {
 		return
 	}
@@ -481,13 +480,13 @@ func (b *Broker) directoryUnlock(w http.ResponseWriter, r *http.Request) {
 // api.MaxImportBytes. It sets its own read deadline, since the server's,
 // sized for a mint, would bound a 16 MiB body to about 4.5 Mbit/s (A-M7).
 func (b *Broker) directoryImport(w http.ResponseWriter, r *http.Request) {
-	c, ok := b.authenticate(w, r, decision.EventEnrollmentsImport, "imported nothing")
+	c, ok := b.authenticate(w, r, decision.EventImportEnrollments, "imported nothing")
 	if !ok {
 		return
 	}
 	origin := "api " + c.principal
-	rec := decision.Record{TS: b.Now(), Event: decision.EventEnrollmentsImport,
-		EnrollmentsImport: &decision.EnrollmentsImport{Origin: origin}}
+	rec := decision.Record{TS: b.Now(), Event: decision.EventImportEnrollments,
+		ImportEnrollments: &decision.ImportEnrollments{Origin: origin}}
 	if !b.adminRight(w, r, c, rec, []string{policy.RightImportEnrollments}, "importing the enrollment store") {
 		return
 	}
@@ -550,4 +549,19 @@ func importReplace(r *http.Request) (bool, error) {
 		return false, nil
 	}
 	return false, errors.New("replace is true or false")
+}
+
+// listedMark is a mark as GET /v1/revocations gives it. A mark of a kind this port49 does not know is kind "unknown", with no principal:
+// it is not a principal's.
+func listedMark(m store.Revocation) api.Revocation {
+	mark := api.Revocation{Since: m.At.UTC().Format(time.RFC3339), Origin: m.Origin, LandedAfterLift: m.LandedAfterLift}
+	switch i := strings.LastIndex(m.Key, "|"); {
+	case m.Kind == store.RevocationCert && i >= 0:
+		mark.Kind, mark.CertIssuer, mark.CertSerial = store.RevocationCert, m.Key[:i], m.Key[i+1:]
+	case !store.KnownRevocationKind(m.Kind):
+		mark.Kind, mark.UnknownKind, mark.UnknownKey = "unknown", m.Kind, m.Key
+	default:
+		mark.Kind, mark.Principal = "principal", m.Key
+	}
+	return mark
 }

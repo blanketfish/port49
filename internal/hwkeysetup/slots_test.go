@@ -196,14 +196,14 @@ func TestASessionKeyThatNeedsATouchOffersTheOtherSlotOnlyIfRead(t *testing.T) {
 	base := Slots{Session: "9a", Touch: "9c", Show: Shows, Holds: map[string]bool{"9a": true, "9c": true, "9e": false}}
 	lines := Advice(r, base)
 	tx := text(lines)
-	if len(gens(lines)) != 0 || !strings.Contains(tx, "needs a touch each time") || !strings.Contains(tx, "port49 hwkey setup --session-slot 9e") ||
+	if len(gens(lines)) != 0 || !strings.Contains(tx, "needs a touch each time") || !strings.Contains(tx, "port49 hwkey setup --sign-in-slot 9e") ||
 		strings.Contains(tx, "--slot-is-empty") {
 		t.Errorf("\n%s", tx)
 	}
 	for _, other := range []map[string]bool{{"9a": true, "9c": true, "9e": true}, {"9a": true, "9c": true}} {
 		base.Holds = other
 		lines = Advice(r, base)
-		if tx := text(lines); strings.Contains(tx, "--session-slot 9e") || len(gens(lines)) != 0 {
+		if tx := text(lines); strings.Contains(tx, "--sign-in-slot 9e") || len(gens(lines)) != 0 {
 			t.Errorf("9e is not known free but is offered:\n%s", tx)
 		}
 	}
@@ -238,9 +238,9 @@ func TestTheNextCommandKeepsTheFlagsGiven(t *testing.T) {
 	r, _ := missingBoth(t)
 	s := nothing(Shows, "9a", "82")
 	s.Touch = "82"
-	s.Given = [][2]string{{"module", "/opt/my libykcs11.so"}, {"token", "2"}, {"roots", "r.pem"}}
+	s.Given = [][2]string{{"module", "/opt/my libykcs11.so"}, {"security-key", "2"}, {"roots", "r.pem"}}
 	tx := text(Advice(r, s))
-	want := "port49 hwkey setup --module '/opt/my libykcs11.so' --token 2 --roots r.pem --touch-slot 82"
+	want := "port49 hwkey setup --module '/opt/my libykcs11.so' --security-key 2 --roots r.pem --touch-slot 82"
 	if !strings.Contains(tx, want) || strings.Contains(tx, "slot-is-empty") {
 		t.Errorf("\n%s", tx)
 	}
@@ -591,11 +591,11 @@ func TestIfYkmanShowsAKeyTheNextSlotIsWrittenOut(t *testing.T) {
 	r, _ := missingBoth(t)
 	s := nothing(Shows, "9a", "9c")
 	s.Holds["82"], s.Holds["9e"] = false, false
-	s.Given = [][2]string{{"roots", "r.pem"}, {"token", "2"}}
+	s.Given = [][2]string{{"roots", "r.pem"}, {"security-key", "2"}}
 	tx := text(Advice(r, s))
 	for _, want := range []string{"port49 sees no key in slot 9c, but it cannot see every key. ykman checks.", "port49 sees no key in slot 9a, but it cannot see every key. ykman checks.",
-		"# If ykman shows a key in slot 9c, do not make one there. Run this instead.\nport49 hwkey setup --roots r.pem --token 2 --touch-slot 82\n",
-		"# If ykman shows a key in slot 9a, do not make one there. Run this instead.\nport49 hwkey setup --roots r.pem --token 2 --session-slot 9e"} {
+		"# If ykman shows a key in slot 9c, do not make one there. Run this instead.\nport49 hwkey setup --roots r.pem --security-key 2 --touch-slot 82\n",
+		"# If ykman shows a key in slot 9a, do not make one there. Run this instead.\nport49 hwkey setup --roots r.pem --security-key 2 --sign-in-slot 9e"} {
 		if !strings.Contains(tx+"\n", want) {
 			t.Errorf("missing %q:\n%s", want, tx)
 		}

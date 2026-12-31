@@ -33,7 +33,7 @@ const storeClaim = "When port49d's store hangs (etcd cut off from port49d), port
 
 // storeLab is the lab's etcd: a TLS member with port49's roles, behind a
 // proxy the test hangs, and the two stores: blocks that point the split's
-// processes at it: block is port49d.yaml's (the daemon's identity, with the
+// processes at it: block is port49d.yaml's (port49d's identity, with the
 // daemon's own certificate), brokerBlock port49-broker.yaml's (the
 // broker's identity). keys counts what the keyspace holds, read as etcd's
 // root.
@@ -47,10 +47,10 @@ func storeLab(t *testing.T) (block, brokerBlock string, proxy *etcdtest.Proxy, k
 	srv.EnableAuth(t, grants, map[string][]string{"port49-daemon": {etcd.RoleDaemon}, "port49-broker": {etcd.RoleBroker}})
 	proxy = etcdtest.NewProxy(t, strings.TrimPrefix(srv.Endpoint, "https://"))
 	dc, dk := srv.ClientFiles(t, "port49-daemon")
-	// port49d.yaml names the daemon's identity alone; the broker's is
+	// port49d.yaml names port49d's identity alone; the broker's is
 	// port49-broker.yaml's (plan 7e, Ruling 1).
 	block = fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
-		"      daemon: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n",
+		"      port49d: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n",
 		proxy.Addr(), filepath.Join(srv.Dir, "ca.pem"), dc, dk)
 	bc, bk := srv.ClientFiles(t, "port49-broker")
 	brokerBlock = fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
@@ -915,7 +915,7 @@ func TestStoreSnapshotRestore(t *testing.T) {
 		e := newRealEtcd(t, bin)
 		e.start(t, e.data)
 		daemonStore := fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
-			"      daemon: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n", e.client, e.ca, e.daemC, e.daemK)
+			"      port49d: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n", e.client, e.ca, e.daemC, e.daemK)
 		brokerStore := fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
 			"      broker: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n", e.client, e.ca, e.brokC, e.brokK)
 		// port49-broker and port49d A on the real member (plan 7e): prepared,

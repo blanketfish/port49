@@ -69,8 +69,8 @@ roles:
   - {name: no_disruptive, deny: [reload **, write erase **]}
 subjects:
   - {name: netops_admins, group: "CN=netops-admins,OU=Groups,DC=example,DC=com", enable: token, token_ttl: 60s}
-  - {name: alice, identity: "user:alice@example.com", username: alice, enable: token, token_ttl: 60s}
-  - {name: svc_oxidized, identity: ["system:serviceaccount:netops:oxidized", "spiffe://port49/host/oxidized-01"],
+  - {name: alice, principal: "user:alice@example.com", username: alice, enable: token, token_ttl: 60s}
+  - {name: svc_oxidized, principal: ["system:serviceaccount:netops:oxidized", "spiffe://port49/host/oxidized-01"],
      username: svc-config-backup, token_ttl: 900s, api: [explain_others]}
 grants:
   - {subject: netops_admins, scope: all_devices, roles: [network_admin], max_privilege: admin}
@@ -125,14 +125,14 @@ func TestLoadNamesTheFile(t *testing.T) {
 
 const roleOK = "roles:\n  - {name: r, privilege: admin, permit: [\"**\"]}\n"
 const scopeOK = "scopes:\n  - {name: all_devices, match: {}}\n"
-const subjOK = "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s}\n"
+const subjOK = "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a, token_ttl: 60s}\n"
 const grantOK = "grants:\n  - {subject: s, scope: all_devices, roles: [r]}\n"
 
 // A role's max_session_age is a duration of at least a minute, or never;
 // anything else refuses the policy, naming the role (spec §5.6; decision 33).
 func TestARolesMaxSessionAgeIsADurationOrNever(t *testing.T) {
 	base := "scopes: [{name: all_devices, match: {}}]\n" +
-		"subjects: [{name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s}]\n" +
+		"subjects: [{name: s, principal: [\"user:a@example.com\"], username: a, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n"
 	for value, ok := range map[string]bool{"8h": true, "never": true, "1m": true, "30s": false, "soon": false,
 		"\"\"": false, "-1h": false} {
@@ -156,7 +156,7 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"an acknowledgment of two shapes", scopeOK + roleOK + subjOK +
 			"acknowledge: [{role: r, rule: x, platform: arista_eos, field: supports, reason: y}]\n", "one of the three"},
 		{"an acknowledgment of no adapter key", scopeOK + roleOK + subjOK +
-			"acknowledge: [{platform: arista_eos, field: suports, reason: y}]\n", "field is one of an adapter's keys"},
+			"acknowledge: [{platform: arista_eos, field: suports, reason: y}]\n", "field is one of the keys under platforms.<name>"},
 		{"an adapter acknowledgment with no digest", scopeOK + roleOK + subjOK +
 			"acknowledge: [{platform: arista_eos, field: supports, reason: y}]\n", "sha256 is required"},
 		{"an adapter acknowledgment with a short digest", scopeOK + roleOK + subjOK +
@@ -165,7 +165,7 @@ func TestLoadRefusesByName(t *testing.T) {
 			strings.Repeat("0", 64) + ", reason: y}]\n", "one of the three"},
 		{"a second document", scopeOK + roleOK + subjOK + grantOK + "---\nscopes: []\n", "one YAML document"},
 		{"an empty file", "", "declares no subjects"},
-		{"a duration with no unit", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60}\n", "found a number where a duration with its unit, such as 60s, belongs"},
+		{"a duration with no unit", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a, token_ttl: 60}\n", "found a number where a duration with its unit, such as 60s, belongs"},
 		{"a level missing a reserved name", "privilege_levels: [{name: readonly}, {name: admin}]\n" + subjOK, "must list operator"},
 		{"a reserved level with a parent", "privilege_levels: [{name: readonly, parent: admin}, {name: operator}, {name: admin}]\n" + subjOK, "reserved"},
 		{"an undeclared parent", "privilege_levels: [{name: readonly}, {name: x, parent: y}, {name: operator}, {name: admin}]\n" + subjOK, "parent \"y\""},
@@ -198,20 +198,20 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"a deny granted on a keyed scope without on_missing", scopeOK + "  - {name: x, match: {site: dc1}}\n" + roleOK +
 			"  - {name: d, deny: [reload]}\n" + subjOK + "grants:\n  - {subject: s, scope: x, roles: [r, d]}\n", "declare on_missing"},
 		{"an undeclared attached role", "scopes:\n  - {name: x, match: {}, attached_roles: {machines: [nope]}}\n" + subjOK, "attached_roles.machines"},
-		{"a group and identities", roleOK + "subjects:\n  - {name: s, group: G, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s}\n", "not both"},
-		{"neither", roleOK + "subjects:\n  - {name: s, username: a, token_ttl: 60s}\n", "group or an identity"},
+		{"a group and identities", roleOK + "subjects:\n  - {name: s, group: G, principal: [\"user:a@example.com\"], username: a, token_ttl: 60s}\n", "not both"},
+		{"neither", roleOK + "subjects:\n  - {name: s, username: a, token_ttl: 60s}\n", "group or a principal"},
 		{"a group with a username", roleOK + "subjects:\n  - {name: s, group: G, username: a, token_ttl: 60s}\n", "from the directory"},
-		{"a human and a machine", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\", \"app:ci\"], username: a, token_ttl: 60s}\n", "trust domains"},
-		{"an identity in no form", roleOK + "subjects:\n  - {name: s, identity: [\"alice\"], username: a, token_ttl: 60s}\n", "no recognized form"},
-		{"an upper-case identity", roleOK + "subjects:\n  - {name: s, identity: [\"user:Alice@Example.com\"], username: a, token_ttl: 60s}\n", `write "user:alice@example.com"`},
-		{"one identity, two subjects", roleOK + subjOK + "  - {name: t, identity: [\"user:a@example.com\"], username: b, token_ttl: 60s}\n", "listed by both"},
-		{"a machine without a username", scopeOK + roleOK + "subjects:\n  - {name: s, identity: \"app:ci\", token_ttl: 60s}\n" + grantOK, "username is required"},
-		{"a minting subject with no token_ttl", scopeOK + roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a}\n" + grantOK, "token_ttl is required"},
-		{"a non-canonical username", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: 'CORP\\alice', token_ttl: 60s}\n", "already canonical"},
-		{"a shared username", roleOK + subjOK + "  - {name: t, identity: [\"user:b@example.com\"], username: a, token_ttl: 60s}\n", "unique across"},
-		{"enable nonsense", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, enable: maybe, token_ttl: 60s}\n", "none, auto or token"},
-		{"a short token_ttl", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 10s}\n", "between 30s and 15m0s"},
-		{"an unknown api right", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s, api: [root]}\n", "not a right"},
+		{"a human and a machine", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\", \"app:ci\"], username: a, token_ttl: 60s}\n", "trust domains"},
+		{"an identity in no form", roleOK + "subjects:\n  - {name: s, principal: [\"alice\"], username: a, token_ttl: 60s}\n", "no recognized form"},
+		{"an upper-case identity", roleOK + "subjects:\n  - {name: s, principal: [\"user:Alice@Example.com\"], username: a, token_ttl: 60s}\n", `write "user:alice@example.com"`},
+		{"one identity, two subjects", roleOK + subjOK + "  - {name: t, principal: [\"user:a@example.com\"], username: b, token_ttl: 60s}\n", "listed by both"},
+		{"a machine without a username", scopeOK + roleOK + "subjects:\n  - {name: s, principal: \"app:ci\", token_ttl: 60s}\n" + grantOK, "username is required"},
+		{"a minting subject with no token_ttl", scopeOK + roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a}\n" + grantOK, "token_ttl is required"},
+		{"a non-canonical username", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: 'CORP\\alice', token_ttl: 60s}\n", "already canonical"},
+		{"a shared username", roleOK + subjOK + "  - {name: t, principal: [\"user:b@example.com\"], username: a, token_ttl: 60s}\n", "unique across"},
+		{"enable nonsense", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a, enable: maybe, token_ttl: 60s}\n", "none, auto or token"},
+		{"a short token_ttl", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a, token_ttl: 10s}\n", "between 30s and 15m0s"},
+		{"an unknown api right", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a, token_ttl: 60s, api: [root]}\n", "not a right"},
 		{"all_devices undeclared", roleOK + subjOK + grantOK, "declare it with `scopes: [{name: all_devices"},
 		{"an undeclared scope", scopeOK + roleOK + subjOK + "grants:\n  - {subject: s, scope: dc, roles: [r]}\n", `scope "dc"`},
 		{"a grant to nobody", scopeOK + roleOK + subjOK + "grants:\n  - {subject: x, scope: all_devices, roles: [r]}\n", `subject "x"`},
@@ -224,9 +224,9 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"a test principal in no form", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {principal: alice, device: leaf-01, command: x, expect: deny}\n", "no recognized form"},
 		{"an upper-case test principal", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {principal: \"user:A@example.com\", device: leaf-01, command: x, expect: deny}\n", `write "user:a@example.com"`},
 		{"a test reason that is not a reason code", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, command: reload, expect: deny, reason: no_grant_matched}\n", "the reason is not one of the reason codes port49 uses"},
-		{"a test with no command and nothing asserted", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01}\n", "command is required, or a session test's level, max_privilege, priv_lvl, enable, reply, api or per_login_mfa"},
-		{"a session test with an expect", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, level: admin, expect: permit}\n", "a session test takes no expect"},
-		{"a test level that is not a level", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, level: root}\n", `level: "root" is not a privilege level`},
+		{"a test with no command and nothing asserted", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01}\n", "command is required, or a session test's privilege, max_privilege, priv_lvl, enable, reply, api or per_login_mfa"},
+		{"a session test with an expect", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, privilege: admin, expect: permit}\n", "a session test takes no expect"},
+		{"a test level that is not a level", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, privilege: root}\n", `privilege: "root" is not a privilege level`},
 		{"a test max_privilege that is not a level", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, max_privilege: root}\n", `max_privilege: "root" is not a privilege level`},
 		{"an acknowledgment with no reason", "acknowledge:\n  - {role: guard, rule: \"reload **\"}\n" + subjOK, "acknowledge[0]: reason is required"},
 		{"an acknowledgment with a blank reason", "acknowledge:\n  - {role: guard, rule: \"reload **\", reason: \"  \"}\n" + subjOK, "reason is required"},
@@ -295,7 +295,7 @@ subjects:
     group: NetOps-OnCall
     api: [revoke_others, explain_others]
   - name: ci_policy_bot
-    identity: ["app:port49-ci"]
+    principal: ["app:port49-ci"]
     api: [explain_others]
 `)
 	if s, _ := p.Subject("ci_policy_bot"); s.Domain != "machines" || len(s.API) != 1 {
@@ -571,7 +571,7 @@ func TestAnAttributeRefusalNamesTheSameKeyEveryRun(t *testing.T) {
 	body := `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **], attributes: {zz_os: ["a=1"], mm_os: ["b=2"], aa_os: ["c=3"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]`
 	for range 30 {
 		if _, err := parseSet([]byte(body), env()); err == nil || !strings.Contains(err.Error(), `"aa_os"`) {
@@ -613,7 +613,7 @@ func TestASpiffeIdentityMustBeAWorkloadID(t *testing.T) {
 	const tmpl = `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: ["show **"]}]
-subjects: [{name: svc, identity: ["%s"], username: svc-backup, token_ttl: 60s}]
+subjects: [{name: svc, principal: ["%s"], username: svc-backup, token_ttl: 60s}]
 grants: [{subject: svc, scope: all_devices, roles: [r]}]
 `
 	for id, want := range map[string]string{
@@ -663,7 +663,7 @@ roles:
   - {name: dc_read, privilege: readonly}
   - {name: no_reload, deny: [reload **]}
 subjects:
-  - {name: noc, identity: ["user:noc@example.com"], username: noc, token_ttl: 60s}
+  - {name: noc, principal: ["user:noc@example.com"], username: noc, token_ttl: 60s}
 `
 
 func TestAGrantOnAnIncludeScopeIsRefusedAtLoad(t *testing.T) {
@@ -708,7 +708,7 @@ func TestAnIncludeScopeAttachesOnlyRolesThatCannotWidenAccess(t *testing.T) {
 	} {
 		body := "scopes:\n  - {name: all_devices, match: {}}\n" +
 			"  - {name: dc, match: {site: dc1}, on_missing: include, security_log: true, attached_roles: {humans: [w]}}\n" +
-			"roles:\n  - " + tt.role + "\nsubjects:\n  - {name: s, identity: [\"user:s@example.com\"], username: s, token_ttl: 60s}\n"
+			"roles:\n  - " + tt.role + "\nsubjects:\n  - {name: s, principal: [\"user:s@example.com\"], username: s, token_ttl: 60s}\n"
 		_, err := parseSet([]byte(body), env())
 		if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "attached_roles") {
 			t.Errorf("%s: %v", tt.name, err)
@@ -764,7 +764,7 @@ func TestAGrantOnAScopeThatCannotMissLoadsWithInclude(t *testing.T) {
 		"{name: pin, match: {name: [leaf-01]}, on_missing: include}"} {
 		name := strings.Split(strings.TrimPrefix(scope, "{name: "), ",")[0]
 		body := "scopes:\n  - " + scope + "\nroles:\n  - {name: ro, privilege: readonly, permit: [show **]}\n" +
-			"subjects:\n  - {name: noc, identity: [\"user:noc@example.com\"], username: noc, token_ttl: 60s}\n" +
+			"subjects:\n  - {name: noc, principal: [\"user:noc@example.com\"], username: noc, token_ttl: 60s}\n" +
 			"grants:\n  - {subject: noc, scope: " + name + ", roles: [ro]}\n"
 		if _, err := parseSet([]byte(body), env()); err != nil {
 			t.Errorf("%s: %v", scope, err)
@@ -832,7 +832,7 @@ scopes:
 roles:
   - {name: ro, privilege: readonly, permit: [show **]}
 subjects:
-  - {name: s, identity: ["user:s@example.com"], username: s, token_ttl: 60s}
+  - {name: s, principal: ["user:s@example.com"], username: s, token_ttl: 60s}
 grants:
   - {subject: s, scope: dc, roles: [ro]}
 `)
@@ -852,7 +852,7 @@ roles:
   - {name: ro, privilege: readonly, permit: [show **]}
   - {name: no_reload, deny: [reload **]}
 subjects:
-  - {name: s, identity: ["user:s@example.com"], username: s, token_ttl: 60s}
+  - {name: s, principal: ["user:s@example.com"], username: s, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [ro]}
 `
@@ -874,7 +874,7 @@ roles:
   - {name: ro, privilege: readonly, permit: [show **]}
   - {name: no_reload, deny: [reload **]}
 subjects:
-  - {name: s, identity: ["user:s@example.com"], username: s, token_ttl: 60s}
+  - {name: s, principal: ["user:s@example.com"], username: s, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [ro]}
   - {subject: s, scope: dc, roles: [no_reload]}

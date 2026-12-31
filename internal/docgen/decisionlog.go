@@ -271,10 +271,10 @@ var reportEvents = [][4]string{
 	{"account_gap", "daemon", "Accounting records that port49 received but did not write to the log. The `gap` block says how many, since when and why. For that time, a command missing from the log may still have been run.", "Accounting records that port49 received and could not log. For that time, a command missing from the log may still have been run."},
 	{"unvalidated", "daemon", "A packet that fits no TACACS+ key, or a connection port49d refused or closed. The `unvalidated` block says why. It holds at most the header fields, never the packet's body or a hash of it.", "A packet or connection that port49d refused. `unvalidated.diagnosis` says why."},
 	{"inventory_change", "daemon and broker", "A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The `change` block says what changed, and the `device` block says on which device. `port49_inventory_changes_total{kind}` counts them, except for the scopes of a new or a removed device.", "A change of policy or inventory that can affect who gets access to a device."},
-	{"directory_forget", "broker", "An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry.", "Someone ran `port49 directory forget`."},
-	{"second_factor_reset", "broker", "An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment.", "Someone reset a person's second factor, or created the store for them."},
-	{"sign_in_unlock", "broker", "An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `sign_in_unlock` block holds the count the broker held.", "Someone ran `port49 directory unlock`."},
-	{"enrollments_import", "broker", "An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `enrollments_import` block holds the record count and the export time.", "Someone ran `port49 directory import`."},
+	{"forget_principal", "broker", "An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry.", "Someone ran `port49 directory forget`."},
+	{"reset_second_factor", "broker", "An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `reset_second_factor` block holds the cleared enrollment.", "Someone reset a person's second factor, or created the store for them."},
+	{"unlock_sign_in", "broker", "An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `unlock_sign_in` block holds the count the broker held.", "Someone ran `port49 directory unlock`."},
+	{"import_enrollments", "broker", "An operator ran `port49 directory import-enrollments`, which filled or replaced the enrollment store. The `import_enrollments` block holds the record count and the export time.", "Someone ran `port49 directory import-enrollments`."},
 	{"generic_platform", "daemon", "port49 does not know the device's platform, so it uses its generic platform settings. port49d writes one record for each such device at start and after each change of policy or inventory.", "port49 doesn't know a device's platform and uses generic settings."},
 }
 
@@ -385,7 +385,7 @@ func DecisionLogPage(spec []byte, desc map[string]Text) (Renders, error) {
 		"port49d writes each accounting record to its spool and forwards it to the decision log. The log can hold " +
 		"the same `account` record twice: a crash between forwarding a record and removing it from the spool " +
 		"forwards it again at the next start, and a record the log refuses is offered again.\n\n" +
-		"**Dedupe on `task_id` together with `device.nas`, `flags` and `record.raw`.** `task_id` alone is not unique, " +
+		"**Dedupe on `task_id` together with `device.address`, `flags` and `record.raw`.** `task_id` alone is not unique, " +
 		"because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is " +
 		"the only per-record counter the device sends). `record.raw` keeps a start, a stop and a watchdog update of " +
 		"one task distinct. Never drop a record because its `task_id` was seen once before.\n\n" +
@@ -401,10 +401,6 @@ func DecisionLogPage(spec []byte, desc map[string]Text) (Renders, error) {
 		"a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password " +
 		"generator made it, that is no problem, because a random password of that length can't be guessed from its hash. " +
 		"If you made it up yourself, choose another length.\n\n" +
-		"**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every " +
-		"password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the " +
-		"hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in " +
-		"every system they were sent to.\n\n" +
 		"### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}\n\n" +
 		"People sometimes type their password at the username prompt. So port49d leaves a username it doesn't know out " +
 		"of the log, and the record has `session.username_unknown: true` instead. The time, the device, the source address " +
@@ -427,8 +423,7 @@ func DecisionLogPage(spec []byte, desc map[string]Text) (Renders, error) {
 		"- **A command.** If somebody types a password as a command, it is in `request` or `record`.\n" +
 		"- **etcd's own log.** The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow " +
 		"requests. Protect etcd's log like the decision log.\n" +
-		"- **The device's own log.**\n" +
-		"- **Logs written before this change (December 2026)**, under `session.username`.\n\n" +
+		"- **The device's own log.**\n\n" +
 		"If that happens:\n\n" +
 		"1. Change the password everywhere it is used.\n" +
 		"2. Find the record by the device and the time of the login. A search for the password as it was typed can miss " +

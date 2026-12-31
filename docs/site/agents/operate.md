@@ -29,7 +29,7 @@ The steps are on [Rotate a TACACS+ key](../operate/keys/device-key.md).
 
 ### What `port49 keys status` can't tell
 
-Run on your workstation, `port49 keys status` asks the broker. port49d stores the version each device used in etcd, so a restart doesn't clear it, and a device counts after its next login. Times can be 10 minutes behind. It needs the `read_key_status` right. It says "can go" only with proof, and a device it has not seen is "not seen yet". An old version is held back while a device has not used the current version from an address, or used the old one after the current one at the same port49d, or at another port49d long after the first new use (a device with a key for each port49d that was changed at one only, two devices behind one address). Each reason names the device, the address when it has several, the port49d and how long ago, and says what ends it: give the device the new version and log in once through that port49d, take an address that is no longer used out of the inventory, wait until a time 24 hours after the use, or ask again in a few minutes. A device that has changed is counted as "changed, waiting", not as still using the version. An ordinary change is "can go" within about 15 minutes of the last device's first use of the new key. After 24 hours a use that was only doubtful is let go, and "can go" says "Check leaf-01 first" for each (five at most, all of them in `--devices`, `--json` and `--csv`). "Can go" also says which addresses port49 has never seen a device use; they do not hold it back. A port49d that the device has not used since the change can't be seen: give the device the new key for every port49d it knows. A use in the last day from an address the inventory doesn't give the device, or by a name it lacks or has under another key, holds it back too: the broker's inventory may be behind. A port49d that stopped cleanly and starts again unable to reach etcd still shows as stopped. With one port49d on the memory store a restart empties it, and with a session store for each region it covers one region: run it in each. For those cases and a broker that is down, the report below reads the logs.
+Run on your computer, `port49 keys status` asks the broker. port49d stores the version each device used in etcd, so a restart doesn't clear it, and a device counts after its next login. Times can be 10 minutes behind. It needs the `read_key_status` right. It says "can go" only with proof, and a device it has not seen is "not seen yet". An old version is held back while a device has not used the current version from an address, or used the old one after the current one at the same port49d, or at another port49d long after the first new use (a device with a key for each port49d that was changed at one only, two devices behind one address). Each reason names the device, the address when it has several, the port49d and how long ago, and says what ends it: give the device the new version and log in once through that port49d, take an address that is no longer used out of the inventory, wait until a time 24 hours after the use, or ask again in a few minutes. A device that has changed is counted as "changed, waiting", not as still using the version. An ordinary change is "can go" within about 15 minutes of the last device's first use of the new key. After 24 hours a use that was only doubtful is let go, and "can go" says "Check leaf-01 first" for each (five at most, all of them in `--devices`, `--json` and `--csv`). "Can go" also says which addresses port49 has never seen a device use; they do not hold it back. A port49d that the device has not used since the change can't be seen: give the device the new key for every port49d it knows. A use in the last day from an address the inventory doesn't give the device, or by a name it lacks or has under another key, holds it back too: the broker's inventory may be behind. A port49d that stopped cleanly and starts again unable to reach etcd still shows as stopped. With one port49d on the memory store a restart empties it, and with a session store for each region it covers one region: run it in each. For those cases and a broker that is down, the report below reads the logs.
 
 [The log report](../reference/commands/port49.md#port49-keys-status) takes the version from each device's last valid login. It needs every port49d's log
 since before the rotation, rotated files too, and it stops at a compressed file.
@@ -116,7 +116,7 @@ port49 writes with `encryption.current`, and opens records under either key. Aft
 |---|---|
 | Tokens, and the records that make a repeated request safe | 20 minutes |
 | Receipts | [`receipt_max_age`](../reference/config/port49d.md#receipt_max_age), 2 hours |
-| Each process's copy of the directory | [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling), 4 hours |
+| Each process's copy of the directory | [`session.stale_after`](../reference/config/port49d.md#session-stale_after), 4 hours |
 | Sessions (contexts) | [`session.max_session_age_default`](../reference/config/port49d.md#session-max_session_age_default) plus [`session.grace_window`](../reference/config/port49d.md#session-grace_window), 12 hours and 10 minutes |
 | A person's group membership record | 24 hours. Every check reads this record before it writes it again, so one under the old key fails until it ends. |
 | Second factors, and the mark of the enrollment store | One complete pass of the broker, every [`refresh_interval`](../reference/config/port49d.md#broker-refresh_interval), writes them under the new key. `the re-seal could not open N second factors` or `the re-seal of second factors stopped` mean that it isn't done. |
@@ -124,14 +124,14 @@ port49 writes with `encryption.current`, and opens records under either key. Aft
 
 The longest of these is the wait before step 3. The times are the defaults.
 
-The broker that runs the store's upkeep (`port49_store_keyspace_held` is 1) reports the pins:
+The broker that runs the store's upkeep (`port49_store_upkeep_held` is 1) reports the pins:
 
 - The metrics are absent until the first complete pass after a start, and always on a single shared store. A broker that handed the work to another
   one keeps its last values until it restarts.
-- `port49_directory_pins_sealed_previous`: pins still under the old key after the last complete pass. It must be 0 before step 3.
-- `port49_directory_pins_reseal_last_complete_timestamp_seconds`: when that pass ended. A pass that ended before step 2's last restart proves nothing.
-- `port49_directory_pins_unopenable`: pins that neither key opens. Those people can't sign in
-  ([alert](../reference/alerts.md#port49_directory_pins_unopenable), [what to do](../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open)).
+- `port49_directory_entries_under_previous_key`: pins still under the old key after the last complete pass. It must be 0 before step 3.
+- `port49_directory_entries_reencrypt_last_complete_timestamp_seconds`: when that pass ended. A pass that ended before step 2's last restart proves nothing.
+- `port49_directory_entries_unreadable`: pins that neither key opens. Those people can't sign in
+  ([alert](../reference/alerts.md#port49_directory_entries_unreadable), [what to do](../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open)).
 
 While step 2 rolls out, regions with different `current` keys write the pins back and forth, so finish step 2 promptly.
 
@@ -169,7 +169,8 @@ The steps are on [etcd's certificates](../operate/keys/etcd-certificates.md).
 |---|---|
 | etcd member, its certificate and key | at each new connection |
 | etcd member, its CA file | at a restart |
-| port49d and the broker, certificate, key and CA for etcd | at a restart. An expired certificate, or an expired CA in the file, refuses the start. |
+| port49d and the broker, certificate and key for etcd | every minute, and at SIGHUP ([all such files](../reference/config/port49d.md#read-again)). An expired certificate refuses the start. |
+| port49d and the broker, `ca_file` for etcd | at a restart. An expired CA in the file refuses the start. |
 | port49-inventory, certificate and key | every minute |
 | port49-inventory, `client_ca_file` (at most two CAs) | at a restart |
 

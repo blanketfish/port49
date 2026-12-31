@@ -92,18 +92,18 @@ func TestRemoveSubjectCutsOnlyTheRemovedLines(t *testing.T) {
 // block scalar's blank line go with the item too.
 func TestRemoveSubjectCutsABlockItemWhole(t *testing.T) {
 	raw := `subjects:
-  - {name: a, identity: "user:a", username: a, token_ttl: 60s}
+  - {name: a, principal: "user:a", username: a, token_ttl: 60s}
 
   -
     name: b
-    identity:
+    principal:
       - "user:b"
     note: |
       first
 
       second
 
-  - {name: c, identity: "user:c", username: c, token_ttl: 60s}
+  - {name: c, principal: "user:c", username: c, token_ttl: 60s}
 grants: []
 `
 	out, _, err := RemoveSubject([]byte(raw), "b")
@@ -111,9 +111,9 @@ grants: []
 		t.Fatal(err)
 	}
 	want := `subjects:
-  - {name: a, identity: "user:a", username: a, token_ttl: 60s}
+  - {name: a, principal: "user:a", username: a, token_ttl: 60s}
 
-  - {name: c, identity: "user:c", username: c, token_ttl: 60s}
+  - {name: c, principal: "user:c", username: c, token_ttl: 60s}
 grants: []
 `
 	if string(out) != want {
@@ -126,8 +126,8 @@ grants: []
 // by hand rather than receive a file that is not theirs.
 func TestRemoveSubjectRefusesWhatItCannotCutByLine(t *testing.T) {
 	for name, raw := range map[string]string{
-		"flow sequence": "subjects: [{name: a, identity: \"user:a\"}]\n",
-		"two documents": "subjects:\n  - {name: a, identity: \"user:a\"}\n---\nfoo: bar\n",
+		"flow sequence": "subjects: [{name: a, principal: \"user:a\"}]\n",
+		"two documents": "subjects:\n  - {name: a, principal: \"user:a\"}\n---\nfoo: bar\n",
 	} {
 		if _, _, err := RemoveSubject([]byte(raw), "a"); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -157,12 +157,12 @@ func onlyDeletions(in, out string) bool {
 func TestRemoveSubjectTakesTheCommentAboveAnItem(t *testing.T) {
 	const raw = `subjects:
   # everyone's subjects
-  - {name: y, identity: "app:y", username: y, token_ttl: 60s}
+  - {name: y, principal: "app:y", username: y, token_ttl: 60s}
   # robots below
 
   # the backup robot
-  - {name: x, identity: "app:x", username: x, token_ttl: 60s}
-  - {name: z, identity: "app:z", username: z, token_ttl: 60s}
+  - {name: x, principal: "app:x", username: x, token_ttl: 60s}
+  - {name: z, principal: "app:z", username: z, token_ttl: 60s}
 grants:
   - {subject: y, scope: all_devices, roles: [r]}
   # x's row, ticket 12
@@ -184,10 +184,10 @@ grants:
 // file with a stray brace in it.
 func TestRemoveSubjectRefusesWhatItCannotCutCleanly(t *testing.T) {
 	const raw = `subjects:
-  - {name: x, identity: "app:x", username: x,
+  - {name: x, principal: "app:x", username: x,
     token_ttl: 60s
   }
-  - {name: y, identity: "app:y", username: y, token_ttl: 60s}
+  - {name: y, principal: "app:y", username: y, token_ttl: 60s}
 `
 	if out, _, err := RemoveSubject([]byte(raw), "x"); err == nil || !strings.Contains(err.Error(), "by hand") {
 		t.Fatalf("%v\n%s", err, out)

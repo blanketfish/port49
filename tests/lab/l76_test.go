@@ -458,7 +458,7 @@ func (e *l76Env) cellA() {
 	}
 	e.evidence["a-port49d-log.txt"] = daemonLog
 	alarm := "port49 raised no unknown-platform signal: no record has reason `platform_unknown`, and its log " +
-		"names no unknown platform. Spec §8's alarm was not observed; this is a question for Ryan, not a code change."
+		"names no unknown platform. Spec §8's alarm was not observed; this is a question for the owner, not a code change."
 	if unknownRecs > 0 || strings.Contains(strings.ToLower(daemonLog), "unknown") {
 		alarm = fmt.Sprintf("port49's unknown-platform signal: %d record(s) with reason `platform_unknown`; its log's "+
 			"lines are below.", unknownRecs)

@@ -134,11 +134,9 @@ type WorkloadDirectory struct {
 }
 
 // Config is broker.identity resolved: the one x509 human anchor ("" for
-// none), whether it came from broker.client_ca_file with no
-// broker.identity (Shorthand), the oidc verifiers, and the timing.
+// none), the oidc verifiers, and the timing.
 type Config struct {
 	X509AnchorFile string
-	Shorthand      bool
 	// X509Machine is the workload verifier, nil without one (plan 8).
 	X509Machine *X509Machine
 	OIDC        []VerifierConfig

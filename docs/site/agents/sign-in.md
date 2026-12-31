@@ -30,7 +30,7 @@ The client asks for the scope `openid` and whatever [`scopes`](../reference/conf
 authorization code flow with PKCE (`S256`) and `prompt=login`, and listens on `http://127.0.0.1:<port>/callback`. With
 [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) unset it takes port 18749, and stops with an error if that port is in use. `0` takes a free port.
 
-The config refuses an `oidc` entry under `humans` with no `issuance`, unless an `x509` entry and `per_login_mfa.idp_mfa` are both there.
+The config refuses an `oidc` entry under `humans` with no `issuance`, unless a `certificate` entry and `per_login_mfa.idp_mfa` are both there.
 
 A refused token is one line in the broker's log an hour at most for each kind, such as
 `identity: a bearer token was refused (identity_unmapped): ...`.
@@ -100,9 +100,9 @@ broker there. With two brokers, `<broker>` is the name both brokers' certificate
   `max(max_token_age, 24h)` plus twice `clock_skew`.
 - If the broker can't write the record, it answers 503 so that the provider may retry. Keycloak doesn't retry.
   [A logout did not land](../reference/log-lines.md#a-logout-did-not-land) has the two forms of the log line. Recover with
-  [`port49 revoke --principal <principal>`](../reference/commands/port49.md#port49-revoke) and then `port49 revoke --lift --principal <principal>`:
-    - If the decision log shows the `backchannel_logout` record, lift at once.
-    - If the logout wrote nothing, lift only after the time the line prints. Lifting early lets the held token mint again.
+  [`port49 revoke --principal <principal>`](../reference/commands/port49.md#port49-revoke) and then `port49 revoke --undo --principal <principal>`:
+    - If the decision log shows the `backchannel_logout` record, undo at once.
+    - If the logout wrote nothing, undo only after the time the line prints. Undoing early lets the held token mint again.
 
 Measured: cells 6a to 6e of the [Arista EOS end-to-end run](https://github.com/blanketfish/port49/blob/main/tests/lab/results/oidc-e2e-arista_eos.md),
 and the token forms and the missing retry in [the L45 note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L45-keycloak.md).
@@ -112,10 +112,8 @@ and the token forms and the missing retry in [the L45 note](https://github.com/b
 - The name is the one `rfc822Name` in the subject alternative names, in lower case. No address, or two, is refused. A certificate that lists extended key
   usages must list client authentication.
 - With [`broker.directory`](#directory) on, the directory entry gives the name, through [the mapping](#certificate-mapping).
-- [`trust_anchor_file`](../reference/config/port49d.md#broker-identity-humans-trust_anchor_file) holds one certificate, and it must be a CA's. An old version 1
+- [`client_ca_file`](../reference/config/port49d.md#broker-identity-humans-client_ca_file) holds one certificate, and it must be a CA's. An old version 1
   certificate can't say whether it is a CA, so it is refused.
-- A config with no `identity:` block can set [`broker.client_ca_file`](../reference/config/port49d.md#broker-client_ca_file) instead. It means the same, takes no
-  OIDC, and can't be used together with `identity:`.
 - `certificate_status` is required wherever a client certificate verifier is configured, in the broker block and in the `tls_listener` block. Without one, it is refused.
 - `disabled: true` takes no other key, and port49d says at every start
   ``certificate status checking is disabled (broker.certificate_status.disabled): a certificate revoked at its CA keeps minting until `port49 revoke --cert` ``.
@@ -181,7 +179,7 @@ down, or an issuer has no source at all:
 A certificate that a CRL or OCSP lists as revoked, or one under a revoked issuing CA, is refused with `credential_revoked` at login and at every mint.
 If it holds a connection, a device session or an unspent token, port49 also marks it as
 [`port49 revoke --cert`](../reference/commands/port49.md#port49-revoke) would, with the origin `crl <name>` or `ocsp <responder>`. A revoked issuing CA
-is refused and not marked. [Lifting](../operate/people/revoke.md#lifting) says why lifting such a mark doesn't help.
+is refused and not marked. [Undoing](../operate/people/revoke.md#lifting) says why undoing such a mark doesn't help.
 
 Freshness follows the broker's clock, so a clock step forward can make a fresh list stale. Keep time synchronized.
 
@@ -217,7 +215,7 @@ went missing must not reopen enrollment for everyone. If the store is missing or
 
 1. Password sign-in is refused with 503 `enrollment_store_lost`. Every other sign-in keeps working. `port49_directory_enrollment_store_ok` is 0.
 2. If the log says a key is missing, put it back as `encryption.previous` and restart the broker. Otherwise restore from a backup with
-   [`port49 directory import`](../reference/commands/port49.md#port49-directory-import). With no backup, run
+   [`port49 directory import-enrollments`](../reference/commands/port49.md#port49-directory-import-enrollments). With no backup, run
    `port49 directory reset-second-factor --all` and let everyone enroll again.
 3. [`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments) writes the copy for the backup.
 
@@ -235,12 +233,12 @@ What each directory accepted from port49 ([OpenLDAP](https://github.com/blanketf
 | Samba AD | refused with LDAP result 1, which port49 counts as a server fault: it stops asking every server | refused with result 8 until `ldap server require strong auth = allow_sasl_over_tls` | works | `in_chain` works |
 | Windows AD | works over `ldap://` with `start_tls: true`. Over `ldaps://` result 7. Result 49 means an unmapped certificate, or that the server's KDC is down | works by default. Refused with result 49 under `LdapEnforceChannelBinding = 2` | works | `in_chain` works |
 
-- `simple` reads its password from `file:/path` when the directory opens. Don't use `env:NAME`: a container's `docker inspect` shows it.
+- `simple` reads its password from `file:/path`. Don't use `env:NAME`: a container's `docker inspect` shows it.
 - A keytab that can't be read, or holds no key for the principal, stops the start, and the log names the key.
 - A refused bind sets `port49_directory_server_up` to 0 for that server, and counts in `port49_directory_queries_total{outcome="refused"}`, as does a refused offer of a changed password, keytab or certificate. The password, keytab and certificate files are read again each minute and at SIGHUP: a changed one is tried with one bind, and the old one stays in use until the directory accepts the new one.
 - Two entries claiming one principal are refused with `identity_ambiguous`, and a username that two entries claim with `username_collision`. The attributes need a case-insensitive matching rule.
 - port49 ties a principal to the entry it first saw, by `entryUUID` or `objectGUID`, so a rename is followed.
-  [`port49 directory forget <principal>`](../reference/commands/port49.md#port49-directory-forget) releases the tie. It needs `forget_principals` and a touch.
+  [`port49 directory forget <principal>`](../reference/commands/port49.md#port49-directory-forget) releases the tie. It needs `forget_principal` and a touch.
 - A disabled account still matches the default [`user_filter`](../reference/config/port49d.md#broker-directory-user_filter), `(objectClass=person)`. With a filter that leaves
   it out, the next refresh ([`broker.refresh_interval`](../reference/config/port49d.md#broker-refresh_interval), 5m) finds no entry, revokes the person's device sessions, and new requests are refused with `identity_unmapped`.
   This is read in the code; no lab run disabled an account.
@@ -250,7 +248,7 @@ When the directory is unreachable, `/readyz` stays 200:
 
 1. For [`grace`](../reference/config/port49d.md#broker-directory-grace) (4h), port49 uses the membership it saved.
 2. Past `grace`, a mint or refresh is refused with `directory_unavailable`.
-3. Past [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4h), a command is denied with `context_stale`.
+3. Past [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4h), a command is denied with `context_stale`.
 
 A connection that a firewall dropped silently costs each query [`query_timeout`](../reference/config/port49d.md#broker-directory-query_timeout), and then the broker dials
 again. You see a short burst of slow mints with `port49_directory_server_up` still 1, counted by `port49_directory_queries_total{outcome="fault"}`. After
@@ -326,15 +324,15 @@ person's password and computer but not their key gets no certificate, and cannot
    the roots the proof is judged by. With no roots in force it issues nothing: `503 issuance_unavailable`, unrecorded,
    nothing spent. Only a start without usable roots leaves none: a reload with a file that does not load keeps the roots the broker has.
 2. `GET /v1/config` says `issuance.hardware_key_touch_required: true`, and nothing when it is off. `port49 login` reads it, and before any browser or password it
-   checks, with no PIN, that `issued_key` and `touch_key` are on one security key that the served roots accept, and that the key is there and its PIN is not blocked.
+   checks, with no PIN, that `sign_in_key` and `touch_key` are on one security key that the served roots accept, and that the key is there and its PIN is not blocked.
    Otherwise it stops and says `port49 hwkey setup`. It then asks the name, password and code (or opens the browser), and the key's PIN last, before the request opens.
    A wrong PIN sends nothing, so no attempt or code is spent, and the PIN is asked at most twice per run, at a terminal and only for a YubiKey, never a second time when the refusal says the next wrong PIN would lock it; with no terminal or another token it is asked once.
 3. The client makes the touch last, on the request's own connection. It sends the `POST` with its headers first and a chunked body, reads that connection's exporter
    value (label `EXPORTER-port49-issue`), and the touch key signs it with the SHA-256 of the CSR; the body then follows on the same connection, with the proof in a
-   `touch` object: `signature` and `attestation`, the touch slot's, the device's and the session slot's, each base64url DER. The broker closes a connection that showed no
+   `touch` object: `signature` and `attestation`, the touch slot's, the device's and the sign-in slot's, each base64url DER. The broker closes a connection that showed no
    client certificate after one answer, so the exporter value cannot come from an earlier request, and the broker's idle and close rules are not changed for the touch
    (its `ReadHeaderTimeout` is met by the headers, and its whole-request limit is longer than a touch). A client sends nothing more if the touch is not made. An enrollment takes two touches, one for `/v1/sign-in` and one for `/v1/sign-in/confirm`.
-4. The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the session slot's key is the
+4. The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the sign-in slot's key is the
    CSR's key; and the signature is over this CSR and this connection. There is no challenge: the exporter value is new for each connection. A proof made for a per-login
    or admin call, another request or another connection does not verify, and an issue proof is none of those.
 5. The proof is judged before the ID token is spent, before any attempt is counted, before the directory is asked and before a code's step is taken, so a caller without a key
@@ -343,7 +341,7 @@ person's password and computer but not their key gets no certificate, and cannot
 | Answer | Record | When |
 |---|---|---|
 | `401 issue_touch_required` | `issue` or `enroll` deny `issue_touch_required` | no `touch` object |
-| `401 issue_touch_refused` | `issue` or `enroll` deny `issue_touch_refused`, with `certificate_touch.why` | the proof does not verify. The answer says why. **Alert on a run of these.** With OIDC the record names the person, whose sign-in is real. With a directory password the proof is judged before the name or password, so anyone who can reach the broker can cause the record: it names nobody and proves nothing about the password, and `sign_in.source` is the thing to look at. |
+| `401 issue_touch_refused` | `issue` or `enroll` deny `issue_touch_refused`, with `issue_touch.why` | the proof does not verify. The answer says why. **Alert on a run of these.** With OIDC the record names the person, whose sign-in is real. With a directory password the proof is judged before the name or password, so anyone who can reach the broker can cause the record: it names nobody and proves nothing about the password, and `sign_in.source` is the thing to look at. |
 | `503 issuance_unavailable` | none | the broker has no attestation roots in force |
 
 A certificate issued on a touch has `touch_proved: true` in its `certificate` record. With the setting off, a proof that is sent is ignored.
@@ -355,15 +353,15 @@ because the key is newer than the broker's list. Tell whoever runs port49 to upd
 the file only from Yubico's own published roots: install the roots file of a newer port49 release over `attestation_roots_file` (the package and the tarball
 carry Yubico's current one), then reload the broker (SIGHUP). A reload that finds a bad file keeps the roots it has.
 
-Each login holds one of its address's `broker.max_pending_conns_per_source` connection slots
-([setting](../reference/config/port49d.md#broker-max_pending_conns_per_source)) while the person touches the key, because the broker does not yet know
+Each login holds one of its address's `broker.max_pending_connections_per_source` connection slots
+([setting](../reference/config/port49d.md#broker-max_pending_connections_per_source)) while the person touches the key, because the broker does not yet know
 who is calling. Behind one shared address (an office), more logins than that setting at the same moment are reset: raise it there.
 
 Turn it on at every broker. One without it still issues certificates the others accept (brokers that share an issuing CA, as in
 [a second server](../install/scaling.md), trust each other's certificates).
 
 **What it does not do.** The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
-keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so the setting does not reach
+keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`certificate` under `humans`) is not port49's to issue, so the setting does not reach
 it, and `check-config` says so when both are set. A certificate issued before you turned it on lasts until it expires.
 
 A touch does not limit a stolen CA key: the touch is checked when the broker signs, and whoever holds `issuing-ca.key` signs without the broker. With Helm that is whoever may read the
@@ -392,8 +390,8 @@ at all. It carried `[pwd otp]` with the AMR mapper on the client and reference v
 
 ## The workload directory {#workload-directory}
 
-By default a workload's access comes from a subject that names it in `identity:`. With a directory group, adding a host to `cn=ci-runners` grants it what the
-group has. A `machine_group:` subject matches workloads only, takes no `username:` and never sits beside `group:` or `identity:`:
+By default a workload's access comes from a subject that names it in `principal:`. With a directory group, adding a host to `cn=ci-runners` grants it what the
+group has. A `machine_group:` subject matches workloads only, takes no `username:` and never sits beside `group:` or `principal:`:
 
 ```yaml title="policy.yaml"
 subjects:
@@ -401,14 +399,14 @@ subjects:
     machine_group: "cn=ci-runners,ou=groups,dc=example,dc=com"
 ```
 
-The broker finds the entry through a `directory:` block on the `x509` machine verifier, beside [`broker.directory`](#directory). All four keys are required:
+The broker finds the entry through a `directory:` block on the `certificate` machine verifier, beside [`broker.directory`](#directory). All four keys are required:
 
 ```yaml title="port49-broker.yaml"
 broker:
   identity:
     machines:
-      - type: x509
-        trust_anchor_file: /etc/port49/workload-ca.pem
+      - type: certificate
+        client_ca_file: /etc/port49/workload-ca.pem
         spiffe_trust_domains: ["example.com"]
         directory:
           kind: spiffe_id
@@ -425,7 +423,7 @@ broker:
   [Samba note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L50-samba_ad.md)). port49d says so at start.
 - Only directory administrators may write `attribute`. Alert on writes: Windows event 5136 or 4662, and on Samba `dsdb_json_audit` at level 5.
 
-Every workload this verifier accepts then needs exactly one entry, also those that a subject names in `identity:`. The username comes from the subject, else from the
+Every workload this verifier accepts then needs exactly one entry, also those that a subject names in `principal:`. The username comes from the subject, else from the
 entry's `username_attribute`.
 
 | Situation | The workload sees | What to do |
@@ -433,7 +431,7 @@ entry's `username_attribute`.
 | No entry holds its SPIFFE ID | `identity_unmapped` | add the value to its entry |
 | Two entries hold it | `identity_ambiguous` | remove one |
 | The directory is down past `grace` | `directory_unavailable`, and `port49 workload` exits 75 | restore the directory. Keep pre-warm on: it carries mapped workloads through a short outage |
-| The directory is down longer than `session.staleness_ceiling` | live device sessions deny `context_stale` | the same |
+| The directory is down longer than `session.stale_after` | live device sessions deny `context_stale` | the same |
 
 A rebuilt host with a new entry needs `port49 directory forget <SPIFFE ID>` from an admin.
 

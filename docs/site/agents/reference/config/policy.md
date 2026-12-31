@@ -17,7 +17,7 @@ It is one YAML document. An unknown key, a second document (a `---` separator) o
 
 Paths below use `[]` for an item of a list and `<name>` for a name you choose. A key that holds a block has no entry of its own; look at the keys under it. Durations need a unit, for example `60s`.
 
-An adapter is port49's settings for one platform. A platform set is a numbered version of all the adapters port49 ships. Most policies set nothing under `platforms:`.
+port49 has settings for each platform it knows. A platform set is a numbered version of all the platform settings port49 ships. Most policies set nothing under `platforms:`.
 
 A session-only platform here is one that gets all its command rules at login and never asks about a single command. Junos is one: it gets your `permit` and `deny` rules at login.
 
@@ -33,7 +33,7 @@ platform_set: 1.4.0
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="platform_set"></a>`platform_set` | string | Required. The version of the platform set this policy uses, for example `1.4.0`, the newest. An upgrade of port49 keeps using it, so the adapters change only when you change this. A policy with no `platform_set` is refused, and the error names the line to write.<br><br>If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships. |
+| <a id="platform_set"></a>`platform_set` | string | Required. The version of the platform set this policy uses, for example `1.4.0`, the newest. An upgrade of port49 keeps using it, so the platform settings change only when you change this. A policy with no `platform_set` is refused, and the error names the line to write.<br><br>If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships. |
 
 ## `defaults`
 
@@ -82,11 +82,11 @@ platforms:
 | <a id="platforms-name-inert_attributes"></a>`platforms.<name>.inert_attributes` | list of string | The attribute names that give no privilege on this platform. Only these may use a placeholder, and `idletime` and `timeout` never may, because they take a number. An attribute in neither list is treated as one that gives privilege. A name may not also be in `privilege_attributes`, and may not be one that a privilege level sends.<br><br>On a platform port49 ships, you may remove a name but not add one. |
 | <a id="platforms-name-accepted_attributes"></a>`platforms.<name>.accepted_attributes` | list of string | When set, the only attribute names port49 may send this platform at login. If the policy would send another one, or a `priv-lvl` that no level sends, port49 quarantines the device. If port49 ships a list for the platform, you may shorten it but not add to it. An empty list is refused: list the names or remove the key.<br><br>Not allowed on a session-only platform. |
 | <a id="platforms-name-role_order"></a>`platforms.<name>.role_order` | map of list of string | For an attribute that names a device role, its values from least access to most, for example `network-operator` before `network-admin`. A value you don't list counts as more access than every listed one. `priv-lvl` ranks by its number and may not be listed. |
-| <a id="platforms-name-device_config"></a>`platforms.<name>.device_config` | list of string | The configuration a device needs for this adapter to work, one printable ASCII line per item. `port49 platform show` prints it. |
+| <a id="platforms-name-device_config"></a>`platforms.<name>.device_config` | list of string | The configuration a device needs for these settings to work, one printable ASCII line per item. `port49 platform show` prints it. |
 | <a id="platforms-name-redact-match"></a>`platforms.<name>.redact.[].match` | list of string | Words that select the command this pattern applies to, `*` for one word and `**` for any number, at most two `**`. No regex or class. |
 | <a id="platforms-name-redact-after"></a>`platforms.<name>.redact.[].after` | string | Remove every word after the first word equal to this one. One word. Give `after` or `from`, not both. |
 | <a id="platforms-name-redact-from"></a>`platforms.<name>.redact.[].from` | integer | Remove every word from this position on; the first argument is `1`, and `0` is refused. Give `from` or `after`, not both. |
-| <a id="platforms-name-verified"></a>`platforms.<name>.verified` | string | Says how far port49 has tested a shipped adapter in its lab. Not allowed in a policy file, because port49 has not tested an adapter you write. |
+| <a id="platforms-name-verified"></a>`platforms.<name>.verified` | string | Says how far port49 has tested the shipped settings in its lab. Not allowed in a policy file, because port49 has not tested settings you write. |
 | <a id="platforms-name-unreachable"></a>`platforms.<name>.unreachable` | map of list of string | For each level, the commands the device itself refuses at that level, as rules. port49 uses them to report `permit` rules that can never have an effect. |
 | <a id="platforms-name-unreachable_note"></a>`platforms.<name>.unreachable_note` | map of list of string | For port49's own use. Not allowed in a policy file; write the rules under `unreachable`. |
 | <a id="platforms-name-fallback"></a>`platforms.<name>.fallback` | map of string | For each level, what the device lets a session do when port49 does not answer, as text. Not empty. |
@@ -102,7 +102,7 @@ platforms:
 | <a id="platforms-name-local_user_names"></a>`platforms.<name>.local_user_names` | map of string | Under `bit_delivery: local_user_name`, each level's template user on the device, named `p49-<name>`. Never `remote` or a platform system user. |
 | <a id="platforms-name-rpc_entry_denies"></a>`platforms.<name>.rpc_entry_denies` | list of string | For a session-only platform: denies that block commands which start a script or an RPC session and so get around the other rules. port49 adds them at login only when a deny is all that keeps the session from a command. Each is words and a final `**`. Keep the whole list, or drop it with `[]`.<br><br>Without the list, a session that needs these denies gets only the commands port49 is sure its roles allow. |
 | <a id="platforms-name-deny_reach_bits"></a>`platforms.<name>.deny_reach_bits` | list of string | For a session-only platform: permission bits port49 may send when the policy permits some of the commands that only that bit allows (see `carve_outs`). port49 then denies the rest of the bit's commands at login. It has no effect if you drop `rpc_entry_denies`. You may remove a bit but not add one. |
-| <a id="platforms-name-replace"></a>`platforms.<name>.replace` | boolean | Set `true` to discard the shipped adapter of this name and start from the generic adapter. The shipped `unreachable` and `fallback` stay, and so do the limits on what you may change. Not with `based_on`. |
+| <a id="platforms-name-replace"></a>`platforms.<name>.replace` | boolean | Set `true` to discard the shipped settings of this name and start from the generic ones. The shipped `unreachable` and `fallback` stay, and so do the limits on what you may change. Not with `based_on`. |
 | <a id="platforms-name-based_on"></a>`platforms.<name>.based_on` | string | Start this new platform from another platform in your `platform_set`. Not for a name the set already ships, and not with `replace`. |
 
 ## `privilege_levels`
@@ -182,20 +182,20 @@ subjects:
 | Key | Type | Description |
 |---|---|---|
 | <a id="subjects-name"></a>`subjects.[].name` | string | The subject's name. Required and unique. |
-| <a id="subjects-group"></a>`subjects.[].group` | string | A directory group of people, as a DN or a group name. Give `group` or `identity` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`. |
-| <a id="subjects-machine_group"></a>`subjects.[].machine_group` | string | A directory group of workloads, which needs a `directory` block on the broker's `x509` machines verifier. Not with `group`. Do not set `username`. |
-| <a id="subjects-identity"></a>`subjects.[].identity` | string or list of string | A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject. |
-| <a id="subjects-username"></a>`subjects.[].username` | string | The username the device sends, for an `identity` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user. |
+| <a id="subjects-group"></a>`subjects.[].group` | string | A directory group of people, as a DN or a group name. Give `group` or `principal` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`. |
+| <a id="subjects-machine_group"></a>`subjects.[].machine_group` | string | A directory group of workloads, which needs a `directory` block on the broker's `certificate` machines verifier. Not with `group`. Do not set `username`. |
+| <a id="subjects-principal"></a>`subjects.[].principal` | string or list of string | A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject. |
+| <a id="subjects-username"></a>`subjects.[].username` | string | The username the device sends, for a `principal` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user. |
 | <a id="subjects-enable"></a>`subjects.[].enable` | string | What the enable command on a device takes to give the subject more privilege: `none` (default), `auto` or `token`. |
 | <a id="subjects-token_ttl"></a>`subjects.[].token_ttl` | duration | How long a device token lives, `30s` to `900s`. Required on a subject a grant names. |
-| <a id="subjects-api"></a>`subjects.[].api` | list of string | The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `lift_revocations`, `forget_principals`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `sync_inventory` and `read_key_status`. |
-| <a id="subjects-api-revoke_others"></a>`revoke_others` | right in `api` | Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `lift_revocations`. |
+| <a id="subjects-api"></a>`subjects.[].api` | list of string | The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `undo_revocations`, `forget_principal`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `sync_inventory` and `read_key_status`. |
+| <a id="subjects-api-revoke_others"></a>`revoke_others` | right in `api` | Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `undo_revocations`. |
 | <a id="subjects-api-explain_others"></a>`explain_others` | right in `api` | Lets the subject ask the broker `port49 explain --principal` about another person. Without it, a subject can only ask about themself. It needs no press of the security key. |
-| <a id="subjects-api-lift_revocations"></a>`lift_revocations` | right in `api` | Lets the subject undo a revocation with `port49 revoke --lift`, and list revocations with `--list`. Each lift needs a press of the person's security key. It is a right of its own because lifting is the one call that gives access back. |
-| <a id="subjects-api-forget_principals"></a>`forget_principals` | right in `api` | Lets the subject run `port49 directory forget`, which makes port49 forget which directory entry belongs to a person or workload. Needs a press of the person's security key. |
+| <a id="subjects-api-undo_revocations"></a>`undo_revocations` | right in `api` | Lets the subject undo a revocation with `port49 revoke --undo`, and list revocations with `--list`. Each undo needs a press of the person's security key. It is a right of its own because undoing is the one call that gives access back. |
+| <a id="subjects-api-forget_principal"></a>`forget_principal` | right in `api` | Lets the subject run `port49 directory forget`, which makes port49 forget which directory entry belongs to a person or workload. Needs a press of the person's security key. |
 | <a id="subjects-api-reset_second_factor"></a>`reset_second_factor` | right in `api` | Lets the subject run `port49 directory reset-second-factor`, so that someone who lost their authenticator can set up a new one. Needs a press of the person's security key. |
 | <a id="subjects-api-unlock_sign_in"></a>`unlock_sign_in` | right in `api` | Lets the subject run `port49 directory unlock`, which clears someone's failed password sign-ins so they can try again. Needs a press of the person's security key. |
-| <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` | Lets the subject run `port49 directory import`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key. |
+| <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` | Lets the subject run `port49 directory import-enrollments`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key. |
 | <a id="subjects-api-sync_inventory"></a>`sync_inventory` | right in `api` | Lets the subject run `port49 inventory sync` through the broker: start a sync, do a dry run with `--dry-run`, and see what waits. That needs no press of the security key.<br><br>To approve waiting changes and removals with `--approve ID`, the subject needs a press of the person's security key too, so a script with this right can start a sync and never approve one. Nobody has this right unless the policy gives it. |
 | <a id="subjects-api-read_key_status"></a>`read_key_status` | right in `api` | Lets the subject run `port49 keys status` with no log files: the broker answers from what each port49d stored of which key version each device used. It needs no press of the security key. It needs a right because the answer says which devices still take an old key.<br><br>A request without the right is refused and written to the decision log as `read_key_status` with the reason `api_right_missing`. |
 
@@ -234,12 +234,12 @@ tests:
 | Key | Type | Description |
 |---|---|---|
 | <a id="tests-subject"></a>`tests.[].subject` | string | The subject the test runs as. Give `subject` or `principal`, one of the two. |
-| <a id="tests-principal"></a>`tests.[].principal` | string | A principal identity the test runs as, in any form `identity` takes. |
+| <a id="tests-principal"></a>`tests.[].principal` | string | A principal identity the test runs as, in any form `principal` takes. |
 | <a id="tests-device"></a>`tests.[].device` | string | The inventory device the test runs against. Required. |
 | <a id="tests-command"></a>`tests.[].command` | string | The command to authorize. A test without a command is a session test. |
 | <a id="tests-expect"></a>`tests.[].expect` | string | `permit` or `deny`. Required with a command; not allowed on a session test. |
 | <a id="tests-reason"></a>`tests.[].reason` | string | Optional, with a command. The reason code the decision must carry for the test to pass, on a permit or a deny: for example `no_grants_matched` or `permit_dominates`. A code that is not on the reason codes page is refused at load. Not allowed on a session test. |
-| <a id="tests-level"></a>`tests.[].level` | string | Session test: the privilege level the subject's token must have. |
+| <a id="tests-privilege"></a>`tests.[].privilege` | string | Session test: the privilege level the subject's token must have. |
 | <a id="tests-max_privilege"></a>`tests.[].max_privilege` | string | Session test: the limit the token must carry, which is the highest privilege level it allows, or `none` for no limit. |
 | <a id="tests-priv_lvl"></a>`tests.[].priv_lvl` | string | Session test: the `priv-lvl` number (0 to 15) the reply must carry, or `none`. |
 | <a id="tests-enable"></a>`tests.[].enable` | string | Session test: the enable mode the subject must have, `none`, `auto` or `token`. |
@@ -263,8 +263,8 @@ acknowledge:
 |---|---|---|
 | <a id="acknowledge-role"></a>`acknowledge.[].role` | string | Names a deny by its role. Give `role` and `rule` together. |
 | <a id="acknowledge-rule"></a>`acknowledge.[].rule` | string | The deny rule as written in the role. It must exist. |
-| <a id="acknowledge-platform"></a>`acknowledge.[].platform` | string | Names an adapter edit by its platform. Give `platform`, `field` and `sha256` together. |
-| <a id="acknowledge-field"></a>`acknowledge.[].field` | string | The adapter key the edit changed. |
+| <a id="acknowledge-platform"></a>`acknowledge.[].platform` | string | Names a change of a platform's settings by its platform. Give `platform`, `field` and `sha256` together. |
+| <a id="acknowledge-field"></a>`acknowledge.[].field` | string | The key under `platforms.<name>` that changed. |
 | <a id="acknowledge-sha256"></a>`acknowledge.[].sha256` | string | The digest `port49 policy diff` prints for the key's new value, 64 lowercase hex digits. The entry acknowledges that edit and no later one. |
 | <a id="acknowledge-key_from"></a>`acknowledge.[].key_from` | string | Names a move of devices to another TACACS+ key by the key set they use now. Give `key_from`, `key_to` and `devices` together. The entry counts only in the edit that adds it. |
 | <a id="acknowledge-key_to"></a>`acknowledge.[].key_to` | string | The key set the devices move to. |

@@ -15,8 +15,8 @@ func TestTheSwitchChangesOnlyWhereTheDevicesComeFrom(t *testing.T) {
 		in   string
 		want map[string]any
 	}{
-		"a file": {"listen: 1\ninventory_file: /x\npolicy: {file: /p}\n",
-			map[string]any{"listen": 1, "policy": map[string]any{"file": "/p"}, "inventory": map[string]any{"service": service}}},
+		"a file": {"listen: 1\ninventory_file: /x\npolicy_file: /p\n",
+			map[string]any{"listen": 1, "policy_file": "/p", "inventory": map[string]any{"service": service}}},
 		"limits stay": {"inventory_file: /x\ninventory: {max_removed_percent: 20}\n",
 			map[string]any{"inventory": map[string]any{"max_removed_percent": 20, "service": service}}},
 		"an empty block": {"inventory_file: /x\ninventory:\n", map[string]any{"inventory": map[string]any{"service": service}}},

@@ -10,15 +10,15 @@ import (
 )
 
 type Config struct {
-	PerNASConnections    int
-	MaxConnections       int // the global cap; 0 sizes it from the open-file limit at start (decision 53 ruling 8)
-	IdleTimeout          time.Duration
-	MalformedBackoffBase time.Duration
-	MalformedBackoffMax  time.Duration
-	MalformedWindow      time.Duration // a source's malformed-strike count resets when no strike has arrived within the window
-	AuthFailureDelayBase time.Duration
-	AuthFailureDelayMax  time.Duration
-	AuthFailureWindow    time.Duration
+	MaxConnectionsPerDevice int
+	MaxConnections          int // the global cap; 0 sizes it from the open-file limit at start (decision 53 ruling 8)
+	IdleTimeout             time.Duration
+	MalformedBackoffBase    time.Duration
+	MalformedBackoffMax     time.Duration
+	MalformedWindow         time.Duration // a source's malformed-strike count resets when no strike has arrived within the window
+	AuthFailureDelayBase    time.Duration
+	AuthFailureDelayMax     time.Duration
+	AuthFailureWindow       time.Duration
 }
 
 type failure struct {
@@ -48,7 +48,7 @@ func New(c Config, now func() time.Time) *Limiter {
 func (l *Limiter) Acquire(src netip.Addr) (func(), bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.open[src] >= l.cfg.PerNASConnections {
+	if l.open[src] >= l.cfg.MaxConnectionsPerDevice {
 		return nil, false
 	}
 	l.open[src]++

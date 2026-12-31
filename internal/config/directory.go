@@ -102,7 +102,7 @@ const (
 
 // checkDirectory resolves broker.directory, refusing what Rulings 1, 6,
 // 8 and 9 refuse. getenv is os.Getenv outside tests. x509Human is whether a
-// human x509 verifier is configured: certificate_mapping maps its
+// human certificate verifier is configured: certificate_mapping maps its
 // certificates, so it is required then and optional otherwise (plan 9e).
 func checkDirectory(y directoryYAML, getenv func(string) string, x509Human bool) (*directory.Config, error) {
 	const p = "broker.directory."
@@ -367,7 +367,7 @@ func refreshInterval(d time.Duration) (time.Duration, error) {
 	return d, nil
 }
 
-// checkWorkloadMapping resolves an x509 machine verifier's directory: (plan 8b;
+// checkWorkloadMapping resolves a certificate machine verifier's directory: (plan 8b;
 // spec §13 decision 41 rulings 1 and 2): spiffe_id alone, attribute required,
 // weak so allow_weak and issuers required, user_filter defaulting to
 // broker.directory's.
@@ -419,7 +419,7 @@ func checkSearchShape(d *directory.Config) error {
 		{"username_attribute", d.UsernameAttribute}, {"group_name_attribute", d.GroupNameAttribute},
 		{"member_attribute", d.MemberAttribute}, {"certificate_mapping.attribute", d.Mapping.Attribute}} {
 		if a.v == "" && a.key == "certificate_mapping.attribute" {
-			continue // no mapping: no x509 verifier (plan 9e)
+			continue // no mapping: no certificate verifier (plan 9e)
 		}
 		if !descriptor.MatchString(a.v) {
 			return fmt.Errorf("config: %s%s %q: not an attribute descriptor", p, a.key, a.v)

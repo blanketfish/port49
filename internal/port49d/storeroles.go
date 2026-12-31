@@ -97,8 +97,8 @@ type rolesSection struct {
 // name a shell would read.
 func (s *rolesSection) check(cfgPath, brokerFile string) error {
 	switch {
-	case s.d == nil || s.d.Daemon == (config.EtcdIdentity{}):
-		return fmt.Errorf("%s names no %s.etcd.daemon: it is port49d.yaml's", cfgPath, s.what)
+	case s.d == nil || s.d.Port49d == (config.EtcdIdentity{}):
+		return fmt.Errorf("%s names no %s.etcd.port49d: it is port49d.yaml's", cfgPath, s.what)
 	case s.b == nil || s.b.Broker == nil:
 		return fmt.Errorf("%s names no %s.etcd.broker; --broker-config is port49-broker.yaml's", brokerFile, s.what)
 	case s.d.Prefix != s.b.Prefix:
@@ -107,7 +107,7 @@ func (s *rolesSection) check(cfgPath, brokerFile string) error {
 	}
 	s.users = map[string]string{}
 	for _, id := range []struct{ role, path string }{
-		{etcdstore.RoleDaemon, s.d.Daemon.CertFile},
+		{etcdstore.RoleDaemon, s.d.Port49d.CertFile},
 		{etcdstore.RoleBroker, s.b.Broker.CertFile},
 	} {
 		cn, err := commonName(id.path)
@@ -117,14 +117,14 @@ func (s *rolesSection) check(cfgPath, brokerFile string) error {
 		s.users[id.role] = cn
 	}
 	if s.users[etcdstore.RoleDaemon] == s.users[etcdstore.RoleBroker] {
-		return fmt.Errorf("%s.etcd.daemon and %s.etcd.broker are both CN %q: each component needs its own "+
+		return fmt.Errorf("%s.etcd.port49d and %s.etcd.broker are both CN %q: each component needs its own "+
 			"certificate", s.what, s.what, s.users[etcdstore.RoleDaemon])
 	}
 	// The output is run by etcd's root in a shell: a name that holds
 	// anything a shell reads is refused, never quoted into it (pre-flight
 	// M34).
 	for _, n := range []struct{ what, v string }{
-		{"the daemon certificate's CN", s.users[etcdstore.RoleDaemon]},
+		{"port49d's certificate CN", s.users[etcdstore.RoleDaemon]},
 		{"the broker certificate's CN", s.users[etcdstore.RoleBroker]},
 		{s.what + ".etcd.prefix", s.d.Prefix},
 	} {
@@ -149,10 +149,10 @@ func (s rolesSection) print(w io.Writer) {
 	if s.name == "" {
 		fmt.Fprintf(w, "# port49 roles for keyspace %s. Run as etcd's root user, once.\n", s.d.Prefix)
 		// What the daemon's role is worth, no more than spec §12 says.
-		fmt.Fprintln(w, "# port49_daemon cannot write a revocation mark, so it cannot lift a revocation by")
+		fmt.Fprintln(w, "# port49_daemon cannot write a revocation mark, so it cannot undo a revocation by")
 		fmt.Fprintln(w, "# principal or certificate. The daemon's credential cannot write a mark, meta/, the")
 		fmt.Fprintln(w, "# ledger record or the superseded record; port49d holds it alone. Under")
-		fmt.Fprintln(w, "# stores.directory.etcd.roles: unenforced the daemon's is as wide as the broker's.")
+		fmt.Fprintln(w, "# stores.directory.etcd.roles: unenforced port49d's is as wide as the broker's.")
 	} else {
 		fmt.Fprintf(w, "# port49 roles for the %s store (%s): keyspace %s. Run these as THAT cluster's root user,\n"+
 			"# once (point etcdctl at it: ETCDCTL_ENDPOINTS=%s).\n", s.name, s.what, s.d.Prefix,

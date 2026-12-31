@@ -45,8 +45,8 @@ Edit `policy.yaml`. Keep its `platform_set:`, `key_groups:` and `keys:`. Replace
 platform_set: 1.4.0
 
 subjects:                        # who
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
-  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 15m}
+  - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
+  - {name: bob, principal: ["user:bob@example.com"], username: bob, token_ttl: 15m}
 
 scopes:                          # where
   - {name: first_devices, match: {name: [leaf1, router1]}}
@@ -71,13 +71,13 @@ keys:
     current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:
-  - {principal: "user:alice@example.com", device: leaf1, level: admin}
-  - {principal: "user:bob@example.com", device: leaf1, level: readonly}
+  - {principal: "user:alice@example.com", device: leaf1, privilege: admin}
+  - {principal: "user:bob@example.com", device: leaf1, privilege: readonly}
   - {subject: bob, device: router1, command: "configure terminal", expect: deny}
 ```
 
 - [`platform_set`](../reference/config/policy.md#platform_set) is required. It names the version of port49's settings for each device platform.
-- [`identity`](../reference/config/policy.md#subjects-identity) is the name the person signs in with, after `user:`.
+- [`principal`](../reference/config/policy.md#subjects-principal) is the name the person signs in with, after `user:`.
   [`username`](../reference/config/policy.md#subjects-username) is the name the device logs. If your broker has a directory, delete every
   `username:`. The directory gives the names, and the broker refuses the file otherwise.
 - [`api: [revoke_others]`](../reference/config/policy.md#subjects-api) lets alice end another person's access. `port49 policy test` fails on a policy where nobody can.
@@ -97,8 +97,8 @@ port49 policy test --policy policy.yaml --inventory inventory.yaml
 
 ```text title="You should see"
 platform_set: 1.4.0
-PASS user:alice@example.com on leaf1: session -> level admin, max_privilege none, priv_lvl 15, enable none
-PASS user:bob@example.com on leaf1: session -> level readonly, max_privilege none, priv_lvl 1, enable none
+PASS user:alice@example.com on leaf1: session -> privilege admin, max_privilege none, priv_lvl 15, enable none
+PASS user:bob@example.com on leaf1: session -> privilege readonly, max_privilege none, priv_lvl 1, enable none
 PASS bob on router1: "configure terminal" -> deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
@@ -112,7 +112,7 @@ information. If something is wrong, the command exits with code 1:
 | `FAIL ... want ...` | The policy decided something else than the test wants. Correct one of them. |
 | `device "leaf1" is not in the inventory` | Use the same name in `inventory.yaml` and in the policy. |
 | `report: no_admin` | Nobody can end another person's access. Add `api: [revoke_others]` to a person's entry under `subjects:`, as alice's has. |
-| `keys: ... refuses the policy` | The path in the policy is outside `/etc/port49/keys`. Correct the path if the file is there. If you moved the key folder, add `--config` with a [`key_secret_refs`](../reference/config/port49d.md#key_secret_refs-file_dir) that names it. |
+| `keys: ... refuses the policy` | The path in the policy is outside `/etc/port49/keys`. Correct the path if the file is there. If you moved the key folder, add `--port49d-config` with a [`key_secret_refs`](../reference/config/port49d.md#key_secret_refs-file_dir) that names it. |
 
 Every option is in the reference: [`port49 policy test`](../reference/commands/port49.md#port49-policy-test).
 

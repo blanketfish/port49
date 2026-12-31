@@ -12,11 +12,11 @@ encryption:
 #     url: https://port49-inventory.example.com:8445
 #     verify_key_files: [/etc/port49/inventory-signing.pub]
 broker:
-  # Who may sign in. trust_anchor_file is the CA that signs your people's client certificates.
+  # Who may sign in. client_ca_file is the CA that signs your people's client certificates.
   # For OIDC sign-in, add an oidc entry under humans (the OIDC sign-in page of the docs shows one).
   identity:
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
+      - {type: certificate, client_ca_file: /etc/port49/broker/client-ca.pem}
   # How a revoked client certificate is noticed: each certificate's own OCSP responder here.
   # Name your CA's CRLs instead with crls: (and leave on_unavailable at refuse); the page
   # https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/ says how.

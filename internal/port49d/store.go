@@ -300,14 +300,14 @@ func waitForStore(ctx context.Context, cfg config.Config, ref storeRef, m *metri
 	// counter is there at 0, so the first rescan is an increase (final
 	// review 7e-1 M-3).
 	if !ref.dir {
-		for _, feed := range []string{"contexts", "marks"} {
+		for _, feed := range []string{"contexts", "revocations"} {
 			m.StoreFeedUp.WithLabelValues(feed).Set(0)
 			m.StoreFeedRescans.WithLabelValues(feed)
 		}
 		if !cfg.Stores.Shared && cfg.Role == config.RoleBroker {
 			// A split broker also follows the pins and the logouts: down from
 			// here, so an alert sees one stuck before its feed first runs.
-			m.StoreFeedUp.WithLabelValues("pins").Set(0)
+			m.StoreFeedUp.WithLabelValues("directory_entries").Set(0)
 			m.StoreFeedUp.WithLabelValues("logouts").Set(0)
 		}
 	}
@@ -395,8 +395,8 @@ func awaitStore(ctx context.Context, try func() (*etcdstore.Store, error), w sto
 // sayUnenforced is the line a store opened with unenforced roles says.
 func sayUnenforced(out io.Writer, cfg config.Config, ref storeRef) {
 	if ref.cfg.Etcd.Roles == config.RolesUnenforced {
-		fmt.Fprintf(out, "%s: %s.etcd.roles: unenforced: the daemon and the broker are not separated "+
-			"on etcd; a stolen daemon key can lift revocations\n", procOf(cfg), ref.at)
+		fmt.Fprintf(out, "%s: %s.etcd.roles: unenforced: port49d and the broker are not separated "+
+			"on etcd; a stolen port49d key can undo revocations\n", procOf(cfg), ref.at)
 	}
 }
 
@@ -642,8 +642,8 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 			}
 			feed := dir.get()
 			store.FollowMarks(ctx, feed, authMarks, markRev, nil,
-				func(up bool) { upOf("marks")(up); dc.fresh.FeedUp(up) },
-				daemonReloadHook(ctx, feed, authMarks, m.StoreFeedRescans.WithLabelValues("marks"),
+				func(up bool) { upOf("revocations")(up); dc.fresh.FeedUp(up) },
+				daemonReloadHook(ctx, feed, authMarks, m.StoreFeedRescans.WithLabelValues("revocations"),
 					dirBulk, out), logf)
 		}()
 		go func() { defer wg.Done(); keepFresh(ctx, dir, dc.fresh, dirCall, out, "port49d", cfg.Stores.Shared) }()
@@ -654,7 +654,7 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// reads the fenced store below the guard (storeCheck), so it waits for the
 	// context feed as a read does and takes no slot and trips no circuit.
 	fd := crypt.Fenced(d, ledger)
-	gd := guard.WrapRev(fd, guardConfig(procOf(cfg), "daemon", cfg.Stores.SessionPath(), e, m, out, gone))
+	gd := guard.WrapRev(fd, guardConfig(procOf(cfg), "port49d", cfg.Stores.SessionPath(), e, m, out, gone))
 	h := e.Health
 	fmt.Fprintf(out, "port49d: store: health checked every %v; every listener closes after %d consecutive failed "+
 		"checks and opens again after %d passes (%s.etcd.health)\n", h.Interval, h.CloseAfter, h.OpenAfter,
@@ -973,7 +973,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	if err != nil {
 		return nil, &storeFault{err}
 	}
-	name, id := "daemon", e.Daemon
+	name, id := "port49d", e.Port49d
 	if cfg.Role == config.RoleBroker {
 		name, id = "broker", *e.Broker
 	}
@@ -989,7 +989,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	// answers reads and takes no write must not be bound on, and is said as
 	// what it is (issue #227). The offline commands and the broker do not ask.
 	var roleRefusal error
-	if err == nil && floor && name == "daemon" && !ref.dir {
+	if err == nil && floor && name == "port49d" && !ref.dir {
 		wctx, cancel := context.WithTimeout(ctx, 4*e.CallTimeout)
 		perr := s.ProbeWrites(wctx, ref.scope)
 		cancel()
@@ -1010,7 +1010,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 		}
 		if err == nil && roleRefusal != nil {
 			// The role check did not run (roles: unenforced) or found nothing.
-			err = fmt.Errorf("%s.daemon: %s %s (%v)", at, causeRole.what(0), causeRole.steps(), roleRefusal)
+			err = fmt.Errorf("%s.port49d: %s %s (%v)", at, causeRole.what(0), causeRole.steps(), roleRefusal)
 		}
 		// A server start holds the store to the version floor (decision 53
 		// ruling 9); the offline paths do not, so an emergency revoke against
@@ -1034,7 +1034,11 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 		return nil, &storeFault{err}
 	}
 	m.StoreCertExpiry.WithLabelValues(ref.certLabel(name)).Set(float64(leaf.NotAfter.Unix()))
-	fmt.Fprintf(out, "%s: %s: the %s's etcd certificate (CN=%s) is valid until %s (%d days)\n", procOf(cfg), ref.what(), name,
+	whose := "the " + name + "'s"
+	if name == "port49d" {
+		whose = "port49d's"
+	}
+	fmt.Fprintf(out, "%s: %s: %s etcd certificate (CN=%s) is valid until %s (%d days)\n", procOf(cfg), ref.what(), whose,
 		platform.Name(leaf.Subject.CommonName), leaf.NotAfter.UTC().Format(time.RFC3339), int(leaf.NotAfter.Sub(now).Hours()/24))
 	return s, nil
 }
@@ -1111,7 +1115,7 @@ func checkEtcdFiles(cfg config.Config, now time.Time) []error {
 		if _, err := etcdCA(at, e, now); err != nil {
 			errs = append(errs, err)
 		}
-		name, id := "daemon", e.Daemon
+		name, id := "port49d", e.Port49d
 		if cfg.Role == config.RoleBroker {
 			name, id = "broker", *e.Broker
 		}
@@ -1251,14 +1255,14 @@ func checkRoles(ctx context.Context, d, b *etcdstore.Store, e *config.EtcdConfig
 	if d != nil && e.Roles != config.RolesUnenforced {
 		if err := d.CheckIdentityAt(cctx, false, ref.scope); err != nil {
 			if errors.Is(err, etcdstore.ErrNotSeparated) {
-				return fmt.Errorf("%s.daemon: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
+				return fmt.Errorf("%s.port49d: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
 					"(auth disabled, or that user holds the broker's or root's role). Run 'port49d store-roles --config …' "+
 					"and apply its output as etcd's root. Then turn etcd's authentication on, once, as etcd's root: "+
 					"'etcdctl user add root --no-password && etcdctl user grant-role root root && etcdctl auth enable'. "+
 					"'etcdctl auth status' says whether it is on",
-					at, platform.Name(leaves["daemon"].Subject.CommonName), err)
+					at, platform.Name(leaves["port49d"].Subject.CommonName), err)
 			}
-			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, platform.Name(leaves["daemon"].Subject.CommonName), err)
+			return fmt.Errorf("%s.port49d: its identity (CN=%s): %w", at, platform.Name(leaves["port49d"].Subject.CommonName), err)
 		}
 	}
 	if b == nil {

@@ -17,7 +17,7 @@
 # what the broker's does (port49.brokerMounts), with an emptyDir for the data volume. Neither the
 # port49 image nor etcd's has a shell, hence the alpine steps. `--out` creates the file with O_EXCL
 # and mode 0600, syncs it and removes it on failure, so the export never touches a log. Restore with
-# `port49 directory import`, which needs an admin and a key press.
+# `port49 directory import-enrollments`, which needs an admin and a key press.
 apiVersion: batch/v1
 kind: CronJob
 metadata:

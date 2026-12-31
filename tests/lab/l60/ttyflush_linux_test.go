@@ -6,7 +6,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// flushTTYInput discards what was typed on tty and not yet read: a line Ryan
+// flushTTYInput discards what was typed on tty and not yet read: a line the owner
 // typed while a port49 child held the terminal (an Enter at its paste prompt
 // after the browser had already answered, say) would otherwise be read as the
 // answer to the harness's next question. Best effort; through the raw

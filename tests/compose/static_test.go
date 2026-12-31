@@ -231,7 +231,7 @@ func TestOnceStillKeepsAnInstalledKeyWhoseSourceIsGone(t *testing.T) {
 }
 
 // One name per file everywhere: the broker's sealing key is broker-encryption[-<id>].key in its volume,
-// as on systemd, so `port49d key sealing --dir <port49d volume> --broker-dir <broker volume>` makes the
+// as on systemd, so `port49d key encryption --dir <port49d volume> --broker-dir <broker volume>` makes the
 // compose pair, first key and rotation. The README carries that command and no shell recipe, and the old
 // name is gone outright (pre-beta: no alias).
 func TestTheComposeBrokerSealingKeyHasTheNameKeySealingWrites(t *testing.T) {
@@ -254,7 +254,7 @@ func TestTheComposeBrokerSealingKeyHasTheNameKeySealingWrites(t *testing.T) {
 		t.Error("setup.sh does not place the broker's key as broker-encryption.key alone")
 	}
 	r := read("../../docs/site/operate/keys/encryption-key.md")
-	for _, want := range []string{"key sealing --id e2", "--broker-dir"} {
+	for _, want := range []string{"key encryption --id e2", "--broker-dir"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("the key rotation page does not show %q", want)
 		}

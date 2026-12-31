@@ -256,7 +256,7 @@ func TestARevocationDuringAMintDeletesWhatItWrote(t *testing.T) {
 	f.advance(time.Second)
 	r := decodeMint(t, f.post(context.Background(), f.state(f.alice), `{"devices":["leaf1"]}`, "01R"))
 	if n := f.live(t, "leaf1"); r.Results[0].Verdict != "permit" || n != 1 {
-		t.Fatalf("after the lift the same key must mint afresh, not replay a deleted token: %s, %d live", r.Results[0].Verdict, n)
+		t.Fatalf("after the undo the same key must mint afresh, not replay a deleted token: %s, %d live", r.Results[0].Verdict, n)
 	}
 }
 
@@ -467,7 +467,7 @@ func TestACAMarkIsAnsweredAsTheCAsAndOffersNoLift(t *testing.T) {
 	} {
 		e := revokedError(store.Revocation{Kind: tc.kind, Origin: tc.origin, At: at})
 		if e.Error != string(decision.CredentialRevoked) || !strings.Contains(e.Detail, tc.want) ||
-			strings.Contains(e.Detail, "port49 revoke --lift") != tc.lift {
+			strings.Contains(e.Detail, "port49 revoke --undo") != tc.lift {
 			t.Errorf("%s %q: %+v", tc.kind, tc.origin, e)
 		}
 	}

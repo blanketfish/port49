@@ -124,12 +124,12 @@ Ansible, Puppet and other tools can put the same files in `local/`, and so can a
     ```
 
     If people sign in with a certificate, copy `client-ca.pem` to `local/broker/` too.
-2. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+2. Make the encryption key with [`port49d key encryption`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption). It encrypts what port49
    keeps in etcd. The command writes one copy for port49d and one for the broker:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
-      key sealing --dir /s --daemon-user "$(id -u)" --broker-user "$(id -u)"
+      key encryption --dir /s --port49d-user "$(id -u)" --broker-user "$(id -u)"
     ```
 
     !!! warning "Copy `local/secrets/encryption.key` to offline storage now"
@@ -141,7 +141,7 @@ Ansible, Puppet and other tools can put the same files in `local/`, and so can a
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v "$PWD/local/keys:/k" --entrypoint port49d port49-setup:dev \
-      key device tacacs_v1 --dir /k --device-owner "$(id -u)" --device-group "$(id -g)"
+      key device tacacs_v1 --dir /k --owner "$(id -u)" --group "$(id -g)"
     ```
 
     You type this key into each device later. `cat local/keys/tacacs_v1` shows it: do that where nobody else sees your screen.
@@ -185,7 +185,7 @@ ls -l local/*
 Set up one of these in `config/port49-broker.yaml` now: the broker doesn't start with a half-made choice. Not sure? See
 [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/)
 
-**Client certificates.** Keep the `x509` entry, and replace the `certificate_status` line with `ocsp: {use_aia: true}` under
+**Client certificates.** Keep the `certificate` entry, and replace the `certificate_status` line with `ocsp: {use_aia: true}` under
 `certificate_status:`. That is right if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
 and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/)).
 
@@ -230,7 +230,7 @@ broker:
     issuance: {}
 ```
 
-**More than one.** Put one entry for each way under `humans:`. While the `x509` entry stays, keep `client-ca.pem` and set
+**More than one.** Put one entry for each way under `humans:`. While the `certificate` entry stays, keep `client-ca.pem` and set
 `certificate_status` as for client certificates.
 
 ## 5. Give port49 its etcd roles
@@ -366,8 +366,6 @@ cp -a .env .env.before-upgrade        # if you have one
 
 Do this before the containers restart: a new port49d can refuse to start for a grant the old roles lack. The stack applies the roles only once, at the
 install.
-
-A release that stores which key version each device used adds one grant to the `port49_daemon` role (read-write on `ku/`). Without it port49d starts and serves logins, and `port49 keys status` can't answer; port49d's log prints the one `etcdctl` command that is missing, and `store-roles` prints it with the others.
 
 The first two commands build the new version and print its roles with
 [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles). The third applies them as etcd's root. `already exists` errors are normal.
@@ -575,7 +573,7 @@ broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 6
 ## etcd's roles are not in force
 
 ```text title="What the log says"
-stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
+stores.directory.etcd.port49d: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
 ```
 
 While etcd's login check is off, any certificate can read and write everything, so port49d doesn't start. The `etcd-init` container sets the roles, and

@@ -64,7 +64,7 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 	if b.Listen != "" && b.Listen != ":8443" {
 		t.Errorf("listen = %q: the compose port mapping reaches :8443", b.Listen)
 	}
-	if len(b.Identity.Humans) != 2 || b.Identity.Humans[0]["trust_anchor_file"] != "/etc/port49/broker/client-ca.pem" ||
+	if len(b.Identity.Humans) != 2 || b.Identity.Humans[0]["client_ca_file"] != "/etc/port49/broker/client-ca.pem" ||
 		b.Identity.Humans[1]["issuer"] != keycloakIssuer || b.Identity.Humans[1]["client_id"] != "port49-cli" ||
 		b.Identity.Humans[1]["ca_file"] != "/etc/port49-oidc/idp-ca.pem" {
 		t.Errorf("humans = %v", b.Identity.Humans)
@@ -81,14 +81,14 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 
 func TestL62UnitBrokerConfigRefusesWhatItCannotFollow(t *testing.T) {
 	for name, in := range map[string]string{
-		"no identity":     "broker:\n  listen: \":8443\"\n",
-		"the shorthand":   "broker:\n  client_ca_file: a\n",
-		"two identities":  "broker:\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: a}\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: b}\n",
-		"no x509 entry":   "broker:\n  identity:\n    humans: []\n",
-		"has issuance":    "broker:\n  identity:\n    issuance: {}\n    humans:\n      - {type: x509, trust_anchor_file: a}\n",
-		"has an oidc one": "broker:\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: a}\n      - type: oidc\n",
-		"empty":           "",
-		"commented out":   "broker:\n  # identity:\n  #   humans:\n",
+		"no identity":          "broker:\n  listen: \":8443\"\n",
+		"the shorthand":        "broker:\n  client_ca_file: a\n",
+		"two identities":       "broker:\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: a}\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: b}\n",
+		"no certificate entry": "broker:\n  identity:\n    humans: []\n",
+		"has issuance":         "broker:\n  identity:\n    issuance: {}\n    humans:\n      - {type: certificate, client_ca_file: a}\n",
+		"has an oidc one":      "broker:\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: a}\n      - type: oidc\n",
+		"empty":                "",
+		"commented out":        "broker:\n  # identity:\n  #   humans:\n",
 	} {
 		if _, err := rewriteBrokerConfig(in); err == nil {
 			t.Errorf("%s: no error", name)

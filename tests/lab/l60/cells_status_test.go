@@ -78,9 +78,9 @@ func TestL60StatusCost(t *testing.T) {
 	h.stopAgent(s2)
 }
 
-// Cell (g), issued_key_store: pkcs11 on slot 9e, needs plan 9e, which is not
+// Cell (g), sign_in_key_store: pkcs11 on slot 9e, needs plan 9e, which is not
 // built.
 func TestL60G(t *testing.T) {
-	t.Skip("L60 cell (g) (issued_key_store: pkcs11 on slot 9e: the certificate issued, nothing written to the token) " +
+	t.Skip("L60 cell (g) (sign_in_key_store: pkcs11 on slot 9e: the certificate issued, nothing written to the token) " +
 		"needs plan 9e, which is not built yet; it runs when plan 9e merges")
 }

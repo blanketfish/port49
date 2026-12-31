@@ -542,12 +542,12 @@ func TestCheckServicesReadsRoutingInstances(t *testing.T) {
 }
 
 // specJargon is wording an operator reading a finding cannot act on: the
-// spec's and the lab's own vocabulary (Ryan, 2026-12-18).
+// spec's and the lab's own vocabulary (the owner, 2026-12-18).
 var specJargon = []string{"lab cell", "project", "entry deny", "RPC", "decision ", "set 1.", "pin a set", "bind",
 	"subject at", "—"}
 
 // Each services finding says, in the operator's words, which service is on,
-// why it matters and what to do, naming the service it found (Ryan,
+// why it matters and what to do, naming the service it found (the owner,
 // 2026-12-18): "REST is turned on. port49 hasn't confirmed that its
 // restrictions apply over REST, so a restricted user might get around them
 // there. Turn REST off."

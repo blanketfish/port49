@@ -33,6 +33,23 @@ const runKeys = "keys:\n  k:\n    current: {version: 1, secret_ref: env:PORT49_K
 // config alone holds the key sets (T_RUN_SECRET is what writeRunConfigWith sets).
 const runDaemonKeys = "keys:\n  k:\n    current: {version: 1, secret_ref: env:T_RUN_SECRET}\n"
 
+// withNoPolicy is a run config (raw) cut before its broker: block, with the top-level policy_file and policy_watch_interval
+// lines taken out and runDaemonKeys put in their place: the lab's mode, a port49d with no policy.
+func withNoPolicy(raw []byte) []byte {
+	head := raw
+	if i := bytes.Index(raw, []byte("\nbroker:")); i >= 0 {
+		head = raw[:i+1]
+	}
+	var out []byte
+	for _, ln := range bytes.SplitAfter(head, []byte("\n")) {
+		if bytes.HasPrefix(ln, []byte("policy_file:")) || bytes.HasPrefix(ln, []byte("policy_watch_interval:")) {
+			continue
+		}
+		out = append(out, ln...)
+	}
+	return append(out, runDaemonKeys...)
+}
+
 // labKeyRun is lab_key's set, which the fixtures' inventories pin.
 const labKeyRun = "  lab_key:\n    current: {version: 1, secret_ref: env:PORT49_KEY_RUN}\n"
 
@@ -124,7 +141,7 @@ func askRevoke(cfg string, req revokeReq) (revokeReply, error) {
 		args = append(args, "--cert-issuer", req.CertIssuer, "--cert-serial", req.CertSerial)
 	}
 	if req.Lift {
-		args = append(args, "--lift")
+		args = append(args, "--undo")
 	}
 	var log, out bytes.Buffer
 	if code := offlineRevoke(args, &log, &out); code != 0 {
@@ -156,7 +173,7 @@ func policyOnlyRun(t *testing.T) (cfgPath, policyPath string) {
 		t.Fatal(err)
 	}
 	body := string(raw)
-	body = body[:strings.Index(body, "broker:\n")] + "policy: {file: " + b.PolicyFile + ", watch_interval: 1s}\n" +
+	body = body[:strings.Index(body, "broker:\n")] +
 		"inventory: {max_removed_percent: 100}\n"
 	if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
@@ -462,15 +479,15 @@ func TestTheDaemonsReloadHookKeepsWhatTheStoreLost(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "port49d: store: 1 revocation(s) this port49d enforces are missing from "+
 		"the store as its marks feed reloads") || !strings.HasSuffix(out.String(),
-		"and stay in force here (to release one lifted on purpose, revoke it again on port49-broker, then lift "+
-			"it with port49 revoke --lift, or restart this port49d after checking that the store is reachable, because a start waits for it): principal user:alice@example.com\n") {
+		"and stay in force here (to release one undone on purpose, revoke it again on port49-broker, then undo "+
+			"it with port49 revoke --undo, or restart this port49d after checking that the store is reachable, because a start waits for it): principal user:alice@example.com\n") {
 		t.Fatalf("said %q", out.String())
 	}
 	if _, err := store.LoadMarks(ctx, feed, enforced, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !enforced.Holds(alice.Kind, alice.Key) || !enforced.Holds(carol.Kind, carol.Key) {
-		t.Fatalf("the reload lifted a kept mark: %+v", enforced.All())
+		t.Fatalf("the reload undone a kept mark: %+v", enforced.All())
 	}
 	if n := testutil.ToFloat64(rescans); n != 2 {
 		t.Fatalf("counted %v rescans, want 2", n)
@@ -548,7 +565,7 @@ func TestADaemonsMarksLoadKeepsBeforeEachAttempt(t *testing.T) {
 	if !enforced.Holds(alice.Kind, alice.Key) || !strings.Contains(out.String(),
 		"port49d: store: 1 revocation(s) this port49d enforces are missing from the store as it starts again "+
 			"after a store gone") {
-		t.Fatalf("a restore between attempts lifted alice's mark: %v\n%s", enforced.All(), out.String())
+		t.Fatalf("a restore between attempts undone alice's mark: %v\n%s", enforced.All(), out.String())
 	}
 
 	first := store.NewMarks()

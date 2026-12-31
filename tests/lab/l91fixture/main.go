@@ -1,4 +1,4 @@
-// Command l91fixture derives the L91 fixtures from the raw facts Ryan captured
+// Command l91fixture derives the L91 fixtures from the raw facts the owner captured
 // from the SER8's YubiKey (spec §15 L91; plan 12c Task 18, Step 1a), with the
 // token's serial masked. The raw files hold the serial: this program holds it
 // in memory only, writes nothing that carries it, and checks every output for

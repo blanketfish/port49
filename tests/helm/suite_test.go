@@ -820,9 +820,6 @@ func checkConfigsLoad(t *testing.T, r renderer) {
 			if got := strings.TrimPrefix(b.Broker.Identity.PerLoginMFA.AttestationRootsFile, tr.dir); got != want {
 				t.Errorf("attestation_roots_file is %q, want %q", got, want)
 			}
-			if b.Broker.Identity.Shorthand {
-				t.Error("the chart renders the client_ca_file shorthand; it must render identity so the roots are named")
-			}
 		})
 	}
 }
@@ -960,14 +957,6 @@ func checkAnycast(t *testing.T, r renderer) {
 		t.Errorf("the operator's annotations and the address must both survive: %v", at(own, "metadata", "annotations"))
 	}
 }
-
-// clientCAFileOwn is a values file from before the chart named the client CA under identity: it sets the
-// shorthand, and the broker refuses the shorthand beside identity, so every broker would crash-loop after an
-// upgrade. The chart refuses it at render, and the message says what to set instead.
-const clientCAFileOwn = "config:\n  broker:\n    broker:\n      client_ca_file: /etc/my-ca/ca.pem\n"
-
-// clientCAFileWants are the words the refusal must carry: the key, why, and the two fixes.
-var clientCAFileWants = []string{"config.broker.broker.client_ca_file", "identity", "identity.humans", "trust_anchor_file", "people-ca.pem"}
 
 // enrollmentsOn turns the enrollments CronJob on; the chart refuses it without the directory_password
 // verifier whose store it exports, so the values carry one (it renders; loading it needs a directory).

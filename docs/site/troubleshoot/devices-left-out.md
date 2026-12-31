@@ -49,7 +49,7 @@ policy asks for something this device can't have, such as a privilege level its 
 1. Find the cause in port49d's [log](index.md#read-the-log). It names the device and the check.
 2. Correct what it names: the policy, or the device's platform in NetBox, Nautobot or your file.
 
-    !!! warning "Don't raise a grant's ceiling only to get rid of this"
+    !!! warning "Don't raise a grant's `max_privilege` only to get rid of this"
         People could then get more rights on every device of that grant.
 
 3. Check it on **your computer**. The last line must say `0 quarantined`:

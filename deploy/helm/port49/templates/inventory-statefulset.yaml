@@ -25,7 +25,7 @@ spec:
         {{- include "port49.labels" $c | nindent 8 }}
       annotations:
         # port49-inventory.yaml and the old public key. The service reads the policy again by itself.
-        checksum/config: {{ printf "%s%s" (include "port49.inventoryYaml" .) $s.backupSigningPublicKey | sha256sum }}
+        checksum/config: {{ printf "%s%s" (include "port49.inventoryYaml" .) $s.previousSigningPublicKey | sha256sum }}
     spec:
       serviceAccountName: {{ .Release.Name }}-inventory
       automountServiceAccountToken: false

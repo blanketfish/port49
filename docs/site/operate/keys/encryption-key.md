@@ -28,16 +28,16 @@ config.
 ## Step 1: add the new key
 
 The new key goes in as `previous`, so that everything can read it before anything writes with it.
-[`port49d key sealing`](../../reference/commands/port49d.md#port49d-key-sealing) makes it.
+[`port49d key encryption`](../../reference/commands/port49d.md#port49d-key-encryption) makes it.
 
 === "systemd"
 
     On **the port49d server**:
 
     ```sh title="On the port49d server"
-    sudo port49d key sealing --id e2
+    sudo port49d key encryption --id e2
     sudo cat /etc/port49/secrets/encryption-e2.key | ssh host 'umask 077; cat > encryption-e2.key'
-    ssh -t host 'sudo port49d key sealing --id e2 --import encryption-e2.key && shred -u encryption-e2.key'
+    ssh -t host 'sudo port49d key encryption --id e2 --import encryption-e2.key && shred -u encryption-e2.key'
     ```
 
     Make the encryption key on one server only, and copy it to every other port49d and broker server.
@@ -48,7 +48,7 @@ The new key goes in as `previous`, so that everything can read it before anythin
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b --entrypoint port49d port49-setup:dev \
-      key sealing --id e2 --dir /e/secrets --broker-dir /b/secrets --daemon-user 65532 --broker-user 65532
+      key encryption --id e2 --dir /e/secrets --broker-dir /b/secrets --port49d-user 65532 --broker-user 65532
     mkdir -m 0700 -p ~/port49-secrets
     (umask 077; docker compose cp port49d:/etc/port49/secrets/encryption-e2.key - > ~/port49-secrets/encryption-e2.tar)
     ```
@@ -64,7 +64,7 @@ The new key goes in as `previous`, so that everything can read it before anythin
     Put your saved `~/port49-secrets` back, and make the key there:
 
     ```sh title="Where you run kubectl and helm"
-    port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
+    port49d key encryption --id e2 --dir ~/port49-secrets --port49d-user "$(id -un)" --broker-user "$(id -un)"
     ```
 
     **With External Secrets,** save it in Vault:
@@ -197,14 +197,14 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
 
 ## Before you remove the old encryption key {#before-step-3}
 
-!!! danger "Step 3 is the only step that loses data"
+!!! danger "Only step 3 loses data"
     Done too early, people lose their sessions, and can't sign in with a password.
 
 Go on only when all three are true:
 
 1. **24 hours have passed** since the last restart of step 2. If you raised
    [`session.max_session_age_default`](../../reference/config/port49d.md#session-max_session_age_default) or
-   [`session.staleness_ceiling`](../../reference/config/port49d.md#session-staleness_ceiling) to 24 hours or more, wait that long plus 10 minutes
+   [`session.stale_after`](../../reference/config/port49d.md#session-stale_after) to 24 hours or more, wait that long plus 10 minutes
    ([every record's time](../../agents/operate.md#rotation-waits)).
 2. **The broker's [log](../../troubleshoot/index.md#read-the-log)** has no `the re-seal could not open ... second factors` and no
    `the re-seal of second factors stopped` since step 2.
@@ -212,11 +212,12 @@ Go on only when all three are true:
    [`kubectl get --raw`](../check-health.md)):
 
     ```sh title="On the broker server"
-    curl -s 127.0.0.1:9050/metrics | grep -E 'pins_|port49_store_keyspace_held'
+    curl -s 127.0.0.1:9050/metrics |
+      grep -e '^port49_store_upkeep_held' -e '^port49_directory_entries_under_previous_key' -e '^port49_directory_entries_reencrypt_last_complete_timestamp_seconds'
     ```
 
-    On the broker with `port49_store_keyspace_held 1`, `port49_directory_pins_sealed_previous` must be 0, and
-    `port49_directory_pins_reseal_last_complete_timestamp_seconds` later than step 2's last restart.
+    On the broker with `port49_store_upkeep_held 1`, `port49_directory_entries_under_previous_key` must be 0, and
+    `port49_directory_entries_reencrypt_last_complete_timestamp_seconds` later than step 2's last restart.
 
 ## Step 3: remove the old key
 
@@ -299,7 +300,7 @@ docker compose run --rm setup
 mkdir -m 0700 -p ~/port49-secrets/restore
 tar -C ~/port49-secrets/restore -xf ~/port49-secrets/encryption-e2.tar
 docker run --rm -v "$HOME/port49-secrets/restore:/r:ro" -v port49_port49d-etc:/e -v port49_broker-etc:/b --entrypoint port49d port49-setup:dev \
-  key sealing --id e2 --import /r/encryption-e2.key --dir /e/secrets --broker-dir /b/secrets --daemon-user 65532 --broker-user 65532
+  key encryption --id e2 --import /r/encryption-e2.key --dir /e/secrets --broker-dir /b/secrets --port49d-user 65532 --broker-user 65532
 rm -rf ~/port49-secrets/restore
 ```
 

@@ -40,7 +40,7 @@ func TestResultsHoldNoToken(t *testing.T) {
 	}
 }
 
-const log = `{"ts":"2026-11-04T10:00:00Z","event":"authen","verdict":"permit","reason":"token_redeemed","device":{"nas":"172.18.0.9:41234","name":"smoke1","platform":"arista_eos"}}
+const log = `{"ts":"2026-11-04T10:00:00Z","event":"authen","verdict":"permit","reason":"token_redeemed","device":{"address":"172.18.0.9:41234","name":"smoke1","platform":"arista_eos"}}
 {"ts":"2026-11-04T10:00:01Z","event":"unvalidated","reason":"device_unknown","unvalidated":{"source":"10.244.1.1:5555"}}
 port49d: some plain line
 {"event":"x","reason":"Not A Code"}

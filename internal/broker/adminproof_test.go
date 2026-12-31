@@ -220,7 +220,7 @@ func TestAProofIsBoundToItsRequest(t *testing.T) {
 	// as well, so a query a route ignores is still bound.
 	ch = f.adminAsk(t, c, revokePath, bobBody)
 	sig = f.adminSign(t, f.alice.touchKey, ch.Challenge, "POST", revokePath, bobBody, c.adminExporter(t))
-	code, raw = f.adminSend(t, c, revokePath+"?lift=1", bobBody, adminHeader(t, ch.Challenge, sig, f.alice.atts))
+	code, raw = f.adminSend(t, c, revokePath+"?undo=1", bobBody, adminHeader(t, ch.Challenge, sig, f.alice.atts))
 	if code != 401 || decodeAdminAnswer(t, raw).Error != "admin_touch_refused" {
 		t.Fatalf("a proof for another path: %d %s, want 401 admin_touch_refused", code, decodeAdminAnswer(t, raw).Error)
 	}
@@ -522,15 +522,15 @@ func TestAClosedConnectionDropsItsChallenge(t *testing.T) {
 	eventually(t, "the closed connection's challenge is dropped", func() bool { return f.b.admin.len() == 0 })
 }
 
-// The session slot's key must be the connection's client key: a touch proves
-// from the token that holds the session key.
+// The sign-in slot's key must be the connection's client key: a touch proves
+// from the token that holds the sign-in key.
 func TestAnAdminProofFromAnotherTokenIsRefused(t *testing.T) {
 	f := newAdminFixture(t)
 	other, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A token whose session slot holds another key than alice's connection's.
+	// A token whose sign-in slot holds another key than alice's connection's.
 	touch, atts := f.newToken(t, &other.PublicKey, pivattest.TouchAlways)
 	c := f.alice.conn
 	ch := f.adminAsk(t, c, revokePath, bobBody)
@@ -617,8 +617,8 @@ func hexOf(b []byte) string {
 
 // whyWords is §5.7's closed set for an admin_touch record's why.
 var whyWords = []string{"no_roots", "bearer", "no_client_certificate", "no_exporter", "malformed_proof",
-	"unknown_challenge", "touch_slot_chain", "session_slot_chain", "device_mismatch", "touch_policy",
-	"session_key", "bad_signature"}
+	"unknown_challenge", "touch_slot_chain", "sign_in_slot_chain", "device_mismatch", "touch_policy",
+	"sign_in_key", "bad_signature"}
 
 // Every refusal path leaves a record whose why is one fixed word, and no
 // record holds the challenge, the signature, an attestation or the exporter
@@ -680,7 +680,7 @@ func TestTheRecordHoldsNoProofMaterial(t *testing.T) {
 	attempt("a signature over another request", "bad_signature", func(ch string) string {
 		return adminHeader(t, ch, sign(f.alice.touchKey, ch, carolBody), f.alice.atts)
 	})
-	attempt("a token that does not hold the connection's key", "session_key", func(ch string) string {
+	attempt("a token that does not hold the connection's key", "sign_in_key", func(ch string) string {
 		other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		key, atts := f.newToken(t, &other.PublicKey, pivattest.TouchAlways)
 		return adminHeader(t, ch, sign(key, ch, bobBody), atts)
@@ -776,8 +776,8 @@ func TestEveryGatedFormNeedsATouch(t *testing.T) {
 		{"key", revokePath, `{"device":"core-sw01","username":"bob"}`, "revoke_key", "core-sw01/bob", nil},
 		{"sid", revokePath, `{"sid":"s-1"}`, "revoke_sid", "s-1 at ", nil},
 		{"certificate", revokePath, certBody, "revoke_certificate", certTarget, nil},
-		{"lift of a principal", liftPath, bobBody, "lift", bobKey, revoke(RevokeRequest{Principal: bobKey})},
-		{"lift of a certificate", liftPath, liftCertBody, "lift", certTarget,
+		{"undo of a principal", liftPath, bobBody, "undo", bobKey, revoke(RevokeRequest{Principal: bobKey})},
+		{"undo of a certificate", liftPath, liftCertBody, "undo", certTarget,
 			revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
 	} {
 		t.Run(form.name, func(t *testing.T) {

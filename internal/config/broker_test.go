@@ -8,12 +8,14 @@ import (
 	"time"
 )
 
-const brokerBlock = `broker:
+const brokerBlock = `policy_file: /etc/port49/policy.yaml
+broker:
   listen: "127.0.0.1:8449"
   tls_cert_file: /etc/port49/broker.pem
   tls_key_file: /etc/port49/broker-key.pem
-  client_ca_file: /etc/port49/clients-ca.pem
-  policy_file: /etc/port49/policy.yaml
+  identity:
+    humans:
+      - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}
   revocations_file: /var/lib/port49/revocations.json
   certificate_status: {disabled: true}
 `
@@ -22,7 +24,7 @@ func loadWith(t *testing.T, extra string) (Config, error) {
 	t.Helper()
 	setKeyEnv(t)
 	body := fmt.Sprintf(sample, write(t, "inv.yaml", inv)) + extra
-	if strings.Contains(extra, "broker:") || strings.Contains(extra, "policy:") {
+	if strings.Contains(extra, "broker:") || strings.Contains(extra, "policy_file:") {
 		body = withPolicy(body)
 	}
 	return Load(write(t, "port49d.yaml", body))
@@ -50,12 +52,20 @@ func TestABrokerBlockLoads(t *testing.T) {
 // a broker with no trust anchor is not a broker that
 // trusts nobody, it is a config mistake, and it is refused at start.
 func TestABrokerBlockMissingAKeyIsRefused(t *testing.T) {
-	for _, key := range []string{"client_ca_file", "revocations_file"} {
+	for _, key := range []string{"identity", "revocations_file"} {
 		var kept []string
+		dropping := false
 		for _, line := range strings.Split(brokerBlock, "\n") {
-			if !strings.HasPrefix(strings.TrimSpace(line), key+":") {
-				kept = append(kept, line)
+			// The identity block is the key and the lines indented under it.
+			if dropping && strings.HasPrefix(line, "    ") {
+				continue
 			}
+			dropping = false
+			if strings.HasPrefix(strings.TrimSpace(line), key+":") {
+				dropping = true
+				continue
+			}
+			kept = append(kept, line)
 		}
 		if _, err := loadWith(t, strings.Join(kept, "\n")); err == nil || !strings.Contains(err.Error(), "broker."+key) {
 			t.Errorf("without %s: %v", key, err)
@@ -74,12 +84,12 @@ func TestBatchMaxIsBounded(t *testing.T) {
 // live and is not; both are refused rather than clamped.
 func TestPolicyWatchIntervalIsBounded(t *testing.T) {
 	for _, v := range []string{"500ms", "10m"} {
-		if _, err := loadWith(t, brokerBlock+"  policy_watch_interval: "+v+"\n"); err == nil ||
-			!strings.Contains(err.Error(), "broker.policy_watch_interval") {
+		if _, err := loadWith(t, brokerBlock+"policy_watch_interval: "+v+"\n"); err == nil ||
+			!strings.Contains(err.Error(), "policy_watch_interval") {
 			t.Errorf("policy_watch_interval %s: %v", v, err)
 		}
 	}
-	c, err := loadWith(t, brokerBlock+"  policy_watch_interval: 30s\n")
+	c, err := loadWith(t, brokerBlock+"policy_watch_interval: 30s\n")
 	if err != nil || c.Broker.PolicyWatchInterval != 30*time.Second {
 		t.Fatalf("30s: %+v %v", c.Broker, err)
 	}
@@ -89,11 +99,11 @@ func TestPolicyWatchIntervalIsBounded(t *testing.T) {
 // decision 32).
 func TestTheBrokerConnectionCapsAreBounded(t *testing.T) {
 	c, err := loadWith(t, brokerBlock)
-	if err != nil || c.Broker.MaxConnsPerPrincipal != 4 || c.Broker.MaxPendingConnsPerSource != 16 {
+	if err != nil || c.Broker.MaxConnectionsPerPrincipal != 4 || c.Broker.MaxPendingConnectionsPerSource != 16 {
 		t.Fatalf("defaults: %+v %v", c.Broker, err)
 	}
-	for _, extra := range []string{"  max_conns_per_principal: 65\n", "  max_conns_per_principal: -1\n",
-		"  max_pending_conns_per_source: 257\n", "  max_pending_conns_per_source: -1\n"} {
+	for _, extra := range []string{"  max_connections_per_principal: 65\n", "  max_connections_per_principal: -1\n",
+		"  max_pending_connections_per_source: 257\n", "  max_pending_connections_per_source: -1\n"} {
 		key := strings.TrimSpace(strings.SplitN(extra, ":", 2)[0])
 		if _, err := loadWith(t, brokerBlock+extra); err == nil || !strings.Contains(err.Error(), "broker."+key) {
 			t.Errorf("%q: %v", extra, err)

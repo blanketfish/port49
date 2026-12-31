@@ -866,11 +866,11 @@ func TestJudgeCNeedsEveryCheck(t *testing.T) {
 	fb := good()
 	fb.Fallback = true
 	fb.AtZero["data-t-broker-0:/v/state/marks.json"] = h2
-	fb.MarksAtZero["data-t-broker-0"] = []Mark{{Kind: "cert", Key: "k", At: "2026-11-05T01:00:00Z"}, bob}
+	fb.MarksAtZero["data-t-broker-0"] = []Mark{{Kind: "certificate", Key: "k", At: "2026-11-05T01:00:00Z"}, bob}
 	if JudgeC(fb) != l82.Pass {
 		t.Error("the fallback with every mark kept and one added is not a PASS")
 	}
-	fb.MarksAtZero["data-t-broker-0"] = []Mark{{Kind: "cert", Key: "k", At: "2026-11-05T01:00:00Z"}}
+	fb.MarksAtZero["data-t-broker-0"] = []Mark{{Kind: "certificate", Key: "k", At: "2026-11-05T01:00:00Z"}}
 	if JudgeC(fb) != l82.Fail {
 		t.Error("the fallback with a mark lost is not a FAIL")
 	}

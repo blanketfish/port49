@@ -1,6 +1,6 @@
 ---
 title: Other platforms
-description: What to expect from a TACACS+ client port49 has not been qualified against, and how the generic adapter serves it.
+description: What to expect from a TACACS+ client port49 has not been qualified against, and how port49's generic settings serve it.
 ---
 
 # Other platforms

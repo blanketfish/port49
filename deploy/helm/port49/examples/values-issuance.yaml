@@ -3,9 +3,9 @@
 # replacing the issuer, client and domain with yours. With `issuance` the chart mounts the Secret port49-issuing-ca in the brokers
 # (README, "Make the issuing CA"), so make that Secret before the install.
 #
-# This example keeps client certificates beside OIDC. For OIDC alone, use the README's block, which has no x509 entry.
-# A list in `config.broker` replaces the chart's, so the x509 anchor the chart renders for humans is
-# written out again here. Keep that x509 entry if you still use client certificates: without it the
+# This example keeps client certificates beside OIDC. For OIDC alone, use the README's block, which has no certificate entry.
+# A list in `config.broker` replaces the chart's, so the certificate entry the chart renders for humans is
+# written out again here. Keep that certificate entry if you still use client certificates: without it the
 # broker stops accepting them (the start line names the verifiers it loaded). Without a human OIDC (or directory_password) verifier the broker refuses
 # issuance at load; the provider may be down when the broker starts, and its keys are kept in state_dir.
 config:
@@ -13,7 +13,7 @@ config:
     broker:
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
+          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
           - type: oidc
             issuer: https://sso.example.com/realms/corp
             client_id: port49-cli

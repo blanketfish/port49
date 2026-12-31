@@ -67,7 +67,7 @@ func TestKindAndNodeArePinned(t *testing.T) {
 }
 
 // The configuration the harness runs port49d on is one the real loader
-// accepts: two clusters, an on-call with a touch key's roots, no x509 machine verifier.
+// accepts: two clusters, an on-call with a touch key's roots, no certificate machine verifier.
 func TestL69BrokerFilesLoad(t *testing.T) {
 	dir := t.TempDir()
 	ca := filepath.Join(dir, "ca.pem")

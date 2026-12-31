@@ -90,9 +90,9 @@ func TestClassIdleUnderAllIsNotSent(t *testing.T) {
 	body := scopeOK + `roles:
   - {name: r, privilege: readonly, permit: ["show **"], attributes: {all: ["idletime*30", "timeout*480"]}}
 ` + subjOK + grantOK + `tests:
-  - {subject: s, device: srx-fw-04, level: readonly}
+  - {subject: s, device: srx-fw-04, privilege: readonly}
   - {subject: s, device: srx-fw-04, command: "show version", expect: permit}
-  - {subject: s, device: leaf-01, level: readonly}
+  - {subject: s, device: leaf-01, privilege: readonly}
 `
 	p := parseProjected(t, platform.BitDeliveryUserPermissions, body)
 	results := p.RunTests(noon)

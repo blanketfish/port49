@@ -43,7 +43,7 @@ A subject is one of these three:
 
 | Write | Who | Needs |
 |---|---|---|
-| `identity: ["user:alice@example.com"]` | people or jobs, by name | [`username`](../../reference/config/policy.md#subjects-username), the name the device logs, unless your directory gives it |
+| `principal: ["user:alice@example.com"]` | people or jobs, by name | [`username`](../../reference/config/policy.md#subjects-username), the name the device logs, unless your directory gives it |
 | `group:` | a directory group of people | a [directory](../../install/sign-in/groups.md). No `username` |
 | <a id="machine_group"></a>`machine_group:` | a directory group of jobs | a [directory for jobs](../../install/script-identities.md). No `username` |
 

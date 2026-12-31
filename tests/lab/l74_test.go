@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
@@ -98,7 +99,7 @@ type regionWorld struct {
 	secrets   []string
 	mu        sync.Mutex
 	// home is the $HOME every port49 CLI run gets: its .port49/config.yaml
-	// pins issued_key_store: file (pinFileKeyStore), so no run probes the
+	// pins sign_in_key_store: file (pinFileKeyStore), so no run probes the
 	// machine's TPM (lab rules). guard is the STOP and disk check, run
 	// before every cell.
 	home  string
@@ -172,7 +173,12 @@ func (w *regionWorld) failureLine(out string) string {
 
 // storeStatus is `port49d store-status` at region i's port49d, or its broker.
 func (w *regionWorld) storeStatus(addr string) (string, int, time.Duration) {
-	return w.run(w.port49d, "store-status", "--metrics", addr)
+	// store-status reads the address from a config file's metrics_listen, so a file holding just that is written.
+	cfg := filepath.Join(w.dir, "store-status-"+strings.NewReplacer(":", "-", ".", "-").Replace(addr)+".yaml")
+	if err := os.WriteFile(cfg, []byte("metrics_listen: \""+addr+"\"\n"), 0o600); err != nil {
+		panic(err)
+	}
+	return w.run(w.port49d, "store-status", "--config", cfg)
 }
 
 // port49 runs the CLI and answers its output, exit code and duration.
@@ -432,9 +438,9 @@ scopes:
 roles:
   - {name: admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 900s}
-  - {name: oncall, identity: ["user:oncall@example.com"], username: oncall, token_ttl: 900s,
-     api: [revoke_others, lift_revocations]}
+  - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 900s}
+  - {name: oncall, principal: ["user:oncall@example.com"], username: oncall, token_ttl: 900s,
+     api: [revoke_others, undo_revocations]}
 grants:
   - {subject: alice, scope: all, roles: [admin]}
 key_groups:
@@ -459,7 +465,8 @@ func (w *regionWorld) daemonYAML(i int) string {
 	return fmt.Sprintf(`listen: "%[1]s:4949"
 metrics_listen: "%[1]s:9049"
 inventory_file: %[2]s/inventory.yaml
-policy: {file: %[2]s/policy.yaml, watch_interval: 5s}
+policy_file: %[2]s/policy.yaml
+policy_watch_interval: 5s
 encryption:
   current: {id: l74, secret_ref: env:L74_ENC_KEY}
 accounting: {spool_path: %[2]s/r%[3]d-acct.jsonl}
@@ -473,14 +480,14 @@ func (w *regionWorld) brokerYAML(i int) string {
 inventory_file: %[2]s/inventory.yaml
 encryption:
   current: {id: l74, secret_ref: env:L74_ENC_KEY}
+policy_file: %[2]s/policy.yaml
+policy_watch_interval: 5s
 broker:
   listen: "%[1]s:8443"
   tls_cert_file: %[3]s
   tls_key_file: %[4]s
-  client_ca_file: %[5]s
-  policy_file: %[2]s/policy.yaml
+  identity: {humans: [{type: certificate, client_ca_file: %[5]s}]}
   state_dir: %[6]s
-  policy_watch_interval: 5s
   certificate_status: {disabled: true}
 `, regionIP(i), w.dir, filepath.Join(w.pki.lab, testpki.LabServerCert),
 		filepath.Join(w.pki.lab, testpki.LabServerKey), filepath.Join(w.pki.lab, testpki.LabCA), state)
@@ -602,7 +609,7 @@ func l74CellB(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	_, code, took := w.revoke(1, "--principal", "user:alice@example.com")
 	d2, ok2 := w.until(2, "deny", 30*time.Second)
 	d3, ok3 := w.until(3, "deny", 30*time.Second)
-	_, lcode, _ := w.revoke(1, "--principal", "user:alice@example.com", "--lift")
+	_, lcode, _ := w.revoke(1, "--principal", "user:alice@example.com", "--undo")
 	row("b", "a revocation made in region 1: the time until region 2's and region 3's next command is denied",
 		fmt.Sprintf("revoke exit %d in %v; region 2 denied after %v (%v), region 3 after %v (%v); lift exit %d",
 			code, took.Round(time.Millisecond), d2.Round(10*time.Millisecond), ok2, d3.Round(10*time.Millisecond), ok3, lcode),
@@ -720,8 +727,8 @@ func l74CellsCToG(w *regionWorld, row func(id, claim, observed string, agrees bo
 
 	w.guard()
 	out1, c1, t1 := w.revoke(3, "--principal", "user:bob@example.com")
-	out2, c2, t2 := w.revoke(3, "--principal", "user:carol@example.com", "--lift")
-	row("e", "during the cut, port49 revoke and port49 revoke --lift on region 3's broker: each refused, and how long each took",
+	out2, c2, t2 := w.revoke(3, "--principal", "user:carol@example.com", "--undo")
+	row("e", "during the cut, port49 revoke and port49 revoke --undo on region 3's broker: each refused, and how long each took",
 		fmt.Sprintf("revoke: exit %d in %v: %s; lift: exit %d in %v: %s", c1, t1.Round(time.Millisecond),
 			firstLine(out1), c2, t2.Round(time.Millisecond), firstLine(out2)),
 		c1 != 0 && c2 != 0 && t1 < 5*time.Second && t2 < 5*time.Second)
@@ -767,7 +774,7 @@ func l74CellsCToG(w *regionWorld, row func(id, claim, observed string, agrees bo
 	for _, p := range []string{"user:alice@example.com", "user:carol@example.com"} {
 		// Cleanup between cells: a lift that fails shows as a mint still refused
 		// just below, where the retry ends in INVALID.
-		w.revoke(1, "--principal", p, "--lift")
+		w.revoke(1, "--principal", p, "--undo")
 	}
 
 	// Broker 3 has the lifts before the next cut: a session opens at region 3
@@ -961,12 +968,12 @@ func labeledMetric(text, name, sub string) float64 {
 func feedRescanned(read func() string, before float64, d, every time.Duration) (float64, error) {
 	var after float64
 	_, _, ok := l75Poll(read, func(m string) bool {
-		after = labeledMetric(m, "port49_store_feed_rescans_total", `feed="marks"`)
+		after = labeledMetric(m, "port49_store_feed_rescans_total", `feed="revocations"`)
 		return after > before
 	}, d, every)
 	if !ok {
 		return after, fmt.Errorf("region 3's marks feed did not rescan after the heal (port49_store_feed_rescans_total "+
-			"{feed=\"marks\"} did not increase: still %v; %v before the heal), a port49 finding if the compaction landed above the lift", after, before)
+			"{feed=\"revocations\"} did not increase: still %v; %v before the heal), a port49 finding if the compaction landed above the lift", after, before)
 	}
 	return after, nil
 }
@@ -1052,7 +1059,7 @@ func l74CellI(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	if err := feedStopped(w.brokers[3], 30*time.Second); err != nil {
 		w.t.Fatalf("INVALID: %v", err)
 	}
-	if _, lcode, _ := w.revoke(1, "--principal", "user:alice@example.com", "--lift"); lcode != 0 {
+	if _, lcode, _ := w.revoke(1, "--principal", "user:alice@example.com", "--undo"); lcode != 0 {
 		w.t.Fatalf("INVALID: the lift in region 1: exit %d", lcode)
 	}
 	// One write after the lift, and the compaction at that revision: etcd keeps
@@ -1077,7 +1084,7 @@ func l74CellI(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	}
 	// Broker 3's own metrics (not port49d's, which has its own marks feed and
 	// counter) answer from the host during the cut.
-	rescansBefore := labeledMetric(w.brokerMetrics(3), "port49_store_feed_rescans_total", `feed="marks"`)
+	rescansBefore := labeledMetric(w.brokerMetrics(3), "port49_store_feed_rescans_total", `feed="revocations"`)
 	if rescansBefore < 0 {
 		w.t.Fatal("INVALID: broker 3's marks rescan counter could not be read before the heal")
 	}
@@ -1131,7 +1138,7 @@ func l74CellI(w *regionWorld, row func(id, claim, observed string, agrees bool))
 			w.l79Lines(said[0], l79Who, 3), w.l79Lines(said[1], l79Who, 3), w.l79Lines(said[2], l79Who, 3)),
 		l74IAgrees(perr == nil, n, said))
 	// Cleanup after the last cell: nothing is measured from it.
-	w.revoke(1, "--principal", "user:alice@example.com", "--lift")
+	w.revoke(1, "--principal", "user:alice@example.com", "--undo")
 }
 
 // l74CellJ is stores I1: a revoke made during a cut, which the directory cannot record, still
@@ -1174,7 +1181,7 @@ func l74CellJ(w *regionWorld, row func(id, claim, observed string, agrees bool))
 // 3's runner put back over region 1's lift is said on every broker as a
 // put-back, never as a copy a cut held back.
 const (
-	l74PutBack = "was put back after the lift at"
+	l74PutBack = broker.SayPutBackAfterUndo
 	l74CutOff  = "while its writer was cut off"
 )
 
@@ -1312,14 +1319,14 @@ const (
 	l79Unrecorded = "the revocation may not have been recorded: a copy already sent can still land"
 	l79Own        = "made on this port49-broker, reported unrecorded then"
 	l79Before     = "while its writer was cut off; it stands everywhere"
-	l79Listed     = "landed after the lift at"
+	l79Listed     = broker.SayLandedAfterUndo
 )
 
 // l79KAgrees is cell k's agreement: the revoke failed and said it may still
 // land, the mark came back (fail closed), and each line above was said.
 func l79KAgrees(code int, back bool, cli, broker3, broker1, list string) bool {
 	return code != 0 && back && strings.Contains(cli, l79Unrecorded) && lineNaming(broker3, l79Principal, l79Own) &&
-		lineNaming(broker1, l79Principal, "before the lift at", l79Before) && strings.Contains(list, l79Listed)
+		lineNaming(broker1, l79Principal, broker.SayBeforeUndo, l79Before) && strings.Contains(list, l79Listed)
 }
 
 // l79Revoked is alice's mark written from region 1 and known to broker 3, the
@@ -1340,8 +1347,8 @@ func (w *regionWorld) l79Revoked() {
 // l79Clean lifts alice's mark from region 3's broker (its own copy) and from
 // region 1, so the next cell starts clean; INVALID if the mark is still in the directory.
 func (w *regionWorld) l79Clean() {
-	w.revoke(3, "--principal", l79Principal, "--lift")
-	w.revoke(1, "--principal", l79Principal, "--lift")
+	w.revoke(3, "--principal", l79Principal, "--undo")
+	w.revoke(1, "--principal", l79Principal, "--undo")
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		in, err := w.l79Marks(w.dirEndpoints())
@@ -1351,7 +1358,7 @@ func (w *regionWorld) l79Clean() {
 		if time.Now().After(deadline) {
 			w.t.Fatalf("INVALID: alice's mark could not be cleared after the cell (%v, %v)", in, err)
 		}
-		w.revoke(1, "--principal", l79Principal, "--lift")
+		w.revoke(1, "--principal", l79Principal, "--undo")
 		time.Sleep(time.Second)
 	}
 }
@@ -1380,7 +1387,7 @@ func l79CellJ(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	cut := w.cutRegion3()
 	defer cut.heal()
 	cutAt := time.Now()
-	out, code, took := w.revoke(3, "--principal", l79Principal, "--lift")
+	out, code, took := w.revoke(3, "--principal", l79Principal, "--undo")
 	inDuring, derr := w.l79Marks("https://" + regionIP(1) + ":2379,https://" + regionIP(2) + ":2379")
 	if derr != nil {
 		w.t.Fatalf("INVALID: reading the mark during the cut: %v", derr)
@@ -1396,7 +1403,7 @@ func l79CellJ(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	after, _, _ := w.storeStatus(regionDaemonMetrics(3))
 	_, markRev, _ := w.l79MarkRev(w.dirEndpoints())
 	stands := len(polls) > 0 && polls[len(polls)-1]
-	said := strings.Contains(out, "could not be lifted")
+	said := strings.Contains(out, broker.SayUndoNotDone)
 	row("j", l79Cells[0].Claim,
 		fmt.Sprintf("lift from region 3 exit %d in %v: %s; the mark in the directory during the cut: %v; %s; store status in region 3 during the cut (exit %d): %s; after the heal: %s; broker 3's lines naming alice since the heal: %s; port49d 3's lines naming the directory since the heal: %s",
 			code, took.Round(time.Millisecond), w.leakless(oneLineOf(out)), inDuring, l79Timeline(true, polls, l79Poll),
@@ -1417,7 +1424,7 @@ func l79CellK(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	out, code, took := w.revoke(3, "--principal", l79Principal)
 	st1, _ := w.dirMembers[1].ctl("https://"+regionIP(1)+":2379,https://"+regionIP(2)+":2379", "endpoint", "status", "-w", "json")
 	revAtCut := revisionOf(st1)
-	_, lcode, _ := w.revoke(1, "--principal", l79Principal, "--lift")
+	_, lcode, _ := w.revoke(1, "--principal", l79Principal, "--undo")
 	inDuring, derr := w.l79Marks("https://" + regionIP(1) + ":2379,https://" + regionIP(2) + ":2379")
 	if derr != nil {
 		w.t.Fatalf("INVALID: reading the mark during the cut: %v", derr)

@@ -1187,7 +1187,7 @@ func (f *fixture) certBToken(t *testing.T) wire.AuthenStart {
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		store.Token{ID: "b", Secret: []byte(secret), Kind: store.KindLogin, Username: "alice",
 			Principal:  "user:alice@example.com",
-			Credential: store.Credential{Method: "cert", Issuer: "ca", Serial: "0b"}, Enable: "token",
+			Credential: store.Credential{Method: "certificate", Issuer: "ca", Serial: "0b"}, Enable: "token",
 			MaxPrivilege: 15, MintedAt: f.now.Add(-time.Minute), ExpiresAt: f.now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -1330,7 +1330,7 @@ func TestALoginRefusedAfterItsJoinReplaysNoPassOnceTheRevocationIsLifted(t *test
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		store.Token{ID: "c", Secret: []byte(later), Kind: store.KindLogin, Username: "alice",
 			Principal:  "user:alice@example.com",
-			Credential: store.Credential{Method: "cert", Issuer: "ca", Serial: "0c"}, Enable: "token",
+			Credential: store.Credential{Method: "certificate", Issuer: "ca", Serial: "0c"}, Enable: "token",
 			MaxPrivilege: 15, MintedAt: f.now, ExpiresAt: f.now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -1340,12 +1340,12 @@ func TestALoginRefusedAfterItsJoinReplaysNoPassOnceTheRevocationIsLifted(t *test
 	}
 	if c, _ := f.st.GetContext(context.Background(), store.ContextKey{NAS: "leaf-01", Username: "alice"}); c.CtxID != "ctxL" ||
 		!c.RevokedAt.IsZero() {
-		t.Fatalf("the test needs the revocation lifted on the same ctx_id: %+v", c)
+		t.Fatalf("the test needs the revocation undone on the same ctx_id: %+v", c)
 	}
 	reply, _ := f.h.NewSession(f.peer).Start(context.Background(), start)
 	recs := f.records(t)
 	if rec := recs[len(recs)-1]; reply.Status != wire.AuthenStatusFail || rec["reason"] != "token_spent" {
-		t.Fatalf("the refused login's retransmission after the lift: %+v %v", reply, rec)
+		t.Fatalf("the refused login's retransmission after the undo: %+v %v", reply, rec)
 	}
 }
 
@@ -1519,7 +1519,7 @@ func TestACommittedJoinWhoseReplyWasLostReplaysPass(t *testing.T) {
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		store.Token{ID: "a", Secret: []byte(certA), Kind: store.KindLogin, Username: "alice",
 			Principal:  "user:alice@example.com",
-			Credential: store.Credential{Method: "cert", Issuer: "ca", Serial: "0a"}, Enable: "token",
+			Credential: store.Credential{Method: "certificate", Issuer: "ca", Serial: "0a"}, Enable: "token",
 			MaxPrivilege: 15, MintedAt: f.now.Add(-time.Minute), ExpiresAt: f.now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -1675,7 +1675,7 @@ func TestEnableCeilingRefusesOnlyWhatWasMinted(t *testing.T) {
 		reason  string
 		priv    uint8
 	}{
-		{"above the ceiling is refused", 7, wire.AuthenStatusFail, "ceiling_exceeded", 1},
+		{"above the ceiling is refused", 7, wire.AuthenStatusFail, "max_privilege_exceeded", 1},
 		{"at the ceiling escalates", 15, wire.AuthenStatusPass, "escalation_granted", 15},
 		{"no ceiling minted escalates", 0, wire.AuthenStatusPass, "escalation_granted", 15},
 	} {
@@ -1814,7 +1814,7 @@ func TestAnEnableReplayUnderAMarkOnThePresentedCertificateIsRefused(t *testing.T
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		store.Token{ID: "en", Secret: []byte(secret), Kind: store.KindEnable, Username: "alice",
 			Principal:  "user:alice@example.com",
-			Credential: store.Credential{Method: "cert", Issuer: "ca", Serial: "0b"},
+			Credential: store.Credential{Method: "certificate", Issuer: "ca", Serial: "0b"},
 			ExpiresAt:  f.now.Add(time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
@@ -2224,7 +2224,7 @@ func TestARevocationSurvivesATokenMintedBeforeIt(t *testing.T) {
 			retry, _ := f.h.NewSession(f.peer).Start(context.Background(), start)
 			if !tt.revoked {
 				if reply.Status != wire.AuthenStatusPass || rec["reason"] != "token_redeemed" || s["revoked_at"] != nil {
-					t.Fatalf("a token minted after the revocation lifts it: %+v %v", reply, rec)
+					t.Fatalf("a token minted after the revocation undoes it: %+v %v", reply, rec)
 				}
 				if retry.Status != wire.AuthenStatusPass {
 					t.Fatalf("its retransmission replays the PASS: %+v", retry)
@@ -2278,12 +2278,12 @@ func TestAJoinThatClampsTheHeldLevelSaysSo(t *testing.T) {
 				t.Fatalf("%+v %v", reply, f.records(t))
 			}
 			s := f.records(t)[0]["session"].(map[string]any)
-			pc, ok := s["privilege_clamped"].(map[string]any)
+			pc, ok := s["priv_lvl_clamped"].(map[string]any)
 			if ok != tt.clamped {
-				t.Fatalf("privilege_clamped present %v, want %v: %v", ok, tt.clamped, s)
+				t.Fatalf("priv_lvl_clamped present %v, want %v: %v", ok, tt.clamped, s)
 			}
 			if tt.clamped && (pc["from"] != float64(15) || pc["to"] != float64(7)) {
-				t.Fatalf("privilege_clamped = %v, want from 15 to 7", pc)
+				t.Fatalf("priv_lvl_clamped = %v, want from 15 to 7", pc)
 			}
 		})
 	}
@@ -2544,7 +2544,7 @@ func TestAReplaceKeepsTheKeysItShares(t *testing.T) {
 		cs = &certReachStore{Store: st, certKey: certKey, ref: ref}
 		return cs
 	})
-	cert := store.Credential{Method: "cert", Issuer: "ca", Serial: "01"}
+	cert := store.Credential{Method: "certificate", Issuer: "ca", Serial: "01"}
 	f.seedLoginWith(t, "token", 15, func(c *store.Context) {
 		c.Credential = cert
 		c.SessionExpires = f.now.Add(time.Minute)
@@ -2730,7 +2730,7 @@ func TestALoginIndexesNoBlankSidOrCertificate(t *testing.T) {
 		cred store.Credential
 	}{
 		{"oidc", store.Credential{Method: "oidc", Sid: "sid-1", Sub: "a7f3"}},
-		{"certificate", store.Credential{Method: "cert", Issuer: "ca", Serial: "01"}},
+		{"certificate", store.Credential{Method: "certificate", Issuer: "ca", Serial: "01"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := setup(t)
@@ -2992,16 +2992,16 @@ func TestARefusedLoginStaysRefusedAfterTheRevocationIsLifted(t *testing.T) {
 	}
 	f.now = f.now.Add(time.Minute)
 	if reply, _ := f.h.NewSession(f.peer).Start(context.Background(), papStart("alice", "ssh", "198.51.100.4", secret)); reply.Status != wire.AuthenStatusPass {
-		t.Fatalf("a token minted after the revocation must be admitted, lifting it: %+v", reply)
+		t.Fatalf("a token minted after the revocation must be admitted, undoing it: %+v", reply)
 	}
 	if c, _ := f.st.GetContext(context.Background(), store.ContextKey{NAS: "leaf-01", Username: "alice"}); !c.RevokedAt.IsZero() {
-		t.Fatalf("the join must have lifted the revocation for this test to mean anything: %+v", c)
+		t.Fatalf("the join must have undone the revocation for this test to mean anything: %+v", c)
 	}
 	f.now = f.now.Add(time.Minute)
 	retry, _ := f.h.NewSession(f.peer).Start(context.Background(), start)
 	r := f.records(t)
 	if last := r[len(r)-1]; retry.Status != wire.AuthenStatusFail || last["verdict"] != "deny" || last["reason"] != "receipt_replayed" {
-		t.Fatalf("a token refused credential_revoked must replay its refusal once the revocation is lifted: %+v %v", retry, last)
+		t.Fatalf("a token refused credential_revoked must replay its refusal once the revocation is undone: %+v %v", retry, last)
 	}
 }
 
@@ -3126,7 +3126,7 @@ func TestARedeemPastTheSessionCeilingFails(t *testing.T) {
 		sess := r["session"].(map[string]any)
 		if r["event"] != "redeem" || r["verdict"] != "deny" || r["reason"] != "session_expired" ||
 			r["principal"] != "user:bob@example.com" ||
-			sess["session_expires"] != decision.FormatTime(authTime.Add(time.Hour)) {
+			sess["session_expires_at"] != decision.FormatTime(authTime.Add(time.Hour)) {
 			t.Fatalf("record %d: %v", i, r)
 		}
 	}
@@ -3227,8 +3227,8 @@ func TestAVerifiedAtAheadOfTheDaemonIsNow(t *testing.T) {
 }
 
 func TestATLSPeersDeviceBlock(t *testing.T) {
-	d := Peer{NAS: "tls-1", NASAddr: "10.0.0.9", Platform: "arista_eos", Transport: "tls", CertSHA256: "ab"}.Device()
-	if d.Transport != "tls" || d.CertSHA256 != "ab" || d.KeyRef != "" {
+	d := Peer{NAS: "tls-1", NASAddr: "10.0.0.9", Platform: "arista_eos", Transport: "tls", CertFingerprint: "ab"}.Device()
+	if d.Transport != "tls" || d.CertFingerprint != "ab" || d.KeyRef != "" {
 		t.Fatalf("%+v", d)
 	}
 }

@@ -802,7 +802,7 @@ func TestTheDrainRedactsARecordSpooledBeforeTheUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev := &decision.Device{NAS: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"}
+	dev := &decision.Device{Address: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"}
 	for _, args := range [][]string{{"username", "bob", "secret", "Hunter2"}, {"crypto", "psk", "s3cret"}} {
 		raw := []string{"cmd=" + args[0]}
 		for _, a := range args[1:] {
@@ -871,7 +871,7 @@ func TestADropIsAGapInTheLog(t *testing.T) {
 // log redacted (spec §5.8, §9).
 func TestAGapRecordCarriesNoRecordContent(t *testing.T) {
 	secret := decision.Record{Event: decision.EventAccount, TaskID: "b",
-		Device: &decision.Device{NAS: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
+		Device: &decision.Device{Address: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
 		AcctRecord: &decision.AcctRecord{Raw: []string{"cmd=username", "cmd-arg=bob", "cmd-arg=secret", "cmd-arg=Hunter2"},
 			Vector: []string{"username", "bob", "secret", "Hunter2"}}}
 	secretLine, err := secret.MarshalJSON()

@@ -15,7 +15,7 @@ import (
 	"github.com/blanketfish/port49/internal/clientkey"
 )
 
-// pinHelp is what Ryan is told before a prompt that wants their PIN.
+// pinHelp is what the owner is told before a prompt that wants their PIN.
 const pinHelp = "When port49 shows `PIN for …:`, type your PIN and Enter (nothing echoes). " +
 	"If it asks a second time, press Enter on the empty prompt instead of typing it again."
 
@@ -27,7 +27,7 @@ func (h *lab) needPKCS11() {
 	}
 }
 
-// typedLogin runs a `port49 login` that asks Ryan for their PIN, records it
+// typedLogin runs a `port49 login` that asks the owner for their PIN, records it
 // and how many times the PIN was asked.
 func (h *lab) typedLogin(n, field string, args []string) result {
 	h.t.Helper()
@@ -62,7 +62,7 @@ func spkiHash(pub any) string {
 
 // The import step for cell (b): a lab CA (kept in the lab directory), and a
 // certificate from it for slot 9a's public key, read from the token with no
-// PIN. It writes nothing to the token: it prints the ykman command Ryan runs.
+// PIN. It writes nothing to the token: it prints the ykman command the owner runs.
 func TestL60Import9a(t *testing.T) {
 	gate(t, gateImport, "makes the lab CA and slot 9a's certificate; prints the ykman import")
 	h := newLab(t, "import", false)
@@ -126,7 +126,7 @@ func TestL60Import9a(t *testing.T) {
 	h.printImport(path)
 }
 
-// printImport tells Ryan the import command.
+// printImport tells the owner the import command.
 func (h *lab) printImport(path string) {
 	h.say("\n  NEXT (RUNBOOK.md step 2), run this yourself:\n\n      ykman piv certificates import 9a %s\n\n"+
 		"  ykman uses the default management key; if it asks for anything, type it at ykman's prompt only.\n"+

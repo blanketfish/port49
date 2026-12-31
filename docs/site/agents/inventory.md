@@ -50,8 +50,8 @@ a second list with requests of their own.
 | Who | Certificate | May |
 |---|---|---|
 | port49d | the one it has for etcd, from [`client_ca_file`](../reference/config/port49-inventory.md#client_ca_file) | read the list |
+| port49-broker | the same, with its name under [`brokers`](../reference/config/port49-inventory.md#brokers) | read the list, start a sync in a person's name, and ask about it |
 | root and the service's own user, on its host | none | start a sync, approve what waits |
-| port49-broker | the same, with its name under [`brokers`](../reference/config/port49-inventory.md#brokers) | start a sync in a person's name, and ask about it |
 | A person | none: they never connect | `port49 inventory sync` through their agent and a broker, with the right `sync_inventory`. Approving also needs a touch of their security key |
 
 Names are exact: `cn:<name>` or a certificate's URI SAN such as `spiffe://...`. `*` is no wildcard. The broker tells the service whom it asks for, from the
@@ -163,7 +163,7 @@ and devices can get another TACACS+ key, so that their logins fail. The same goe
 
     ```sh title="On your computer, in your policy folder"
     port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
-    port49 inventory diff --policy policy.yaml --new-policy policy-new.yaml inventory.yaml inventory.yaml
+    port49 inventory diff --policy policy.yaml --new-policy policy-new.yaml --old inventory.yaml --new inventory.yaml
     ```
 
     The first lists who gains or loses access. A site is wider than a room, so people can gain devices. Read the lines that begin with `access:`, because a
@@ -363,7 +363,7 @@ The steps are on [A lost or leaked inventory key](../troubleshoot/inventory-key.
 - **Why the order differs if both leaked.** With systemd and containers the old signing key is out at once. Helm needs a sync for that, and the new name doesn't.
 - **What was already delivered stays** until the service signs a newer list.
 - With systemd, if `signing-2` and `signing-3` exist, count on: the old key is the one with the highest number.
-- Only the service accepts a key from its own `verify_key_files` or from `backupSigningPublicKey`. Once it has published a new list, you can take it out.
+- Only the service accepts a key from its own `verify_key_files` or from `previousSigningPublicKey`. Once it has published a new list, you can take it out.
 
 ### A new name with Helm {#helm-new-name}
 

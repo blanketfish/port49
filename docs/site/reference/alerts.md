@@ -27,7 +27,7 @@ Load `deploy/alerts/port49.rules.yaml` as in [Turn on monitoring](../install/mon
 | `broker.refresh_interval` | `5m` |
 | `broker.identity.jwks_max_age` | `24h` |
 | `tls_listener.expiry_warning_fraction` | `0.33` |
-| `session.staleness_ceiling` | `4h` |
+| `session.stale_after` | `4h` |
 
 No alert names a device. The [decision log](decision-log.md#find-a-record) does.
 
@@ -138,7 +138,7 @@ port49_key_secret_files_changed > 0
 **Don't:** run `init-issuing-ca` on a second broker: it makes a different CA. Run `forget-issuing-ca` only once every broker holds the CA you want: every certificate of the recorded CA stops working. Never put back a CA that leaked.
 
 ```promql title="expr in port49.rules.yaml"
-port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_issuing_ca_configured == 1
+port49_issuing_ca_cert_expiry_timestamp_seconds <= time() and on(instance) port49_issuing_ca_configured == 1
 ```
 
 ### port49_issuing_ca_expiring {#port49_issuing_ca_expiring}
@@ -148,7 +148,7 @@ port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_
 **Do:** [Replace it](../operate/keys/issuing-ca.md#rotate-issuing-ca), with `port49-broker rotate-issuing-ca`, or with Helm `port49d key issuing-ca stage`, `switch` and `finish`. The order matters.
 
 ```promql title="expr in port49.rules.yaml"
-(port49_issuing_ca_not_after_timestamp_seconds - time() < 90 * 86400) and on(instance) (port49_issuing_ca_not_after_timestamp_seconds > 0) and on(instance) port49_issuing_ca_configured == 1
+(port49_issuing_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400) and on(instance) (port49_issuing_ca_cert_expiry_timestamp_seconds > 0) and on(instance) port49_issuing_ca_configured == 1
 ```
 
 ### port49_key_retirement_within_7d {#port49_key_retirement_within_7d}
@@ -197,14 +197,14 @@ increase(port49_token_minted_ahead_total[15m]) > 0
 increase(port49_admin_touch_total{outcome="refused"}[10m]) > 0
 ```
 
-### port49_policy_fail_closed_compositions {#port49_policy_fail_closed_compositions}
+### port49_policy_role_sets_restricted {#port49_policy_role_sets_restricted}
 
 **ticket**, at once. Some users have rules that port49 can't send exactly to a device platform. There they can run only what port49 could send.
 
 **Do:** Run [`port49 policy test`](commands/port49.md#port49-policy-test) to see who, then change their rules.
 
 ```promql title="expr in port49.rules.yaml"
-port49_policy_fail_closed_compositions > 0
+port49_policy_role_sets_restricted > 0
 ```
 
 ### port49_policy_no_admin {#port49_policy_no_admin}
@@ -245,20 +245,20 @@ port49_policy_refresh_pending == 1
 
 **ticket**, after 5m. This process uses another policy than the broker that does the store's upkeep, so access depends on which one handles a login.
 
-**Do:** [Put the same policy file](../operate/policy/put-in-place.md) on every port49d (`policy.file`) and broker (`broker.policy_file`). They load it without a restart.
+**Do:** [Put the same policy file](../operate/policy/put-in-place.md) on every port49d and broker (`policy_file`). They load it without a restart.
 
 ```promql title="expr in port49.rules.yaml"
-port49_policy_bundle_matches_runner == 0
+port49_policy_matches_upkeep_broker == 0
 ```
 
-### port49_broker_mint_gate_closed {#port49_broker_mint_gate_closed}
+### port49_broker_minting_paused {#port49_broker_minting_paused}
 
 **ticket**, after 1m. A broker has issued no tokens for over a minute.
 
 **Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason.
 
 ```promql title="expr in port49.rules.yaml"
-port49_broker_mint_gate_closed == 1
+port49_broker_minting_paused == 1
 ```
 
 ### port49_devices_generic_platform {#port49_devices_generic_platform}
@@ -325,7 +325,7 @@ port49_store_directory_reachable == 0
 port49_store_logouts_pending > 0
 ```
 
-### port49_store_marks_feed_down {#port49_store_marks_feed_down}
+### port49_store_revocations_feed_down {#port49_store_revocations_feed_down}
 
 **page**, after 1m. This process no longer receives new revocations. Someone revoked elsewhere may still have access here.
 
@@ -334,7 +334,7 @@ port49_store_logouts_pending > 0
 **Don't:** restart port49 to clear it.
 
 ```promql title="expr in port49.rules.yaml"
-port49_store_feed_up{feed="marks"} == 0
+port49_store_feed_up{feed="revocations"} == 0
 ```
 
 ### port49_store_feed_down {#port49_store_feed_down}
@@ -344,7 +344,7 @@ port49_store_feed_up{feed="marks"} == 0
 **Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and restore the connection.
 
 ```promql title="expr in port49.rules.yaml"
-port49_store_feed_up{feed!="marks"} == 0
+port49_store_feed_up{feed!="revocations"} == 0
 ```
 
 ### port49_store_feed_legs_colocated {#port49_store_feed_legs_colocated}
@@ -397,19 +397,19 @@ increase(port49_contexts_reindex_failures_total[10m]) > 0
 increase(port49_store_calls_total{outcome="refused"}[10m]) > 0
 ```
 
-### port49_store_keyspace_unheld {#port49_store_keyspace_unheld}
+### port49_store_upkeep_stopped {#port49_store_upkeep_stopped}
 
 **ticket**, after 2m. No broker does the store's upkeep. Policy and directory changes no longer reach open sessions, and after 4 hours their commands are refused.
 
 **Do:** Check that a broker runs and reaches the store ([`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status)).
 
 ```promql title="expr in port49.rules.yaml"
-(sum(port49_store_keyspace_held) == 0) or (count(last_over_time(port49_store_keyspace_held[1d])) unless count(port49_store_keyspace_held))
+(sum(port49_store_upkeep_held) == 0) or (count(last_over_time(port49_store_upkeep_held[1d])) unless count(port49_store_upkeep_held))
 ```
 
 ### port49_store_client_cert_expiring {#port49_store_client_cert_expiring}
 
-**ticket**, at once. A certificate that port49 shows etcd expires within 30 days. After that, logins (`daemon`), tokens (`broker`) or revocations (`_directory`) fail.
+**ticket**, at once. A certificate that port49 shows etcd expires within 30 days. After that, logins (`port49d`), tokens (`broker`) or revocations (`_directory`) fail.
 
 **Do:** [Renew it](../operate/keys/etcd-certificates.md#renew). port49 uses the new files within two minutes, with no restart.
 
@@ -449,14 +449,24 @@ increase(port49_crypt_open_failures_total{record="context"}[10m]) > 0
 increase(port49_crypt_open_failures_total{record="token"}[10m]) > 0
 ```
 
-### port49_directory_pins_unopenable {#port49_directory_pins_unopenable}
+### port49_directory_entries_unreadable {#port49_directory_entries_unreadable}
 
 **ticket**, at once. port49 can't decrypt which directory entry belongs to some people or workloads. They can't sign in.
 
 **Do:** The broker's log names them and [the fix](log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open): set the missing key as `encryption.previous`, or check who the person is and run `port49 directory forget`.
 
 ```promql title="expr in port49.rules.yaml"
-port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held == 1
+port49_directory_entries_unreadable > 0 and on(instance) port49_store_upkeep_held == 1
+```
+
+### port49_revocations_unknown_kind {#port49_revocations_unknown_kind}
+
+**ticket**, at once. port49 does not know what a revocation in the store ends, so it does not act on it.
+
+**Do:** Run [`port49 revoke --list`](commands/port49.md#port49-revoke) to see the entry as `unknown kind`; the log names it too. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`, then remove the entry with `port49 revoke --undo --unknown-kind KIND --unknown-key KEY`, as `--list` prints them. The metric falls to 0 and the alert ends.
+
+```promql title="expr in port49.rules.yaml"
+port49_revocations_in_force{by="unknown"} > 0
 ```
 
 ### port49_store_feed_rescans {#port49_store_feed_rescans}
@@ -469,7 +479,7 @@ port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held
 increase(port49_store_feed_rescans_total[10m]) > 0
 ```
 
-### port49_ledger_pending {#port49_ledger_pending}
+### port49_session_changes_unsaved {#port49_session_changes_unsaved}
 
 **ticket**, after 1m. The broker can't save its list of session versions, which protects against old copies of a session. No login is refused.
 
@@ -478,10 +488,10 @@ increase(port49_store_feed_rescans_total[10m]) > 0
 **Don't:** restart port49 before the store is fixed.
 
 ```promql title="expr in port49.rules.yaml"
-port49_ledger_pending > 0
+port49_session_changes_unsaved > 0
 ```
 
-### port49_ledger_behind {#port49_ledger_behind}
+### port49_session_changes_behind {#port49_session_changes_behind}
 
 **ticket**, after 1m. The broker no longer sees session changes from other processes, so its list of session versions is out of date. No login is refused.
 
@@ -490,7 +500,7 @@ port49_ledger_pending > 0
 **Don't:** restart port49 before the store is fixed.
 
 ```promql title="expr in port49.rules.yaml"
-port49_ledger_behind == 1
+port49_session_changes_behind == 1
 ```
 
 ### port49_store_health_failures_close {#port49_store_health_failures_close}
@@ -674,7 +684,7 @@ increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
 **Do:** [Replace the certificate](../operate/keys/broker-certificate.md#with-the-same-ca). The broker uses the new files within two minutes, with no restart.
 
 ```promql title="expr in port49.rules.yaml"
-port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
+port49_broker_server_cert_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
 ### port49_changed_file_not_in_use {#port49_changed_file_not_in_use}
@@ -735,12 +745,12 @@ increase(port49_oidc_tokens_total{outcome="unavailable"}[10m]) > 0
 
 **ticket**, at once. Three or more certificate requests in an hour were refused because the security key's proof does not trace back to the Yubico certificates the broker trusts. Most likely something other than `port49 login` is sending them, or someone is trying a key that is not a YubiKey.
 
-**Do:** Look at the `issue` and `enroll` records with `issue_touch_refused` in the [decision log](decision-log.md#find-a-record): `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file.
+**Do:** Look at the `issue` and `enroll` records with `issue_touch_refused` in the [decision log](decision-log.md#find-a-record): `issue_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file.
 
 **Don't:** change the trusted certificates because of this alert alone, or take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password.
 
 ```promql title="expr in port49.rules.yaml"
-sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain|session_slot_chain"}[1h])) >= 3
+sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain|sign_in_slot_chain"}[1h])) >= 3
 ```
 
 ### port49_workload_certificates_renewal_late {#port49_workload_certificates_renewal_late}
@@ -779,11 +789,11 @@ port49_redemption_restore_unjudged == 1
 
 ## Directory and password sign-in {#directory-and-password-sign-in}
 
-If you can't get the directory back before 4 hours have passed (`session.staleness_ceiling`), there are two ways to keep people working. Both have a cost, so use them only then:
+If you can't get the directory back before 4 hours have passed (`session.stale_after`), there are two ways to keep people working. Both have a cost, so use them only then:
 
 - **Stop port49d.** Devices then use their local accounts. First check that you have one that works. No port49 login works until
   you start it again.
-- **Set `session.staleness_ceiling: 0s`** and restart port49d, one replica at a time. Someone removed from the directory can
+- **Set `session.stale_after: 0s`** and restart port49d, one replica at a time. Someone removed from the directory can
   then keep access, so undo it afterwards.
 
 Don't use `0s`, and don't restart port49d, while one of these also fires: `port49_store_directory_unreachable`, `port49_policy_file_refused` or `port49_inventory_persist_failed`. port49d may then not start, or start with an old policy or device list.
@@ -798,9 +808,9 @@ Don't use `0s`, and don't restart port49d, while one of these also fires: `port4
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300)
 ```
 
-### port49_directory_refresh_half_ceiling {#port49_directory_refresh_half_ceiling}
+### port49_directory_refresh_stale_soon {#port49_directory_refresh_stale_soon}
 
-**page**, after 15m. port49 hasn't checked everyone with an open session for over 2 hours. After 4 hours (`session.staleness_ceiling`) it refuses their commands.
+**page**, after 15m. port49 hasn't checked everyone with an open session for over 2 hours. After 4 hours (`session.stale_after`) it refuses their commands.
 
 **Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status), and get the broker, the directory servers and the store working before then. If you can't, read [the two ways to keep people working](#directory-and-password-sign-in).
 

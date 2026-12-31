@@ -22,7 +22,7 @@ roles:
   - {name: look, privilege: readonly, permit: [show **]}
   - {name: no_reload, deny: [reload **]}
   - {name: touch, per_login_mfa: {accept: [hardware_key_touch]}}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [look]}]
 `), e)
 	if err != nil {
@@ -30,7 +30,7 @@ grants: [{subject: s, scope: all_devices, roles: [look]}]
 	}
 	var out []string
 	for _, f := range p.AbsentScopeValues(denies) {
-		if pin := strings.Contains(f.Message, " the device name "); pin != (f.Kind == FindingPinAbsent) ||
+		if pin := strings.Contains(f.Message, " the device name "); pin != (f.Kind == FindingScopeNameAbsent) ||
 			!pin && f.Kind != FindingScopeValueAbsent {
 			t.Errorf("kind %s", f.Kind)
 		}
@@ -134,7 +134,7 @@ func TestScopeValuesAreReportedByScopeAndAttribute(t *testing.T) {
 		"  - {name: all_devices, match: {}}\n"+scopes[:strings.Index(scopes, "\n")+1], 1))
 	n := 0
 	for _, f := range p.Lint(noon) {
-		if f.Kind == FindingScopeValueAbsent || f.Kind == FindingPinAbsent {
+		if f.Kind == FindingScopeValueAbsent || f.Kind == FindingScopeNameAbsent {
 			n++
 		}
 	}
@@ -183,8 +183,8 @@ roles:
   - {name: touch, per_login_mfa: {accept: [hardware_key_touch]}}
   - {name: touch_all, per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
 subjects:
-  - {name: person, identity: "user:s@example.com", username: s, token_ttl: 60s}
-  - {name: backup, identity: "app:backup", username: svc-backup, token_ttl: 60s}
+  - {name: person, principal: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: backup, principal: "app:backup", username: svc-backup, token_ttl: 60s}
 grants:
   - {subject: person, scope: all_devices, roles: [look]}
   - {subject: backup, scope: all_devices, roles: [look]}

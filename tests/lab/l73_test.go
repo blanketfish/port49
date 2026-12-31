@@ -103,7 +103,7 @@ type l73Env struct {
 	x           map[string]bool      // the Want words the image's help listed
 	applied     *l73DeviceTLS        // IOS XE, NX-OS, EOS: the lines now on the device, undone before the next
 	dir         string               // 0700: configs, inventories, keys, state
-	home        string               // a port49 CLI's HOME, issued_key_store: file
+	home        string               // a port49 CLI's HOME, sign_in_key_store: file
 	evDir       string
 	capDir      string // git-ignored, outside writeEvidence's *.pcap glob
 	pki         *l73PKI
@@ -213,7 +213,7 @@ func newL73Env(t *testing.T, l *lab, d l73Dialect) *l73Env {
 		t.Fatal(err)
 	}
 	// L73 runs no port49 CLI; any it ever runs gets HOME=e.home, whose
-	// config pins issued_key_store: file (the lab never probes the TPM).
+	// config pins sign_in_key_store: file (the lab never probes the TPM).
 	e.home = e.mkdir("home")
 	if err := pinFileKeyStore(e.home); err != nil {
 		t.Fatal(err)
@@ -1667,7 +1667,7 @@ func (e *l73Env) loadJunos() {
 		}
 		// The image reads a trusted-ca-group from a folder of CA certificates named
 		// by their subject hash (l73TrustDir), and only root can make it
-		// (attempt 14: the break-glass user is refused). Ryan ruled the vJunos
+		// (attempt 14: the break-glass user is refused). the owner ruled the vJunos
 		// root shell fine for this lab (2026-10-18), so a throwaway root password
 		// is made in this process, set as its crypt hash, and typed only at the
 		// shell's own Password: prompt (l73JunosRoot).

@@ -29,15 +29,15 @@ method: oidc
 |---|---|---|---|
 | <a id="broker"></a>`broker` | string |  | The broker's address. The client goes there directly and ignores `HTTPS_PROXY`. |
 | <a id="broker_ca"></a>`broker_ca` | string |  | The CA of the broker's certificate. The file is refused if anyone else can write it. |
-| <a id="cert"></a>`cert` | string |  | Your certificate file, for `method: x509`. |
+| <a id="cert"></a>`cert` | string |  | Your certificate file, for `method: certificate`. |
 | <a id="key"></a>`key` | string |  | Your private key: a file, or a key reference on a hardware token. |
-| <a id="method"></a>`method` | string | `x509` | How you sign in: `x509` (your certificate), `oidc` (your identity provider) or `directory` (password and authenticator code). |
+| <a id="method"></a>`method` | string | `certificate` | How you sign in: `certificate` (your certificate), `oidc` (your identity provider) or `directory_password` (password and authenticator code). |
 | <a id="sign_in_name"></a>`sign_in_name` | string |  | The name to offer at the directory sign-in. Without it, your user name on this computer. |
 | <a id="oidc_issuer"></a>`oidc_issuer` | string |  | Which identity provider to sign in at, when the broker lists several. |
 | <a id="oidc_ca"></a>`oidc_ca` | string |  | The CA that issued the identity provider's TLS certificate. Unset means the system roots. |
 | <a id="oidc_redirect_port"></a>`oidc_redirect_port` | integer | `18749` | The loopback port the sign-in returns to, `0` to `65535`. Default: `18749`. `0` picks a free one, for a provider that accepts any. |
 | <a id="broker_crl"></a>`broker_crl` | string | `check` | Whether to check that the broker's certificate is not revoked: `check` refuses a revoked one, `require` also refuses when it can't tell, `off` doesn't check. |
 | <a id="touch_key"></a>`touch_key` | string |  | The key to touch when a device or an admin command asks for it, as a `pkcs11:` reference on the same security key. `port49 hwkey setup` finds it. |
-| <a id="issued_key_store"></a>`issued_key_store` | string |  | Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`. |
-| <a id="issued_key"></a>`issued_key` | string |  | With `issued_key_store: pkcs11`: the key on your security key that the broker makes a certificate for. port49 does not make the key. |
+| <a id="sign_in_key_store"></a>`sign_in_key_store` | string |  | Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`. |
+| <a id="sign_in_key"></a>`sign_in_key` | string |  | With `sign_in_key_store: pkcs11`: the key on your security key that the broker makes a certificate for. port49 does not make the key. |
 | <a id="module-path"></a>`module-path` | part of a key reference |  | Part of a `pkcs11:` reference: the library that talks to your security key, as in `pkcs11:token=NAME;id=%10?module-path=/usr/lib/libykcs11.so`. `port49 hwkey setup` writes it for you. |

@@ -74,7 +74,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/config":
             status, obj = 200, {"batch_max": self.server.batch_max}
         elif self.path == "/v1/identity":
-            status, obj = 200, {"principal": PRINCIPAL, "method": "cert", "subject": "svc_oxidized"}
+            status, obj = 200, {"principal": PRINCIPAL, "method": "certificate", "subject": "svc_oxidized"}
         elif self.path == "/v1/tokens":
             req = json.loads(body)
             self.server.requests.append(req)

@@ -305,7 +305,7 @@ type LevelChange struct {
 	// OldReply and NewReply are the session reply, placeholders empty.
 	OldReply, NewReply []string
 	// Raised names each dimension that rose, as a session test asserts it:
-	// priv_lvl, max_privilege, level, enable, reply. Raise is spec §12's gate on
+	// priv_lvl, max_privilege, privilege, enable, reply. Raise is spec §12's gate on
 	// privilege, any of them. Acknowledged is a passing session test in the
 	// new version, at At, on one of Devices, asserting the new value of each.
 	Raised              []string
@@ -834,7 +834,7 @@ func (c *comparison) group(subject string, devices []string, was, is side, at ti
 		return
 	}
 	wr, ir := was.res, is.res
-	if was.priv != is.priv && c.once("level", subject, on, was.priv.key(), is.priv.key()) {
+	if was.priv != is.priv && c.once("privilege", subject, on, was.priv.key(), is.priv.key()) {
 		c.d.Levels = append(c.d.Levels, c.levelChange(LevelChange{Subject: subject, Devices: devices, At: at,
 			OldLevel: wr.Level, NewLevel: ir.Level, OldCeiling: wr.Ceiling, NewCeiling: ir.Ceiling,
 			OldPrivLvl: was.priv.device, NewPrivLvl: is.priv.device, OldEnable: was.priv.enable,
@@ -1035,7 +1035,7 @@ func (c *comparison) levelChange(l LevelChange, was, is privilege, wasProj, isPr
 		l.Raised = append(l.Raised, "max_privilege")
 	}
 	if rose(was.level, is.level) {
-		l.Raised = append(l.Raised, "level")
+		l.Raised = append(l.Raised, "privilege")
 	}
 	if enableRank[is.enable] > enableRank[was.enable] {
 		l.Raised = append(l.Raised, "enable")
@@ -1170,7 +1170,7 @@ func (l LevelChange) NewValue(field string) string {
 			return NoCeiling
 		}
 		return l.NewCeiling
-	case "level":
+	case "privilege":
 		return l.NewLevel
 	case "reply":
 		return strings.Join(l.NewReply, replySep)
@@ -1214,13 +1214,13 @@ func (p *Policy) sessionAcks(before *Policy, instants []time.Time) map[string]bo
 			if r.Test.MFA != nil && !slices.ContainsFunc(before.tests, func(old Test) bool { return reflect.DeepEqual(old, r.Test) }) {
 				acks[mfaAckKey(at, subject, r.Test.Device, r.PerLoginMFA)] = true
 			}
-			for field, asserted := range map[string]bool{"level": r.Test.Level != "",
+			for field, asserted := range map[string]bool{"privilege": r.Test.Privilege != "",
 				"max_privilege": r.Test.MaxPrivilege != "", "priv_lvl": r.Test.PrivLvl != "", "enable": r.Test.Enable != "",
 				"reply": r.Test.AssertsReply} {
 				if !asserted {
 					continue
 				}
-				value := map[string]string{"level": r.Level, "max_privilege": r.Ceiling, "priv_lvl": r.PrivLvl,
+				value := map[string]string{"privilege": r.Level, "max_privilege": r.Ceiling, "priv_lvl": r.PrivLvl,
 					"enable": r.Enable, "reply": strings.Join(r.Reply, replySep)}[field]
 				acks[levelKey(at, subject, r.Test.Device, field, value)] = true
 			}

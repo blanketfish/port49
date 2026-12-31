@@ -86,12 +86,11 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"check-config": func(a []string) int {
 		return checkConfigCmd("port49d", config.RoleDaemon, "/etc/port49/port49d.yaml", a, os.Stdout, os.Stderr)
 	},
-	"inventory":     func(a []string) int { return inventoryCmd(a, osCompareEnv()) },
-	"key":           func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
-	"keys-diagnose": func(a []string) int { return keysDiagnoseCmd(a, os.Stdin, os.Stdout, os.Stderr) },
-	"store-roles":   func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
+	"inventory":   func(a []string) int { return inventoryCmd(a, osCompareEnv()) },
+	"key":         func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
+	"store-roles": func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
 	"store-status": func(a []string) int {
-		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
+		return storeStatusCmd("port49d", "/etc/port49/port49d.yaml", config.DefaultDaemonMetricsListen, a, os.Stdout, os.Stderr)
 	},
 	"init-issuing-ca": func(a []string) int {
 		return issuerCmd("port49d", "init-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
@@ -373,7 +372,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	}
 	b := &broker.Broker{Policy: policy.NewLive(pol), Minter: minter, Store: st, Log: log, Metrics: m, Now: time.Now,
 		MaxSessionAge: cfg.Session.MaxSessionAgeDefault, BatchMax: cfg.Broker.BatchMax,
-		CeilingWarning: cfg.Session.CeilingWarning, ContextIdleTTL: cfg.ContextIdleTTL,
+		EndWarning: cfg.Session.EndWarning, ContextIdleTTL: cfg.ContextIdleTTL,
 		GraceWindow: cfg.Session.GraceWindow}
 	// The blob event's rule text is redacted as the daemon's records are,
 	// with the policy in force's patterns (spec §5.8).
@@ -417,7 +416,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 		b.RequireHardwareKeyTouch = id.Issuance.RequireHardwareKeyTouch
 	}
 	// The directory_password verifier is set before Server, which accepts a
-	// broker with no x509 anchor only while it has an OIDC or password
+	// broker with no certificate CA only while it has an OIDC or password
 	// verifier and an issuer. wireSignIn adds the store, once the server is built.
 	setPasswordSignIn(cfg, b)
 	b.CABundle, b.CABundleRefused = caBundle, caBundleRefused
@@ -447,13 +446,13 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	}
 	srv, err := b.Server(cfg.Broker.Listen, cert, anchor)
 	if err != nil {
-		// The key an operator edits: client_ca_file when it is set, else
-		// broker.identity, which must then name an OIDC verifier.
+		// The key an operator edits: the certificate verifier's client_ca_file when
+		// there is one, else broker.identity, which must then name an OIDC verifier.
 		if cfg.Broker.ClientCAFile == "" {
-			return nil, nil, nil, fmt.Errorf("broker.identity (no x509 trust anchor is set, so it must name an oidc "+
+			return nil, nil, nil, fmt.Errorf("broker.identity (no certificate client_ca_file is set, so it must name an oidc "+
 				"or directory_password verifier): %w", err)
 		}
-		return nil, nil, nil, fmt.Errorf("broker.client_ca_file %s: %w", cfg.Broker.ClientCAFile, err)
+		return nil, nil, nil, fmt.Errorf("broker.identity.humans[].client_ca_file %s: %w", cfg.Broker.ClientCAFile, err)
 	}
 	// net/http logs what no handler sees — a handshake refused for an expired
 	// or untrusted certificate — through ErrorLog. Left nil it goes to the
@@ -465,15 +464,8 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	return srv, b, anchors, nil
 }
 
-// policyKey is the key that named the policy file, for every line about
-// it: broker.policy_file with a broker in the process, policy.file with
-// none (plan 7e).
-func policyKey(cfg config.Config) string {
-	if cfg.Broker != nil {
-		return "broker.policy_file"
-	}
-	return "policy.file"
-}
+// policyKey is the key that names the policy file, for every line about it.
+func policyKey(config.Config) string { return "policy_file" }
 
 // loadPolicy reads the policy file (cfg.Policy) and checks it against the
 // inventory the daemon admits from: a class a platform in it does not
@@ -1102,6 +1094,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		m.RevocationsInForce.WithLabelValues(store.RevocationPrincipal).Set(float64(principal))
 		m.RevocationsInForce.WithLabelValues(store.RevocationCert).Set(float64(cert))
 	})
+	watchUnknownMarks(authMarks, m, "port49d", stderr)
 	// The stores (plan 7d): on etcd, waited for with every listener still
 	// closed, the daemon's identity and role checked, and the marks loaded
 	// into authMarks (plan 7e); on memory, one store. Each sealing layer is
@@ -1266,7 +1259,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		case errors.Is(lerr, errRevocationsLocked):
 			stopSpool()
 			<-spoolDone
-			return fmt.Errorf("broker.revocations_file %s is locked: an offline revoke or lift (port49d revoke --offline) "+
+			return fmt.Errorf("broker.revocations_file %s is locked: an offline revoke or undo (port49d revoke --offline) "+
 				"or another port49d holds it; wait for it to finish, or stop that port49d", cfg.Broker.RevocationsFile)
 		case lerr != nil:
 			stopSpool()
@@ -1328,7 +1321,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	if brk != nil {
 		cs := cfg.Broker.CertificateStatus
 		if cs == nil {
-			fmt.Fprintln(stderr, procOf(cfg)+": broker: no x509 verifier is configured, so no client certificate's "+
+			fmt.Fprintln(stderr, procOf(cfg)+": broker: no certificate verifier is configured, so no client certificate's "+
 				"status is checked")
 		} else if cs.Disabled {
 			fmt.Fprintln(stderr, "port49d: broker: certificate status checking is disabled "+
@@ -1417,7 +1410,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		floor = restored
 	}
 	if cfg.StalenessOff {
-		fmt.Fprintln(stderr, procOf(cfg)+": session.staleness_ceiling is 0s: no context ever goes context_stale, so a "+
+		fmt.Fprintln(stderr, procOf(cfg)+": session.stale_after is 0s: no context ever goes context_stale, so a "+
 			"context the broker stopped refreshing keeps its last answer until its own session ends")
 	}
 	// The global connection cap (decision 53 ruling 8): sized from the
@@ -1447,7 +1440,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			cfg.ContextIdleTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
 			// Always "port49d": a broker-role process never reaches this runOnce.
 			WithSkewWatch(newSkewWatch(stderr, time.Now, "port49d")),
-		// `session.staleness_ceiling` defaults to 4h (plan 7g; OR-1): the
+		// `session.stale_after` defaults to 4h (plan 7g; OR-1): the
 		// broker's scheduled refresh stamps `refreshed_at` every
 		// `broker.refresh_interval`. An explicit 0s turns the check off, which
 		// the start says (cfg.StalenessOff).
@@ -1457,8 +1450,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// warning rides on permits to the platforms L34 found show it, and
 		// to the operator's own list.
 		Author: author.New(labHandlerStore(sts.author, fault), authz, log, m, time.Now, cfg.SessionServices,
-			cfg.Session.StalenessCeiling, cfg.Session.GraceWindow, cfg.ContextIdleTTL).WithRedactor(redactorFor(live)).
-			WithCeilingWarning(cfg.Session.CeilingWarning, cfg.Session.CeilingWarningPlatforms).WithMarks(authMarks).WithNames(known.Names),
+			cfg.Session.StaleAfter, cfg.Session.GraceWindow, cfg.ContextIdleTTL).WithRedactor(redactorFor(live)).
+			WithEndWarning(cfg.Session.EndWarning, cfg.Session.EndWarningPlatforms).WithMarks(authMarks).WithNames(known.Names),
 		// The system-user table is injected rather than looked up through a
 		// package global, so nothing can mutate a security rule at run time.
 		// It carries `root` for juniper_junos and nothing else
@@ -1685,7 +1678,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// The directory's duties, joined with certificate status's: the pool's
 	// health checks, pre-warm, and the scheduled refresh. The refresh runs
 	// with no directory too: it is what stamps refreshed_at, so without it a
-	// session goes context_stale at session.staleness_ceiling. port49d's
+	// session goes context_stale at session.stale_after. port49d's
 	// own broker is the only minter here, so the pass is its own.
 	if brk != nil {
 		sayDir := func(format string, args ...any) { fmt.Fprintf(stderr, "port49d: "+format+"\n", args...) }
@@ -1716,7 +1709,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 						tl.reload("SIGHUP")
 					}
 					fmt.Fprintln(stderr, "port49d: SIGHUP: the inventory file and the TACACS+ keys were not reloaded, because "+
-						"the config has no `broker:` or `policy:` block. port49d still answers a device you removed from the "+
+						"the config has no `broker:` block and no `policy_file`. port49d still answers a device you removed from the "+
 						"inventory. To load both, run `port49d check-config`, then restart port49d "+advice.Restart(sessionsInMemory(cfg)))
 				}
 			}

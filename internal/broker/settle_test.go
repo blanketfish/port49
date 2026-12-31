@@ -195,7 +195,7 @@ func TestAChangedKeysTokenIsJudgedFieldByField(t *testing.T) {
 // withBob is body with bob, a subject of his own granted alice's role on
 // every device, under the username bob.
 func withBob(body string) string {
-	return strings.Replace(body, "subjects:\n", "subjects:\n  - {name: bobs, identity: [\"user:bob@example.com\"], "+
+	return strings.Replace(body, "subjects:\n", "subjects:\n  - {name: bobs, principal: [\"user:bob@example.com\"], "+
 		"username: bob, enable: token, token_ttl: 60s}\n", 1) +
 		"  - {subject: bobs, scope: all_devices, " + noReload + "}\n"
 }

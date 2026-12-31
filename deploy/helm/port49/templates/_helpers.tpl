@@ -128,7 +128,7 @@ inventoryService with its defaults, as YAML. After an upgrade with --reuse-value
 doesn't either, so no template reads .Values.inventoryService itself.
 */}}
 {{- define "port49.inventoryValues" -}}
-{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "port49-inventory" "tls" (dict "existingSecret" "port49-inventory-tls") "signingPublicKey" "" "backupSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
+{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "port49-inventory" "tls" (dict "existingSecret" "port49-inventory-tls") "signingPublicKey" "" "previousSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
 {{- end }}
 
 {{/*
@@ -136,11 +136,12 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 */}}
 {{- define "port49.inventoryCheck" -}}
 {{- $s := include "port49.inventoryValues" . | fromYaml -}}
+{{- if hasKey $s "backupSigningPublicKey" }}{{ fail "inventoryService.backupSigningPublicKey is now called inventoryService.previousSigningPublicKey" }}{{ end }}
 {{- if $s.sync }}
 {{- if not $s.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.existingSecret: the Secret with signing.key, and the token and the CA of each source" }}{{ end }}
 {{- if not $s.tls.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.tls.existingSecret: the Secret with the service's certificate (tls.crt, tls.key)" }}{{ end }}
 {{- if not $s.signingPublicKey }}{{ fail "inventoryService.sync needs inventoryService.signingPublicKey: the text of signing.pub" }}{{ end }}
-{{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "backupSigningPublicKey" $s.backupSigningPublicKey }}
+{{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "previousSigningPublicKey" $s.previousSigningPublicKey }}
 {{- if and $key (or (contains "PRIVATE" $key) (not (contains "BEGIN PUBLIC KEY" $key))) }}{{ fail (printf "inventoryService.%s isn't a public key. Give it the text of signing.pub. signing.key belongs only into inventoryService.existingSecret" $name) }}{{ end }}
 {{- end }}
 {{- if and $s.url (not (hasPrefix "https://" $s.url)) }}{{ fail "inventoryService.url has to begin with https://, as in https://port49-inventory.port49.svc.cluster.local:8445. Without it, port49d and the brokers don't start" }}{{ end }}
@@ -239,7 +240,7 @@ nothing. A config that names one with no Secret named is refused here, at render
 {{- $own := "people-ca.pem" -}}
 {{- if eq $dom "machines" }}{{ $own = "workload-ca.pem" }}{{ end -}}
 {{- range $v := (index $id $dom | default list) -}}
-{{- $anchor := printf "%v" (index $v "trust_anchor_file" | default "") -}}
+{{- $anchor := printf "%v" (index $v "client_ca_file" | default "") -}}
 {{- if and (hasPrefix $dir $anchor) (ne $anchor (printf "%s%s" $dir $own)) }}{{ fail (printf "broker.identity.%s trusts %s, and in %s only %s is for %s. Each file there has one meaning: people-ca.pem decides who a person is, workload-ca.pem who a workload is, idp-ca.pem is the CA of an identity provider's HTTPS certificate. Name the file for this purpose, or put this CA in a file outside it." $dom $anchor $dir $own $dom) }}{{ end -}}
 {{- $ca := printf "%v" (index $v "ca_file" | default "") -}}
 {{- if and (hasPrefix $dir $ca) (ne $ca (printf "%sidp-ca.pem" $dir)) }}{{ fail (printf "broker.identity.%s: the identity provider's ca_file is %s, and in %s only idp-ca.pem is for an identity provider. Name that file." $dom $ca $dir) }}{{ end -}}
@@ -313,4 +314,41 @@ the config names, so a drift would fail loudly, not silently). Called with the r
 - name: directory
   secret: {secretName: {{ .Values.broker.directory.keytabSecret }}, defaultMode: 0440}
 {{- end }}
+{{- end }}
+
+{{/*
+An old key in config.port49d or config.broker stops the install here, with its new name: port49d and port49-broker refuse the key
+and every pod would crash-loop after an upgrade. The keys are in files/renamed-keys.yaml, which tests/helm keeps equal to the names
+port49 has renamed. A path step is a key, `*` (each key of a map) or `[]` (each item of a list); `value` makes the rule about that
+value of the key, not about the key.
+*/}}
+{{- define "port49.renamedKeys" -}}
+{{- $d := . -}}
+{{- range $rule := (.root.Files.Get "files/renamed-keys.yaml" | fromYamlArray) -}}
+{{- include "port49.renamedKeyWalk" (dict "node" $d.node "rule" $rule "steps" $rule.path "at" (printf "config.%s" $d.file)) -}}
+{{- end -}}
+{{- end }}
+{{- define "port49.renamedKeyWalk" -}}
+{{- $d := . -}}
+{{- $step := first .steps -}}
+{{- $rest := rest .steps -}}
+{{- if eq $step "[]" -}}
+{{- if kindIs "slice" .node -}}
+{{- range $item := .node -}}
+{{- include "port49.renamedKeyWalk" (dict "node" $item "rule" $d.rule "steps" $rest "at" (printf "%s[]" $d.at)) -}}
+{{- end -}}
+{{- end -}}
+{{- else if kindIs "map" .node -}}
+{{- if eq $step "*" -}}
+{{- range $k, $v := .node -}}
+{{- include "port49.renamedKeyWalk" (dict "node" $v "rule" $d.rule "steps" $rest "at" (printf "%s.%s" $d.at $k)) -}}
+{{- end -}}
+{{- else if hasKey .node $step -}}
+{{- if $rest -}}
+{{- include "port49.renamedKeyWalk" (dict "node" (index $d.node $step) "rule" $d.rule "steps" $rest "at" (printf "%s.%s" $d.at $step)) -}}
+{{- else if or (not (index $d.rule "value")) (eq (printf "%v" (index $d.node $step)) (index $d.rule "value")) -}}
+{{- fail (printf "%s.%s: %s. port49d and port49-broker refuse it, so every pod would fail at its start; change it here." $d.at $step $d.rule.say) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end }}

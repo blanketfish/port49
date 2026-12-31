@@ -418,7 +418,7 @@ func TestWidens(t *testing.T) {
 		want     bool
 	}{
 		{"a carve-out drops a bit", all, carved, false},
-		{"lifting it adds the bit back", carved, all, true},
+		{"undoing it adds the bit back", carved, all, true},
 		{"a narrow grant loses a permit", narrow, narrower, false},
 		{"and gains it back", narrower, narrow, true},
 		{"nothing before", nil, narrower, true},

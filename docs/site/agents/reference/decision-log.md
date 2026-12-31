@@ -49,8 +49,8 @@ A decision event records one decision, with a verdict and a reason. `blob` is th
 | `authorize_session` | port49d | Whether a session may start on the device, and which attributes the device is sent. |
 | `authorize_command` | port49d | Whether one command may run. |
 | `escalate` | port49d | Whether an enable request gets more privilege, and for whom. |
-| `refresh` | port49-broker | Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After `port49 refresh`, the session is extended or not; if it is, `session.auth_time` and `session.session_expires` hold the new times. |
-| `revoke` | port49-broker | A revocation, of a person or workload, a certificate, the caller's own sessions (`by: self`) or one username on one device (`by: key`). It says what the revocation reached and which open sessions it could not reach. Lifting a revocation is also written here. |
+| `refresh` | port49-broker | Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After `port49 refresh`, the session is extended or not; if it is, `session.auth_time` and `session.session_expires_at` hold the new times. |
+| `revoke` | port49-broker | A revocation, of a person or workload, a certificate, the caller's own sessions (`by: self`) or one username on one device (`by: key`). It says what the revocation reached and which open sessions it could not reach. Undoing a revocation is also written here. |
 | `identity` | port49-broker | The answer to `port49 identity`: who the caller is. The verdict is `permit` when the caller holds at least one grant that has not expired. |
 | `explain` | port49-broker | The answer to a "what if" question about a decision. The verdict and reason are the answer given. Nothing was allowed by it, and replay skips it. |
 | `issue` | port49-broker | Whether a person's sign-in, at an identity provider or with a directory password, gets a certificate from port49. The `certificate` block describes the certificate. After a refused password sign-in, `sign_in.failed` says which check failed. The password, the code and the name typed are never logged. |
@@ -71,10 +71,10 @@ A report event is not a decision, so it has no verdict.
 | `account_gap` | port49d | Accounting records that port49 received but did not write to the log. The `gap` block says how many, since when and why. For that time, a command missing from the log may still have been run. |
 | `unvalidated` | port49d | A packet that fits no TACACS+ key, or a connection port49d refused or closed. The `unvalidated` block says why. It holds at most the header fields, never the packet's body or a hash of it. |
 | `inventory_change` | port49d and port49-broker | A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The `change` block says what changed, and the `device` block says on which device. `port49_inventory_changes_total{kind}` counts them, except for the scopes of a new or a removed device. |
-| `directory_forget` | port49-broker | An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry. |
-| `second_factor_reset` | port49-broker | An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment. |
-| `sign_in_unlock` | port49-broker | An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `sign_in_unlock` block holds the count the broker held. |
-| `enrollments_import` | port49-broker | An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `enrollments_import` block holds the record count and the export time. |
+| `forget_principal` | port49-broker | An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry. |
+| `reset_second_factor` | port49-broker | An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `reset_second_factor` block holds the cleared enrollment. |
+| `unlock_sign_in` | port49-broker | An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `unlock_sign_in` block holds the count the broker held. |
+| `import_enrollments` | port49-broker | An operator ran `port49 directory import-enrollments`, which filled or replaced the enrollment store. The `import_enrollments` block holds the record count and the export time. |
 | `generic_platform` | port49d | port49 does not know the device's platform, so it uses its generic platform settings. port49d writes one record for each such device at start and after each change of policy or inventory. |
 
 ## Fields
@@ -111,13 +111,13 @@ A report event is not a decision, so it has no verdict.
 | `auth.directory_password.amr` | list of string | The methods a directory-password sign-in used. |
 | `auth.directory_password.auth_time` | string | When the sign-in authenticated. |
 | `auth.directory_password.entry_sha256` | string | A SHA-256 of the directory entry that signed in. Never the password or the code. |
-| `device.nas` | string | The device's address as port49 saw it. |
+| `device.address` | string | The device's address as port49 saw it. |
 | `device.name` | string | The device's name in the inventory. Where the name holds what looks like a secret, a word such as `password`, `key` or `secret` followed by a value, the value reads `«redacted»`: `rack 4 password X` is logged as `rack 4 password «redacted»`.<br><br>A name made only of letters, digits, `.`, `_`, `-` and `@`, or one that is an IP address, is always whole. `device.platform` and the names in `change` follow the same rule. |
 | `device.platform` | string | The device's platform in the inventory. |
 | `device.key_ref` | string | The device's TACACS+ key, by its name in the policy. Only on records of a packet that fits it, so a device on TLS has none. |
 | `device.key_version` | integer | The version of that key. During a key rotation, `port49 keys status` uses it to show which devices still use the old version. |
 | `device.transport` | string | `tls` on a record from the TACACS+ over TLS (RFC 9887) listener. Absent on the RFC 8907 listener's records. |
-| `device.cert_sha256` | string | On a TLS record, the SHA-256 of the device's verified leaf certificate. |
+| `device.cert_fingerprint` | string | On a TLS record, the fingerprint of the device's verified leaf certificate: `sha256:` and the hex digest. |
 | `session.ctx_id` | string | The id of the context (the session state port49 holds for a login). It joins the records of one login. |
 | `session.username` | string | The username the device sent. Left out when it looks like a token, or when port49d doesn't know it and it [may be a password](#usernames-port49d-doesnt-know). |
 | `session.username_redacted` | boolean | `true` when the device sent a username and it was left out of `session.username`. |
@@ -125,15 +125,15 @@ A report event is not a decision, so it has no verdict.
 | `session.replaced_ctx_id` | string | On a `redeem` that replaced an existing context for the same device and username, the id of the old context. A second login by the same principal uses the existing context, so this is not set. |
 | `session.replaced_unreadable` | boolean | `true` when port49 could not decrypt the replaced context, so it can't give its id. The context was encrypted with a key that is no longer in `encryption:`, or it is damaged. |
 | `session.revoked_at` | string | On a `redeem` refused `credential_revoked`, when the revocation that refused it was made. |
-| `session.privilege_clamped.from` | integer | The privilege level the session had before a second login by the same person lowered it. |
-| `session.privilege_clamped.to` | integer | The level it was lowered to, which is the highest the newest login allows. In the person's other windows, a command above this level is then denied with `privilege_exceeded`. |
+| `session.priv_lvl_clamped.from` | integer | The privilege level the session had before a second login by the same person lowered it. |
+| `session.priv_lvl_clamped.to` | integer | The level it was lowered to, which is the highest the newest login allows. In the person's other windows, a command above this level is then denied with `privilege_exceeded`. |
 | `session.auth_time` | string | On a `refresh` record that changed it, the new time the person authenticated. |
-| `session.session_expires` | string | When the session ends. On a `refresh` record that changed it, the new time. On a `redeem` refused with `session_expired`, the time that had already passed. |
+| `session.session_expires_at` | string | When the session ends. On a `refresh` record that changed it, the new time. On a `redeem` refused with `session_expired`, the time that had already passed. |
 | `session.unreached` | boolean | `true` on a `refresh` record for a context on a platform that never asks about a command, or on a device whose inventory entry gives no platform. The change does not reach the open session, which keeps the rules it had until the person logs in again. |
 | `session.port` | string | The port (tty) the device reported on this exchange. |
 | `session.rem_addr` | string | The remote address the device reported on this exchange. |
-| `session.privilege` | integer | On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at. |
-| `session.held_privilege` | integer | The privilege level the session had when the request arrived. On `authorize_session` and `authorize_command` records where port49 found the session, denials included. Compare it with `session.privilege`, the level the device asked at. |
+| `session.priv_lvl` | integer | On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at. |
+| `session.held_priv_lvl` | integer | The privilege level the session had when the request arrived. On `authorize_session` and `authorize_command` records where port49 found the session, denials included. Compare it with `session.priv_lvl`, the level the device asked at. |
 | `request.service` | string | The `service` attribute of the request. Recorded on every `authorize_session` and `authorize_command` record, denials included. port49 only checks that the platform uses this service. |
 | `request.raw` | list of string | The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` first, and `request.redacted` says so. |
 | `request.vector` | list of string | The request's command as a list of words. |
@@ -185,7 +185,7 @@ A report event is not a decision, so it has no verdict.
 | `unvalidated.transport` | string | `tls` on a record from the TLS listener. |
 | `unvalidated.tls_outcome` | string | On a record with `diagnosis: tls_refused`, why the handshake was refused. See the values below. |
 | `unvalidated.detail` | string | More about the cause, on a record from the TLS listener. On a `transport_mismatch` record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body. |
-| `unvalidated.cert_sha256` | string | On a record with `diagnosis: tls_refused`, the SHA-256 of the certificate the device sent, where it sent one. |
+| `unvalidated.cert_fingerprint` | string | On a record with `diagnosis: tls_refused`, the fingerprint of the certificate the device sent (`sha256:` and the hex digest), where it sent one. |
 | `server_msg` | string | The message sent to the person at the device. For a denial, it names the rule that decided, but does not repeat the command. |
 | `gap.stage` | string | Why the records are not in the log. `offer_refused`: port49d could not save them and told the device so; the device may send them again. `drain_unparseable`: port49d told the device they were saved, but could not read them back. `drain_set_aside`: port49d told the device they were saved, but the decision log could not encode them.<br><br>A file beside the spool, ending in `.unencodable`, has a line for each, often only its length and SHA-256. |
 | `gap.records` | integer | How many accounting records are missing for this cause. |
@@ -197,17 +197,19 @@ A report event is not a decision, so it has no verdict.
 | `change.to` | string | The later value, on those kinds and on `device_added`, where it is `admitted`; on `address_moved` and `address_reused`, the device that holds the address now. |
 | `change.from_bundle` | string | The policy version before the change. |
 | `change.to_bundle` | string | The policy version after it. |
-| `forget.entry_id` | string | The id of the directory entry port49 had on record for the principal. |
-| `forget.dn` | string | The distinguished name of that entry. |
-| `forget.verified_at` | string | When the entry was last verified or refused. |
-| `forget.refused` | boolean | `true` when the last answer for the entry was a refusal. |
-| `forget.origin` | string | Who asked for the principal to be forgotten. |
+| `forget_principal.entry_id` | string | The id of the directory entry port49 had on record for the principal. |
+| `forget_principal.dn` | string | The distinguished name of that entry. |
+| `forget_principal.verified_at` | string | When the entry was last verified or refused. |
+| `forget_principal.refused` | boolean | `true` when the last answer for the entry was a refusal. |
+| `forget_principal.origin` | string | Who asked for the principal to be forgotten. |
 | `sweep.scope` | string | On a `mint` record from a request for every device in a scope (a sweep), the scope. |
 | `sweep.after` | string | A sweep gets its devices a page at a time. This is where the page started. |
 | `purpose` | string | On a `mint` record, what the caller said the tokens are for (`port49 workload token --purpose`). port49 logs it and decides nothing by it. It is cut after 200 bytes and marked `…`, and a line break or control character is logged as `?`.<br><br>`«redacted»` replaces text that looked like a port49 token, and a password or token in a URL. |
 | `store_call` | string | On a record refused `store_unavailable` because a call to the store failed, what the broker was doing: `reserve_idempotency_key`, `record_oidc_owner`, `read_revocations`, `read_logouts`, `read_supersede_mark`, `write_policy_blob`, `check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token` or `confirm_no_revocation`. Only records from a request for a token carry it, and those that share its sign-in checks.<br><br>On any other record, its absence says nothing: see [A login was refused with store_unavailable](../../troubleshoot/etcd.md#a-login-was-refused-with-store_unavailable). |
 | `store_outcome` | string | How the failed call named by `store_call` ended, in the words of the `outcome` label of `port49_store_calls_total`: `timeout`, `deadline`, `deadline_on_entry`, `unavailable`, `refused`, `canceled`, `saturated`, `circuit_open`, `feed_behind` or `error`. The store's own error is never logged. If it is missing, port49 does not know how the call ended. |
 | `revocation.by` | string | What the revocation was made by, such as a principal or a certificate. |
+| `revocation.kind` | string | The kind of an entry this port49 does not know, undone with `by: unknown`, as `port49 revoke --list` printed it. |
+| `revocation.key` | string | The key of an entry this port49 does not know, undone with `by: unknown`, as `port49 revoke --list` printed it. |
 | `revocation.issuer` | string | The issuer of a certificate revoked by serial. |
 | `revocation.serial` | string | The serial of a certificate revoked by serial. |
 | `revocation.oidc_issuer` | string | The OIDC issuer of a session or subject ended by a back-channel logout or a revocation by `sid` or `sub`. |
@@ -241,7 +243,7 @@ A report event is not a decision, so it has no verdict.
 | `per_login_mfa.proved_at` | string | When the person gave the second factor. |
 | `per_login_mfa.reused` | boolean | `true` when an earlier proof was reused. |
 | `per_login_mfa.challenge_sha256` | string | On a `per_login_mfa` record, the SHA-256 of the challenge. The challenge itself is never logged. |
-| `certificate_touch.why` | string | On an `issue_touch_refused` record, why the proof did not verify, as one fixed word: `malformed_proof` (the proof is not a signature and three attestations), `no_exporter`, `touch_slot_chain` or `session_slot_chain` (an attestation does not chain to your `attestation_roots_file`), `device_mismatch` (the two slots are not one device's), `touch_policy` (the touch key does not need a touch each time), `session_key` (the session slot's key is not the new certificate's key) or `bad_signature` (not signed for this request and connection).<br><br>The signature and attestations are never logged. |
+| `issue_touch.why` | string | On an `issue_touch_refused` record, why the proof did not verify, as one fixed word: `malformed_proof` (the proof is not a signature and three attestations), `no_exporter`, `touch_slot_chain` or `sign_in_slot_chain` (an attestation does not chain to your `attestation_roots_file`), `device_mismatch` (the two slots are not one device's), `touch_policy` (the touch key does not need a touch each time), `sign_in_key` (the sign-in slot's key is not the new certificate's key) or `bad_signature` (not signed for this request and connection).<br><br>The signature and attestations are never logged. |
 | `admin.operation` | string | On an `admin_touch` record, the operation the proof was for. |
 | `admin.target` | string | The operation's target, as the challenge shows it. |
 | `admin.challenge_sha256` | string | The SHA-256 of the challenge. The challenge, the signature and the attestation are never logged. |
@@ -251,23 +253,23 @@ A report event is not a decision, so it has no verdict.
 | `sign_in.skew_seconds` | integer | For a clock too far off, by how many seconds. |
 | `sign_in.directory_result` | integer | The directory's result code, on a refusal that has one. |
 | `sign_in.directory_data` | string | The directory's diagnostic data, on a refusal that has one. Never the name typed, the password or the code. |
-| `second_factor_reset.enrolled_at` | string | When the enrollment that was cleared was made. |
-| `second_factor_reset.enrolled_from` | string | Where it was made from. |
-| `second_factor_reset.reopen_until` | string | Until when enrollment is open again. Absent on a store creation. |
-| `second_factor_reset.all` | boolean | `true` for a reset of every enrollment. |
-| `second_factor_reset.created` | boolean | `true` when the record is the creation of the enrollment store. |
-| `second_factor_reset.origin` | string | Who made the reset. |
+| `reset_second_factor.enrolled_at` | string | When the enrollment that was cleared was made. |
+| `reset_second_factor.enrolled_from` | string | Where it was made from. |
+| `reset_second_factor.reopen_until` | string | Until when enrollment is open again. Absent on a store creation. |
+| `reset_second_factor.all` | boolean | `true` for a reset of every enrollment. |
+| `reset_second_factor.created` | boolean | `true` when the record is the creation of the enrollment store. |
+| `reset_second_factor.origin` | string | Who made the reset. |
 | `inventory_sync.operation` | string | `sync`, `dry_run` or `approve_inventory`; `status` in a refusal of a question about a run or the list. |
 | `inventory_sync.list_id` | string | For an approval, the ID of the list of waiting changes and removals that the person looked at. |
 | `inventory_sync.count` | integer | For an approval, how many devices the person approved. |
 | `inventory_sync.devices` | list of string | For an approval, the names of those devices (all of the list when the person named none), 100 at most. The count has the rest. |
 | `inventory_sync.run` | string | The number that port49-inventory gave the run; its log has the same number. Absent when the request was sent and no answer came: the run may have started, so look in port49-inventory's log. |
-| `sign_in_unlock.failures` | integer | How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known. |
-| `sign_in_unlock.origin` | string | Who cleared the count. |
-| `enrollments_import.records` | integer | How many enrollment records the import wrote. |
-| `enrollments_import.exported_at` | string | When the imported export was made. |
-| `enrollments_import.replaced` | boolean | `true` when the import replaced an existing store. |
-| `enrollments_import.origin` | string | Who ran the import. |
+| `unlock_sign_in.failures` | integer | How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known. |
+| `unlock_sign_in.origin` | string | Who cleared the count. |
+| `import_enrollments.records` | integer | How many enrollment records the import wrote. |
+| `import_enrollments.exported_at` | string | When the imported export was made. |
+| `import_enrollments.replaced` | boolean | `true` when the import replaced an existing store. |
+| `import_enrollments.origin` | string | Who ran the import. |
 | `index_error` | string | Why port49 could not add this session to the store's index. Without the index entry, a later revocation may not find the session. This is different from `revocation.unreached`, which lists live contexts a revocation found and could not reach. |
 
 ## The tls_outcome values {#tls_outcome}
@@ -304,7 +306,7 @@ A record for an unvalidated packet has no `packet_fields`; it has the `unvalidat
 
 port49d writes each accounting record to its spool and forwards it to the decision log. The log can hold the same `account` record twice: a crash between forwarding a record and removing it from the spool forwards it again at the next start, and a record the log refuses is offered again.
 
-**Dedupe on `task_id` together with `device.nas`, `flags` and `record.raw`.** `task_id` alone is not unique, because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is the only per-record counter the device sends). `record.raw` keeps a start, a stop and a watchdog update of one task distinct.
+**Dedupe on `task_id` together with `device.address`, `flags` and `record.raw`.** `task_id` alone is not unique, because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is the only per-record counter the device sends). `record.raw` keeps a start, a stop and a watchdog update of one task distinct.
 
 Never drop a record because its `task_id` was seen once before.
 
@@ -317,10 +319,6 @@ The log never contains a token, a challenge or a response, nor what a person typ
 `credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged.
 
 If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.
-
-**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too.
-
-Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.
 
 ### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}
 
@@ -345,7 +343,6 @@ Treat them as secret, because a name in them can be a password.
 - **A command.** If somebody types a password as a command, it is in `request` or `record`.
 - **etcd's own log.** The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow requests. Protect etcd's log like the decision log.
 - **The device's own log.**
-- **Logs written before this change (December 2026)**, under `session.username`.
 
 If that happens:
 

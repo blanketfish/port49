@@ -44,7 +44,7 @@ The client refuses the file if anyone else can change it.
     ```yaml title="~/.port49/config.yaml"
     broker: https://broker.example.com:8443    # the name in the broker's certificate
     broker_ca: broker-ca.pem                   # the CA that signed that certificate
-    method: x509
+    method: certificate
     cert: ~/.port49/alice.pem
     key: ~/.port49/alice-key.pem
     ```
@@ -54,7 +54,7 @@ The client refuses the file if anyone else can change it.
     ```yaml title="~/.port49/config.yaml"
     broker: https://broker.example.com:8443    # the name in the broker's certificate
     broker_ca: broker-ca.pem                   # the CA that signed that certificate
-    method: directory
+    method: directory_password
     ```
 
 With more than one broker, [`broker`](../reference/config/client.md#broker) is the name they share.
@@ -89,7 +89,7 @@ They need two files, the same for everyone: `broker-ca.pem`, and this `config.ya
     ```yaml title="config.yaml"
     broker: https://broker.example.com:8443
     broker_ca: broker-ca.pem
-    method: x509
+    method: certificate
     cert: ~/.port49/cert.pem       # where each person keeps their own certificate
     key: ~/.port49/key.pem
     ```
@@ -99,7 +99,7 @@ They need two files, the same for everyone: `broker-ca.pem`, and this `config.ya
     ```yaml title="config.yaml"
     broker: https://broker.example.com:8443
     broker_ca: broker-ca.pem
-    method: directory
+    method: directory_password
     ```
 
 - **On computers your company manages,** put both files in `/etc/port49/` with the tool that manages them. The owner is `root`, and the mode is

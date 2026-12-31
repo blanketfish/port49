@@ -86,7 +86,7 @@ func newAbortingServer(t *testing.T, log *syncBuffer) *testServer {
 	t.Helper()
 	st := memory.New(time.Now)
 	return newTestServerOn(t, log, st, nil, func(d *Deps) {
-		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Second,
+		lim := limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 			MalformedBackoffBase: time.Millisecond, MalformedBackoffMax: time.Millisecond, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: 30 * time.Second, AuthFailureDelayMax: 30 * time.Second,
 			AuthFailureWindow: time.Minute}, time.Now)

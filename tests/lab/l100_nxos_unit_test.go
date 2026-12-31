@@ -713,7 +713,7 @@ func TestL100NXAccountingOverSSHIsNotTheConsoles(t *testing.T) {
 	v, r := fakeNXEnv(t)
 	write := func(event, rem, user string) {
 		rec := map[string]any{"ts": time.Now().UTC().Format("2006-01-02T15:04:05.000Z07:00"), "event": event,
-			"device": map[string]any{"nas": r.node, "name": r.node}, "session": map[string]any{"username": user, "rem_addr": rem, "port": "x"}}
+			"device": map[string]any{"address": r.node, "name": r.node}, "session": map[string]any{"username": user, "rem_addr": rem, "port": "x"}}
 		b, _ := json.Marshal(rec)
 		f, err := os.OpenFile(r.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {

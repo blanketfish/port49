@@ -40,7 +40,7 @@ const comparePolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 keys:
   lab_key:
@@ -195,11 +195,11 @@ func (f *cmpFixture) write(path, body string, mode os.FileMode) {
 
 // config is a port49d.yaml with source as the devices' place and its own etcd certificate and CA.
 func (f *cmpFixture) config(source string) string {
-	return source + "policy: {file: " + filepath.Join(f.dir, "policy.yaml") + "}\n" +
+	return source + "policy_file: " + filepath.Join(f.dir, "policy.yaml") + "\n" +
 		"encryption: {current: {id: v1, secret_ref: env:COMPARE_ENC}}\n" +
 		"accounting: {spool_path: " + filepath.Join(f.dir, "acct.jsonl") + "}\n" +
 		"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + f.ca +
-		"\n      daemon: {cert_file: " + f.cert + ", key_file: " + f.key + "}\n"
+		"\n      port49d: {cert_file: " + f.cert + ", key_file: " + f.key + "}\n"
 }
 
 // publish makes the service publish what its source holds now.
@@ -443,7 +443,7 @@ func TestCompareRefusalsSayWhatToDo(t *testing.T) {
 	})
 	t.Run("no etcd certificate to show", func(t *testing.T) {
 		f := newCmpFixture(t, both, both, true)
-		f.write(f.cfg, "inventory_file: "+f.inv+"\npolicy: {file: "+filepath.Join(f.dir, "policy.yaml")+"}\n"+
+		f.write(f.cfg, "inventory_file: "+f.inv+"\npolicy_file: "+filepath.Join(f.dir, "policy.yaml")+"\n"+
 			"encryption: {current: {id: v1, secret_ref: env:COMPARE_ENC}}\naccounting: {spool_path: "+filepath.Join(f.dir, "acct.jsonl")+"}\n", 0o600)
 		code, _, errOut := f.compare()
 		if code != 1 || !strings.Contains(errOut, "no certificate") || !strings.Contains(errOut, "port49 inventory export") {
@@ -592,8 +592,8 @@ func cmpPol(extra, scopes, grants string) string {
 		roles += ", {name: bad, privilege: unmapped, permit: [\"**\"]}"
 	}
 	return "platform_set: 1.4.0\n" + extra + "scopes: " + scopes + "\nroles: [" + roles + "]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}, " +
-		"{name: t, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 60s}]\ngrants: " + grants + "\n" + cmpKeys
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}, " +
+		"{name: t, principal: [\"user:bob@example.com\"], username: bob, token_ttl: 60s}]\ngrants: " + grants + "\n" + cmpKeys
 }
 
 // at is the devices leaf-FROM to leaf-TO with an attribute and a platform.
@@ -857,7 +857,7 @@ func TestCompareChecksChangesThatLoseNoLoginFirst(t *testing.T) {
 			t.Fatalf("exit %d\n%s", code, out)
 		}
 	})
-	t.Run("a key touch lifted", func(t *testing.T) {
+	t.Run("a key touch undone", func(t *testing.T) {
 		f := newCmpFixtureWith(t, scopeTouch(), cmpDevices(cmpAt(1, 20, "arista_eos", "site: hq")...), cmpDevices(cmpAt(1, 20, "arista_eos", "site: lab")...), true)
 		code, out, _ := f.compare()
 		if code != 3 || !strings.Contains(out, "Their logins would then need no second factor any more (20 devices)") {
@@ -1057,8 +1057,8 @@ func TestCompareChecksWhatARoleInAScopeChanges(t *testing.T) {
 	policyWith := func(role, grants string) string {
 		return "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude}]\n" +
 			"roles: [{name: r, privilege: admin, permit: [\"**\"]}, " + role + "]\n" +
-			"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}, " +
-			"{name: t, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 60s}]\ngrants: " + grants + "\n" + cmpKeys
+			"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}, " +
+			"{name: t, principal: [\"user:bob@example.com\"], username: bob, token_ttl: 60s}]\ngrants: " + grants + "\n" + cmpKeys
 	}
 	cur, next := cmpDevices(cmpAt(1, 3, "arista_eos", "site: lab")...), cmpDevices(cmpAt(1, 3, "arista_eos", "site: hq")...)
 	for _, c := range []struct{ name, policy, want string }{
@@ -1084,7 +1084,7 @@ func TestCompareListsTheSecondFactorAndTheRulesBoth(t *testing.T) {
 	pol := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude, security_log: true, " +
 		"per_login_mfa: {accept: [hardware_key_touch]}}]\n" +
 		"roles: [{name: r, privilege: admin, permit: [\"**\"]}, {name: short, privilege: admin, permit: [\"**\"], max_session_age: 5m}]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: s, scope: hq, roles: [short]}]\n" + cmpKeys
 	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "site: lab")...), cmpDevices(cmpAt(1, 3, "arista_eos", "site: hq")...), true)
 	_, out, _ := f.compare()
@@ -1229,7 +1229,7 @@ func TestComparePairAndASubjectOfTheJoinedNameAreAskedApart(t *testing.T) {
 func TestCompareDoesNotGiveAServedDeviceTheAnswerOfARefusedOne(t *testing.T) {
 	pol := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude}]\n" +
 		"roles: [{name: r, privilege: admin, permit: [\"**\"]}, {name: short, privilege: admin, max_session_age: 5m}]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: s, scope: hq, roles: [short]}]\n" + cmpKeys
 	cur := cmpDevices(cmpPinned("leaf-01", "arista_eos", "172.16.0.1", "attributes: {x: 1}"), cmpPinned("leaf-02", "arista_eos", "10.0.0.2", "attributes: {x: 1}"))
 	next := cmpDevices(cmpPinned("leaf-01", "arista_eos", "172.16.0.1", "attributes: {site: hq}"), cmpPinned("leaf-02", "arista_eos", "10.0.0.2", "attributes: {site: hq}"))

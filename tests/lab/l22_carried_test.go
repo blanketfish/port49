@@ -320,7 +320,7 @@ func (l *lab) carriedEOSPair(t *testing.T, obs *strings.Builder) {
 	sessionPriv := ""
 	for _, r := range recs {
 		if str(r, "event") == "authorize_session" {
-			sessionPriv = fmt.Sprint(sub(r, "session")["privilege"])
+			sessionPriv = fmt.Sprint(sub(r, "session")["priv_lvl"])
 		}
 	}
 

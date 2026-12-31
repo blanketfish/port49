@@ -272,7 +272,7 @@ func TestAnUnusableRootsFileSaysNoOneCanLogInWhenTheTouchIsRequired(t *testing.T
 	}
 }
 
-// With require_hardware_key_touch on and an x509 verifier for people also listed, check-config and the
+// With require_hardware_key_touch on and a certificate verifier for people also listed, check-config and the
 // start say that the setting does not reach a certificate from the organization's own CA (decision 77
 // ruling 6). With either absent they say nothing.
 func TestTheTouchSettingSaysItDoesNotReachAnX509Verifier(t *testing.T) {
@@ -281,7 +281,7 @@ func TestTheTouchSettingSaysItDoesNotReachAnX509Verifier(t *testing.T) {
 			X509AnchorFile: x509, Issuance: &oidc.Issuance{RequireHardwareKeyTouch: require}}}}
 	}
 	got := issueTouchX509Notice(cfg("/etc/port49/clients-ca.pem", true))
-	for _, want := range []string{"require_hardware_key_touch", "x509", "your own CA", "not port49's to issue", "does not require a security key"} {
+	for _, want := range []string{"require_hardware_key_touch", "certificate", "your own CA", "not port49's to issue", "does not require a security key"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the notice lacks %q: %s", want, got)
 		}

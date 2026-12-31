@@ -56,7 +56,7 @@ func (f *fakeBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/v1/config":
 		_ = json.NewEncoder(w).Encode(api.Config{BatchMax: f.batchMax})
 	case "/v1/identity":
-		_ = json.NewEncoder(w).Encode(api.Identity{Principal: "spiffe://corp.example.com/host/oxidized-01", Method: "cert"})
+		_ = json.NewEncoder(w).Encode(api.Identity{Principal: "spiffe://corp.example.com/host/oxidized-01", Method: "certificate"})
 	case "/v1/mfa":
 		var p mfaPost
 		_ = json.NewDecoder(r.Body).Decode(&p.req)

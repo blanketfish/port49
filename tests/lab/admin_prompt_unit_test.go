@@ -35,7 +35,7 @@ func TestAnAdminRunDoesNotStartWithTheTouchPrompt(t *testing.T) {
 }
 
 func TestWithoutTheTouchPromptKeepsEveryOtherLine(t *testing.T) {
-	in := "touch your key to lift user:carol@example.com\nport49 revoke: refused\nsecond line\n"
+	in := "touch your key to undo user:carol@example.com\nport49 revoke: refused\nsecond line\n"
 	if got := withoutTouchPrompt(in); got != "port49 revoke: refused\nsecond line" {
 		t.Errorf("%q", got)
 	}

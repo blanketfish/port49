@@ -214,7 +214,7 @@ func newTestServerOn(t *testing.T, log *syncBuffer, st store.Store, authz author
 	}
 	m := metrics.New(prometheus.NewRegistry())
 	em := decision.NewJSONLines(log)
-	lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Second,
+	lim := limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 		MalformedBackoffBase: time.Millisecond, MalformedBackoffMax: time.Millisecond, MalformedWindow: time.Minute,
 		AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: time.Millisecond, AuthFailureWindow: time.Minute}, time.Now)
 	sp, err := acct.NewSpool(16, t.TempDir()+"/acct.jsonl", em, m)
@@ -332,12 +332,12 @@ func papLoginAuthorizeAccount(t *testing.T, startLvl, sessionLvl uint8) {
 	if cr, _ := wire.DecodeAuthorResponse(body); cr.Status != wire.AuthorStatusPassAdd {
 		t.Fatalf("a command at the level port49 granted must be permitted: %+v", cr)
 	}
-	// session.held_privilege is the context's level on arrival: the login
+	// session.held_priv_lvl is the context's level on arrival: the login
 	// START's level on the session record whatever level it asked at, and the
 	// reply's 15 on the command record.
-	held := fmt.Sprintf(`"held_privilege":%d`, startLvl)
-	if !log.contains(held+",") && !log.contains(held+"}") || !log.contains(`"held_privilege":15`) {
-		t.Fatalf("held_privilege %d then 15 expected on the authorization records: %s", startLvl, log.String())
+	held := fmt.Sprintf(`"held_priv_lvl":%d`, startLvl)
+	if !log.contains(held+",") && !log.contains(held+"}") || !log.contains(`"held_priv_lvl":15`) {
+		t.Fatalf("held_priv_lvl %d then 15 expected on the authorization records: %s", startLvl, log.String())
 	}
 
 	ts.slotFree(t)
@@ -817,7 +817,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: op, privilege: unmapped, permit: [show **]}
   - {name: adm, privilege: admin, permit: ["**"]}
-subjects: [{name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:alice@example.com", username: alice, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [op], expires: `+opUntil.Format(time.RFC3339)+`}
   - {subject: s, scope: all_devices, roles: [adm], expires: `+adminUntil.Format(time.RFC3339)+`}
@@ -832,7 +832,7 @@ grants:
 // slowBackoff is a limiter whose malformed-packet delay is far longer than
 // any quarantine test waits, so a connection held for it is seen as held.
 func slowBackoff() *limits.Limiter {
-	return limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Second,
+	return limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 		MalformedBackoffBase: 5 * time.Second, MalformedBackoffMax: 5 * time.Second, MalformedWindow: time.Minute,
 		AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: time.Millisecond, AuthFailureWindow: time.Minute}, time.Now)
 }
@@ -1246,7 +1246,7 @@ func TestAcceptErrorIsCountedAndTheListenerKeepsGoing(t *testing.T) {
 	// Enough of Deps for the accept path and for one connection that sends
 	// nothing: the handlers are never reached.
 	d := Deps{Admission: trie, Metrics: m, Log: decision.NewJSONLines(&syncBuffer{}), Now: time.Now, IdleTimeout: time.Second,
-		Limits: limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Second,
+		Limits: limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 			MalformedBackoffBase: time.Millisecond, MalformedBackoffMax: time.Millisecond, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: time.Millisecond, AuthFailureWindow: time.Minute}, time.Now)}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -1854,7 +1854,7 @@ func TestAnOpenConnectionDoesNotOutliveItsVersionsDate(t *testing.T) {
 }
 
 // No unvalidated packet is held: the server keeps no copy of a packet no key
-// validates (its bytes are attacker-controlled and `port49d keys-diagnose`
+// validates (its bytes are attacker-controlled and `port49d key diagnose`
 // reads a capture instead, spec §10). The record and the metric stay, with
 // neither the body nor a hash of it.
 func TestNoUnvalidatedPacketIsHeld(t *testing.T) {
@@ -2345,7 +2345,7 @@ func TestThePacketDeadlineNeverShortensTheFailureDelay(t *testing.T) {
 	st := memory.New(time.Now)
 	ts := newTestServerWith(t, log, st, nil, func(d *Deps) {
 		d.PacketDeadline = 50 * time.Millisecond
-		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Second,
+		lim := limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 			MalformedBackoffBase: time.Millisecond, MalformedBackoffMax: time.Millisecond, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: 300 * time.Millisecond, AuthFailureDelayMax: 300 * time.Millisecond,
 			AuthFailureWindow: time.Minute}, time.Now)
@@ -2392,7 +2392,7 @@ func TestAFailArrivesAtItsDelay(t *testing.T) {
 	st := slowStore{Store: memory.New(time.Now), d: 125 * time.Millisecond}
 	ts := newTestServerWith(t, log, st, nil, func(d *Deps) {
 		d.PacketDeadline = 2 * time.Second
-		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Second,
+		lim := limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 			MalformedBackoffBase: time.Millisecond, MalformedBackoffMax: time.Millisecond, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: 300 * time.Millisecond, AuthFailureDelayMax: 300 * time.Millisecond,
 			AuthFailureWindow: time.Minute}, time.Now)
@@ -2442,7 +2442,7 @@ func expectShed(t *testing.T, addr, what string) {
 // roomyLimits is newTestServerWith's limiter with room for sixteen
 // connections per source, so a test of the global cap meets the global cap.
 func roomyLimits() *limits.Limiter {
-	return limits.New(limits.Config{PerNASConnections: 16, IdleTimeout: time.Second,
+	return limits.New(limits.Config{MaxConnectionsPerDevice: 16, IdleTimeout: time.Second,
 		MalformedBackoffBase: time.Millisecond, MalformedBackoffMax: time.Millisecond, MalformedWindow: time.Minute,
 		AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: time.Millisecond, AuthFailureWindow: time.Minute}, time.Now)
 }
@@ -2594,7 +2594,7 @@ func TestEveryRefusalAtAcceptReleasesItsSlots(t *testing.T) {
 		slots := NewSlots(1, time.Now)
 		ts := newTestServerWith(t, &log, memory.New(time.Now), nil, func(d *Deps) {
 			d.Slots = slots
-			d.Limits = limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Minute,
+			d.Limits = limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Minute,
 				MalformedBackoffBase: time.Millisecond, MalformedBackoffMax: time.Millisecond, MalformedWindow: time.Minute,
 				AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: time.Millisecond, AuthFailureWindow: time.Minute}, time.Now)
 			d.IdleTimeout = time.Minute // the holder is still there when the shed is checked
@@ -2630,7 +2630,7 @@ func TestTheGlobalCapUnderAFloodLeavesNoSlotHeld(t *testing.T) {
 	slots := NewSlots(cap, time.Now)
 	ts := newTestServerWith(t, &log, memory.New(time.Now), nil, func(d *Deps) {
 		d.Slots = slots
-		d.Limits = limits.New(limits.Config{PerNASConnections: 1000, IdleTimeout: 300 * time.Millisecond,
+		d.Limits = limits.New(limits.Config{MaxConnectionsPerDevice: 1000, IdleTimeout: 300 * time.Millisecond,
 			MalformedBackoffBase: time.Millisecond, MalformedBackoffMax: time.Millisecond, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: time.Millisecond, AuthFailureWindow: time.Minute}, time.Now)
 		d.IdleTimeout = 300 * time.Millisecond

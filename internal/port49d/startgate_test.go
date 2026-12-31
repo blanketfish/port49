@@ -99,7 +99,7 @@ func TestAFirstStartMintsNothingBeforeItsTakeover(t *testing.T) {
 		t.Errorf("a mint between \"listening on\" and the first takeover: %s", reply(status, body))
 	}
 	if early == "" { // refused: the gate's gauge says so, and readiness does not
-		waitBrokerMetricAt(t, metricsAt, "port49_broker_mint_gate_closed 1")
+		waitBrokerMetricAt(t, metricsAt, "port49_broker_minting_paused 1")
 		if code := readyzAt(t, metricsAt); code != http.StatusOK {
 			t.Errorf("/readyz %d while the start's gate is closed: a broker's readiness is never the store's", code)
 		}
@@ -110,7 +110,7 @@ func TestAFirstStartMintsNothingBeforeItsTakeover(t *testing.T) {
 		t.Error("the token minted before the takeover was purged under it (L49's run set 3)")
 	}
 	waitFor(t, &out, "port49-broker: policy: mints open: this replica's takeover is done")
-	waitBrokerMetricAt(t, metricsAt, "port49_broker_mint_gate_closed 0")
+	waitBrokerMetricAt(t, metricsAt, "port49_broker_minting_paused 0")
 	status, tok, body := mintOnce(t, api, f.pki, "leaf1")
 	if status != http.StatusOK {
 		t.Fatalf("a mint after the takeover: %s", reply(status, body))
@@ -167,10 +167,10 @@ func TestAReplicaBehindAnotherRunnerOpensWhenItsBundleIsJudged(t *testing.T) {
 		!strings.Contains(body, `"store_unavailable"`) {
 		t.Errorf("a mint before any takeover judged the bundle: %s", reply(status, body))
 	}
-	waitBrokerMetricAt(t, metricsAt, "port49_broker_mint_gate_closed 1")
+	waitBrokerMetricAt(t, metricsAt, "port49_broker_minting_paused 1")
 	putJudged(t, f, f.bundle(t), false) // the other runner's takeover, done
 	waitFor(t, &out, "port49-broker: policy: mints open: meta/judged names bundle "+f.bundle(t))
-	waitBrokerMetricAt(t, metricsAt, "port49_broker_mint_gate_closed 0")
+	waitBrokerMetricAt(t, metricsAt, "port49_broker_minting_paused 0")
 	if status, _, body := mintOnce(t, api, f.pki, "leaf1"); status != http.StatusOK {
 		t.Fatalf("a mint once meta/judged names the bundle: %s", reply(status, body))
 	}
@@ -198,7 +198,7 @@ func TestAJudgedBundleInDoubtHoldsMintsUntilATakeover(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 	}
-	waitBrokerMetricAt(t, metricsAt, "port49_broker_mint_gate_closed 1")
+	waitBrokerMetricAt(t, metricsAt, "port49_broker_minting_paused 1")
 	release()
 	waitWithin(t, &out, "is in doubt, a replica having served another since; ", 20*time.Second)
 	waitFor(t, &out, "port49-broker: policy: mints open: this replica's takeover is done")

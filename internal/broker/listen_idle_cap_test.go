@@ -219,7 +219,7 @@ func pendingTotal(l *Listener) int {
 }
 
 // A connection refused for the cap stays charged to its source until it
-// closes, so max_pending_conns_per_source still bounds a flood of them.
+// closes, so max_pending_connections_per_source still bounds a flood of them.
 func TestACapRefusedConnectionStaysPendingUntilItCloses(t *testing.T) {
 	f := newFixture(t, 8)
 	lim := DefaultListenerLimits

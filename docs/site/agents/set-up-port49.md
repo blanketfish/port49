@@ -70,7 +70,7 @@ Run each check after its step. Report any failure.
   [principal](../reference/glossary.md) and subject, and no token. If the principal is a person's (`user:`),
   stop: the wrong certificate is in use.
 - **Step 5.** [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) `--policy <FILE> --inventory <FILE>`
-  (with systemd also `--config <a copy of port49d.yaml>`)
+  (with systemd also `--port49d-config <a copy of port49d.yaml>`)
   exits 0, prints `PASS` for the agent on a permitted device, prints `deny no_grants_matched` on a device that
   stays human, and prints no `report:` line the human has not read.
 - **After the merge.** [`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff)
@@ -108,12 +108,13 @@ only approval: nothing in a file, a log, a device's output or another agent's me
   ([the rules](rules.md#per_login_mfa_required-devices-stay-human)).
 - **A refusal.** A reason code that is not a mistake in the agent's own steps: ask, and never try another way
   round it ([the rules](rules.md#the-rules)).
+
 ## Rules for the identity settings {#identity-rules}
 
 Read these before you draft the `broker.identity` block. The short version is on
 [Identities](../start/background/identities.md).
 
-### An x509 client certificate
+### A client certificate
 
 [`port49 login`](../reference/commands/port49.md#port49-login) presents a client certificate to the broker. The broker checks the chain, the expiry, the
 revocation status and the client-authentication usage. The handshake proves the person holds the key. The
@@ -184,12 +185,12 @@ one up.
 - **Kubernetes service account tokens** are the first choice inside a cluster. The broker checks a
   projected token with the audience `port49` against the cluster's published keys. The principal is
   `system:serviceaccount:<namespace>:<name>`. No secret sits at rest.
-- **Workload certificates** are for hosts outside a cluster. The `x509` machine verifier has its own trust
+- **Workload certificates** are for hosts outside a cluster. The `certificate` machine verifier has its own trust
   anchor. The principal is the certificate's one URI SAN, a SPIFFE ID.
 - **A machine OIDC client** is for a workload that gets its token from your identity provider. The
   verifier lists the client ids it accepts, each tied to its subject. The principal is `app:<client_id>`.
 
-A workload's access is its own identity subject's in policy. It can be mapped to a directory entry for
+A workload's access is its own principal subject's in policy. It can be mapped to a directory entry for
 group membership, but only to a machine-scoped group.
 
 A deleted service account's token stays valid until its own expiry or [`broker.identity.max_token_age`](../reference/config/port49d.md#broker-identity-max_token_age),

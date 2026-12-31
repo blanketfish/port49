@@ -6,8 +6,8 @@ import (
 )
 
 func TestMergeFragmentReplacesTopLevelKeys(t *testing.T) {
-	out, err := MergeFragment([]byte("listen: a\nsession:\n  staleness_ceiling: 0s\nlab:\n  x: 1\n"),
-		[]byte("session:\n  staleness_ceiling: 0s\n  max_session_age_default: 1h\n"))
+	out, err := MergeFragment([]byte("listen: a\nsession:\n  stale_after: 0s\nlab:\n  x: 1\n"),
+		[]byte("session:\n  stale_after: 0s\n  max_session_age_default: 1h\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

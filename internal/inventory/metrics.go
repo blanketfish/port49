@@ -95,7 +95,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		Help: "1 while a fetch from this source is still stuck after the service gave up on it at sync_timeout."}, []string{"source"})
 	m.ServerCertExpiry = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_inventory_server_cert_expiry_timestamp_seconds",
 		Help: "The Unix time when the inventory service's own certificate expires, by listener (api, webhook)."}, []string{"listener"})
-	m.GenericDevices = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_generic_platform_devices",
+	m.GenericDevices = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_generic_platform",
 		Help: "Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings."})
 	m.WithoutAddress = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_without_address",
 		Help: "Devices in the last sync that have no address, so port49 can't serve them."})

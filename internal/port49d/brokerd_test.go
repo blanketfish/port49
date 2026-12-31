@@ -86,7 +86,7 @@ func splitFleetOpts(t *testing.T, policyBody string, others []string, o etcdtest
 		t.Fatal(err)
 	}
 	f.inventory = regexp.MustCompile(`(?m)^inventory_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
-	f.policy = regexp.MustCompile(`(?m)^policy: \{file: ([^,]+),`).FindStringSubmatch(string(raw))[1]
+	f.policy = regexp.MustCompile(`(?m)^policy_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
 	f.pki = filepath.Dir(f.policy) // brokerConfigWith writes the policy beside the PKI
 	f.broker = f.brokerVia(t, f.proxy.Addr(), "port49-broker", "")
 	f.policy = f.policyOf(t, f.broker)
@@ -97,7 +97,7 @@ func splitFleetOpts(t *testing.T, policyBody string, others []string, o etcdtest
 // etcd user cn, with extra appended under stores.directory.etcd, and returns its
 // path. Each has its own broker.listen and metrics_listen (both
 // 127.0.0.1:0), its own broker.state_dir (mode
-// 0700), and its own broker.policy_file, a copy of f.policy, in a safeDir.
+// 0700), and its own policy_file, a copy of f.policy, in a safeDir.
 func (f *fleet) brokerVia(t *testing.T, endpoint, cn, extra string) string {
 	t.Helper()
 	dir := safeDir(t)
@@ -118,14 +118,14 @@ metrics_listen: "127.0.0.1:0"
 inventory_file: %s
 encryption:
   current: {id: v1, secret_ref: env:T_RUN_ENC}
+policy_file: %s
+policy_watch_interval: 1s
 broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %s
   tls_key_file: %s
-  client_ca_file: %s
-  policy_file: %s
+  identity: {humans: [{type: certificate, client_ca_file: %s}]}
   state_dir: %s
-  policy_watch_interval: 1s
   certificate_status: {disabled: true}
 stores:
   directory:
@@ -137,8 +137,8 @@ stores:
       call_timeout: 200ms
       hold_ttl: 10s
       breaker: {failures: 3, open_for: 2s}
-%s`, f.inventory, filepath.Join(f.pki, testpki.LabServerCert),
-		filepath.Join(f.pki, testpki.LabServerKey), filepath.Join(f.pki, testpki.LabCA), pol, state, endpoint,
+%s`, f.inventory, pol, filepath.Join(f.pki, testpki.LabServerCert),
+		filepath.Join(f.pki, testpki.LabServerKey), filepath.Join(f.pki, testpki.LabCA), state, endpoint,
 		filepath.Join(f.srv.Dir, "ca.pem"), bc, bk, extra)), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -160,14 +160,14 @@ func (f *fleet) copyBrokerVia(t *testing.T) (string, *etcdtest.Proxy) {
 	return f.brokerVia(t, p.Addr(), "port49-broker", ""), p
 }
 
-// policyOf is the broker.policy_file the port49-broker.yaml at cfg names.
+// policyOf is the policy_file the port49-broker.yaml at cfg names.
 func (f *fleet) policyOf(t *testing.T, cfg string) string {
 	t.Helper()
 	raw, err := os.ReadFile(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return regexp.MustCompile(`(?m)^  policy_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
+	return regexp.MustCompile(`(?m)^policy_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
 }
 
 // judged writes meta/judged naming f's bundle, not in doubt, as a rolling
@@ -362,7 +362,7 @@ func runBrokerUntil(t *testing.T, cfg string, out *syncBuffer, want string, n in
 	return stop
 }
 
-// writePolicyOf rewrites the broker.policy_file the port49-broker.yaml at
+// writePolicyOf rewrites the policy_file the port49-broker.yaml at
 // cfg names with body, behind the fence's owner and mode rules.
 func (f *fleet) writePolicyOf(t *testing.T, cfg, body string) {
 	t.Helper()
@@ -645,7 +645,7 @@ const showOnlyTouch = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}, per_login_mfa: {accept: [hardware_key_touch], reuse_for: 0m}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 ` + runKeys
 
@@ -676,7 +676,7 @@ func TestTheSettlePassKeepsAFreshProofsTokenUnderAnAddedRequirement(t *testing.T
 		ID: "fresh", Secret: []byte(fresh), Kind: store.KindLogin, ExpiresAt: rig.now.Add(res.TokenTTL),
 		Principal: alice, Username: res.Username, BlobHash: hash, MaxSessionAge: res.SessionAge.Of(rig.b.MaxSessionAge),
 		Enable: res.Enable, MaxPrivilege: res.MaxPrivilege, AuthTime: rig.now, MintedAt: rig.now,
-		Credential: store.Credential{Method: "cert", MFAMethod: "hardware_key_touch",
+		Credential: store.Credential{Method: "certificate", MFAMethod: "hardware_key_touch",
 			MFAAt: rig.now.Add(-30 * time.Second), MFAFresh: true}}); err != nil {
 		t.Fatal(err)
 	}
@@ -1124,7 +1124,7 @@ func TestAHungStoreGoesDarkAndServesAgainWhenItReturns(t *testing.T) {
 		t.Fatal(err)
 	}
 	if dev.permits("alice", "configure") {
-		t.Fatalf("the session's own record, put back, lifted the revocation the floor holds; log %s", log.String())
+		t.Fatalf("the session's own record, put back, undone the revocation the floor holds; log %s", log.String())
 	}
 	if r := lastCommand(t, &log); r["reason"] != "credential_revoked" {
 		t.Fatalf("the session's own record, put back, was not answered revoked: %v", r)
@@ -1171,7 +1171,7 @@ func TestAMarkFromAnotherBrokerProcessReachesThisOne(t *testing.T) {
 	dev := tacacsClient{t: t, addr: tacacs, key: []byte("run-test-secret")}
 	loginSession(t, dev, mintOn(t, apiA, f.pki, "leaf1"), &log)
 	principal := lastCommandPrincipal(t, &log)
-	waitBrokerMetric(t, &out, `port49_store_feed_up{feed="marks"} 1`) // B's marks feed runs (review M4)
+	waitBrokerMetric(t, &out, `port49_store_feed_up{feed="revocations"} 1`) // B's marks feed runs (review M4)
 	conn := heldBrokerConn(t, f.pki, apiB)
 	if r := revokeAt(t, f.broker, revokeReq{Principal: principal}); r.Error != "" {
 		t.Fatalf("revoke on A's socket: %+v", r)
@@ -1191,7 +1191,7 @@ func TestAMarkFromAnotherBrokerProcessReachesThisOne(t *testing.T) {
 	}
 	if r := revokeAt(t, f.broker, revokeReq{Principal: principal,
 		Lift: true}); r.Error != "" {
-		t.Fatalf("lift on A's socket: %+v", r)
+		t.Fatalf("undo on A's socket: %+v", r)
 	}
 	waitBrokerMetric(t, &out, `port49_revocations_in_force{by="principal"} 0`)
 	waitInForce(t, &out, "principal", 0)
@@ -1358,7 +1358,7 @@ func TestTheRunnersSwapMintsNothingUntilItsMarkLands(t *testing.T) {
 	markSkew.Store(&held)
 	f.writePolicyOf(t, f.broker, withdrawnConfigurePolicy)
 	waitFor(t, &out, "policy reloaded")
-	waitBrokerMetricAt(t, metrics, "port49_broker_mint_gate_closed 1")
+	waitBrokerMetricAt(t, metrics, "port49_broker_minting_paused 1")
 	resp := postMint(t, api, f.pki, "leaf1", "", testpki.LabClientCert, testpki.LabClientKey)
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
@@ -1366,7 +1366,7 @@ func TestTheRunnersSwapMintsNothingUntilItsMarkLands(t *testing.T) {
 		t.Fatalf("a mint on the runner before its swap's mark landed: %s", reply(resp.StatusCode, string(body)))
 	}
 	close(release)
-	waitBrokerMetricAt(t, metrics, "port49_broker_mint_gate_closed 0")
+	waitBrokerMetricAt(t, metrics, "port49_broker_minting_paused 0")
 	mintOn(t, api, f.pki, "leaf1")
 }
 
@@ -1396,7 +1396,7 @@ func TestALateReplicasContextIsCarriedWhenItReloads(t *testing.T) {
 	// The swap's gate opens once its mark has landed in the store, a round
 	// trip after the reload line: the mark's line, then the gauge at 0.
 	waitFor(t, &out, "this replica serves bundle ")
-	waitBrokerMetricAt(t, metricsA, "port49_broker_mint_gate_closed 0")
+	waitBrokerMetricAt(t, metricsA, "port49_broker_minting_paused 0")
 	mintOn(t, apiA, f.pki, "leaf1")
 	// The runner's settle pass, settleAfter (30s) after its reload.
 	waitWithin(t, &out, "runner: not recording bundle ", 45*time.Second)
@@ -1434,12 +1434,12 @@ func TestALateReplicasContextIsCarriedWhenItReloads(t *testing.T) {
 	if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(body), `"store_unavailable"`) {
 		t.Fatalf("a mint on B before its swap's mark landed: %s", reply(resp.StatusCode, string(body)))
 	}
-	waitBrokerMetricAt(t, metricsB, "port49_broker_mint_gate_closed 1")
+	waitBrokerMetricAt(t, metricsB, "port49_broker_minting_paused 1")
 	if code := readyzAt(t, metricsB); code != http.StatusOK {
 		t.Fatalf("/readyz %d on B while its swap's mark is held", code)
 	}
 	close(release)
-	waitBrokerMetricAt(t, metricsB, "port49_broker_mint_gate_closed 0")
+	waitBrokerMetricAt(t, metricsB, "port49_broker_minting_paused 0")
 	waitForCount(t, &out, "runner: a full context pass owed by ", passes+1)
 	if dev.permits("alice", "configure") {
 		t.Fatal("the context a late replica's token made kept the withdrawn grant after it reloaded")
@@ -1639,7 +1639,7 @@ func TestATakeoverPutsBackAMarkTheStoreLost(t *testing.T) {
 	// (TestALiftLeavesTheCopyBeforeItIsAnswered) is the
 	// deterministic one.
 	if got := copyHolds(t, f.stateDir(t), "user:carol@example.com"); got != "0" {
-		t.Fatalf("carol is in the copy after her lift was answered")
+		t.Fatalf("carol is in the copy after her undo was answered")
 	}
 	waitUntil(t, "the copy to hold alice and not carol", func() bool {
 		return copyHolds(t, f.stateDir(t), "user:alice@example.com", "user:carol@example.com") == "10"
@@ -1652,7 +1652,7 @@ func TestATakeoverPutsBackAMarkTheStoreLost(t *testing.T) {
 	}
 	startBroker(t, f.broker, &out, 2)
 	waitFor(t, &out, "1 revocation(s) in broker.state_dir/marks.json were missing from the store")
-	waitFor(t, &out, "are put back: principal user:alice@example.com; lift any") // named (re-check R4)
+	waitFor(t, &out, "are put back: principal user:alice@example.com; undo any") // named (re-check R4)
 	resp, err := root.Get(context.Background(), "/port49/v1/rv/principal/", clientv3.WithPrefix())
 	if err != nil || len(resp.Kvs) != 1 || !strings.Contains(string(resp.Kvs[0].Key), "alice") {
 		t.Fatalf("the store's marks after the takeover: %v %v", resp, err)
@@ -1703,7 +1703,7 @@ func TestALiftAcrossAShortWatchBreakIsNotPutBack(t *testing.T) {
 	proxyA.Hang(true)
 	if resp := revokeAt(t, cfgB, revokeReq{Principal: alice,
 		Lift: true}); resp.Error != "" {
-		t.Fatalf("lift on B: %+v", resp)
+		t.Fatalf("undo on B: %+v", resp)
 	}
 	proxyA.Drop() // A's streams end, and it reconnects
 	waitUntil(t, "A's copy to drop alice", func() bool { return copyHolds(t, f.stateDirOf(t, cfgA), alice) == "0" })
@@ -1712,7 +1712,7 @@ func TestALiftAcrossAShortWatchBreakIsNotPutBack(t *testing.T) {
 		t.Fatalf("a short break reloaded or put back:\n%s", s)
 	}
 	if resp, err := root.Get(ctx, "/port49/v1/rv/principal/"+url.PathEscape(alice)); err != nil || len(resp.Kvs) != 0 {
-		t.Fatalf("the lift was put back: %v %v", resp, err)
+		t.Fatalf("the undo was put back: %v %v", resp, err)
 	}
 }
 
@@ -1854,7 +1854,7 @@ func TestAnOfflineRevokeGoesOnWhenThePolicyFileDoesNotLoad(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, rerr.String())
 	}
 	say := rerr.String()
-	if strings.Count(say, "broker.policy_file") != 1 ||
+	if strings.Count(say, "policy_file") != 1 ||
 		!strings.Contains(say, "does not load") ||
 		!strings.Contains(say, "every live context as one to close on the device") ||
 		!strings.Contains(say, "revoked user:alice@example.com") ||
@@ -2001,16 +2001,16 @@ func TestAnOfflineLiftDropsTheMarkFromTheHostsCopy(t *testing.T) {
 		t.Fatalf("control: the host's copy does not hold alice after the revocation: %q", got)
 	}
 	rerr.Reset()
-	if code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice, "--lift"}, &rout,
+	if code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice, "--undo"}, &rout,
 		&rerr); code != 0 {
-		t.Fatalf("lift: exit %d: %s", code, rerr.String())
+		t.Fatalf("undo: exit %d: %s", code, rerr.String())
 	}
 	if got := copyHolds(t, f.stateDir(t), alice); got != "0" {
-		t.Fatalf("the host's copy still holds the lifted mark: %q\n%s", got, rerr.String())
+		t.Fatalf("the host's copy still holds the undone mark: %q\n%s", got, rerr.String())
 	}
 	startBroker(t, f.broker, &out, 1)
 	if strings.Contains(out.String(), "were missing from the store") {
-		t.Fatalf("the takeover put a lifted mark back:\n%s", out.String())
+		t.Fatalf("the takeover put a undone mark back:\n%s", out.String())
 	}
 }
 
@@ -2057,8 +2057,8 @@ func TestARestoreUnderARunningRunnerIsPutBackBeforeTheReload(t *testing.T) {
 		t.Fatalf("the runner did not put alice back: %v %v", resp, err)
 	}
 	waitFor(t, &out, "standing revocation(s) applied to the live contexts after a put-back")
-	if strings.Contains(out.String(), "a reload of the marks found the revocation of "+alice+" lifted") {
-		t.Fatalf("the reload lifted alice:\n%s", out.String())
+	if strings.Contains(out.String(), "a reload of the marks found the revocation of "+alice+" undone") {
+		t.Fatalf("the reload undone alice:\n%s", out.String())
 	}
 	status, body, err := postAsAlice(f.pki, apiA)
 	if err != nil || status != http.StatusUnauthorized || !strings.Contains(body, `"credential_revoked"`) {

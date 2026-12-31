@@ -185,8 +185,8 @@ func disagree(d, s *EtcdConfig) string {
 	switch {
 	case d.CAFile != s.CAFile:
 		return "etcd.ca_file"
-	case d.Daemon != s.Daemon:
-		return "etcd.daemon"
+	case d.Port49d != s.Port49d:
+		return "etcd.port49d"
 	case brokerOf(d) != brokerOf(s):
 		return "etcd.broker"
 	case d.Roles != s.Roles:

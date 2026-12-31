@@ -29,11 +29,11 @@ func (a *armSpy) arm() (func() bool, func()) {
 func TestKeyCatchesSignalsOnlyOnceItIsAboutToWriteAFile(t *testing.T) {
 	refused := map[string]func(k *kt) int{
 		"an unknown user": func(k *kt) int {
-			_, _, c := k.run("sealing", "--dir", k.dir, "--daemon-user", "no-such-user-p49", "--broker-user", k.user)
+			_, _, c := k.run("encryption", "--dir", k.dir, "--port49d-user", "no-such-user-p49", "--broker-user", k.user)
 			return c
 		},
 		"a missing directory": func(k *kt) int {
-			_, _, c := k.run("sealing", "--dir", filepath.Join(k.dir, "none"), "--daemon-user", k.user, "--broker-user", k.user)
+			_, _, c := k.run("encryption", "--dir", filepath.Join(k.dir, "none"), "--port49d-user", k.user, "--broker-user", k.user)
 			return c
 		},
 		"a name that exists": func(k *kt) int {
@@ -102,7 +102,7 @@ func TestKeyFilesAreCompleteAndPrivateBeforeTheyAreLinked(t *testing.T) {
 		size int64
 		run  func(k *kt) int
 	}{
-		{"sealing", 0o400, 32, func(k *kt) int { _, _, code := k.seal(); return code }},
+		{"encryption", 0o400, 32, func(k *kt) int { _, _, code := k.seal(); return code }},
 		{"device", 0o440, 33, func(k *kt) int { _, _, code := k.device("core-v2"); return code }},
 	} {
 		k := newKT(t, goodKey(t), goodKey(t))
@@ -134,7 +134,7 @@ func TestKeyNeverWritesThroughATemporaryNameItDidNotMake(t *testing.T) {
 		name string
 		run  func(k *kt) int
 	}{
-		{"sealing", func(k *kt) int { _, _, code := k.seal(); return code }},
+		{"encryption", func(k *kt) int { _, _, code := k.seal(); return code }},
 		{"device", func(k *kt) int { _, _, code := k.device("core-v2"); return code }},
 	} {
 		k := newKT(t, goodKey(t), goodKey(t))
@@ -193,7 +193,7 @@ func TestKeySealingSaysWhichFileToCopyAndWhatANumberIs(t *testing.T) {
 			t.Errorf("--id %q: exit %d, output %q, want it to say %q", id, code, out, want)
 		}
 	}
-	_, errs, _ := newKT(t).run("sealing", "--help")
+	_, errs, _ := newKT(t).run("encryption", "--help")
 	if !strings.Contains(strings.Join(strings.Fields(errs), " "), "A number is used as both the user and the group ID.") {
 		t.Errorf("the help does not say what a number means: %q", errs)
 	}

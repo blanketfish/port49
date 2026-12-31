@@ -6,12 +6,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	iofs "io/fs"
 	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
 
@@ -44,23 +46,45 @@ func storeStatusText(s string) string {
 	return strings.Join(lines, "\n")
 }
 
-// storeStatusCmd is `<bin> store-status [--metrics ADDR]` (spec §12; decisions 51 R21 and 62): it reads
-// GET /store/status on a process's metrics listener, by default bin's own (defMetrics). Exit 0 when every
+// storeStatusCmd is `<bin> store-status [--config FILE]` (spec §12; decisions 51 R21 and 62): it reads
+// GET /store/status on a process's metrics listener, the metrics_listen of the config file (defCfg), or defMetrics when
+// the default file is not there and no --config names one. Exit 0 when every
 // store answers, 3 when one does not (the answer is still printed), 1 when the listener does not answer or
-// another status is running, 2 on usage.
-func storeStatusCmd(bin, defMetrics string, args []string, stdout, stderr io.Writer) int {
+// another status is running, 2 on usage, 1 too when the config file cannot be read.
+func storeStatusCmd(bin, defCfg, defMetrics string, args []string, stdout, stderr io.Writer) int {
 	name := bin + " store-status"
 	fs := flag.NewFlagSet(bin+" store-status", flag.ContinueOnError)
 	setHelp(fs, stderr)
-	addr := fs.String("metrics", defMetrics, "The address to ask. Set it if metrics_listen in the config is not the "+
-		"default.")
+	cfgPath := fs.String("config", defCfg, "The config file "+bin+" starts with. Only its metrics_listen is read, for the "+
+		"address to ask.")
 	if !parseAll(fs, args) {
 		return 2
 	}
+	given := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	listen, err := healthcheck.MetricsListen(*cfgPath, defMetrics)
+	if errors.Is(err, iofs.ErrNotExist) && !given["config"] {
+		listen, err = defMetrics, nil
+	}
+	if errors.Is(err, iofs.ErrPermission) {
+		fmt.Fprintf(stderr, "%s: could not read %s: the config file is what could not be read, not the store; "+
+			"run it as the user %s runs as, or with sudo\n", name, storeStatusLine(*cfgPath), bin)
+		return 1
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, name+":", storeStatusLine(err.Error()))
+		return 1
+	}
+	dial, err := healthcheck.DialAddr(listen)
+	if err != nil {
+		fmt.Fprintln(stderr, name+": metrics_listen must be host:port:", storeStatusLine(err.Error()))
+		return 2
+	}
+	addr := &dial
 	ctx, cancel := context.WithTimeout(context.Background(), storeStatusWait)
 	defer cancel()
 	if _, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+*addr+"/store/status", nil); err != nil {
-		fmt.Fprintln(stderr, name+": --metrics must be host:port:", storeStatusLine(err.Error()))
+		fmt.Fprintln(stderr, name+": metrics_listen must be host:port:", storeStatusLine(err.Error()))
 		return 2
 	}
 	resp, err := storeStatusGet(ctx, *addr)

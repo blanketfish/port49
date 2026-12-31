@@ -78,7 +78,7 @@ func labPolicy(touch bool) string {
 			"per_login_mfa: {accept: [hardware_key_touch], reuse_for: 0m}}\n"
 	}
 	return "platform_set: 1.4.0\nscopes:\n" + scopes + `roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:` + labEmail + `"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:` + labEmail + `"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `
 }
@@ -151,7 +151,7 @@ func startBrokerWire(t *testing.T, clientCA *testpki.CA, pivRoots []byte, logTo 
 		Minter: token.NewMinter(st, log, rand.Reader, token.TagKey([]byte("l60")), b.now, 64),
 		Store:  st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: b.now,
 		MaxSessionAge: 8 * time.Hour, BatchMax: 4, Sessions: session.New(st, b.now, time.Hour),
-		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
+		ContextIdleTTL: time.Hour, EndWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
 	if pivRoots != nil {
 		anchors, err := pivattest.ParseAnchors(pivRoots)
 		if err != nil {

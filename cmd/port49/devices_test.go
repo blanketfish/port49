@@ -245,7 +245,7 @@ func TestCheckConfigNeverPrintsASecret(t *testing.T) {
 // port49 noc's context. A quoted name, a tab, and Junos's protect: and
 // inactive: prefixes are read too.
 func TestCheckConfigFindsACollisionInAnyForm(t *testing.T) {
-	// On a set that sends Junos no rules, check-config needs no --config for the SRX.
+	// On a set that sends Junos no rules, check-config needs no --port49d-config for the SRX.
 	pol, inv := checkConfigFixture(t, "platform_set: "+platformtest.Version+"\n")
 	for device, tt := range map[string]struct {
 		config string
@@ -590,7 +590,7 @@ func TestCheckConfigHintsAtANewerSet(t *testing.T) {
 	}
 }
 
-// --config goes with a projected platform alone: it is the template
+// --port49d-config goes with a projected platform alone: it is the template
 // classes' idle-timeout, and a platform that projects nothing has none.
 func TestCheckConfigTakesConfigOnlyOnAProjectedPlatform(t *testing.T) {
 	pol, inv := policyFixture(t)
@@ -604,7 +604,7 @@ func TestCheckConfigTakesConfigOnlyOnAProjectedPlatform(t *testing.T) {
 	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01",
-		"--config", daemon, cfg}, &out, &errb); code != 2 {
+		"--port49d-config", daemon, cfg}, &out, &errb); code != 2 {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
@@ -616,7 +616,7 @@ func TestCheckConfigNamesSubjectsWhoseUsernameIsTheDirectorys(t *testing.T) {
 	pol, inv := policyFixture(t)
 	body := strings.Replace(string(readFile(t, pol)), "subjects:\n",
 		"subjects:\n  - {name: oncall, group: NetOps-OnCall, token_ttl: 60s}\n"+
-			"  - {name: oxidized, identity: \"spiffe://corp.example.com/host/oxidized-01\", token_ttl: 60s}\n", 1)
+			"  - {name: oxidized, principal: \"spiffe://corp.example.com/host/oxidized-01\", token_ttl: 60s}\n", 1)
 	body = strings.Replace(body, "grants:\n", "grants:\n  - {subject: oncall, scope: all_devices, roles: [read_only]}\n"+
 		"  - {subject: oxidized, scope: all_devices, roles: [read_only]}\n", 1)
 	if err := os.WriteFile(pol, []byte(body), 0o600); err != nil {
@@ -790,7 +790,7 @@ tests:`, 1)
 func ageCapture(t *testing.T, pol, inv, cfg string, edit func(string) string) string {
 	t.Helper()
 	var ref, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
+	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--port49d-config", cfg,
 		"juniper_junos"}, &ref, &errb); code != 0 {
 		t.Fatalf("export: code %d\n%s", code, errb.String())
 	}
@@ -811,7 +811,7 @@ func checkAge(t *testing.T, pol, inv, cfg, file string) (int, string) {
 	t.Helper()
 	var out, errb bytes.Buffer
 	code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "srx-01",
-		"--config", cfg, file}, &out, &errb)
+		"--port49d-config", cfg, file}, &out, &errb)
 	return code, out.String() + errb.String()
 }
 
@@ -850,7 +850,7 @@ func TestCheckConfigPassesAShorterIdleTimeout(t *testing.T) {
 func TestAnExpiredGrantDoesNotFlagTheFleet(t *testing.T) {
 	pol, inv, cfg := ageFixture(t)
 	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
+	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--port49d-config", cfg,
 		"juniper_junos"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "p49-remote idle-timeout 60\n") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
@@ -864,7 +864,7 @@ func TestAnExpiredGrantDoesNotFlagTheFleet(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
+	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--port49d-config", cfg,
 		"juniper_junos"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "p49-remote idle-timeout 30\n") {
 		t.Fatalf("live: code %d\n%s%s", code, out.String(), errb.String())
 	}

@@ -242,7 +242,7 @@ func TestAnEmptySweepPagesMintRecordIsNoDivergence(t *testing.T) {
 	var line bytes.Buffer
 	decision.NewJSONLines(&line).Emit(decision.Record{TS: time.Now(), Event: decision.EventMint,
 		Verdict: decision.VerdictDeny, Reason: decision.NoGrantsMatched, Principal: "user:alice@example.com",
-		Auth:   &decision.Auth{Method: "cert"},
+		Auth:   &decision.Auth{Method: "certificate"},
 		Policy: &decision.Policy{Bundle: "sha256:abc"},
 		Sweep:  &decision.Sweep{Scope: "edge", After: "srx-fw-22"}})
 	var rec decision.Record

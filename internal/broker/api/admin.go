@@ -63,7 +63,7 @@ type AdminChallenge struct {
 
 // AdminProof is the header's value, JSON then base64url: the challenge, the
 // touch key's signature over AdminMessage, and the attestations [touch slot,
-// f9 device, session slot], each base64url DER.
+// f9 device, sign-in slot], each base64url DER.
 type AdminProof struct {
 	Challenge   string   `json:"challenge"`
 	Signature   string   `json:"signature"`

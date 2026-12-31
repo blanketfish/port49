@@ -18,7 +18,7 @@ func TestTheKeyRotationPageHasTheCellsCommands(t *testing.T) {
 	}
 	blocks := pageBlocks(helmTabs(string(page)))
 	const eso = "apply -f external-secret-install.yaml\n"
-	order := []string{"helm get values t ", "port49d key sealing --id e2 ", "vault kv put -mount=secret -cas=0 port49/encryption/e2 ", eso,
+	order := []string{"helm get values t ", "port49d key encryption --id e2 ", "vault kv put -mount=secret -cas=0 port49/encryption/e2 ", eso,
 		"create secret generic port49-encryption", "helm upgrade t ", "helm upgrade t ", "helm upgrade t ",
 		"get configmap t-port49d t-broker ", eso, `"op": "remove"`}
 	if len(blocks) != len(order) {

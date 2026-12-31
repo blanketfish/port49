@@ -38,13 +38,13 @@ func TestCommandFlagsAreReadFromTheFlagSets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []struct{ cmd, flag string }{
-		{"port49d store-status", "metrics"},    // bin+" store-status"
+		{"port49d store-status", "config"},     // bin+" store-status"
 		{"port49 login", "oidc"},               // sessionFlags.register
 		{"port49 platform show", "policy"},     // adapters.files.register
 		{"port49 hwkey status", "json"},        // one function for setup and status
 		{"port49d check-config", "as-root"},    // bin+" check-config"
 		{"port49-broker healthcheck", "ready"}, // internal/healthcheck
-		{"port49d key device", "device-owner"}, // one word before three commands
+		{"port49d key device", "owner"},        // one word before three commands
 		{"port49d export-enrollments", "out"},  // proc+" "+op, through enrollmentsCmd
 		{"port49-inventory", "config"},         // the flag package, in main
 		{"port49d revoke", "offline"},          // proc+" revoke"
@@ -58,8 +58,8 @@ func TestCommandFlagsAreReadFromTheFlagSets(t *testing.T) {
 	if c := commandByName(t, cs, "port49 hwkey setup"); hasFlag(c, "json") {
 		t.Error("port49 hwkey setup shows --json, which is status's")
 	}
-	if c := commandByName(t, cs, "port49 directory import"); hasFlag(c, "all") {
-		t.Error("port49 directory import shows --all, which is reset-second-factor's")
+	if c := commandByName(t, cs, "port49 directory import-enrollments"); hasFlag(c, "all") {
+		t.Error("port49 directory import-enrollments shows --all, which is reset-second-factor's")
 	}
 	if c := commandByName(t, cs, "port49d init-enrollments"); hasFlag(c, "out") {
 		t.Error("port49d init-enrollments shows --out, which is export-enrollments's")

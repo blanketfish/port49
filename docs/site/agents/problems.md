@@ -232,12 +232,12 @@ This table comes from port49d's code, not from a test.
 |---|---|---|
 | The link to the directory goes down | The line `directory store: not answering (...): serving from the cache`. `port49_store_directory_reachable` is 0. Alerts [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable), then [port49_store_directory_stale](../reference/alerts.md#port49_store_directory_stale). | Restore the link. |
 | Someone is revoked in region A while C cannot reach the directory | A and B deny the next command. C does not: open sessions keep working, and earlier tokens still log in. | Remove the person's grants from the policy file C loads (live within two watch intervals), or stop C's port49d. |
-| A lift made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region ([`port49 revoke --lift`](../reference/commands/port49.md#port49-revoke)). |
+| An undo made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Undo it again in any region ([`port49 revoke --undo`](../reference/commands/port49.md#port49-revoke)). |
 | A password and TOTP sign-in in the region that lost the directory | 503 `store_unavailable`. | Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in refuses, so that one code never signs in twice across regions. |
 | `port49 revoke`, [`port49 directory unlock`](../reference/commands/port49.md#port49-directory-unlock), `reset-second-factor` or `import` in that region | It fails with "did not answer, so nothing changed". | Run it from a region that reaches the directory. |
 | [`port49-broker init-enrollments`](../reference/commands/port49-broker.md#port49-broker-init-enrollments) on a broker host in that region | It exits 1 with "init-enrollments failed, so nothing was created", or "directory store:" when it cannot open the store. | Run it on a broker host in a region that reaches the directory. |
-| A restart while the directory is unreachable | It serves from a saved copy, and `port49d store-status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours). |
-| A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.staleness_ceiling`, or `no snapshot in the session store is younger than session.staleness_ceiling`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after [`start_timeout`](../reference/config/port49d.md#stores-session-etcd-start_timeout). Processes that never restarted keep serving. | Restore the link, or raise `session.staleness_ceiling` and restart if you know the copy is current. |
+| A restart while the directory is unreachable | It serves from a saved copy, and `port49d store-status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4 hours). |
+| A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.stale_after`, or `no snapshot in the session store is younger than session.stale_after`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after [`start_timeout`](../reference/config/port49d.md#stores-session-etcd-start_timeout). Processes that never restarted keep serving. | Restore the link, or raise `session.stale_after` and restart if you know the copy is current. |
 
 ### How a restarted process keeps its revocations while the directory is unreachable
 This applies when the session store is separate from the directory store.
@@ -246,7 +246,7 @@ This applies when the session store is separate from the directory store.
    copy of what it knows to the session store. That is the revocation marks, and for a broker the logouts
    and directory links.
 2. A process that restarts while the directory is unreachable loads every saved copy younger than
-   `session.staleness_ceiling` (4 hours) and combines their revocations. It never uses the newest alone,
+   `session.stale_after` (4 hours) and combines their revocations. It never uses the newest alone,
    so deleting or replaying one copy cannot undo a revocation.
 3. The 4 hours count from the moment the process that saved the copy last confirmed it against the
    directory. A restart does not start them again.
@@ -298,8 +298,8 @@ full of `redeem`, `authorize_*` and accounting refusals without them. Their abse
 **A `mint` record with `store_unavailable` and no `store_call`** means one of two things:
 
 - The broker has just started, or its policy has just changed, and has not yet recorded what it serves.
-  `port49_broker_mint_gate_closed` is 1. Wait: it ends by itself. This is not a store fault
-  ([alert](../reference/alerts.md#port49_broker_mint_gate_closed)).
+  `port49_broker_minting_paused` is 1. Wait: it ends by itself. This is not a store fault
+  ([alert](../reference/alerts.md#port49_broker_minting_paused)).
 - The refusal came as the connection was made, before any request. The store may be the cause, because this
   refusal is `store_unavailable` exactly when the store did not answer. Run [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status).
 

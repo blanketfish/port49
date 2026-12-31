@@ -32,7 +32,7 @@ func TestTheClientConffileSetsNothing(t *testing.T) {
 		f.SignInName != "" || f.OIDCRedirectPort != nil {
 		t.Errorf("the conffile sets something: %+v", f)
 	}
-	for _, key := range []string{"broker", "broker_ca", "broker_crl", "touch_key", "key", "issued_key_store"} {
+	for _, key := range []string{"broker", "broker_ca", "broker_crl", "touch_key", "key", "sign_in_key_store"} {
 		if !regexp.MustCompile(`(?m)^# ` + key + `:`).Match(raw) {
 			t.Errorf("the conffile does not carry %s as a commented line", key)
 		}

@@ -15,7 +15,7 @@ import (
 
 // The Helm install guide's "How people sign in" part gives one values block for OIDC and one for a directory
 // password. A reader who adds one of them, and leaves ca.crt out of the Secret port49-broker-tls as the guide
-// says, must get a broker config that loads: no x509 entry (its trust anchor is that missing file), and issuance
+// says, must get a broker config that loads: no certificate entry (its trust anchor is that missing file), and issuance
 // on. The guide's other claim is checked as text: it says to delete `username:` from the policy.
 func checkSignInChoices(t *testing.T, r renderer) {
 	readme := read(t, "deploy/helm/port49/README.md")
@@ -68,7 +68,7 @@ func checkSignInChoices(t *testing.T, r renderer) {
 			mergeInto(brokerCfg, d["broker"].(map[string]any))
 		}
 		// ci/values.yaml sets a certificate_status for the trial's sake; a reader who has no certificate sign-in
-		// has set none, and the broker refuses one without an x509 entry.
+		// has set none, and the broker refuses one without a certificate entry.
 		brokerCfg["certificate_status"] = nil
 		body, _ := yaml.Marshal(v)
 		extra := string(body)
@@ -121,10 +121,10 @@ func checkRolesStepNamesThePodsCertificates(t *testing.T, r renderer) {
 		t.Fatalf("store-roles would refuse step 5's stores.yaml: %v", err)
 	}
 	e := s.Directory.Etcd
-	if e == nil || e.Daemon.CertFile == "" || e.Broker.CertFile == "" {
+	if e == nil || e.Port49d.CertFile == "" || e.Broker.CertFile == "" {
 		t.Fatal("step 5's stores.yaml must name port49d's and the broker's certificates")
 	}
-	for secret, cert := range map[string]string{"port49-etcd-port49d": e.Daemon.CertFile, "port49-etcd-broker": e.Broker.CertFile} {
+	for secret, cert := range map[string]string{"port49-etcd-port49d": e.Port49d.CertFile, "port49-etcd-broker": e.Broker.CertFile} {
 		want := `secret generic ` + secret + ` \\\n +--from-file=tls\.crt="` + regexp.QuoteMeta(strings.ReplaceAll(cert, home, "$HOME")) + `"`
 		if !regexp.MustCompile(want).MatchString(readme[:i]) {
 			t.Errorf("step 5 reads %s for the Secret %s, and step 3 does not make that Secret from the same file", cert, secret)

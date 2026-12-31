@@ -35,7 +35,7 @@ import (
 // its file name names, as it is (Oxidized writes an FQDN) or less its last
 // extension (srx-01.conf is srx-01), every file is checked whatever one before
 // it found, and the exit is the worst any file's check exits, with a summary
-// line of the files checked and failed (decision 44 ruling 8). Its --config
+// line of the files checked and failed (decision 44 ruling 8). Its --port49d-config
 // is the whole run's: a projected device reads it (and without it exits 2), a
 // device on a platform that projects nothing ignores it, so a mixed fleet
 // passes in one run.
@@ -43,7 +43,7 @@ import (
 // On a projected platform it also reads the configuration, as
 // platform.ConfigCapture prints it, groups' statements expanded where they
 // land, against the reference `platform export --classes` writes, whose
-// idle-timeouts come from the policy's roles and --config's port49d.yaml, which is then required:
+// idle-timeouts come from the policy's roles and --port49d-config's port49d.yaml, which is then required:
 // every reference line the device lacks, and every line under a template
 // class or user the reference does not write and that is not harmless
 // (checkRun.templateCheck; plan 5b pre-flight I8; decision 44 rulings 7 and 9). A
@@ -64,7 +64,7 @@ func checkConfig(args []string, stdout, stderr io.Writer) int {
 	files.register(fs)
 	device := fs.String("device", "", "The device the configuration file is from, by its name in the inventory. Use this "+
 		"to check one file.")
-	cfgPath := fs.String("config", "", "Your port49d.yaml. Needed for a platform whose login classes port49 checks, such "+
+	cfgPath := fs.String("port49d-config", "", "Your port49d.yaml. Needed for a platform whose login classes port49 checks, such "+
 		"as Junos, and refused for any other unless you use --batch. Only its session time limit is used, and no "+
 		"secret is read.")
 	batch := fs.Bool("batch", false, "Check many files. Each must be named after its device: leaf1 or leaf1.conf for "+
@@ -151,7 +151,7 @@ type checkRun struct {
 	p              *policy.Policy
 	files          policyFiles
 	cfgPath        string
-	batch          bool // --config is the run's, so a device that projects nothing ignores it
+	batch          bool // --port49d-config is the run's, so a device that projects nothing ignores it
 	stdout, stderr io.Writer
 	// ages caches each platform's class ages for the run: they are the fleet's
 	// policy read once, not per capture. onClassAges, when set, is called for
@@ -228,10 +228,10 @@ func (c checkRun) one(device, file string) int {
 	case dialect.Projected() && c.cfgPath == "":
 		fmt.Fprintf(stderr, "%s on %s port49 sends each session's command rules at login, so check-config "+
 			"compares the device's template login classes with port49's reference, whose idle timeouts need "+
-			"port49d.yaml: pass --config with the path to your port49d.yaml\n", who, d.Platform)
+			"port49d.yaml: pass --port49d-config with the path to your port49d.yaml\n", who, d.Platform)
 		return 2
 	case !dialect.Projected() && c.cfgPath != "" && !c.batch:
-		fmt.Fprintf(stderr, "%s --config is only for a platform whose login classes port49 checks, and %s is not one. "+
+		fmt.Fprintf(stderr, "%s --port49d-config is only for a platform whose login classes port49 checks, and %s is not one. "+
 			"Run this again without it\n", who, d.Platform)
 		return 2
 	}

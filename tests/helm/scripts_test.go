@@ -198,7 +198,7 @@ func TestForgetIssuingCADeletesItsPodAndScalesBackOnSIGTERM(t *testing.T) {
 func TestRevokeOfflineStopsTheBrokersAndAlwaysScalesBack(t *testing.T) {
 	for _, phase := range []string{"Succeeded", "Failed"} {
 		t.Run(phase, func(t *testing.T) {
-			r := runScript(t, "revoke-offline.sh", []string{"FAKE_PHASE=" + phase}, "ns", "t", "--", "--principal", `user:bob@example.com`, "--lift")
+			r := runScript(t, "revoke-offline.sh", []string{"FAKE_PHASE=" + phase}, "ns", "t", "--", "--principal", `user:bob@example.com`, "--undo")
 			if (phase == "Succeeded") != (r.exitCode == 0) {
 				t.Fatalf("phase %s, exit %d:\n%s", phase, r.exitCode, r.out)
 			}
@@ -237,7 +237,7 @@ func TestRevokeOfflineStopsTheBrokersAndAlwaysScalesBack(t *testing.T) {
 				t.Fatalf("%d pods applied", len(r.applied))
 			}
 			p := r.applied[0]
-			if got := str(at(p, "spec", "containers", 0, "args")); got != "[revoke --offline --config /etc/port49/config/port49-broker.yaml --principal user:bob@example.com --lift]" {
+			if got := str(at(p, "spec", "containers", 0, "args")); got != "[revoke --offline --config /etc/port49/config/port49-broker.yaml --principal user:bob@example.com --undo]" {
 				t.Errorf("args %s", got)
 			}
 			if c, _ := volumeClaim(p, "data"); c != "data-t-broker-0" {
@@ -371,7 +371,7 @@ func TestForgetIssuingCARefusesABadFingerprintBeforeStoppingAnything(t *testing.
 		"upper case":            {"ns", "t", "--current", "sha256:" + strings.ToUpper(strings.TrimPrefix(goodFingerprint, "sha256:"))},
 		"not hex":               {"ns", "t", "--current", "sha256:" + strings.Repeat("g", 64)},
 		"a word after":          {"ns", "t", "--current", goodFingerprint, "extra"},
-		"a flag that isn't one": {"ns", "t", "--current", goodFingerprint, "--lift"},
+		"a flag that isn't one": {"ns", "t", "--current", goodFingerprint, "--undo"},
 	} {
 		r := runScript(t, "forget-issuing-ca.sh", nil, args...)
 		if r.exitCode == 0 || len(r.log) != 0 || len(r.applied) != 0 {

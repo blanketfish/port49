@@ -110,9 +110,9 @@ func TestL72FilterDropsAWrappedTicketDumpTail(t *testing.T) {
 func TestL72RedactsTheCredentialHash(t *testing.T) {
 	fake := strings.Repeat("ab12", 16) // 64 hex, made up
 	other := strings.Repeat("cd34", 16)
-	line := `{"method":"pap","credential_sha256":"` + fake + `","cert_sha256":"` + other + `"}`
+	line := `{"method":"pap","credential_sha256":"` + fake + `","cert_fingerprint":"` + other + `"}`
 	got := string(l72RedactCredentialHash([]byte(line)))
-	want := `{"method":"pap","credential_sha256":"<redacted sha256>","cert_sha256":"` + other + `"}`
+	want := `{"method":"pap","credential_sha256":"<redacted sha256>","cert_fingerprint":"` + other + `"}`
 	if got != want {
 		t.Fatalf("got %s\nwant %s", got, want)
 	}
@@ -134,7 +134,7 @@ func TestL72RedactsTheCredentialHash(t *testing.T) {
 // check cover that shape too (the cEOS note 3a19c3da committed 1,240 of them).
 func TestL72RedactsTheArrayFormOfTheTokenHash(t *testing.T) {
 	a, b := strings.Repeat("ab12", 16), strings.Repeat("ef56", 16)
-	mint := `{"auth":{"method":"lab"},"event":"mint","token_sha256":["` + a + `"],"cert_sha256":"` + strings.Repeat("cd34", 16) + `"}`
+	mint := `{"auth":{"method":"lab"},"event":"mint","token_sha256":["` + a + `"],"cert_fingerprint":"` + strings.Repeat("cd34", 16) + `"}`
 	if leaks := l72HashValueLeaks(mint); !slices.Equal(leaks, []string{"token_sha256"}) {
 		t.Fatalf("the check misses the array form: %q", leaks)
 	}

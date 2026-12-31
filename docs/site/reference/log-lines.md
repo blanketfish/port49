@@ -22,6 +22,7 @@ anchor.
 | `the logout queue is full ...` | [The logout queue is full](#the-logout-queue-is-full) |
 | `identity_unmapped` or `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
 | `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
+| `this port49 doesn't know what the revocation <key> ends ...` | [A revocation of an unknown kind](#a-revocation-of-an-unknown-kind) |
 
 ## Shedding {#shedding}
 
@@ -88,7 +89,7 @@ file, or a folder above it ([the rule](../install/secret-managers.md#the-secret-
 **Don't:**
 
 - Think that a revoked person is still revoked, until you have made the revocations again.
-- Restart port49d or lift a revocation before the steps say so.
+- Restart port49d or undo a revocation before the steps say so.
 
 Other signs of a restore:
 
@@ -96,9 +97,9 @@ Other signs of a restore:
 |---|---|
 | [port49_store_restore_detected](alerts.md#port49_store_restore_detected) | The steps above. |
 | `every unspent token is purged and must be minted again` | Nothing. People get a new token. |
-| `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker repaired them. Lift again those that you had lifted before the restore. |
+| `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker repaired them. Undo again those that you had undone before the restore. |
 | `broker.state_dir had no marks.json at this start` | This broker put nothing back. If no broker has its copy, make every revocation since the snapshot again. |
-| `port49 token` fails with `store_unavailable`, and [port49_broker_mint_gate_closed](alerts.md#port49_broker_mint_gate_closed) fires | The broker is deleting old tokens. Wait a minute. If it goes on, read the brokers' logs for the error. |
+| `port49 token` fails with `store_unavailable`, and [port49_broker_minting_paused](alerts.md#port49_broker_minting_paused) fires | The broker is deleting old tokens. Wait a minute. If it goes on, read the brokers' logs for the error. |
 | `reading meta/witness, to tell whether the store was restored`, and [port49_redemption_restore_unjudged](alerts.md#port49_redemption_restore_unjudged) fires | port49d refuses every token login. Fix etcd, or port49d's right to read `meta/witness`. Don't delete `restore.json`. |
 
 !!! warning "In the last case, break-glass may not work for about a minute"
@@ -122,7 +123,7 @@ the store.
 **You see:** `directory store: <principal>'s pin does not open`
 
 **It means:** port49 remembers which directory entry belongs to each person, and encrypts that. It can't decrypt it for this person, so
-they can't sign in or get a token. The alert [port49_directory_pins_unopenable](alerts.md#port49_directory_pins_unopenable) fires.
+they can't sign in or get a token. The alert [port49_directory_entries_unreadable](alerts.md#port49_directory_entries_unreadable) fires.
 
 **Do this:**
 
@@ -132,9 +133,9 @@ they can't sign in or get a token. The alert [port49_directory_pins_unopenable](
 | The key is unknown, and you no longer have it | Run [`port49 directory forget <principal>`](commands/port49.md#port49-directory-forget). Then make sure that it is the same person who signs in next: port49 ties the name to that entry. |
 | The record does not match its seal | Somebody changed it outside port49. Find out who. Then run `port49 directory forget <principal>`, and check the person as above. |
 
-You need the `forget_principals` right, and your own entry must open.
+You need the `forget_principal` right, and your own entry must open.
 
-**Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
+**Don't:** remove `encryption.previous` while `port49_directory_entries_under_previous_key` is above 0
 ([Replace the encryption key](../operate/keys/encryption-key.md#the-encryption-key)).
 
 ## Two identity entries accept one token {#two-identity-entries-accept-one-token}
@@ -161,16 +162,16 @@ You need the `forget_principals` right, and your own entry must open.
 may try again. If it doesn't, the person's open sessions go on.
 
 **Do this:** look in the [decision log](decision-log.md) for a `revoke` record for this person, with the origin `backchannel_logout`, just before the
-line. You need the `revoke_others` and `lift_revocations` rights ([Someone left the company or lost a laptop](../operate/people/revoke.md)).
+line. You need the `revoke_others` and `undo_revocations` rights ([Someone left the company or lost a laptop](../operate/people/revoke.md)).
 
 | Record | Steps |
 |---|---|
-| There is one | 1. Run [`port49 revoke --principal <principal>`](commands/port49.md#port49-revoke).<br>2. Run `port49 revoke --lift --principal <principal>`.<br>3. Check with `port49 revoke --list` that it is gone. |
-| There is none | 1. Run `port49 revoke --principal <principal>`.<br>2. Lift it only **after the time in the line**. |
+| There is one | 1. Run [`port49 revoke --principal <principal>`](commands/port49.md#port49-revoke).<br>2. Run `port49 revoke --undo --principal <principal>`.<br>3. Check with `port49 revoke --list` that it is gone. |
+| There is none | 1. Run `port49 revoke --principal <principal>`.<br>2. Undo it only **after the time in the line**. |
 
-If the line offers a command with `--sid`, use that one. It ends one session, and there is nothing to lift.
+If the line offers a command with `--sid`, use that one. It ends one session, and there is nothing to undo.
 
-**Don't:** lift the second kind early. The person's old sign-in could then still get tokens.
+**Don't:** undo the second kind early. The person's old sign-in could then still get tokens.
 
 ## The logout queue is full {#the-logout-queue-is-full}
 
@@ -195,7 +196,7 @@ ends the sessions of everyone from the directory.
 **Don't:**
 
 - Restart a broker or change the policy when the directory has been down for nearly 24 hours.
-- Raise [`session.staleness_ceiling`](config/port49d.md#session-staleness_ceiling). It doesn't help here.
+- Raise [`session.stale_after`](config/port49d.md#session-stale_after). It doesn't help here.
 
 ## Revocations file failed {#revocations-file-failed}
 
@@ -211,3 +212,12 @@ revocation works now, but a restart would forget it.
    by itself.
 
 **Don't:** restart the broker or port49d while the metric is 1.
+
+## A revocation of an unknown kind {#a-revocation-of-an-unknown-kind}
+
+**You see:** `this port49 doesn't know what the revocation <key> ends (its kind is <kind>), so it does not act on it`, or `unknown kind` in
+[`port49 revoke --list`](commands/port49.md#port49-revoke).
+
+**It means:** another version of port49 wrote that revocation. This port49 does not act on it, so the person or certificate it was meant for still has access. [port49_revocations_unknown_kind](alerts.md#port49_revocations_unknown_kind) fires.
+
+**Do this:** if a newer port49 wrote it, upgrade this one. Otherwise run [`port49 revoke`](commands/port49.md#port49-revoke) again for the same person or certificate, then remove the entry: run `port49 revoke --undo --unknown-kind KIND --unknown-key KEY` with the kind and key that `port49 revoke --list` prints for it (the log line has the command written out). The alert ends when no entry is left. If the log line or `port49 revoke --list` says the entry's name can't be typed (it holds a line break or another control character), remove the entry in etcd by hand, after you ended the access again with `port49 revoke`. On a host with etcdctl and the broker's etcd client certificate, list the keys with `etcdctl get --prefix /port49/v1/rv/ --keys-only`. Use your [`prefix`](config/port49d.md#stores-directory-etcd-prefix) in place of `/port49/` (the directory store's, if you keep two stores). Find the one key whose kind and key match the entry (a line break is `%0A`, a space `%20`, a slash `%2F`; most names stand there as they are), then delete that one key with `etcdctl del KEY`.

@@ -57,10 +57,19 @@ func adminTouchRoots(t *testing.T, dir string) (*testpki.PIV, string) {
 	return piv, p
 }
 
-var clientCALine = regexp.MustCompile(`(?m)^  client_ca_file: (.+)$`)
+// clientCAPrefix and clientCASuffix wrap the path of the CA of people's client certificates, as the lab's broker
+// configs write it: one line, which the lab's edits find and swap.
+const (
+	clientCAPrefix = "  identity: {humans: [{type: certificate, client_ca_file: "
+	clientCASuffix = "}]}"
+)
 
-// withAdminTouch moves a broker config's client_ca_file shorthand to
-// broker.identity.humans and adds the attestation roots a touch is verified
+// clientCAConfigLine is the broker config's one line that names the CA at path.
+func clientCAConfigLine(path string) string { return clientCAPrefix + path + clientCASuffix }
+
+var clientCALine = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(clientCAPrefix) + `(.+)` + regexp.QuoteMeta(clientCASuffix) + `$`)
+
+// withAdminTouch adds to a broker config's identity line (clientCALine) per_login_mfa and the attestation roots a touch is verified
 // against: the two forms cannot be set together. The config must hold exactly
 // one client_ca_file line.
 func withAdminTouch(brokerYAML, rootsFile string) (string, error) {
@@ -68,7 +77,7 @@ func withAdminTouch(brokerYAML, rootsFile string) (string, error) {
 		return "", fmt.Errorf("the broker config has %d client_ca_file lines, want exactly 1, so the admin touch roots "+
 			"cannot be added beside it", n)
 	}
-	return clientCALine.ReplaceAllString(brokerYAML, "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: $1}\n"+
+	return clientCALine.ReplaceAllString(brokerYAML, "  identity:\n    humans:\n      - {type: certificate, client_ca_file: $1}\n"+
 		"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: "+rootsFile+"}"), nil
 }
 
@@ -160,7 +169,7 @@ func serveLabAgent(t, owner *testing.T, a *agent.Agent) *labAdmin {
 // code. A revocation of a principal asks first, so --yes goes with it.
 func (a *labAdmin) run(args ...string) (string, int) {
 	full := append([]string{"revoke"}, args...)
-	if hasArg(args, "--principal") && !hasArg(args, "--lift") && !hasArg(args, "--list") {
+	if hasArg(args, "--principal") && !hasArg(args, "--undo") && !hasArg(args, "--list") {
 		full = append(full, "--yes")
 	}
 	return a.runCmd(full...)

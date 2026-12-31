@@ -18,7 +18,7 @@ const failClosedDevices = 3
 // "Projection reports"): each projection_refused and projection_overflow
 // finding at now and at every later grant expiry, worded as `policy test`
 // words it with the device count and the first failClosedDevices, then
-// sets port49_policy_fail_closed_compositions to how many hold now. It is
+// sets port49_policy_role_sets_restricted to how many hold now. It is
 // said at start, on the start's goroutine; after a swap's refresh pass and
 // at each grant expiry the reloader's failClosedReporter says it.
 func sayFailClosed(proc string, pol *policy.Policy, now time.Time, m *metrics.Metrics) {

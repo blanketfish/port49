@@ -691,7 +691,7 @@ func (l *lab) settleRecords(off int64, want func([]map[string]any) bool) ([]map[
 }
 
 // parseMintedLogin is the user and token of the first line of a
-// `workload token --format tsv` output (node, ?, platform, user, token).
+// `workload token` output (node, ?, platform, user, token).
 func parseMintedLogin(tsv string) (user, token string, err error) {
 	for _, ln := range strings.Split(tsv, "\n") {
 		if f := strings.Split(ln, "\t"); len(f) >= 5 && f[3] != "" && f[4] != "" {
@@ -841,7 +841,7 @@ func (o *oxidized) mintLogin(t *testing.T, node, purpose string) (user, token st
 	out := filepath.Join(t.TempDir(), "login.tsv")
 	cmd := exec.Command(filepath.Join(o.repo, "bin", "port49"), "workload", "token", "--broker", brokerPublished,
 		"--broker-ca", filepath.Join(o.c.local, "broker", testpki.LabCA), "--cert", filepath.Join(o.workload, testpki.WorkloadCert),
-		"--key", filepath.Join(o.workload, testpki.WorkloadKey), "--ttl", "5m", "--purpose", purpose, "--format", "tsv",
+		"--key", filepath.Join(o.workload, testpki.WorkloadKey), "--ttl", "5m", "--purpose", purpose,
 		"--out", out, node)
 	var errb bytes.Buffer
 	cmd.Stderr = &errb

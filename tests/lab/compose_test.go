@@ -52,23 +52,25 @@ func healthDarkBound(interval, callTimeout time.Duration, closeAfter int) time.D
 // checks; the broker has none.
 func composeStoreBlock(component string) string {
 	identity := "port49d"
+	key := "port49d" // the etcd identity's key in the config
 	health := ""
 	if component == "broker" {
 		identity = "port49-broker"
+		key = "broker"
 	} else {
 		health = fmt.Sprintf("      health: {interval: %s, close_after: %d, open_after: %d}\n",
 			labHealthInterval, labCloseAfter, labOpenAfter)
 	}
 	return fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-1:2379, https://etcd-2:2379, https://etcd-3:2379]\n"+
 		"      ca_file: /etc/port49/etcd/ca.pem\n      %s: {cert_file: /etc/port49/etcd/%s.pem, key_file: /etc/port49/etcd/%s-key.pem}\n"+
-		"      hold_ttl: 60s\n%s", component, identity, identity, health)
+		"      hold_ttl: 60s\n%s", key, identity, identity, health)
 }
 
 // Where the compose containers read the lab's secrets: the sealing key in each component's volume and the
 // device key in the port49d-keys volume (deploy/compose/setup.sh places each from local/).
 const (
 	composeEncKeyPath = "/etc/port49/secrets/encryption.key"
-	// the broker's own name, as in the product's compose and port49d key sealing
+	// the broker's own name, as in the product's compose and port49d key encryption
 	composeBrokerEncKeyPath = "/etc/port49/secrets/broker-encryption.key"
 	composeDeviceKeyPath    = "/etc/port49/keys/lab_key_v1"
 )
@@ -99,8 +101,8 @@ func composeLabFiles(base, brokerSlice, policy, inventory string) (map[string]st
 	}
 	// setup.sh places the broker's client CA as client-ca.pem and no other CA: the slice's broker-ca.pem, which the
 	// agents and the workload verify the broker with, goes there under that name (layOutComposeFiles).
-	if broker, err = swapLine(broker, "  client_ca_file: /etc/port49/broker/broker-ca.pem",
-		"  client_ca_file: /etc/port49/broker/client-ca.pem"); err != nil {
+	if broker, err = swapLine(broker, clientCAConfigLine("/etc/port49/broker/broker-ca.pem"),
+		clientCAConfigLine("/etc/port49/broker/client-ca.pem")); err != nil {
 		return nil, err
 	}
 	// An extra device at the gateway, so a source the userland proxy rewrites

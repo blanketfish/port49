@@ -157,7 +157,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AcctReq
 		Attribution: attribution, TaskID: avOf(raw, "task_id"),
 		Device:       peer.Device(),
 		PacketFields: decision.AcctFields(req),
-		Session:      &decision.Session{Username: loggedName, UsernameRedacted: redacted, Port: port, RemAddr: string(req.RemAddr), Privilege: req.PrivLvl},
+		Session:      &decision.Session{Username: loggedName, UsernameRedacted: redacted, Port: port, RemAddr: string(req.RemAddr), PrivLvl: req.PrivLvl},
 		AcctRecord: &decision.AcctRecord{Raw: raw, Vector: vector, PrivLvl: req.PrivLvl,
 			StartTime: num(avOf(raw, "start_time")), StopTime: num(avOf(raw, "stop_time")),
 			ElapsedTime: num(avOf(raw, "elapsed_time"))}}

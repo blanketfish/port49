@@ -12,7 +12,7 @@ import (
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
-// The key files are made by `port49d key sealing` and `port49d key device`, whose guarantees are
+// The key files are made by `port49d key encryption` and `port49d key device`, whose guarantees are
 // tested in internal/port49d (keycmd_test.go). What stays here is what the shapes' docs and units
 // still carry: the export unit's shell line, and that no README writes a secret under /tmp.
 

@@ -972,12 +972,12 @@ func TestTheLocalBrokerKeepsEveryFencedFileOutsideTheTree(t *testing.T) {
 		t.Fatalf("port49d refuses the config: %v", err)
 	}
 	files2 := map[string]string{"tls_cert_file": cfg.Broker.TLSCertFile, "tls_key_file": cfg.Broker.TLSKeyFile,
-		"policy_file": cfg.Broker.PolicyFile, "trust_anchor_file": cfg.Broker.WorkloadCAFile}
+		"policy_file": cfg.Broker.PolicyFile, "client_ca_file": cfg.Broker.WorkloadCAFile}
 	if cs := cfg.Broker.CertificateStatus; cs != nil && len(cs.CRLs) > 0 {
 		files2["issuer_file"] = cs.CRLs[0].IssuerFile
 	}
-	if files2["trust_anchor_file"] == "" || files2["issuer_file"] == "" {
-		t.Errorf("the config names no machines trust_anchor_file or crls issuer_file to check: %v", files2)
+	if files2["client_ca_file"] == "" || files2["issuer_file"] == "" {
+		t.Errorf("the config names no machines client_ca_file or crls issuer_file to check: %v", files2)
 	}
 	for name, p := range files2 {
 		if _, err := fence.Read(p, 1<<20, name); err != nil {

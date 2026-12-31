@@ -157,7 +157,7 @@ inventoryService.tls.existingSecret:
 inventoryService.signingPublicKey:
   short: "The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`."
   full: "The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`. port49d and the brokers use it to check the inventory. The chart refuses text that is a private key."
-inventoryService.backupSigningPublicKey:
+inventoryService.previousSigningPublicKey:
   short: "The old `signing.pub`, while you replace the signing key. Only the service uses it."
   full: "The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it."
 inventoryService.url:

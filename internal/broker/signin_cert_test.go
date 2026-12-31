@@ -67,7 +67,7 @@ func TestADirectorySignInCertificateMints(t *testing.T) {
 	auth, _ := recs[0]["auth"].(map[string]any)
 	dp, _ := auth["directory_password"].(map[string]any)
 	want := strings.TrimPrefix(issuer.EntrySubject("uuid:alice"), issuer.EntrySubjectPrefix)
-	if dp == nil || auth["oidc"] != nil || dp["entry_sha256"] != want || auth["method"] != "cert" {
+	if dp == nil || auth["oidc"] != nil || dp["entry_sha256"] != want || auth["method"] != "certificate" {
 		t.Fatalf("%v", auth)
 	}
 }

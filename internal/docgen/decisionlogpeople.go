@@ -9,8 +9,8 @@ import (
 
 // dailyFields are the fields the page for people lists: the ones a person looks for by hand. The complete page has all of
 // them. TestTheDailyFieldsAreFields holds each to the record.
-var dailyFields = []string{"ts", "event", "verdict", "reason", "principal", "device.name", "device.nas", "device.platform",
-	"session.username", "session.ctx_id", "session.rem_addr", "session.privilege", "request.vector", "server_msg",
+var dailyFields = []string{"ts", "event", "verdict", "reason", "principal", "device.name", "device.address", "device.platform",
+	"session.username", "session.ctx_id", "session.rem_addr", "session.priv_lvl", "request.vector", "server_msg",
 	"policy.matched_deny.rule", "attribution", "record.vector", "task_id", "auth.credential_sha256", "unvalidated.source",
 	"unvalidated.diagnosis", "change.kind"}
 
@@ -70,7 +70,7 @@ const decisionLogPeopleEnd = `
 ## Accounting records can repeat {#accounting-at-least-once}
 
 The same ` + "`account`" + ` record can be in the log twice, for example after a crash. To drop repeats, compare ` + "`task_id`" + `,
-` + "`device.nas`, `flags` and `record.raw`" + ` together. ` + "`task_id`" + ` alone is not enough: a device starts again at 1 with each login.
+` + "`device.address`, `flags` and `record.raw`" + ` together. ` + "`task_id`" + ` alone is not enough: a device starts again at 1 with each login.
 
 ## What the log never holds
 
@@ -79,10 +79,6 @@ The log never has a token, a challenge, or what a person types at a password pro
 
 There is one exception. A password of exactly 30 letters and digits looks like a token, so its hash is logged. For a random
 password that is no problem. If you made one up yourself, such as for break-glass, choose another length.
-
-!!! warning "If you ran a build of port49 from before December 2026"
-    Those builds logged the hash of every password typed at a login or ` + "`enable`" + `, your break-glass password included. etcd's
-    own log can have it too. Change the break-glass password, and keep the old logs secret wherever they were sent.
 
 ### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}
 

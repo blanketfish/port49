@@ -29,6 +29,17 @@ func TestTheChangeSourcePageHasTheCellsBlocks(t *testing.T) {
 	if _, err := oneStep(valuesSteps(tab("operate/devices/change-source.md")), "netbox_new", "helm upgrade"); err != nil {
 		t.Error(err)
 	}
+	// what-the-sync-reads.md tries a change with the same two blocks, so the cell runs them for both pages.
+	try := pageBlocks(tab("install/devices/what-the-sync-reads.md"))
+	for _, want := range []string{"helm template t ", "port49-inventory sync --dry-run"} {
+		from := cs
+		if !strings.HasPrefix(want, "helm") {
+			from = pageBlocks(tab("operate/devices/start-a-sync.md"))
+		}
+		if a, b := blockWith(from, want), blockWith(try, want); a == "" || a != b {
+			t.Errorf("what-the-sync-reads.md tries a change with\n%s\nand the cell runs\n%s", b, a)
+		}
+	}
 	ss := pageBlocks(tab("operate/devices/start-a-sync.md"))
 	n := 0
 	for _, b := range ss {
@@ -49,4 +60,18 @@ func TestTheChangeSourcePageHasTheCellsBlocks(t *testing.T) {
 	if got := blocksWith(cs, "apply --server-side --force-conflicts --field-manager=helm"); got != 1 {
 		t.Errorf("change-source.md's Helm tabs have %d blocks that apply the ConfigMap server-side as the manager helm, want 1", got)
 	}
+}
+
+// blockWith is the one block with want in it, or "".
+func blockWith(blocks []string, want string) string {
+	found := ""
+	for _, b := range blocks {
+		if strings.Contains(b, want) {
+			if found != "" {
+				return ""
+			}
+			found = b
+		}
+	}
+	return strings.TrimSpace(found)
 }

@@ -85,16 +85,16 @@ func TestAnOfflineFailureGivesTheToolsOwnAdvice(t *testing.T) {
 	for _, lift := range []bool{false, true} {
 		// Revoke's own error, as broker.Revoke words it on a failed write.
 		s := offlineFailed(lift, fmt.Errorf("broker: the revocation may not have been recorded: a copy already sent "+
-			"can still land when the directory answers again, and then stands everywhere, even over a lift made "+
-			"meanwhile. Until then this port49d denies what it names, until a lift on this port49d or its "+
+			"can still land when the directory answers again, and then stands everywhere, even over an undo made "+
+			"meanwhile. Until then this port49d denies what it names, until an undo on this port49d or its "+
 			"restart; after the heal check `port49 revoke --list` (%w); cut access another way: remove the "+
-			"principal's grants from broker.policy_file (live within two watch intervals), or stop port49d",
+			"principal's grants from policy_file (live within two watch intervals), or stop port49d",
 			store.ErrUnavailable))
 		if strings.Contains(s, "this port49d") || strings.Contains(s, "stop port49d") ||
 			!strings.Contains(s, store.ErrUnavailable.Error()) || !strings.HasPrefix(s, offlineSay) ||
 			!strings.Contains(s, "the same command is safe to run again") ||
 			!strings.Contains(s, "as etcd's root under rv/") {
-			t.Errorf("lift %v: %q", lift, s)
+			t.Errorf("undo %v: %q", lift, s)
 		}
 	}
 }
@@ -109,7 +109,7 @@ func TestOfflineRevokeOnTheBrokerRefusesARunningBroker(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("metrics_listen: \""+srv.Listener.Addr().String()+"\"\nbroker:\n  state_dir: /var/lib/port49-broker\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"--principal", "user:alice@example.com"}, {"--principal", "user:alice@example.com", "--lift"}} {
+	for _, args := range [][]string{{"--principal", "user:alice@example.com"}, {"--principal", "user:alice@example.com", "--undo"}} {
 		var log, say bytes.Buffer
 		code := offlineRevoke(append([]string{"--offline", "--config", cfg}, args...), &log, &say)
 		if code != 1 || !strings.Contains(say.String(), "something answers /readyz on "+srv.Listener.Addr().String()) ||

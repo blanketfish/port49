@@ -41,8 +41,8 @@ func withIssuance(t *testing.T, path string, iss *oidctest.Issuer) string {
 	identity := "  identity:\n    humans:\n      - type: oidc\n        issuer: " + iss.URL +
 		"\n        client_id: port49-cli\n        principal_claim: email\n        principal_domains: [corp.example.com]\n" +
 		"        ca_file: " + ca + "\n    issuance: {}\n"
-	body := regexp.MustCompile(`(?m)^  client_ca_file: .*\n`).ReplaceAllString(string(raw), identity)
-	body = strings.Replace(body, "  certificate_status: {disabled: true}\n", "", 1) // no x509 verifier to check
+	body := regexp.MustCompile(`(?m)^  identity: \{humans: .*\n`).ReplaceAllString(string(raw), identity)
+	body = strings.Replace(body, "  certificate_status: {disabled: true}\n", "", 1) // no certificate verifier to check
 	if body == string(raw) {
 		t.Fatalf("%s has no client_ca_file", path)
 	}

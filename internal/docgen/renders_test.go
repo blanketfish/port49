@@ -358,13 +358,13 @@ var shortOnly = map[string][]string{
 	"principal":      {"user:alice@example.com"},
 	"events.blob":    {"port49 policy replay"},
 	"metrics_listen": {"/metrics"},
-	"tls_listener.certificate_status.crls.[].name":  {"corp_ca"},
-	"broker.policy_watch_interval":                  {"mv"},
-	"broker.identity.machines.[].trust_anchor_file": {"humans"},
-	"platforms.<name>.inert_attributes":             {"{device}"},
-	"roles.[].privilege":                            {"privilege_levels"},
-	"scopes.[].match":                               {"site: ams1"},
-	"touch_key":                                     {"port49 hwkey setup"},
+	"tls_listener.certificate_status.crls.[].name": {"corp_ca"},
+	"policy_watch_interval":                        {"mv"},
+	"broker.identity.machines.[].client_ca_file":   {"humans"},
+	"platforms.<name>.inert_attributes":            {"{device}"},
+	"roles.[].privilege":                           {"privilege_levels"},
+	"scopes.[].match":                              {"site: ams1"},
+	"touch_key":                                    {"port49 hwkey setup"},
 }
 
 // Every example under a group's heading is one the loader's own decoder takes.

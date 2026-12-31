@@ -7,7 +7,7 @@ var (
 	ErrBadVersion  = errors.New("wire: major version is not 0xc")
 	ErrBadType     = errors.New("wire: type not in {authen, author, acct}")
 	ErrSeqNotOdd   = errors.New("wire: client seq_no must be odd")
-	ErrTooLong     = errors.New("wire: body exceeds 4096-byte ceiling")
+	ErrTooLong     = errors.New("wire: body is longer than 4096 bytes")
 	ErrUnencrypted = errors.New("wire: unencrypted flag set; refused")
 	// ErrObfuscatedOverTLS is a packet on the RFC 9887 listener whose
 	// unencrypted flag is clear: RFC 9887 §4 requires the flag on every packet

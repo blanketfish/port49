@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"os/exec"
 	"sort"
 	"strings"
 	"sync"
@@ -121,7 +122,7 @@ func TestRevokingAPrincipalReachesEverything(t *testing.T) {
 	}
 	text := rep.Text()
 	for _, want := range []string{"revoked user:alice@example.com", "2 live context(s) marked", "bare (alice)",
-		"port49 revoke --lift --principal user:alice@example.com"} {
+		"port49 revoke --undo --principal user:alice@example.com"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("the text lacks %q:\n%s", want, text)
 		}
@@ -173,11 +174,11 @@ func TestRevokingACertificateReachesThatCertificateAlone(t *testing.T) {
 	rec := eventsOf(f.records(t), "revoke")[0]
 	body := rec["revocation"].(map[string]any)
 	if _, named := rec["principal"]; named || body["serial"] != req.Serial || body["issuer"] != req.Issuer ||
-		body["by"] != "cert" {
+		body["by"] != "certificate" {
 		t.Fatalf("a certificate's record names no principal, and the issuer and serial: %v", rec)
 	}
-	if got := testutil.ToFloat64(f.b.Metrics.Revocations.WithLabelValues("cert", "applied")); got != 1 {
-		t.Fatalf("port49_revocations_total{by=cert,outcome=applied} = %v", got)
+	if got := testutil.ToFloat64(f.b.Metrics.Revocations.WithLabelValues("certificate", "applied")); got != 1 {
+		t.Fatalf("port49_revocations_total{by=certificate,outcome=applied} = %v", got)
 	}
 	f.advance(time.Minute)
 	again := req
@@ -188,7 +189,7 @@ func TestRevokingACertificateReachesThatCertificateAlone(t *testing.T) {
 	}
 	if !strings.Contains(rep.Text(), "--cert-serial "+req.Serial) ||
 		!strings.Contains(rep.Text(), "other certificates lost theirs on those devices too") {
-		t.Fatalf("the lift command names the serial as compared, and the text the key-wide delete:\n%s", rep.Text())
+		t.Fatalf("the undo command names the serial as compared, and the text the key-wide delete:\n%s", rep.Text())
 	}
 }
 
@@ -300,10 +301,10 @@ func TestAMarkThatCannotBeWrittenStillReachesThisRegion(t *testing.T) {
 	}
 	f.b.Store = f.st
 	if _, err := f.b.Lift(context.Background(), RevokeRequest{Principal: alice}); !errors.Is(err, ErrNotRevoked) {
-		t.Fatalf("the lift: %v", err)
+		t.Fatalf("the undo: %v", err)
 	}
 	if f.b.Marks.Holds(store.RevocationPrincipal, alice) {
-		t.Fatal("a lift the store answered not revoked left the daemon's mark")
+		t.Fatal("an undo the store answered not revoked left the daemon's mark")
 	}
 	// The unrecorded revoke reached this region's session store all the same (stores I1): the context is
 	// marked, the listener is not.
@@ -397,9 +398,9 @@ func TestAnUnsavedRevocationSaysARestartForgetsIt(t *testing.T) {
 }
 
 // Lifting removes the mark, in the store and the listener, is recorded
-// permit revocation_lifted, and the principal mints again; it restores no
+// permit revocation_undone, and the principal mints again; it restores no
 // token and un-marks no context, so a fresh login is needed (spec §5.7,
-// revocation_lifted); lifting what is not in force is ErrNotRevoked.
+// revocation_undone); lifting what is not in force is ErrNotRevoked.
 func TestLiftingARevocation(t *testing.T) {
 	f := newFixture(t, 8)
 	ctx := context.Background()
@@ -424,24 +425,24 @@ func TestLiftingARevocation(t *testing.T) {
 		t.Fatalf("the mark is still in the store: %v", err)
 	}
 	recs := eventsOf(f.records(t), "revoke")
-	if len(recs) != 2 || recs[1]["verdict"] != "permit" || recs[1]["reason"] != "revocation_lifted" ||
+	if len(recs) != 2 || recs[1]["verdict"] != "permit" || recs[1]["reason"] != "revocation_undone" ||
 		recs[1]["principal"] != alice || recs[1]["revocation"].(map[string]any)["origin"] != "offline uid 0" {
 		t.Fatalf("%v", recs)
 	}
-	if got := testutil.ToFloat64(f.b.Metrics.Revocations.WithLabelValues("principal", "lifted")); got != 1 {
-		t.Fatalf("lifted: %v", got)
+	if got := testutil.ToFloat64(f.b.Metrics.Revocations.WithLabelValues("principal", "undone")); got != 1 {
+		t.Fatalf("undone: %v", got)
 	}
 	if c, _ := f.st.GetContext(ctx, store.ContextKey{NAS: "leaf1", Username: "alice"}); c.RevokedAt.IsZero() {
-		t.Fatal("the lift un-marked a context")
+		t.Fatal("the undo un-marked a context")
 	}
 	if toks, _ := f.st.Candidates(ctx, store.TokenKey{NAS: "nx1", Username: "alice"}); len(toks) != 0 {
-		t.Fatal("the lift restored a token")
+		t.Fatal("the undo restored a token")
 	}
 	if r := decodeMint(t, f.post(ctx, f.state(f.alice), `{"devices":["leaf1"]}`, "")); r.Results[0].Verdict != "permit" {
-		t.Fatalf("after the lift: %+v", r)
+		t.Fatalf("after the undo: %+v", r)
 	}
 	if _, err := f.b.Lift(ctx, RevokeRequest{Principal: alice}); !errors.Is(err, ErrNotRevoked) {
-		t.Fatalf("lifting twice: %v", err)
+		t.Fatalf("undoing twice: %v", err)
 	}
 }
 
@@ -458,7 +459,7 @@ func TestLiftingACertificateInAnotherSpelling(t *testing.T) {
 		t.Fatalf("%+v %v", rep, err)
 	}
 	if r := decodeMint(t, f.post(ctx, f.state(f.alice), `{"devices":["leaf1"]}`, "")); r.Results[0].Verdict != "permit" {
-		t.Fatalf("after the lift: %+v", r)
+		t.Fatalf("after the undo: %+v", r)
 	}
 }
 
@@ -487,7 +488,7 @@ func TestABadRevocationIsRefused(t *testing.T) {
 			t.Errorf("revoke %+v: %v", req, err)
 		}
 		if _, err := f.b.Lift(context.Background(), req); !errors.Is(err, ErrBadRevocation) {
-			t.Errorf("lift %+v: %v", req, err)
+			t.Errorf("undo %+v: %v", req, err)
 		}
 	}
 	if recs := eventsOf(f.records(t), "revoke"); len(recs) != 0 {
@@ -775,7 +776,7 @@ func TestARevocationSupersedesTheKeysItEmptied(t *testing.T) {
 func TestRevocationsTextNamesEachMark(t *testing.T) {
 	at := time.Date(2026, 10, 1, 3, 0, 0, 0, time.UTC)
 	noLift := func(string, string) (store.Lift, error) {
-		t.Error("an unflagged mark's lift was read")
+		t.Error("an unflagged mark's undo was read")
 		return store.Lift{}, store.ErrNotFound
 	}
 	text := RevocationsText([]store.Revocation{
@@ -797,7 +798,7 @@ func TestADecimalLookingSerialIsFlagged(t *testing.T) {
 	f := newFixture(t, 8)
 	rep, err := f.b.Revoke(context.Background(), RevokeRequest{Issuer: "CN=x", Serial: "4096"})
 	if err != nil || !strings.Contains(rep.Text(), "the serial 4096 was read as hexadecimal") ||
-		!strings.Contains(rep.Text(), "revoke it again with --cert FILE, then lift this one") {
+		!strings.Contains(rep.Text(), "revoke it again with --cert FILE, then undo this one") {
 		t.Fatalf("%v\n%s", err, rep.Text())
 	}
 	rep, err = f.b.Revoke(context.Background(), RevokeRequest{Issuer: "CN=x", Serial: "0x4097"})
@@ -848,7 +849,7 @@ func TestARevokeAndALiftOfOneKeyDoNotInterleave(t *testing.T) {
 	}()
 	select {
 	case err := <-lifted:
-		t.Fatalf("the lift ran inside the revocation: %v", err)
+		t.Fatalf("the undo ran inside the revocation: %v", err)
 	case <-time.After(50 * time.Millisecond):
 	}
 	close(raced.gate)
@@ -880,20 +881,20 @@ func TestARevokeOrLiftBehindAHungOneGivesUpAtItsDeadline(t *testing.T) {
 		<-raced.entered
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 		var err error
-		want := []string{"another revocation or lift is still running", "nothing was revoked", "cut access another way"}
+		want := []string{"another revocation or undo is still running", "nothing was revoked", "cut access another way"}
 		if lift {
 			_, err = f.b.Lift(ctx, RevokeRequest{Principal: alice})
-			want = []string{"another revocation or lift is still running", "nothing was lifted"}
+			want = []string{"another revocation or undo is still running", "nothing was undone"}
 		} else {
 			_, err = f.b.Revoke(ctx, RevokeRequest{Principal: "user:carol@example.com"})
 		}
 		cancel()
 		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatalf("lift %v: %v", lift, err)
+			t.Fatalf("undo %v: %v", lift, err)
 		}
 		for _, w := range want {
 			if !strings.Contains(err.Error(), w) {
-				t.Fatalf("lift %v: the error lacks %q: %v", lift, w, err)
+				t.Fatalf("undo %v: the error lacks %q: %v", lift, w, err)
 			}
 		}
 		close(raced.gate)
@@ -905,7 +906,7 @@ func TestARevokeOrLiftBehindAHungOneGivesUpAtItsDeadline(t *testing.T) {
 				t.Fatalf("the revocation that gave up wrote its mark: %v", err)
 			}
 		} else if _, err := f.st.GetRevocation(context.Background(), store.RevocationPrincipal, alice); err != nil {
-			t.Fatalf("the lift that gave up lifted: %v", err)
+			t.Fatalf("the undo that gave up undone: %v", err)
 		}
 	}
 }
@@ -977,10 +978,10 @@ func TestARevocationWhoseCallerGoesFinishes(t *testing.T) {
 		t.Fatalf("Persist ran on an ended ctx: %v", persisted)
 	}
 	if _, err := f.st.GetRevocation(bg, store.RevocationPrincipal, alice); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("the lift did not land: %v", err)
+		t.Fatalf("the undo did not land: %v", err)
 	}
 	if conns.marked[[2]string{store.RevocationPrincipal, alice}] {
-		t.Fatal("the listener still holds the lifted mark")
+		t.Fatal("the listener still holds the undone mark")
 	}
 }
 
@@ -1013,7 +1014,7 @@ func TestACallerAlreadyGoneWithTheSlotFreeIsRevokedEveryTime(t *testing.T) {
 			t.Fatalf("revoke %d: %v", i, err)
 		}
 		if _, err := f.b.Lift(ctx, RevokeRequest{Principal: alice}); err != nil {
-			t.Fatalf("lift %d: %v", i, err)
+			t.Fatalf("undo %d: %v", i, err)
 		}
 	}
 }
@@ -1055,7 +1056,7 @@ func TestRevokeAndLiftKeepTheDaemonsMarks(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !f.b.Marks.RevokedAt(alice).IsZero() {
-		t.Fatal("a lift left the mark in the daemon's marks")
+		t.Fatal("an undo left the mark in the daemon's marks")
 	}
 }
 
@@ -1289,10 +1290,10 @@ func TestALiftWhoseCopyMissesAndWhoseDirectoryIsCutFailsClosed(t *testing.T) {
 	}}
 	_, err := f.b.Lift(ctx, RevokeRequest{Principal: alice})
 	if errors.Is(err, ErrNotRevoked) || !errors.Is(err, store.ErrUnavailable) {
-		t.Fatalf("a cut directory must fail the lift, not report it not revoked: %v", err)
+		t.Fatalf("a cut directory must fail the undo, not report it not revoked: %v", err)
 	}
 	if _, ok := f.b.Marks.Get(store.RevocationPrincipal, alice); !ok {
-		t.Fatal("the lift un-marked the copy while the directory was cut")
+		t.Fatal("the undo un-marked the copy while the directory was cut")
 	}
 }
 
@@ -1344,24 +1345,24 @@ func TestALiftThatFindsTheMarkMadeAgainSaysNothingWasLifted(t *testing.T) {
 		err  error
 		want string
 	}{
-		{fmt.Errorf("%w: the principal or certificate was revoked again while the lift ran", store.ErrConflict),
-			"broker: nothing was lifted: principal " + alice + " was revoked again while this lift ran, and that " +
-				"revocation stands; lift again only if it should go too"},
+		{fmt.Errorf("%w: the principal or certificate was revoked again while the undo ran", store.ErrConflict),
+			"broker: nothing was undone: principal " + alice + " was revoked again while this undo ran, and that " +
+				"revocation stands; undo again only if it should go too"},
 		{fmt.Errorf("%w: no quorum", store.ErrUnavailable),
-			"broker: the lift may not have been recorded: the store did not confirm the delete (store: unavailable: " +
+			"broker: the undo may not have been recorded: the store did not confirm the delete (store: unavailable: " +
 				"no quorum), so the mark may or may not be gone and this port49d keeps denying what it names; after " +
-				"the heal check `port49 revoke --list` and lift again if it stands"},
+				"the heal check `port49 revoke --list` and undo again if it stands"},
 	} {
 		f.b.Store = deleteRevocationFails{st, c.err}
 		if _, err := f.b.Lift(ctx, RevokeRequest{Principal: alice}); err == nil || err.Error() != c.want {
-			t.Fatalf("Lift = %v\nwant %s", err, c.want)
+			t.Fatalf("Undo = %v\nwant %s", err, c.want)
 		}
 	}
 	if on, told := conns.marked[[2]string{store.RevocationPrincipal, alice}]; !told || !on {
 		t.Fatalf("the listener lost the mark: %v", conns.marked)
 	}
 	if recs := eventsOf(f.records(t), "revoke"); len(recs) != 1 {
-		t.Fatalf("a failed lift was recorded: %v", recs)
+		t.Fatalf("a failed undo was recorded: %v", recs)
 	}
 }
 
@@ -1384,7 +1385,7 @@ func TestARevocationWithNoFileToWriteReportsNoSaved(t *testing.T) {
 	}
 	lifted, err := f.b.Lift(context.Background(), RevokeRequest{Principal: alice})
 	if err != nil || lifted.Attempted || lifted.response().Saved != nil {
-		t.Fatalf("a lift with no file: %+v %v", lifted, err)
+		t.Fatalf("an undo with no file: %+v %v", lifted, err)
 	}
 }
 
@@ -1403,5 +1404,104 @@ func TestARevocationWithAFileReportsSaved(t *testing.T) {
 	rep, _ = f.b.Revoke(context.Background(), RevokeRequest{Principal: alice})
 	if s := rep.response().Saved; s == nil || *s {
 		t.Fatalf("a failed write must say saved:false: %v", s)
+	}
+}
+
+// A mark of a kind port49 does not know is listed as such, with the kind and key as stored, never as a principal.
+func TestAMarkOfAnUnknownKindIsListedAsUnknown(t *testing.T) {
+	r := store.Revocation{Kind: "cert", Key: "CN=Corp CA|0a", At: time.Unix(1_000_000, 0).UTC(), Origin: "o"}
+	if got := markWhat(r); got != `unknown kind "cert": CN=Corp CA|0a` {
+		t.Fatalf("markWhat: %q", got)
+	}
+	text := RevocationsText([]store.Revocation{r}, nil)
+	if !strings.Contains(text, `unknown kind "cert": CN=Corp CA|0a since `) || !strings.Contains(text, "otherwise end the access again with port49 revoke") {
+		t.Fatalf("the list says %q", text)
+	}
+	if mark := listedMark(r); mark.Kind != "unknown" || mark.Principal != "" {
+		t.Fatalf("the API says %+v", mark)
+	}
+}
+
+// oddStore holds revocations of a kind this port49 does not know, as an older port49 left them: no write of this one makes one.
+type oddStore struct {
+	store.Store
+	odd map[[2]string]store.Revocation
+}
+
+func (o *oddStore) GetRevocation(ctx context.Context, kind, key string) (store.Revocation, error) {
+	if r, ok := o.odd[[2]string{kind, key}]; ok {
+		return r, nil
+	}
+	return o.Store.GetRevocation(ctx, kind, key)
+}
+
+func (o *oddStore) DeleteRevocation(ctx context.Context, kind, key string, by store.Lift) error {
+	if _, ok := o.odd[[2]string{kind, key}]; ok {
+		delete(o.odd, [2]string{kind, key})
+		return nil
+	}
+	return o.Store.DeleteRevocation(ctx, kind, key, by)
+}
+
+// `port49 revoke --undo` removes an entry that --list shows as unknown kind, by what the list prints for it: the entry is gone from the
+// store and the marks, the count of unknown entries falls to 0 (which ends the alert), and the record is the undo's, naming no guess.
+func TestAnUnknownKindEntryIsRemovedByWhatTheListPrints(t *testing.T) {
+	f := newFixture(t, 8)
+	odd := store.Revocation{Kind: "cert", Key: "CN=Old CA|0b", At: f.now, Origin: "o"}
+	f.b.Store = &oddStore{Store: f.st, odd: map[[2]string]store.Revocation{{odd.Kind, odd.Key}: odd}}
+	f.b.Marks = store.NewMarks()
+	unknown := -1
+	f.b.Marks.CountUnknown(func(n int) { unknown = n })
+	f.b.Marks.Set(odd, true)
+	if unknown != 1 {
+		t.Fatalf("counted %d", unknown)
+	}
+	listed := listedMark(odd)
+	if listed.Kind != "unknown" || listed.UnknownKind != "cert" || listed.UnknownKey != "CN=Old CA|0b" {
+		t.Fatalf("the list gives %+v", listed)
+	}
+	if _, err := f.b.Lift(context.Background(), RevokeRequest{UnknownKind: "principal", UnknownKey: "user:a@example.com", Origin: "api x"}); !errors.Is(err, ErrBadRevocation) {
+		t.Fatalf("a known kind is taken for an unknown one: %v", err)
+	}
+	rep, err := f.b.Lift(context.Background(), RevokeRequest{UnknownKind: listed.UnknownKind, UnknownKey: listed.UnknownKey, Origin: "api x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unknown != 0 || f.b.Marks.Len() != 0 {
+		t.Fatalf("after the undo: counted %d, %d marks", unknown, f.b.Marks.Len())
+	}
+	if !strings.Contains(rep.LiftedText(), `unknown kind "cert": CN=Old CA|0b`) {
+		t.Fatalf("the answer says %q", rep.LiftedText())
+	}
+	body := eventsOf(f.records(t), "revoke")[0]["revocation"].(map[string]any)
+	if body["by"] != "unknown" || body["kind"] != "cert" || body["key"] != "CN=Old CA|0b" {
+		t.Fatalf("the record: %v", body)
+	}
+	if _, err := f.b.Lift(context.Background(), RevokeRequest{UnknownKind: "cert", UnknownKey: "CN=Old CA|0b", Origin: "api x"}); !errors.Is(err, ErrNotRevoked) {
+		t.Fatalf("a second undo: %v", err)
+	}
+}
+
+// A kind or key with a line break or an escape character never reaches the list as more than one line, nor a command: the list says the
+// name can't be typed. A single quote in a key survives one trip through a shell.
+func TestAnUnknownEntryWithAnUntypableNameIsOneLineAndNoCommand(t *testing.T) {
+	odd := store.Revocation{Kind: "cert", Key: "CN=A\nport49-broker: forged line\x1b[31m|0b", At: time.Unix(1_000_000, 0).UTC(), Origin: "o"}
+	got := RevocationsText([]store.Revocation{odd}, nil)
+	if strings.Count(got, "\n") != 0 || strings.ContainsAny(got, "\x1b\r") || strings.Contains(got, "--unknown-key") ||
+		!strings.Contains(got, "by hand") {
+		t.Fatalf("%q", got)
+	}
+	if UnknownNameTypable(odd.Kind, odd.Key) || UnknownNameTypable("cert\n", "k") || UnknownNameTypable("", "k") {
+		t.Fatal("an untypable name was taken for a typable one")
+	}
+	if _, _, _, err := (RevokeRequest{UnknownKind: odd.Kind, UnknownKey: odd.Key}).normal(); !errors.Is(err, ErrBadRevocation) {
+		t.Fatalf("the undo took it: %v", err)
+	}
+	quoted := store.Revocation{Kind: "cert", Key: "CN=O'Brien CA|0b"}
+	cmd := UnknownRemoval(quoted, "")
+	i := strings.Index(cmd, "--unknown-kind")
+	out, err := exec.Command("sh", "-c", "printf '%s\\n' "+cmd[i:]).Output()
+	if err != nil || string(out) != "--unknown-kind\ncert\n--unknown-key\nCN=O'Brien CA|0b\n" {
+		t.Fatalf("%q %v", out, err)
 	}
 }

@@ -21,8 +21,8 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
-  - {name: neteng, identity: ["user:bob@example.com"], username: bob, enable: token, token_ttl: 60s}
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
+  - {name: neteng, principal: ["user:bob@example.com"], username: bob, enable: token, token_ttl: 60s}
 grants:
   - {subject: netops, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: neteng, scope: all_devices, roles: [network_admin], max_privilege: admin}
@@ -124,8 +124,8 @@ roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
   - {name: alice_role, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
-  - {name: neteng, identity: ["user:bob@example.com"], username: bob, enable: token, token_ttl: 60s}
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
+  - {name: neteng, principal: ["user:bob@example.com"], username: bob, enable: token, token_ttl: 60s}
 grants:
   - {subject: netops, scope: all_devices, roles: [alice_role], max_privilege: admin}
   - {subject: neteng, scope: all_devices, roles: [network_admin], max_privilege: admin}

@@ -30,7 +30,7 @@ type signInGuide struct {
 	shipped    string // the broker config the package or the stack ships
 	policy     string // the policy file beside it
 	inventory  string
-	clientCA   string // the file the shipped x509 entry reads
+	clientCA   string // the file the shipped certificate entry reads
 	extraFiles []string
 }
 
@@ -281,9 +281,9 @@ func TestEachSignInChoiceOfTheInstallGuidesGivesAConfigCheckConfigAccepts(t *tes
 				t.Fatalf("directory password is refused:\n%s", out)
 			}
 		})
-		// The two faults the guide must prevent: a shipped x509 entry whose file a reader did not make, and an
+		// The two faults the guide must prevent: a shipped certificate entry whose file a reader did not make, and an
 		// OIDC verifier with no issuance.
-		t.Run(g.name+"/the shipped x509 entry needs its file", func(t *testing.T) {
+		t.Run(g.name+"/the shipped certificate entry needs its file", func(t *testing.T) {
 			if n, out := checkBrokerConfig(t, g, shipped(t, g), g.clientCA); n == 0 || !strings.Contains(out, "client-ca.pem") {
 				t.Fatalf("a missing client CA file is not refused (%d refusals):\n%s", n, out)
 			}

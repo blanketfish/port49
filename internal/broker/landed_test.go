@@ -145,11 +145,11 @@ func TestARevokeWhoseWriteFailsSaysItMayStillLand(t *testing.T) {
 	}
 	for _, want := range []string{
 		"broker: the revocation may not have been recorded: a copy already sent can still land when the directory " +
-			"answers again, and then stands everywhere, even over a lift made meanwhile. Until then this " +
-			"port49-broker denies what it names, until a lift on this port49-broker or its restart; after the heal " +
+			"answers again, and then stands everywhere, even over an undo made meanwhile. Until then this " +
+			"port49-broker denies what it names, until an undo on this port49-broker or its restart; after the heal " +
 			"check `port49 revoke --list` (",
 		"this region's session store: 0 token keys deleted and 0 contexts marked revoked; other regions have not learned of it yet: run `port49 revoke` now against a broker in a region that reaches the directory",
-		"remove the principal's grants from broker.policy_file",
+		"remove the principal's grants from policy_file",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("the error does not say %q:\n%v", want, err)
@@ -209,7 +209,7 @@ func TestTheWritersOwnLateMarkIsSaidAsItsOwnWhenAlreadyHeld(t *testing.T) {
 	feed.events <- scriptEvent{r: store.Revocation{Kind: late.Kind, Key: late.Key}, lifted: true, rev: 8}
 	feed.events <- scriptEvent{r: late, rev: 9}
 	all := waitSaid(t, said, "landed after it")
-	want := fmt.Sprintf("broker: a revocation of %s made at %s before the lift at %s landed after it: a copy sent "+
+	want := fmt.Sprintf("broker: a revocation of %s made at %s before the undo at %s landed after it: a copy sent "+
 		"while its writer was cut off; it stands everywhere; made on this port49-broker, reported unrecorded then",
 		alice, f.now.UTC().Format(time.RFC3339), liftAt.UTC().Format(time.RFC3339))
 	if !strings.Contains(all, want) || strings.Contains(all, "made elsewhere") {
@@ -221,7 +221,7 @@ func TestTheWritersOwnLateMarkIsSaidAsItsOwnWhenAlreadyHeld(t *testing.T) {
 		Origin: "offline uid 0", LandedAfterLift: true})
 	feed.events <- scriptEvent{r: store.Revocation{Kind: late.Kind, Key: late.Key}, lifted: true, rev: 10}
 	feed.events <- scriptEvent{r: other, rev: 11}
-	all = waitSaid(t, said, "check with whoever revoked before lifting")
+	all = waitSaid(t, said, "check with whoever revoked before undoing")
 	if strings.Count(all, "made on this port49-broker") != 1 {
 		t.Fatalf("another process's mark was said as this broker's:\n%s", all)
 	}
@@ -269,14 +269,14 @@ func TestAFlaggedMarkIsSaidInTheFormItsTimesCall(t *testing.T) {
 		want string
 	}{
 		{"before", before, &store.Lift{At: liftAt, Revision: 8},
-			"broker: a revocation of user:alice@example.com made at 2026-10-21T02:59:40Z before the lift at " +
+			"broker: a revocation of user:alice@example.com made at 2026-10-21T02:59:40Z before the undo at " +
 				"2026-10-21T03:00:00Z landed after it: a copy sent while its writer was cut off; it stands everywhere"},
 		{"after", after, &store.Lift{At: liftAt, Revision: 8},
 			"broker: a revocation of user:alice@example.com made at 2026-10-21T03:00:02Z (api user:carol@example.com) " +
-				"after the lift at 2026-10-21T03:00:00Z, by a writer whose marks feed had not yet shown the lift; it " +
-				"stands everywhere; check with whoever revoked before lifting"},
+				"after the undo at 2026-10-21T03:00:00Z, by a writer whose marks feed had not yet shown the undo; it " +
+				"stands everywhere; check with whoever revoked before undoing"},
 		{"expired", before, nil,
-			"broker: a revocation of user:alice@example.com landed after a lift; the lift's record has expired"},
+			"broker: a revocation of user:alice@example.com landed after an undo; the undo's record has expired"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := newFixture(t, 8)
@@ -288,8 +288,8 @@ func TestAFlaggedMarkIsSaidInTheFormItsTimesCall(t *testing.T) {
 			if all != c.want {
 				t.Fatalf("said\n%s\nwant\n%s", all, c.want)
 			}
-			if strings.Contains(all, "lift it again") || strings.Contains(all, "lift again") {
-				t.Fatalf("the line invites a lift: %s", all)
+			if strings.Contains(all, "undo it again") || strings.Contains(all, "undo again") {
+				t.Fatalf("the line invites an undo: %s", all)
 			}
 		})
 	}
@@ -315,9 +315,9 @@ func TestARevokeTheStoreFlaggedSaysSoInItsReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := rep.Text(); !strings.Contains(text, "\nthis revocation landed over a lift of "+alice+" this process's "+
-		"marks feed had not yet shown: it stands everywhere, and whoever lifted it may not know; `port49 revoke "+
-		"--list` names the lift") {
+	if text := rep.Text(); !strings.Contains(text, "\nthis revocation landed over an undo of "+alice+" this process's "+
+		"marks feed had not yet shown: it stands everywhere, and whoever undid it may not know; `port49 revoke "+
+		"--list` names the undo") {
 		t.Fatalf("%s", text)
 	}
 }
@@ -339,8 +339,8 @@ func TestARevokeOverAnEarlierFlaggedMarkClaimsNoLanding(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := rep.Text()
-	if strings.Contains(text, "this revocation landed over a lift") || !strings.Contains(text, "\nan earlier "+
-		"revocation of "+alice+", flagged landed_after_lift, stands; `port49 revoke --list` names its lift") {
+	if strings.Contains(text, "this revocation landed over an undo") || !strings.Contains(text, "\nan earlier "+
+		"revocation of "+alice+", flagged landed_after_lift, stands; `port49 revoke --list` names its undo") {
 		t.Fatalf("%s", text)
 	}
 }
@@ -443,10 +443,10 @@ func TestAPutBackOverALiftIsSaidAsAPutBack(t *testing.T) {
 		lift       bool
 	}{
 		{"before", "broker: a revocation of user:alice@example.com made at 2026-10-21T02:59:40Z was put back after " +
-			"the lift at 2026-10-21T03:00:00Z by a port49-broker runner from its broker.state_dir/marks.json: its " +
-			"watch had not delivered the lift, which it cannot tell from a mark an etcd restore lost; it stands " +
-			"everywhere; lift it again with port49 revoke --lift if it was lifted on purpose", before, true},
-		{"after", "broker: a revocation of user:alice@example.com made at 2026-10-21T03:00:02Z after the lift at " +
+			"the undo at 2026-10-21T03:00:00Z by a port49-broker runner from its broker.state_dir/marks.json: its " +
+			"watch had not delivered the undo, which it cannot tell from a mark an etcd restore lost; it stands " +
+			"everywhere; undo it again with port49 revoke --undo if it was undone on purpose", before, true},
+		{"after", "broker: a revocation of user:alice@example.com made at 2026-10-21T03:00:02Z after the undo at " +
 			"2026-10-21T03:00:00Z was put back by a port49-broker runner from its broker.state_dir/marks.json: the " +
 			"store had lost it (an etcd restore); it stands everywhere",
 			after, false},
@@ -461,8 +461,8 @@ func TestAPutBackOverALiftIsSaidAsAPutBack(t *testing.T) {
 			if all != c.want {
 				t.Fatalf("said\n%s\nwant\n%s", all, c.want)
 			}
-			if strings.Contains(all, "cut off") || strings.Contains(all, "lift it again") != c.lift {
-				t.Fatalf("the line names a cut, or offers a lift where it should not: %s", all)
+			if strings.Contains(all, "cut off") || strings.Contains(all, "undo it again") != c.lift {
+				t.Fatalf("the line names a cut, or offers an undo where it should not: %s", all)
 			}
 		})
 	}
@@ -504,7 +504,7 @@ func TestAFlaggedMarksLineNeverStallsTheFeed(t *testing.T) {
 	case <-returned:
 	case <-time.After(time.Second):
 		close(release)
-		t.Fatal("MarkChanged waited on the lift's record, stalling the marks feed")
+		t.Fatal("MarkChanged waited on the undo's record, stalling the marks feed")
 	}
 	if all := said.all(); all != "" {
 		t.Fatalf("said before the record answered: %s", all)
@@ -537,7 +537,7 @@ func TestAFlaggedMarkWhoseLiftCannotBeReadIsSaidSo(t *testing.T) {
 	f.b.Store = liftUnreadable{f.st}
 	f.b.MarkChanged(store.MarkChange{Revocation: store.Revocation{Kind: store.RevocationPrincipal, Key: alice,
 		At: time.Now(), LandedAfterLift: true}, Standing: true})
-	if all := waitSaid(t, said, "broker: "); !strings.Contains(all, "landed after a lift; the lift's record could not be read (") ||
+	if all := waitSaid(t, said, "broker: "); !strings.Contains(all, "landed after an undo; the undo's record could not be read (") ||
 		!strings.Contains(all, "port49 revoke --list") {
 		t.Fatalf("said: %s", all)
 	}
@@ -564,14 +564,14 @@ func TestRevocationsTextNamesAFlaggedMarksLift(t *testing.T) {
 		case alice:
 			return store.Lift{At: at.Add(-time.Minute), Revision: 42}, nil
 		case "user:carol@example.com":
-			t.Errorf("an unflagged mark's lift was read")
+			t.Errorf("an unflagged mark's undo was read")
 		}
 		return store.Lift{}, store.ErrNotFound
 	})
-	want := "principal user:alice@example.com since 2026-10-21T03:00:00Z (offline uid 0); landed after the lift " +
+	want := "principal user:alice@example.com since 2026-10-21T03:00:00Z (offline uid 0); landed after the undo " +
 		"at 2026-10-21T02:59:00Z (revision 42)" +
-		"\nprincipal user:bob@example.com since 2026-10-21T03:00:00Z (offline uid 0); landed after a lift; " +
-		"the lift's record has expired" +
+		"\nprincipal user:bob@example.com since 2026-10-21T03:00:00Z (offline uid 0); landed after an undo; " +
+		"the undo's record has expired" +
 		"\nprincipal user:carol@example.com since 2026-10-21T03:00:00Z (offline uid 0)"
 	if text != want {
 		t.Fatalf("got\n%s\nwant\n%s", text, want)
@@ -579,7 +579,7 @@ func TestRevocationsTextNamesAFlaggedMarksLift(t *testing.T) {
 	text = RevocationsText(rs[:1], func(string, string) (store.Lift, error) {
 		return store.Lift{}, fmt.Errorf("%w: no quorum", store.ErrUnavailable)
 	})
-	if !strings.HasSuffix(text, "; landed after a lift; the lift's record could not be read (store: unavailable: no quorum)") {
+	if !strings.HasSuffix(text, "; landed after an undo; the undo's record could not be read (store: unavailable: no quorum)") {
 		t.Fatal(text)
 	}
 }

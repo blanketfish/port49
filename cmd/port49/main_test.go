@@ -482,7 +482,7 @@ type labOpts struct {
 	// enrollment store that does not exist until `port49 directory
 	// init-enrollments` creates it.
 	signIn *fakeSignInDirectory
-	// admin gives alice's subject api: revoke_others, lift_revocations; front
+	// admin gives alice's subject api: revoke_others, undo_revocations; front
 	// wraps the broker's handler (admin_test.go).
 	admin bool
 	front func(http.Handler) http.Handler
@@ -572,14 +572,14 @@ func newLabBrokerOpts(t *testing.T, o labOpts) *labBroker {
 	}
 	rights := ""
 	if o.admin {
-		rights = ", api: [revoke_others, lift_revocations, forget_principals, reset_second_factor, unlock_sign_in, import_enrollments, sync_inventory]"
+		rights = ", api: [revoke_others, undo_revocations, forget_principal, reset_second_factor, unlock_sign_in, import_enrollments, sync_inventory]"
 	}
 	policyFile := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(policyFile, []byte(`
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}`+requirement+`}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s`+rights+`}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s`+rights+`}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `), 0o600); err != nil {
 		t.Fatal(err)
@@ -599,7 +599,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]
 		Minter: token.NewMinter(l.st, log, rand.Reader, token.TagKey([]byte("k")), l.now, 8),
 		Store:  l.st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: l.now,
 		MaxSessionAge: maxAge, BatchMax: 4, Sessions: session.New(l.st, l.now, time.Hour),
-		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
+		ContextIdleTTL: time.Hour, EndWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
 	if o.piv != nil || o.acr != "" {
 		v := &broker.MFAVerifiers{ACRValues: o.acr}
 		if o.piv != nil {
@@ -992,7 +992,7 @@ func TestARefreshedAgentOutlivesItsFirstDeadline(t *testing.T) {
 }
 
 // port49 token warns on stderr when the device's own session ends within
-// the broker's ceiling_warning, plain and under --json, whose stdout stays
+// the broker's end_warning, plain and under --json, whose stdout stays
 // one object; outside the window, or with no warning configured, it says
 // nothing (decision 33; pre-flight M12).
 func TestTokenWarnsNearTheDevicesCeiling(t *testing.T) {
@@ -1002,7 +1002,7 @@ func TestTokenWarnsNearTheDevicesCeiling(t *testing.T) {
 		return agentStub(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			if r.URL.Path == "/status" {
-				_ = json.NewEncoder(w).Encode(agent.Status{CeilingWarningSeconds: warn})
+				_ = json.NewEncoder(w).Encode(agent.Status{EndWarningSeconds: warn})
 				return
 			}
 			_ = json.NewEncoder(w).Encode(item)
@@ -1045,7 +1045,7 @@ func TestTokenWarnsNearTheDevicesCeiling(t *testing.T) {
 // tells the operator to refresh (pre-flight M12).
 func TestASessionExpiredDenialSaysToRefresh(t *testing.T) {
 	p := fakeAgent(t, http.StatusOK, api.MintItem{Device: "leaf1", Verdict: "deny", Reason: "session_expired",
-		Detail: "your session on leaf1 reached its ceiling; run 'port49 refresh'"})
+		Detail: "your session on leaf1 ended; run 'port49 refresh'"})
 	var out, errb bytes.Buffer
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", p)
 	if code := run([]string{"token", "leaf1"}, &out, &errb); code != 1 || out.Len() != 0 ||

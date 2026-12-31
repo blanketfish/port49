@@ -132,7 +132,7 @@ first use per page. Other words are shorthand the code and the design use; the d
 | receipt | A record that a token was used, so a reused token keeps working for that session only. |
 | verifier | One configured way of checking a credential, such as your CA's certificates or your identity provider's tokens. |
 | break-glass | The device's local account, used when port49 cannot answer. |
-| revoke / lift | Stop someone's access everywhere / undo that. |
+| revoke / undo | Stop someone's access everywhere / give it back. |
 | directory store / session store | The etcd that holds people's records and revocations, shared by every region / the etcd that holds open sessions, one per region. |
 
 ### Shorthand (replace)
@@ -147,7 +147,7 @@ first use per page. Other words are shorthand the code and the design use; the d
 | runner | name the job: "the process that forwards pending logouts" |
 | witness record | port49d's record of the store's last state, which it uses to detect a restore |
 | keyspace, takeover | the store's records for that region; when another process takes over |
-| ceiling | the longest port49 will serve from a saved copy (`session.staleness_ceiling`, 4 hours) |
+| ceiling | the longest port49 will serve from a saved copy (`session.stale_after`, 4 hours) |
 | pin, pinned (directory sense) | port49 ties the principal to the directory entry it first saw |
 | holds the line | say what keeps working |
 | fails closed / fails open | refuses / allows when it can't check |

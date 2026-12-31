@@ -27,6 +27,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/blanketfish/port49/internal/renames"
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/hwkey"
@@ -126,7 +127,7 @@ func IssuedTPMPathsIn(dir, broker string) (tpmCert, tpmKey string, err error) {
 
 // IssuedTokenPathsIn is where, under dir, the certificate for a token-held
 // issued key is kept (decision 45 ruling 7): <host>_<port>.<k>.pem, <k> the
-// first 8 hex digits of SHA-256 of ref, the canonical issued_key reference.
+// first 8 hex digits of SHA-256 of ref, the canonical sign_in_key reference.
 // The name follows the key, so it needs no token to find, and a token host and
 // a file host sharing a home never name the same certificate. The broker URL
 // is judged as IssuedPathsIn judges it.
@@ -192,10 +193,10 @@ type File struct {
 	BrokerCA string `yaml:"broker_ca"`
 	Cert     string `yaml:"cert"`
 	Key      string `yaml:"key"`
-	// Method is how `port49 login` authenticates: x509, the default, or
+	// Method is how `port49 login` authenticates: certificate, the default, or
 	// oidc, a sign-in the broker issues a certificate for (decision 43
-	// ruling 19), or directory, a sign-in by directory password, name and
-	// authenticator code (plan 9e; decision 47).
+	// ruling 19), or directory_password, a sign-in by directory password, name
+	// and authenticator code (plan 9e; decision 47).
 	Method string `yaml:"method"`
 	// SignInName is the name the directory knows the person by, offered at
 	// the directory sign-in's name prompt; the login user's otherwise.
@@ -221,8 +222,8 @@ type File struct {
 	// IssuedKeyStore is where the key of a certificate the broker issues
 	// lives: auto, file, tpm, secure_enclave or pkcs11. IssuedKey names the
 	// reference for tpm and pkcs11.
-	IssuedKeyStore string `yaml:"issued_key_store"`
-	IssuedKey      string `yaml:"issued_key"`
+	IssuedKeyStore string `yaml:"sign_in_key_store"`
+	IssuedKey      string `yaml:"sign_in_key"`
 
 	// BrokerCAPEM is the bytes of the file BrokerCA names, read once by Load
 	// through the same ownership walk; nil under WithoutCA or with no CA named.
@@ -338,7 +339,7 @@ func noLegacy(path string) error {
 	// certificate login moved under a system file that says method: oidc
 	// would sign in instead, its cert and key unused.
 	return fmt.Errorf("%s is an old location for port49's config file; port49 reads %s now: "+
-		"mkdir -m 700 -p %s && mv %s %s (if it holds a certificate login, add `method: x509`)",
+		"mkdir -m 700 -p %s && mv %s %s (if it holds a certificate login, add `method: certificate`)",
 		old, path, filepath.Dir(path), old, path)
 }
 
@@ -368,7 +369,7 @@ func decodeFile(raw []byte, path string) (File, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
-		return File{}, fmt.Errorf("%s: %w", path, err)
+		return File{}, fmt.Errorf("%s: %w", path, renames.YAMLHint(err))
 	}
 	var extra yaml.Node
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
@@ -392,9 +393,12 @@ func parse(path, what string, rootOnly bool) (f File, ok bool, err error) {
 	}
 	base := filepath.Dir(path)
 	switch f.Method {
-	case "", "x509", "oidc", "directory":
+	case "", "certificate", "oidc", "directory_password":
 	default:
-		return File{}, false, fmt.Errorf("%s: method %q: port49 logs in by x509, oidc or directory", path, f.Method)
+		if e, ok := renames.Lookup("client method", f.Method); ok {
+			return File{}, false, fmt.Errorf("%s: method: %s", path, e.Message())
+		}
+		return File{}, false, fmt.Errorf("%s: method %q: port49 logs in by certificate, oidc or directory_password", path, f.Method)
 	}
 	switch f.BrokerCRL {
 	case "", "check", "require", "off":
@@ -404,10 +408,10 @@ func parse(path, what string, rootOnly bool) (f File, ok bool, err error) {
 	switch f.IssuedKeyStore {
 	case "", "auto", "file", "tpm", "secure_enclave", "pkcs11":
 	default:
-		return File{}, false, fmt.Errorf("%s: issued_key_store %q: it is auto, file, tpm, secure_enclave or pkcs11",
+		return File{}, false, fmt.Errorf("%s: sign_in_key_store %q: it is auto, file, tpm, secure_enclave or pkcs11",
 			path, f.IssuedKeyStore)
 	}
-	for name, ref := range map[string]string{"touch_key": f.TouchKey, "issued_key": f.IssuedKey} {
+	for name, ref := range map[string]string{"touch_key": f.TouchKey, "sign_in_key": f.IssuedKey} {
 		if ref != "" && !hwkey.IsRef(ref) {
 			return File{}, false, fmt.Errorf("%s: %s %q is not a key reference: it starts with pkcs11:, tpm: or secure-enclave:",
 				path, name, ref)
@@ -643,7 +647,7 @@ func ownedAlone(path string, fi fs.FileInfo, what string, trust groupTrust) erro
 // root-equivalent; nil trusts no group.
 type groupTrust func(gid uint32) bool
 
-// groupWriteTrusted is the macOS rule for a PKCS#11 module (Ryan, 2026-11-03):
+// groupWriteTrusted is the macOS rule for a PKCS#11 module (the owner, 2026-11-03):
 // the admin group, gid 80, counts as root, since its members can sudo and
 // Homebrew's prefix is group-admin by design (GHA run 41633453384). No other
 // group does, and no other GOOS trusts any.
@@ -925,9 +929,9 @@ func WritePrivateAll(files ...PrivateFile) error {
 	return nil
 }
 
-// SetKeys sets the top-level issued_key and touch_key of the config file at
+// SetKeys sets the top-level sign_in_key and touch_key of the config file at
 // path to the two key references, changed reporting whether the file's bytes
-// differ. It edits lines and never re-encodes: a top-level `issued_key:` or
+// differ. It edits lines and never re-encodes: a top-level `sign_in_key:` or
 // `touch_key:` line is replaced where it stands, or one is appended at the end
 // if absent, so every other byte (comments, order, quoting, blank lines) stays.
 // The result is parsed only to confirm it loads and the two keys are top-level
@@ -937,7 +941,7 @@ func WritePrivateAll(files ...PrivateFile) error {
 // reports it and does not call SetKeys for it.
 func SetKeys(path, issuedKey, touchKey string) (changed bool, err error) {
 	if issuedKey == "" || touchKey == "" {
-		return false, errors.New("userconfig: SetKeys sets both issued_key and touch_key")
+		return false, errors.New("userconfig: SetKeys sets both sign_in_key and touch_key")
 	}
 	const what = "port49 config file"
 	raw, err := readPrivate(path, maxFile, what, false)
@@ -945,7 +949,7 @@ func SetKeys(path, issuedKey, touchKey string) (changed bool, err error) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return false, err
 	}
-	want := map[string]string{"issued_key": issuedKey, "touch_key": touchKey}
+	want := map[string]string{"sign_in_key": issuedKey, "touch_key": touchKey}
 	out := setTopLevel(string(raw), want)
 	if out == string(raw) {
 		return false, nil
@@ -987,7 +991,7 @@ func setTopLevel(s string, want map[string]string) string {
 			lines[i] = k + ": " + strconv.Quote(v) + eol
 		}
 	}
-	for _, k := range []string{"issued_key", "touch_key"} {
+	for _, k := range []string{"sign_in_key", "touch_key"} {
 		if done[k] {
 			continue
 		}

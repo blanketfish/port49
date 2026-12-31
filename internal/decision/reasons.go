@@ -48,7 +48,7 @@ const (
 	PipeStageDenied       Reason = "pipe_stage_denied"
 	ServiceUnsupported    Reason = "service_unsupported"
 	EnableRefused         Reason = "enable_refused"
-	CeilingExceeded       Reason = "ceiling_exceeded"
+	MaxPrivilegeExceeded  Reason = "max_privilege_exceeded"
 	NoRuleMatched         Reason = "no_rule_matched"
 	NoPermitDominatesDeny Reason = "no_permit_dominates_deny"
 	ContextMissing        Reason = "context_missing"
@@ -58,9 +58,9 @@ const (
 	SessionExpired        Reason = "session_expired"
 	ContextStale          Reason = "context_stale"
 	CredentialRevoked     Reason = "credential_revoked"
-	// RevocationLifted: a revoke record for an operator lifting a revocation
+	// RevocationUndone: a revoke record for an operator lifting a revocation
 	// (spec §5.1.4, §5.7). A permit.
-	RevocationLifted Reason = "revocation_lifted"
+	RevocationUndone Reason = "revocation_undone"
 	// APIRightMissing: an API call asked to act on another principal's
 	// tokens, sessions or decisions, and the caller's subject declares no
 	// api: right that unlocks it (spec §2, §5.7; design §17). A denial; the
@@ -148,24 +148,24 @@ const (
 	// bundle swap made, written by the component that swapped (spec §5.7,
 	// §10).
 	EventInventoryChange = "inventory_change"
-	// EventDirectoryForget is not a decision: an operator removed a
+	// EventForgetPrincipal is not a decision: an operator removed a
 	// principal's directory membership, and with it the entry the principal
 	// was pinned to (spec §5.7; plan 7g, Ruling 3's escape).
-	EventDirectoryForget = "directory_forget"
-	// EventSecondFactorReset is not a decision: an operator reset a person's
+	EventForgetPrincipal = "forget_principal"
+	// EventResetSecondFactor is not a decision: an operator reset a person's
 	// second factor, or init-enrollments created the store (spec §5.7; §13
 	// decision 47).
-	EventSecondFactorReset = "second_factor_reset"
-	// EventSignInUnlock is not a decision: an operator cleared a principal's
+	EventResetSecondFactor = "reset_second_factor"
+	// EventUnlockSignIn is not a decision: an operator cleared a principal's
 	// failed sign-in count (spec §5.7; §13 decision 47).
-	EventSignInUnlock = "sign_in_unlock"
+	EventUnlockSignIn = "unlock_sign_in"
 	// EventInventorySync is a decision: whether a person may start a sync, or approve what waits, through the broker
 	// (spec §5.7; §13 decision 85). a record with no verdict for a start, deny api_right_missing for a caller without the right.
 	EventInventorySync = "sync_inventory"
-	// EventEnrollmentsImport is not a decision: an operator replaced or
+	// EventImportEnrollments is not a decision: an operator replaced or
 	// filled the enrollment store from an export (spec §5.7; §13 decision 47
 	// D13).
-	EventEnrollmentsImport = "enrollments_import"
+	EventImportEnrollments = "import_enrollments"
 	// EventGenericPlatform is not a decision: port49d serves an admitted
 	// device whose platform has no adapter with the generic adapter; one
 	// record per device per bundle (spec §5.7, §8).
@@ -183,7 +183,7 @@ const EventEnroll = "enroll"
 const EventRefresh = "refresh"
 
 // EventRevoke is a revocation by principal or by certificate, or one lifted
-// (spec §5.1.4, §5.7): deny credential_revoked, or permit revocation_lifted.
+// (spec §5.1.4, §5.7): deny credential_revoked, or permit revocation_undone.
 const EventRevoke = "revoke"
 
 // EventIdentity is GET /v1/identity: what the broker resolved the caller to
@@ -230,9 +230,9 @@ var reasons = []Reason{
 	TokenRedeemed, TokenNotFound, TokenSpent, DeviceMismatch, CredentialMismatch, ReceiptReplayed,
 	TokenKindMismatch, StoreUnavailable,
 	ContextMatched, EscalationGranted, PermitDominates, PipeStageDenied, ServiceUnsupported, EnableRefused,
-	CeilingExceeded, NoRuleMatched, NoPermitDominatesDeny, ContextMissing, UsernameMismatch, RemAddrMismatch,
+	MaxPrivilegeExceeded, NoRuleMatched, NoPermitDominatesDeny, ContextMissing, UsernameMismatch, RemAddrMismatch,
 	PrivilegeExceeded, SessionExpired, ContextStale, CredentialRevoked, DeviceUnknown, PlatformUnknown,
-	BlobUnavailable, BlobPlatformMismatch, DeviceQuarantined, ProjectionFailClosed, RevocationLifted,
+	BlobUnavailable, BlobPlatformMismatch, DeviceQuarantined, ProjectionFailClosed, RevocationUndone,
 	APIRightMissing, CertificateIssued,
 	PerLoginMFARequired, PerLoginMFAProved, PerLoginMFARefused, PerLoginMFAUnavailable,
 	AdminTouchRequired, AdminTouchProved, AdminTouchRefused, AdminTouchUnavailable,

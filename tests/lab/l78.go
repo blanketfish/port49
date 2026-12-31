@@ -89,7 +89,7 @@ scopes:
 roles:
   - {name: l78, privilege: admin, permit: [%s], deny: [%s]}
 subjects:
-  - {name: qual_operator, identity: ["user:alice@slice.port49.test"], username: qual01, token_ttl: 60s}
+  - {name: qual_operator, principal: ["user:alice@slice.port49.test"], username: qual01, token_ttl: 60s}
 grants:
   - {subject: qual_operator, scope: qual_junos, roles: [l78], max_privilege: admin}
 %s`, s.Target, quoteAll(permits), quoteAll(l78Denies[:s.Deny]), qualPolicyKeys)

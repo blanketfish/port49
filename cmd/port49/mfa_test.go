@@ -107,7 +107,7 @@ func (s *secretSink) check(t *testing.T, texts ...string) {
 }
 
 // mfaLab is a real broker that asks for a second factor on every device, and
-// an agent in this process holding a hardware-style session key and, when
+// an agent in this process holding a hardware-style sign-in key and, when
 // asked, a touch key on the same fake token, with attestations the test PIV
 // root signs.
 type mfaLab struct {
@@ -371,7 +371,7 @@ func TestTokenFallsBackToTheSignInWhenNoTouchKey(t *testing.T) {
 // status says why; the command says it, and goes on to the sign-in when the
 // device accepts it, and stops when the device accepts a touch alone.
 func TestATouchKeyThatCannotProveIsNotTried(t *testing.T) {
-	const why = "your session key is in the TPM; touch_key needs a session key on the same token"
+	const why = "your sign-in key is in the TPM; touch_key needs a sign-in key on the same token"
 	for _, tc := range []struct {
 		name    string
 		methods []string
@@ -604,7 +604,7 @@ func TestTouchOnlyRefusalForATPMKey(t *testing.T) {
 		sock := statusStub(t, agent.Status{SessionKeyStore: store}, req)
 		code, errb := runToken(t, sock, false)
 		const want = "this device accepts only hardware_key_touch, and hardware_key_touch needs both keys on one YubiKey; " +
-			"your session key is not on one: run `port49 hwkey setup`, then `port49 login` again"
+			"your sign-in key is not on one: run `port49 hwkey setup`, then `port49 login` again"
 		if code != 1 || !strings.Contains(errb, want) {
 			t.Fatalf("%s: exit %d, stderr %q lacks %q", store, code, errb, want)
 		}

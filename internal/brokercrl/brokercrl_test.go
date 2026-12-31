@@ -236,7 +236,7 @@ func TestTheLastGoodListOutlivesTheServerUntilItsNextUpdate(t *testing.T) {
 // An intermediate naming no distribution point (step-ca's default) is passed
 // over under check, and the leaf it issued is still checked (decision 45
 // ruling 9; pre-flight I10). Under require it is refused: it is a link with no
-// fetchable list (Ryan, 2026-10-12).
+// fetchable list (the owner, 2026-10-12).
 func TestAnIntermediateWithNoDistributionPoint(t *testing.T) {
 	for _, tc := range []struct {
 		serve   string
@@ -317,7 +317,7 @@ func TestAFailedFetchIsRememberedForAMinute(t *testing.T) {
 // Only http and https distribution points are fetched. A leaf naming only
 // others (AD CS issues ldap:// by default), or none, names no fetchable one:
 // under check it is not checked and nothing is said; under require it is
-// refused, saying what to add (R9, Ryan 2026-10-12).
+// refused, saying what to add (R9, the owner 2026-10-12).
 func TestALeafWithNoFetchableDistributionPoint(t *testing.T) {
 	now := time.Now()
 	for _, tc := range []struct {

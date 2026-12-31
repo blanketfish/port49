@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
+	"github.com/blanketfish/port49/internal/renames"
 	"github.com/blanketfish/port49/internal/version"
 )
 
@@ -64,6 +65,13 @@ func helpFor(name string) cmdhelp.Command {
 // noCommand answers a command line whose first words are not a command's, and is exit 2: it lists the
 // commands of the group the line starts with (`port49 policy`), or else every command.
 func noCommand(args []string, stderr io.Writer) int {
+	if len(args) >= 2 {
+		// A command that was renamed says its new name, in the form every old name uses.
+		if msg, ok := renames.CommandHint("port49 "+args[0], args[1]); ok {
+			fmt.Fprintf(stderr, "port49 %s: %s\nRun \"port49 %s\" to see its commands.\n", args[0], msg, args[0])
+			return 2
+		}
+	}
 	var group, all []cmdhelp.Command
 	names, _ := cmdhelp.ByCommand(cmdhelp.Forms("port49", usage))
 	for _, n := range names {

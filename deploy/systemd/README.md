@@ -89,11 +89,11 @@ Ansible, Puppet and other tools can put the same files in place, and so can a
 [secret manager](https://blanketfish.github.io/port49/latest/install/secret-managers/). Each file needs the
 [owner and mode port49 asks for](https://blanketfish.github.io/port49/latest/install/secret-managers/#the-secret-file-rule).
 
-1. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+1. Make the encryption key with [`port49d key encryption`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption). It encrypts what port49
    keeps in etcd. On **the port49d server**, it writes one copy for port49d and one for the broker:
 
     ```sh title="On the port49d server"
-    sudo port49d key sealing
+    sudo port49d key encryption
     ```
 
     !!! warning "Copy `/etc/port49/secrets/encryption.key` to offline storage now"
@@ -206,7 +206,7 @@ broker:
     issuance: {}
 ```
 
-**More than one.** Put one entry for each way under `humans:`. While the `x509` entry stays, keep `certificate_status` and `client-ca.pem`.
+**More than one.** Put one entry for each way under `humans:`. While the `certificate` entry stays, keep `certificate_status` and `client-ca.pem`.
 
 ## 5. Give port49 its etcd roles
 
@@ -238,7 +238,7 @@ etcdctl role list
 etcdctl auth status
 ```
 
-**You should see:** `port49_broker`, `port49_daemon` and `root`, then `Authentication Status: true`.
+**You should see:** `port49_broker`, `port49_daemon` (port49d's role) and `root`, then `Authentication Status: true`.
 
 ## 6. Start port49
 
@@ -342,8 +342,6 @@ sudo cp -a /etc/port49 /root/port49-etc-before-<version>
 ## 3. Apply the etcd roles when the release notes say so
 
 Do this before any restart: a new port49d can refuse to start for a grant the old roles lack. port49d doesn't apply them for you.
-
-A release that stores which key version each device used adds one grant to the `port49_daemon` role (read-write on `ku/`). Without it port49d starts and serves logins, and `port49 keys status` can't answer; port49d's log prints the one `etcdctl` command that is missing, and `store-roles` prints it with the others.
 
 1. On one port49d server, install the new package (the first command of step 4). Nothing restarts.
 2. Print the roles with [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) and run them as etcd's root,
@@ -539,7 +537,7 @@ broker.state_dir <dir> cannot be written by this process (uid N): permission den
 ## etcd's roles are not in force
 
 ```text title="What the log says"
-stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
+stores.directory.etcd.port49d: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
 ```
 
 While etcd's authentication is off, any certificate can read and write everything, so `port49d` doesn't start.

@@ -40,7 +40,7 @@ var commandPurposes = map[string]string{
 	"directory forget":              "Forget which directory entry belongs to a person or workload.",
 	"directory reset-second-factor": "Let someone who lost their authenticator set up a new one.",
 	"directory unlock":              "Clear someone's failed password sign-ins, so they can try again.",
-	"directory import":              "Restore people's second factors from an export.",
+	"directory import-enrollments":  "Restore people's second factors from an export.",
 }
 
 // commandNotes is what a reader needs beside the flags: what the command changes, and what it can break.
@@ -79,7 +79,7 @@ var commandNotes = map[string]string{
 	"policy diff": "It fails on new access that no test in the new policy expects. Run it in CI on every policy change.\n\n" +
 		"It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If " +
 		"that is planned, it prints the line to add to the policy.",
-	"inventory diff": "Give two files, or use --service to compare an older published inventory with the current " +
+	"inventory diff": "Give two files with --old and --new, or use --service to compare an older published inventory with the current " +
 		"one. With --service it waits up to 1 minute for an answer.",
 	"inventory sync": "It goes through your agent and a broker, so run `port49 login` first. It needs the right sync_inventory in your policy, " +
 		"and an approval needs a touch of your security key. It waits up to 6 minutes. " +
@@ -99,12 +99,12 @@ var commandNotes = map[string]string{
 	"keys status":          "Needs port49 login first, and the read_key_status right. port49d stores the key each device used, so a device counts after its next login. Times can be 10 minutes behind. Read this before you remove an old version: a device that still uses it would lose port49 and fall back to its local login. With log files it reads those and needs no broker. Use that when the broker is down, after a restart of a port49d without etcd, or for several regions.",
 	"keys show":            "It never prints the key itself.",
 	"hwkey setup": "It changes nothing on the security key. If something is missing there, it prints the ykman " +
-		"commands that add it. It writes issued_key and touch_key to your config file only when every check passes, " +
+		"commands that add it. It writes sign_in_key and touch_key to your config file only when every check passes, " +
 		"and asks before it replaces a key already there.",
 	"revoke": "Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, " +
-		"--lift needs lift_revocations, and --list needs either. Every change except --mine also needs a press of " +
+		"--undo needs undo_revocations, and --list needs either. Every change except --mine also needs a press of " +
 		"your security key.\n\n" +
-		"Revoking someone else's principal, or any certificate, locks it out until someone lifts it. Naming your own " +
+		"Revoking someone else's principal, or any certificate, locks it out until someone undoes it. Naming your own " +
 		"principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has " +
 		"revoke_others. The other forms end sessions, and the person can sign in again.\n\n" +
 		"port49 can't close a session on a device. It refuses the next command, but a device that asks port49 only at " +
@@ -112,12 +112,12 @@ var commandNotes = map[string]string{
 		"If every broker is down, use `port49-broker revoke --offline` on the broker's host.",
 	"directory forget": "Use it when someone's directory entry was deleted and made again, so port49 refuses the new " +
 		"one. First confirm that the new entry is the same person: the next sign-in ties the name to whatever entry " +
-		"the directory returns. Needs the forget_principals right and a press of your security key.",
+		"the directory returns. Needs the forget_principal right and a press of your security key.",
 	"directory reset-second-factor": "Their old authenticator stops working at once. Until they set up a new one, or " +
 		"the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is " +
 		"asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.",
 	"directory unlock": "Needs the unlock_sign_in right and a press of your security key.",
-	"directory import": "It replaces every second factor the broker holds with those in the export. Make an export on " +
+	"directory import-enrollments": "It replaces every second factor the broker holds with those in the export. Make an export on " +
 		"the broker's host with `port49-broker export-enrollments` (or `port49d export-enrollments`, if port49d runs " +
 		"the broker). Needs the import_enrollments right and a press of your security key.",
 }
@@ -137,7 +137,7 @@ var commandExamples = map[string]string{
 	"policy test":                   "port49 policy test --policy policy.yaml --inventory inventory.yaml",
 	"policy replay":                 "port49 policy replay decisions.jsonl",
 	"policy diff":                   "port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml",
-	"inventory diff":                "port49 inventory diff --policy policy.yaml inventory.yaml inventory-new.yaml",
+	"inventory diff":                "port49 inventory diff --policy policy.yaml --old inventory.yaml --new inventory-new.yaml",
 	"inventory sync":                "port49 inventory sync --dry-run",
 	"inventory export":              "port49 inventory export --service https://port49-inventory.example.com:8445 \\\n  --ca ca.pem --cert alice.pem --key alice-key.pem \\\n  --verify-key signing.pub --out inventory.yaml",
 	"access review":                 "port49 access review --policy policy.yaml --inventory inventory.yaml --subject netops",
@@ -152,11 +152,11 @@ var commandExamples = map[string]string{
 	"keys show":                     "port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1",
 	"hwkey setup":                   "port49 hwkey setup",
 	"hwkey status":                  "port49 hwkey status",
-	"revoke":                        "port49 revoke --principal user:alice@example.com\nport49 revoke --lift --principal user:alice@example.com",
+	"revoke":                        "port49 revoke --principal user:alice@example.com\nport49 revoke --undo --principal user:alice@example.com\nport49 revoke --undo --unknown-kind KIND --unknown-key KEY",
 	"directory forget":              "port49 directory forget user:alice@example.com",
 	"directory reset-second-factor": "port49 directory reset-second-factor user:alice@example.com",
 	"directory unlock":              "port49 directory unlock user:alice@example.com",
-	"directory import":              "port49 directory import < enrollments.sealed",
+	"directory import-enrollments":  "port49 directory import-enrollments < enrollments.sealed",
 }
 
 // commandExits is the exit codes the code defines for a command, where a script needs them. The
