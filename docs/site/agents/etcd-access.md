@@ -27,7 +27,7 @@ Those records are encrypted, and each one opens only in its own place. But they 
 | Put back the record of a reset while the person may still enroll, or delete the person's authenticator while enrollment is open | The person's directory password | They enroll an authenticator of their own | Tested |
 | Put back the authenticator's record from before a sign-in | The directory password and a code that was just used | The code works a second time while it is valid | Tested |
 | Put back a used challenge or proof of a second factor | The person's connection or agent session, within five minutes of the challenge | One proof, such as a touch, counts once more at each other broker, or after a broker restarts | Tested |
-| Delete the counts of wrong tries | A guess at a password or code | The waits in etcd are gone. Each broker also remembers a person's tries itself, for an hour after the last one or until it restarts, so a guesser gets about five tries an hour at each broker. The limit for each address is only in etcd | Tested for the waits, read for the rest |
+| Delete the counts of wrong tries | A guess at a password or code | The waits in etcd are gone. Each broker also remembers a person's tries itself, for an hour after the last one or until it restarts, so a guesser gets about five tries an hour at each broker. An older unlock of the person that is put back gives five more tries at a broker that has restarted. The limit for each address is only in etcd | Tested for the waits, read for the rest |
 | Delete the note that a sign-in at the identity provider was already used | That sign-in's ID token, still accepted, and the private key it was made for. Also the touch, where one is required | A second certificate for the same person and the same key | Read |
 | Put back a session, or lower port49's record of the newest one, while every port49 process is stopped | A login on that device under that username | An older session counts as the current one: another person's rights under a shared username, or a session that its owner had ended. A revocation of the person or certificate still applies | Read |
 | Keep a session from ending because nobody uses it | The session | It lasts until the end that is encrypted in it, or without end where [`max_session_age`](../reference/config/policy.md#roles-max_session_age) is `never` | Read |
@@ -49,10 +49,11 @@ All of this is read in the code.
 
 ## What they can stop {#stop}
 
-All of this is read in the code.
+All of this is read in the code, except where it says tested.
 
 - **Delete or damage any record:** people have to log in, prove or enroll again, or are refused.
 - **Write revocations, long waits, refusals or session numbers for a name:** that person is refused, on one device or everywhere.
+- **Damage a person's unlock:** `port49 directory unlock` can fail for that person until someone deletes the record from etcd. This one is tested.
 - **Damage what port49 reads when it starts:** the broker or port49d may refuse to start, until someone deletes the key that its message names.
 - **Give a sign-in to somebody else:** when that person signs out, port49 withdraws the wrong person's unused tokens.
 
