@@ -45,7 +45,7 @@ every line below.
 | 5. port49d and the broker to the inventory service | HTTPS, TLS 1.2 or later | Certificates on both sides. The device list is also signed |
 | 6. port49d and the broker to etcd | gRPC over TLS 1.2 or later | Certificates on both sides. Each program has its own etcd user |
 | 7. Person or script to the device | SSH, or what the device offers | The device's host key, and the token as the password |
-| 8. Device to port49d | TACACS+ over TCP, or over TLS 1.3 ([RFC 9887](https://www.rfc-editor.org/rfc/rfc9887)) | TCP: the device's address and a shared key. TLS: certificates on both sides |
+| 8. Device to port49d | TACACS+ over TCP, or over TLS 1.3 ([RFC 9887](https://www.rfc-editor.org/rfc/rfc9887)) | TCP: the device's address and the TACACS+ key. TLS: certificates on both sides |
 
 ## What is secret, and where it is {#secrets}
 
@@ -193,7 +193,7 @@ What to do about each one is in the last column of [Keys and certificates](../op
 
 ## What you must do yourself {#your-part}
 
-- **Protect the management network, or use TLS.** Over plain TCP, TACACS+ hides its content with MD5 and the shared key. That isn't encryption, as
+- **Protect the management network, or use TLS.** Over plain TCP, TACACS+ hides its content with MD5 and the TACACS+ key. That isn't encryption, as
   [RFC 8907, section 10](https://www.rfc-editor.org/rfc/rfc8907#section-10) says itself. Where a device can do it, [use TLS](../install/tls.md).
 - **Close open sessions after a revocation.** Junos and SR Linux don't ask port49 about each command, so a session that is open goes on.
   `port49 revoke` [lists them](../operate/people/revoke.md#close-open-sessions).
