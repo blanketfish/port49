@@ -23,6 +23,11 @@ fake value standing in for the secret, is enough.
 We'll acknowledge your report and keep you informed as we work on it. Once a fix is released, we'll
 credit you in the advisory, unless you'd rather we didn't.
 
+## Threat model
+
+The [threat model](https://blanketfish.github.io/port49/latest/reference/threat-model/) says what port49
+protects, what an attacker gets from each part, what you must do yourself, and how port49 was tested.
+
 ## Supported versions
 
 port49 is pre-release. Until the first beta, `v0.1.0`, fixes land on `main` only.
