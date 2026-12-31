@@ -218,7 +218,7 @@ func challengeKey(ch []byte, principal string) string {
 }
 
 func provedKey(ch []byte, principal, fingerprint, agentSHA256 string) string {
-	return store.ProvedOncePrefix + mfaSum(string(ch), principal, fingerprint, agentSHA256)
+	return "plm-proved/" + mfaSum(string(ch), principal, fingerprint, agentSHA256)
 }
 
 // proofKey is the reuse key, over agent_sha256, never the raw session
@@ -257,6 +257,12 @@ type challengeRecord struct {
 	Principal   string `json:"principal"`
 	Fingerprint string `json:"fingerprint"`
 	AgentSHA256 string `json:"agent_sha256"`
+	// IssuedAt is when the challenge was issued. A proof is refused for a
+	// challenge older than mfaChallengeTTL, and the proved record carries
+	// this time, not the proof's: the time from a challenge's issue to the
+	// last mint it covers is then at most mfaChallengeTTL, whatever is
+	// written back.
+	IssuedAt time.Time `json:"issued_at"`
 }
 
 // provedRecord is what a proved challenge's once-only record holds.
@@ -300,7 +306,8 @@ func (b *Broker) issueChallenge(ctx context.Context, c caller, agentSHA256 strin
 	if _, err := rand.Read(ch); err != nil {
 		return nil, time.Time{}, err
 	}
-	rec, err := json.Marshal(challengeRecord{Principal: c.principal, Fingerprint: c.cred.Fingerprint, AgentSHA256: agentSHA256})
+	rec, err := json.Marshal(challengeRecord{Principal: c.principal, Fingerprint: c.cred.Fingerprint, AgentSHA256: agentSHA256,
+		IssuedAt: b.Now()})
 	if err != nil {
 		return nil, time.Time{}, err
 	}
@@ -344,10 +351,12 @@ func (b *Broker) takeProved(ctx context.Context, c caller, agentSHA256, challeng
 		return nil, nil
 	}
 	// A proved record is sealed to its key and so cannot be made up, but a
-	// real one can be saved and written back after it was used. It covers a
-	// mint only for as long as the challenge it belongs to could live, by the
-	// time sealed inside it.
-	if b.Now().Sub(rec.At) > mfaChallengeTTL {
+	// real one can be saved and written back after it was used. Its time is
+	// the challenge's issue time, so it covers a mint only for as long as the
+	// challenge could live; and this broker takes one key once inside that
+	// time. A second broker keeps its own memory, and a restart empties it.
+	if b.Now().Sub(rec.At) > mfaChallengeTTL ||
+		!b.spent.spend("p "+provedKey(ch, c.principal, c.cred.Fingerprint, agentSHA256), b.Now()) {
 		return nil, nil
 	}
 	return &provedChallenge{Method: policy.MFAMethod(rec.Method), At: rec.At}, nil
@@ -655,7 +664,10 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var bind challengeRecord
-	if json.Unmarshal(recRaw, &bind) != nil || bind.Principal != c.principal {
+	if json.Unmarshal(recRaw, &bind) != nil || bind.Principal != c.principal ||
+		now.Sub(bind.IssuedAt) > mfaChallengeTTL || !b.spent.spend("c "+challengeKey(ch, c.principal), now) {
+		// Unreadable, another's, past its life, or spent already here: a real
+		// record written back after use proves nothing again.
 		refuse(unknown)
 		return
 	}
@@ -674,7 +686,7 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 	// An idp_mfa proof writes no once-record of its own: its ID token's nonce names this challenge,
 	// and the challenge was taken above, so a second use of the token finds it spent.
 
-	prov, _ := json.Marshal(provedRecord{Method: string(method), At: now})
+	prov, _ := json.Marshal(provedRecord{Method: string(method), At: bind.IssuedAt})
 	if _, err := b.Store.PutOnce(ctx, provedKey(ch, c.principal, bind.Fingerprint, bind.AgentSHA256), prov,
 		mfaChallengeTTL); err != nil {
 		storeDown()

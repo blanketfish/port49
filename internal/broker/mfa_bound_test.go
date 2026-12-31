@@ -106,7 +106,7 @@ func TestAForgedProvedChallengeCoversNothing(t *testing.T) {
 	if it := f.mint(t, f.alice, "core-sw01", ch).Results[0]; it.Reason != "per_login_mfa_required" {
 		t.Fatalf("a made-up proved challenge covered a mint: %+v", it)
 	}
-	if n := testutil.ToFloat64(failures.WithLabelValues("proved challenge")); n != 1 {
+	if n := testutil.ToFloat64(failures.WithLabelValues("once-only record")); n != 1 {
 		t.Fatalf("the unopenable record was counted %v times", n)
 	}
 }
@@ -139,5 +139,133 @@ func TestAPutBackProvedChallengeLapsesWithTheChallenge(t *testing.T) {
 	putBack()
 	if it := f.mint(t, f.alice, "core-sw01", ch).Results[0]; it.Reason != "per_login_mfa_required" {
 		t.Fatalf("a proved challenge written back after its challenge lapsed covered a mint: %+v", it)
+	}
+}
+
+// idpProof proves the challenge ch for alice by her identity provider, and
+// returns the status.
+func (f *mfaFixture) idpProof(t *testing.T, ch string) int {
+	t.Helper()
+	tok := f.idToken(t, idTokenOpts{principal: "alice@example.com", nonceFor: ch, amr: []string{"mfa"}, authTime: f.clock.Now()})
+	return f.proveIdP(t, tok, ch)
+}
+
+// A real challenge record, saved and written back after it was used, proves
+// nothing again: not at once (the broker has spent it), and not after its
+// lifetime (its issue time is sealed inside it).
+func TestAPutBackChallengeProvesNoMore(t *testing.T) {
+	f := newMFAFixture(t, withReuseFor(0))
+	tap, _ := sealedMFA(f)
+	ch, raw, _ := f.mustAsk(t, f.alice, tap)
+	ctx := context.Background()
+	key := challengeKey(raw, alicePrincipal)
+	saved, err := f.st.TakeOnce(ctx, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBack := func() {
+		if ok, err := f.st.PutOnce(ctx, key, saved, time.Hour); !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+	}
+	putBack()
+	if code := f.idpProof(t, ch); code != 200 {
+		t.Fatalf("the real proof = %d", code)
+	}
+	if it := f.mint(t, f.alice, "core-sw01", ch).Results[0]; it.Verdict != "permit" {
+		t.Fatalf("the real mint: %+v", it)
+	}
+	putBack()
+	if code := f.idpProof(t, ch); code == 200 {
+		t.Fatal("a challenge written back at once proved again")
+	}
+	f.clock.Advance(mfaChallengeTTL + time.Minute)
+	putBack()
+	if code := f.idpProof(t, ch); code == 200 {
+		t.Fatal("a challenge written back after its lifetime proved again")
+	}
+	if it := f.mint(t, f.alice, "core-sw01", ch).Results[0]; it.Reason != "per_login_mfa_required" {
+		t.Fatalf("a mint after the put-backs: %+v", it)
+	}
+}
+
+// A challenge record a writer made up, naming another certificate and agent,
+// or holding nothing, takes no proof: the person's proof goes nowhere.
+func TestAMadeUpChallengeTakesNoProof(t *testing.T) {
+	for name, forge := range map[string]func(mine challengeRecord) []byte{
+		"another certificate and agent": func(mine challengeRecord) []byte { b, _ := json.Marshal(mine); return b },
+		"nothing":                       func(challengeRecord) []byte { return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newMFAFixture(t)
+			tap, failures := sealedMFA(f)
+			f.mustAsk(t, f.aliceOtherCert, tap)
+			mine := tap.binding()
+			ch, raw, _ := f.mustAsk(t, f.alice, tap)
+			ctx := context.Background()
+			key := challengeKey(raw, alicePrincipal)
+			if _, err := f.st.TakeOnce(ctx, key); err != nil {
+				t.Fatal(err)
+			}
+			if ok, err := f.st.PutOnce(ctx, key, forge(mine), mfaChallengeTTL); !ok || err != nil {
+				t.Fatal(ok, err)
+			}
+			if code := f.idpProof(t, ch); code == 200 {
+				t.Fatal("a proof was taken for a challenge made up by a writer")
+			}
+			if it := f.mint(t, f.aliceOtherCert, "core-sw01", "").Results[0]; it.Reason != "per_login_mfa_required" {
+				t.Fatalf("the other certificate was covered: %+v", it)
+			}
+			if name != "nothing" && testutil.ToFloat64(failures.WithLabelValues("once-only record")) < 1 {
+				t.Fatal("the unopenable challenge was not counted")
+			}
+		})
+	}
+}
+
+// A proved challenge holding nothing covers no mint.
+func TestAnEmptyProvedChallengeCoversNothing(t *testing.T) {
+	f := newMFAFixture(t)
+	tap, _ := sealedMFA(f)
+	ch, raw, bind := f.mustAsk(t, f.alice, tap)
+	if ok, err := f.st.PutOnce(context.Background(), provedKey(raw, alicePrincipal, bind.Fingerprint, bind.AgentSHA256),
+		nil, mfaChallengeTTL); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if it := f.mint(t, f.alice, "core-sw01", ch).Results[0]; it.Reason != "per_login_mfa_required" {
+		t.Fatalf("an empty proved record covered a mint: %+v", it)
+	}
+}
+
+// The time from a challenge's issue to the last mint it covers is at most
+// the challenge's lifetime: a proof made late in it, saved and written back
+// after the lifetime, covers nothing.
+func TestAProvedChallengeLapsesFromTheChallengesIssue(t *testing.T) {
+	f := newMFAFixture(t, withReuseFor(0))
+	tap, _ := sealedMFA(f)
+	ch, raw, bind := f.mustAsk(t, f.alice, tap)
+	f.clock.Advance(4 * time.Minute)
+	if code := f.idpProof(t, ch); code != 200 {
+		t.Fatalf("the proof = %d", code)
+	}
+	ctx := context.Background()
+	key := provedKey(raw, alicePrincipal, bind.Fingerprint, bind.AgentSHA256)
+	saved, err := f.st.TakeOnce(ctx, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := f.st.PutOnce(ctx, key, saved, time.Hour); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if it := f.mint(t, f.alice, "core-sw01", ch).Results[0]; it.Verdict != "permit" {
+		t.Fatalf("the real mint: %+v", it)
+	}
+	f.clock.Advance(2 * time.Minute)
+	f.b.spent = spentSet{} // as if another broker, or a restart, took it
+	if ok, err := f.st.PutOnce(ctx, key, saved, time.Hour); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if it := f.mint(t, f.alice, "core-sw01", ch).Results[0]; it.Reason != "per_login_mfa_required" {
+		t.Fatalf("a proved challenge written back 6 minutes after the challenge covered a mint: %+v", it)
 	}
 }

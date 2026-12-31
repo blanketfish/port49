@@ -265,7 +265,11 @@ type Broker struct {
 	// enrollLost is why the enrollment store is lost, "" when it is not;
 	// enrollLostSaid is the why its error line last said. Guarded by
 	// enrollMu, which EnrollmentStoreLost takes on every sign-in.
-	enrollMu       sync.Mutex
+	enrollMu sync.Mutex
+	// spent and tries are this broker's own memory of once-only keys taken and
+	// of a person's sign-in tries (local_memory.go).
+	spent          spentSet
+	tries          localTries
 	enrollLost     string
 	enrollChecked  bool // a check has got an answer
 	enrollLostSaid string
