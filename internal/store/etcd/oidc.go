@@ -35,7 +35,7 @@ func (s *Store) PutOnce(ctx context.Context, key string, value []byte, ttl time.
 	}
 	now := s.now()
 	wrote := false
-	err := casAs(ctx, s.tok, s.tokLeases, s.k.once(key), "once-only record", func(r onceRec) bool { return now.Before(r.ExpiresAt) },
+	err := casRepair(ctx, s.tok, s.tokLeases, s.k.once(key), "once-only record", func(r onceRec) bool { return now.Before(r.ExpiresAt) },
 		func(r *onceRec, found bool) (bool, time.Time, bool, error) {
 			if found {
 				wrote = false
@@ -56,6 +56,15 @@ func (s *Store) TakeOnce(ctx context.Context, key string) ([]byte, error) {
 		var r onceRec
 		mod, ok, err := getJSONAs(ctx, s.tok, k, "once-only record", &r)
 		switch {
+		case errors.Is(err, errNotDecoded):
+			// A record that cannot be read is deleted and is no record: it
+			// never stands in the way of the next one.
+			if resp, derr := s.tok.Txn(ctx).If(unchanged(k, mod)).Then(clientv3.OpDelete(k)).Commit(); derr != nil {
+				return nil, unavailable(derr)
+			} else if !resp.Succeeded {
+				continue
+			}
+			return nil, store.ErrNotFound
 		case err != nil:
 			return nil, err
 		case !ok:
@@ -209,7 +218,7 @@ func (s *Store) PutMFAProof(ctx context.Context, p store.MFAProof, ttl time.Dura
 		return store.ErrBadTTL
 	}
 	now := s.now()
-	return casAs(ctx, s.tok, s.tokLeases, s.k.mfaProof(p.Key), "per-login proof", func(r mfaProofRec) bool { return now.Before(r.ExpiresAt) },
+	return casRepair(ctx, s.tok, s.tokLeases, s.k.mfaProof(p.Key), "per-login proof", func(r mfaProofRec) bool { return now.Before(r.ExpiresAt) },
 		func(r *mfaProofRec, found bool) (bool, time.Time, bool, error) {
 			next := mfaProofRec{Method: p.Method, At: p.At, ExpiresAt: now.Add(ttl), Sealed: p.Sealed}
 			if found {
@@ -227,6 +236,8 @@ func (s *Store) GetMFAProof(ctx context.Context, key string) (store.MFAProof, er
 	var r mfaProofRec
 	_, ok, err := getJSONAs(ctx, s.tok, s.k.mfaProof(key), "per-login proof", &r)
 	switch {
+	case errors.Is(err, errNotDecoded):
+		return store.MFAProof{}, store.ErrNotFound // a proof that cannot be read is no proof
 	case err != nil:
 		return store.MFAProof{}, err
 	case !ok || !s.now().Before(r.ExpiresAt):

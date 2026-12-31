@@ -113,6 +113,8 @@ type signInAttempt struct {
 	// localTries is the same tries in this broker's memory, keyed by the
 	// person alone (localTryKey).
 	localTries []triedKey
+	// unlockedAt is the person's sealed unlock, zero for none.
+	unlockedAt time.Time
 	// touched is set once the request's security key touch was proved, and
 	// said in the issue record (spec §13 decision 77).
 	touched bool
@@ -413,7 +415,7 @@ func (s *signInAttempt) unlockedKey(ctx context.Context, principal string) bool 
 		s.storeUnavailable(principal, "unlock", err, "")
 		return false
 	}
-	s.principalKey = attemptKey(principal, at)
+	s.principalKey, s.unlockedAt = attemptKey(principal, at), at
 	return true
 }
 
@@ -437,7 +439,7 @@ func (s *signInAttempt) underPrincipalLimit(ctx context.Context, cfg *oidc.Passw
 	// the two waits applies. Keyed by the person alone, not under an unlock,
 	// which is a record in the store too.
 	lkey := localTryKey(principal)
-	lt := s.b.tries.note(lkey, cfg.FailuresPerPrincipal, s.b.Now())
+	lt := s.b.tries.note(lkey, cfg.FailuresPerPrincipal, s.b.Now(), s.unlockedAt)
 	if lt.Held {
 		s.ctx = ctx
 		s.waiting(principal, lt.Until)

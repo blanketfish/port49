@@ -14,7 +14,8 @@
 //     request key;
 //   - a second factor's kept proof, and the value of every once-only record
 //     (a challenge, a proved challenge, an enrollment's handle), each bound
-//     to its key.
+//     to its key;
+//   - a person's unlock (enrollments.go), bound to the person.
 //
 // A store write can then delete, or put back an earlier record sealed for
 // the same key, and nothing else: it cannot zero a revocation, raise a
@@ -38,7 +39,7 @@
 // sealed, for the same reason, and a read takes the later of the two. The
 // once-only records that hold no value (a logout token's id, a spent sign-in)
 // are markers: a store writer can delete or pre-write one, which sealing
-// would not stop (spec §13, decision 91).
+// would not stop (spec §13, decision 92).
 //
 // A challenge or a proved challenge written back after it was used is limited
 // by the time sealed in it (internal/broker/mfa.go), not by the Ledger.
@@ -1109,7 +1110,7 @@ func (w *wrapped) SupersededAt(ctx context.Context, k store.TokenKey) (time.Time
 }
 
 // PutOnce seals every value that is not empty to its key, and TakeOnce opens
-// it (spec §13, decision 91): a once-only record with a value is a challenge
+// it (spec §13, decision 92): a once-only record with a value is a challenge
 // and its binding, a proved challenge or an enrollment's handle, each naming
 // someone and each trusted to let them in. A record with no value (a logout
 // token's jti, a spent sign-in) has nothing to seal, so a logout needs no

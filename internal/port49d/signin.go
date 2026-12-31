@@ -422,6 +422,22 @@ func (l *lateEnrollments) GetUnlock(ctx context.Context, principal string) (time
 	return in.GetUnlock(ctx, principal)
 }
 
+func (l *lateEnrollments) GetUnlockSealed(ctx context.Context, principal string) ([]byte, error) {
+	in, err := l.get()
+	if err != nil {
+		return nil, err
+	}
+	return in.GetUnlockSealed(ctx, principal)
+}
+
+func (l *lateEnrollments) PutUnlockSealed(ctx context.Context, principal string, sealed []byte) error {
+	in, err := l.getFresh()
+	if err != nil {
+		return err
+	}
+	return in.PutUnlockSealed(ctx, principal, sealed)
+}
+
 func (l *lateEnrollments) PutUnlock(ctx context.Context, principal string, at time.Time) error {
 	in, err := l.getFresh()
 	if err != nil {

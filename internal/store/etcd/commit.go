@@ -130,6 +130,19 @@ func cas[R any](ctx context.Context, cli clientv3.KV, ls *leases, key string, li
 // carries (plan 7h).
 func casAs[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, live func(R) bool,
 	f func(r *R, found bool) (write bool, exp time.Time, keep bool, err error)) error {
+	return casAsR(ctx, cli, ls, key, what, false, live, f)
+}
+
+// casRepair is casAs for a record that is only a mark or a proof: one that does
+// not decode is read as absent and written over, so that it never stands in the
+// way of the next write.
+func casRepair[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, live func(R) bool,
+	f func(r *R, found bool) (write bool, exp time.Time, keep bool, err error)) error {
+	return casAsR(ctx, cli, ls, key, what, true, live, f)
+}
+
+func casAsR[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, repair bool, live func(R) bool,
+	f func(r *R, found bool) (write bool, exp time.Time, keep bool, err error)) error {
 	for round := 0; ; round++ {
 		if round > 0 {
 			if err := casBackoff(ctx, round); err != nil {
@@ -145,9 +158,14 @@ func casAs[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what st
 		found := false
 		if len(resp.Kvs) == 1 {
 			if err := json.Unmarshal(resp.Kvs[0].Value, &r); err != nil {
-				return notDecoded(what)
+				if !repair {
+					return notDecoded(what)
+				}
+				var zero R
+				r, mod, found = zero, resp.Kvs[0].ModRevision, false
+			} else {
+				mod, found = resp.Kvs[0].ModRevision, live(r)
 			}
-			mod, found = resp.Kvs[0].ModRevision, live(r)
 			if !found {
 				var zero R
 				r = zero
@@ -196,7 +214,10 @@ func casBackoff(ctx context.Context, round int) error {
 // notDecoded is a record that does not decode, said by what it is alone:
 // the decoder's error quotes the stored bytes, and an unvalidated body is
 // never logged (Task 7b review).
-func notDecoded(what string) error { return fmt.Errorf("etcd: %s does not decode", what) }
+// errNotDecoded is what notDecoded wraps: a record that does not decode.
+var errNotDecoded = errors.New("does not decode")
+
+func notDecoded(what string) error { return fmt.Errorf("etcd: %s %w", what, errNotDecoded) }
 
 // getJSON reads key into v; false when it is absent.
 func getJSON(ctx context.Context, cli clientv3.KV, key string, v any) (mod int64, ok bool, err error) {
@@ -213,7 +234,9 @@ func getJSONAs(ctx context.Context, cli clientv3.KV, key, what string, v any) (m
 		return 0, false, nil
 	}
 	if err := json.Unmarshal(resp.Kvs[0].Value, v); err != nil {
-		return 0, false, notDecoded(what)
+		// The revision comes back with the error, so a caller that may write
+		// over the record can.
+		return resp.Kvs[0].ModRevision, false, notDecoded(what)
 	}
 	return resp.Kvs[0].ModRevision, true, nil
 }

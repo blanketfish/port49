@@ -72,12 +72,29 @@ type localTries struct {
 type localTry struct {
 	n           int
 	last, until time.Time
+	// unlocked is the newest sealed unlock this broker has seen for the
+	// person: a newer one restarts the count.
+	unlocked time.Time
 }
 
-func (t localTry) end() time.Time { return t.last.Add(store.SignInCountLife) }
+// localCountLife is how long after the last try, with no wait running, this
+// memory forgets a person's count: a mistake at one broker does not count
+// against the person at another half a day later. A guesser gets the free
+// tries and the waits at each broker, about five tries an hour.
+const localCountLife = time.Hour
 
-// note is store.Store.NoteSignInTry on this memory.
-func (l *localTries) note(key string, free int, now time.Time) store.SignInTry {
+func (t localTry) end() time.Time {
+	e := t.last.Add(localCountLife)
+	if t.until.After(e) {
+		return t.until
+	}
+	return e
+}
+
+// note is store.Store.NoteSignInTry on this memory. unlocked is the person's
+// sealed unlock as the store gave it, zero for none: one newer than the last
+// this memory saw restarts the count.
+func (l *localTries) note(key string, free int, now, unlocked time.Time) store.SignInTry {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.m == nil {
@@ -85,7 +102,10 @@ func (l *localTries) note(key string, free int, now time.Time) store.SignInTry {
 	}
 	t := l.m[key]
 	if !now.Before(t.end()) {
-		t = localTry{}
+		t = localTry{unlocked: t.unlocked}
+	}
+	if unlocked.After(t.unlocked) {
+		t = localTry{unlocked: unlocked}
 	}
 	if now.Before(t.until) {
 		return store.SignInTry{Held: true, Until: t.until}

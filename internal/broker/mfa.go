@@ -355,7 +355,7 @@ func (b *Broker) takeProved(ctx context.Context, c caller, agentSHA256, challeng
 	// the challenge's issue time, so it covers a mint only for as long as the
 	// challenge could live; and this broker takes one key once inside that
 	// time. A second broker keeps its own memory, and a restart empties it.
-	if b.Now().Sub(rec.At) > mfaChallengeTTL ||
+	if b.Now().Sub(rec.At) > mfaChallengeTTL || rec.At.After(b.Now().Add(b.Identity.Timing.ClockSkew)) ||
 		!b.spent.spend("p "+provedKey(ch, c.principal, c.cred.Fingerprint, agentSHA256), b.Now()) {
 		return nil, nil
 	}
@@ -665,9 +665,9 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 	}
 	var bind challengeRecord
 	if json.Unmarshal(recRaw, &bind) != nil || bind.Principal != c.principal ||
-		now.Sub(bind.IssuedAt) > mfaChallengeTTL || !b.spent.spend("c "+challengeKey(ch, c.principal), now) {
-		// Unreadable, another's, past its life, or spent already here: a real
-		// record written back after use proves nothing again.
+		now.Sub(bind.IssuedAt) > mfaChallengeTTL || bind.IssuedAt.After(now.Add(b.Identity.Timing.ClockSkew)) {
+		// Unreadable, another's, past its life, or issued in the future: a
+		// real record written back after use proves nothing again.
 		refuse(unknown)
 		return
 	}
@@ -682,6 +682,13 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 			refuse(cause)
 			return
 		}
+	}
+	// The proof has verified. Only now is the challenge marked spent in this
+	// broker's memory, so that proofs that fail cannot fill it; checked and
+	// marked under one lock, so two valid proofs at once give one.
+	if !b.spent.spend("c "+challengeKey(ch, c.principal), now) {
+		refuse(unknown)
+		return
 	}
 	// An idp_mfa proof writes no once-record of its own: its ID token's nonce names this challenge,
 	// and the challenge was taken above, so a second use of the token finds it spent.
