@@ -302,6 +302,30 @@ func TestL76LeaksFindsEachHashScheme(t *testing.T) {
 	}
 }
 
+// The note is the same whether the lab machine has SSH keys or none.
+func TestL76TheNoteLeavesOutTheRunnersKeys(t *testing.T) {
+	keys := "    ssh-key [\n        \"<ssh public key masked>\"\n        \"<ssh public key masked>\"\n    ]\n"
+	with := "admin-user {\n" + keys + "}\nlinuxadmin-user {\n    password <masked>\n" + keys + "}\nuser breakglass {\n    role [\n        p49-admin\n    ]\n}\n"
+	want := "linuxadmin-user {\n    password <masked>\n}\nuser breakglass {\n    role [\n        p49-admin\n    ]\n}\n"
+	if got := l76WithoutRunnerKeys(with); got != want {
+		t.Errorf("with keys:\n%s", got)
+	}
+	if got := l76WithoutRunnerKeys(want); got != want {
+		t.Errorf("without keys:\n%s", got)
+	}
+}
+
+func TestL76GroupUpNeedsTheGroupAndItsServer(t *testing.T) {
+	for state, want := range map[string]bool{
+		"oper-state up\nserver x {\n oper-state up\n}": true, "oper-state up\nserver x {\n oper-state down\n}": false,
+		"oper-state down\nserver x {\n oper-state down\n}": false, "": false,
+	} {
+		if got := l76GroupUp(state); got != want {
+			t.Errorf("%q: %v, want %v", state, got, want)
+		}
+	}
+}
+
 // OpenSSH certificate key types carry the same user@host comment.
 func TestL76SSHKeyMaskCoversCertificateTypes(t *testing.T) {
 	in := "ssh-key [\n \"ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5 cert@host\"\n" +

@@ -23,7 +23,10 @@ var (
 		re  *regexp.Regexp
 		rep string
 	}{
-		{regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z`), "<ts>"},
+		{regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})`), "<ts>"},
+		// SR Linux's own log: the process, thread and message numbers, and the number it gave the session.
+		{regexp.MustCompile(`\baaa\|\d+\|\d+\|\d+\|`), "aaa|<n>|<n>|<n>|"},
+		{regexp.MustCompile(`\b(Opened|Closed|on) session \d+\b`), "$1 session <n>"},
 		{regexp.MustCompile(`\balice\d{2}\b|\bl73u\d{2}\b|\bqual\d{2}\b`), "<user>"},
 		{regexp.MustCompile(`\b(device_)?port \d{4,5}\b`), "port <n>"},
 		{regexp.MustCompile(`\b\d+ packets\b`), "<n> packets"},

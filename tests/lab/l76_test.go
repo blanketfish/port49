@@ -392,6 +392,10 @@ func (e *l76Env) checkSchema() {
 			len(findings), l76SchemaFindingCount, strings.Join(findings, "\n"))
 	}
 	groups, _, _ := e.sr(30*time.Second, l76ReadGroup)
+	for deadline := time.Now().Add(75 * time.Second); !l76GroupUp(groups) && time.Now().Before(deadline); {
+		time.Sleep(3 * time.Second)
+		groups, _, _ = e.sr(30*time.Second, l76ReadGroup)
+	}
 	e.evidence["schema-running.txt"] = l76MaskConfig(run)
 	e.evidence["schema-models.txt"] = l76SchemaExcerpt(aaa, []string{l76LocalNameRule, "grouping aaa-authorization-methods-config",
 		"grouping aaa-authorization-events-top", "uses aaa-authorization", "authorization is skipped for TACACS+"}) + "\n" +
@@ -399,10 +403,10 @@ func (e *l76Env) checkSchema() {
 			"base aaa_authorization_event_type"})
 	e.evidence["schema-server-group.txt"] = l76MaskConfig(l76FilterLog(groups))
 	e.schema = fmt.Sprintf("Version: `%s`.\n\nThe configuration under test, as the device reports it "+
-		"(`info from running system aaa`, values masked):\n\n```\n%s\n```\n\nWhat the image's own YANG says "+
+		"(`info from running system aaa`, values masked, without the SSH keys containerlab adds from the lab machine):\n\n```\n%s\n```\n\nWhat the image's own YANG says "+
 		"where Nokia's guide says otherwise or nothing:\n\n- %s\n\nThe server group's state "+
 		"(`info from state system aaa server-group port49`):\n\n```\n%s\n```\n",
-		oneLine(l76VersionText(ver)), l76MaskConfig(run), strings.Join(findings, "\n- "),
+		oneLine(l76VersionText(ver)), l76WithoutRunnerKeys(l76MaskConfig(run)), strings.Join(findings, "\n- "),
 		e.evidence["schema-server-group.txt"])
 }
 

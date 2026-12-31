@@ -125,6 +125,23 @@ func l76MaskConfig(s string) string {
 	return l76MaskLong(l76MaskKeyed(s))
 }
 
+var (
+	l76KeyList   = regexp.MustCompile(`(?m)^[ \t]*ssh-key \[[^\]]*\][ \t]*\n`)
+	l76EmptyUser = regexp.MustCompile(`(?m)^[ \t]*admin-user \{\s*\}[ \t]*\n`)
+)
+
+// l76WithoutRunnerKeys leaves out the public keys containerlab copied from the machine the lab runs on, and the admin-user block that
+// held nothing else: how many there are says nothing about the device, and a hosted runner has none.
+func l76WithoutRunnerKeys(s string) string {
+	return l76EmptyUser.ReplaceAllString(l76KeyList.ReplaceAllString(s, ""), "")
+}
+
+// l76GroupUp reports whether the server group and its server both answer: SR Linux checks its servers every health-check interval, so
+// the state is down until the first check after the group is configured.
+func l76GroupUp(state string) bool {
+	return strings.Count(state, "oper-state up") >= 2 && !strings.Contains(state, "oper-state down")
+}
+
 // l76MaskKeyed masks the value of every secret-key, password and
 // authentication-key statement, keeping a quoted value's quotes.
 func l76MaskKeyed(s string) string {
