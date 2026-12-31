@@ -11058,8 +11058,10 @@ a `CGO_ENABLED=0` build importing purego measured dynamically linked (plan 9c pr
   *Measured on a YubiKey 5C Nano FIPS, firmware 5.4.3, libykcs11 2.7.2 (L60, partial, 2026-10-13; `tests/lab/results/L60-ser8.md`; the row stays open):* an untouched sign fails after about 14.4s with CKR_USER_NOT_LOGGED_IN although the token stays logged in (a touched sign on the same session then succeeds with no PIN). The rest is *provisional on L60*: port49 reads a not-logged-in that took 5s or more as a touch timeout (`hwkey: no touch within 15s; touch the key when it blinks and try again`) and keeps the key unlocked. A key whose slot attestation certificate (read at open, unverified, no login) names touch policy never has no touch to miss: its not-logged-in locks the key however long it took. Always, cached, and a token with no attestation keep the timing rule. The agent reports this, a locked key and an absent key as the key's own failures (socket codes `touch_timeout`, `key_locked`, `key_absent`, never `broker_error`), once per ask with no retry.
 - **15. Reuse.** A proof is kept as `(SHA-256(principal ‖ 0 ‖ certificate fingerprint ‖ 0 ‖
   agent_sha256), method) → proved_at` (`PutMFAProof`, the later kept, 8h), where `agent_sha256` is
-  the hex SHA-256 of the agent session. The challenge and proved records (`PutOnce`, which crypt
-  passes through unsealed) keep `agent_sha256`, never the value. `POST /v1/mfa` takes the binding
+  the hex SHA-256 of the agent session. The challenge record (`PutOnce`, which crypt passes
+  through unsealed) keeps `agent_sha256`, never the value. The kept proof and the proved record are
+  sealed to their keys since decision 91 (a proof read from before it never opened and is asked for
+  again). `POST /v1/mfa` takes the binding
   (principal, fingerprint, `agent_sha256`) from the challenge record for both methods, never from
   its own request: an `idp_mfa` proof comes from the CLI over a fresh connection with no
   `Port49-Agent-Session`, and is kept for reuse all the same. A proof is not kept for reuse only
@@ -14034,6 +14036,9 @@ Renamed names:
 | `port49-broker store-status` | `--metrics` | `--config` |
 | `refresh answer` | `session_expires` | `session_expires_at` |
 | `port49 directory` | `import` | `import-enrollments` |
+
+**91. The last two records that let someone in are sealed to the key they are stored at** (the owner's ruling of 2026-12-27). Decision 15 and plan 7d bind every record that carries a credential or a grant to the key it is stored at, so that someone who can read and write etcd and holds no encryption key can delete a record or put back an earlier one, and nothing else. Two kinds were left out: the kept answer to a token request, sealed but tied to nothing, and the proof of a second factor, in clear text. Ruling 1: the answer is sealed to the principal and the request key, each length-prefixed, under a label of its own. Copied to another person's key, it does not open there. Ruling 2: an answer that does not open is counted and logged as any record that will not open is, and is read as no answer to replay: the request is minted afresh, and the record is taken over by its holder as an abandoned replay is. Refusing was the other choice, and it locks the person out for as long as the record lives. A replay whose user name is not the request's is never handed out either. Ruling 3: the kept proof (`PutMFAProof`) and the proved challenge's once-only record (the key prefix `plm-proved/`) are sealed to their keys, the method and the time inside. The kept proof keeps its time in the clear as well, only for the backend to order two writes by; a read uses the sealed one. A proof that does not open is no proof: it is counted and logged, it reads as none, and the person is asked for a touch. Ruling 4: a proved challenge covers a mint only while its challenge could live (five minutes by the time sealed inside), so a real record saved and written back after it was used does not count again. Inside those five minutes a put-back still counts, and that is what a writer of etcd can do. Ruling 5: no other once-only record is sealed. A logout's record, a revocation and the indexes must work without the encryption key (the comment above `PutOnce`), and each of the others is a marker whose only use to a writer is to delete or pre-write it, which the store's write access allows whether it is sealed or not.
+
 
 ## 14. Required test assertions
 

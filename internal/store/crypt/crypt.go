@@ -9,7 +9,11 @@
 //   - a token's secret and everything a redemption or a login copies from
 //     it, bound to its key and its ID;
 //   - a receipt's decision and the credential it was written for, bound to
-//     its whole key, kind included.
+//     its whole key, kind included;
+//   - the kept answer to a token request, bound to its principal and its
+//     request key;
+//   - a second factor's kept proof and a proved challenge's once-only record,
+//     each bound to its key.
 //
 // A store write can then delete, or put back an earlier record sealed for
 // the same key, and nothing else: it cannot zero a revocation, raise a
@@ -30,7 +34,13 @@
 // than by encryption, because revocation is the path needed most on a bad day
 // and must not depend on the encryption key or its rotation window being
 // available. A context's revocation is written in the clear as well as
-// sealed, for the same reason, and a read takes the later of the two.
+// sealed, for the same reason, and a read takes the later of the two. The
+// other once-only records (a logout token's id, a spent sign-in, a challenge,
+// an enrollment's handle) are markers: a store writer can delete or pre-write
+// one, which sealing would not stop (spec §13, decision 91).
+//
+// A proved challenge written back after it was used is limited by the time
+// sealed in it (internal/broker/mfa.go, takeProved), not by the Ledger.
 //
 // The idle clock (LastTouchedAt and the expiry) is not sealed either, so
 // TouchContext extends a record it cannot read. A context kept alive past
@@ -1098,8 +1108,10 @@ func (w *wrapped) SupersededAt(ctx context.Context, k store.TokenKey) (time.Time
 	return w.inner.SupersededAt(ctx, k)
 }
 
-// PutOnce, TakeOnce, PutOIDCOwner, OIDCOwner, PutLogout and GetLogout pass
-// through unsealed: each holds identity (an issuer, a sid, a sub, a
+// PutOnce and TakeOnce seal a proved challenge's record (the key prefix
+// store.ProvedOncePrefix) and nothing else. PutOnce for every other key,
+// TakeOnce for every other key, PutOIDCOwner, OIDCOwner, PutLogout and
+// GetLogout pass through unsealed: each holds identity (an issuer, a sid, a sub, a
 // principal, a time), never a credential, as the indexes do (plan 7h).
 //
 // Not sealed, on purpose (pre-flight M-9). A store writer could repoint an
