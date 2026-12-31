@@ -181,7 +181,7 @@ Someone copied one file, and has none of the servers. They also need to reach th
 | Stolen private key or secret | What they can do with it |
 |---|---|
 | port49d's, for etcd | Read the names in etcd, stop logins by deleting tokens and sessions, and read the device list from the inventory service. They can't undo a revocation |
-| The broker's, for etcd. Also etcd's `root`, or an etcd member's | Everything that write access to etcd gives (above). The inventory service also takes the broker's as proof that a change was approved, without a touch |
+| The broker's, for etcd. Also etcd's `root`, or an etcd member's | Everything that write access to etcd gives (above). The inventory service also takes the broker's as proof that a change was approved, without a touch. Its log then names whoever the caller says approved it, so compare that name with the broker's decision log |
 | That of etcd's CA | Make each of the certificates above, `root` too |
 | The broker's, for HTTPS | Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and scripts' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key |
 | port49d's, for TLS devices | Pose as port49d to those devices, if they can redirect the devices' traffic: read tokens and let anyone in |
