@@ -72,7 +72,9 @@ PEP 440 version. The docs site states the same on its Versions page.
    and app versions; `go run ./tests/ci/cmd/versioncheck -tag vX.Y.Z` must pass.
    If this release has a new platform set, write its number and its line from `port49 platform list` in the release
    notes, and link to "Move to a newer platform set". A released set is never changed or removed.
-2. Check Yubico's attestation certificates. The packages and image carry
+2. Write the release's text in `packaging/release-notes/vX.Y.Z.md`: what is new, and every change of the configuration that breaks an
+   older one, with what to do. A test needs the file for the version in the tree.
+3. Check Yubico's attestation certificates. The packages and image carry
    `packaging/yubico/yubico-piv-attestation-roots.pem`, and a test pins each certificate by its SHA-256.
    The release workflow runs `make yubico-roots-check`, which fetches the three Yubico files named in the
    roots file's `# Source:` comments and fails when the set differs, when a certificate in them is neither
@@ -91,6 +93,6 @@ PEP 440 version. The docs site states the same on its Versions page.
       the same care and a decision from the owner.
    3. Add each new fingerprint to `pinnedYubicoRoots` in `internal/pivattest/yubicoroots_test.go` (and
       drop any that are gone), then merge that before tagging.
-3. Merge to `main`. The tag must be on `main`; the workflow refuses it otherwise.
-4. The maintainer pushes the tag; nobody else, and no automation, does. The maintainer approves the `release` environment when the run asks.
-5. Check the draft release's assets and provenance attestations, then let the last job publish it.
+4. Merge to `main`. The tag must be on `main`; the workflow refuses it otherwise.
+5. The maintainer pushes the tag; nobody else, and no automation, does. The maintainer approves the `release` environment when the run asks.
+6. Check the draft release's assets and provenance attestations, then let the last job publish it.
