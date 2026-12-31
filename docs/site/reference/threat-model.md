@@ -135,14 +135,17 @@ The agent, a small program on the person's computer, holds the session. Only pro
 
 ### etcd, or a backup of it {#etcd}
 
-- **With a copy, they can** read names: who uses which device, under which username, and who is revoked. They can read the rules for the devices.
+- **With a copy, they can** read names: who uses which device, under which username, and who is revoked. They can also read your policy and the rules for the
+  devices.
 - **They can't** read tokens, sessions, group memberships or authenticator secrets without the encryption key. With it, they can read them all.
-- **With write access, they can** delete records, which ends sessions, put back older ones, and undo revocations. Treat the right to write to etcd as you
-  treat admin access to port49 itself.
-- **They can also** make a real second factor for a login count again, by putting its record back: for a few minutes, or for about as long as
-  [`reuse_for`](config/policy.md#scopes-per_login_mfa-reuse_for) lets one cover more logins. They need the person's certificate and its key for that too.
-- **Even then they can't** use another person's token, give anyone rights they never had, or fake the second factor for a login (a touch, or a sign-in at your
-  identity provider), without the encryption key. Each such record is encrypted for one person and one purpose, so a changed or moved one doesn't open.
+- **With write access, they can** delete records and put back older ones ([every case](../agents/etcd-access.md)). The worst they can do:
+    - **Undo a revocation.** The person gets in again while their certificate is still valid.
+    - **Bring back an old authenticator, or enroll a new one.** They need the person's directory password for it, and for a new one, enrollment must be open.
+    - **Stop people from logging in.**
+    - **Make `port49 keys status` show the wrong devices.** If you then remove a TACACS+ key that is still in use, logins on those devices fail. In doubt, read it
+      [from port49d's logs](../agents/operate.md#keys-from-logs).
+- **Even then they can't** make a token, a session or a certificate, move one to another person or device, or fake the second factor for a login (a touch, or a
+  sign-in at your identity provider), without the encryption key. Each such record is encrypted for its own place, so a changed or moved one doesn't open.
 - **You notice** alerts such as [`port49_crypt_context_open_failures`](alerts.md#port49_crypt_context_open_failures) if records were damaged. A stolen
   copy leaves no sign in port49.
 - **Do:** [replace etcd's certificates](../operate/keys/etcd-certificates.md#leaked). Keep the encryption key
@@ -182,7 +185,7 @@ Someone copied one file, and has none of the servers. They also need to reach th
 
 | Stolen private key or secret | What they can do with it |
 |---|---|
-| port49d's, for etcd | Read the names in etcd, stop logins by deleting tokens and sessions, and read the device list from the inventory service. They can't undo a revocation |
+| port49d's, for etcd | Read the names in etcd, stop logins by deleting tokens and sessions, make `port49 keys status` show the wrong devices, and read the device list from the inventory service. They can't undo a revocation |
 | The broker's, for etcd. Also etcd's `root`, or an etcd member's | Everything that write access to etcd gives (above). The inventory service also takes the broker's as proof that a change was approved, without a touch. Its log then names whoever the caller says approved it, so compare that name with the broker's decision log |
 | That of etcd's CA | Make each of the certificates above, `root` too |
 | The broker's, for HTTPS | Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and scripts' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key |
@@ -213,6 +216,8 @@ What to do about each one is in the last column of [Keys and certificates](../op
 - **Know what a touch proves:** someone was there and touched a genuine YubiKey. It doesn't prove who. Keep the second factor at your identity provider.
 - **Check new host keys.** The first time `port49 ssh` connects to a device, it accepts and saves the device's SSH key. After that, it refuses a changed one.
   To refuse unknown keys too, set `StrictHostKeyChecking yes` in your SSH config and hand out the keys yourself.
+- **Guard write access to etcd like admin access:** it is [close to it](#etcd). Let only your port49 admins read the broker's certificate key for etcd and the
+  key of etcd's `root`.
 - **Close etcd's ports.** Let only port49d, the brokers and your backup job reach port 2379, and open port 2380 only between the members. With an etcd of your
   own, also [name the members](../operate/servers/etcd.md#members-port): etcd's user rights don't apply on 2380.
 - **Give etcd a CA of its own.** etcd and the inventory service know port49d, the broker and `root` by the common name in their certificate. Whoever can
