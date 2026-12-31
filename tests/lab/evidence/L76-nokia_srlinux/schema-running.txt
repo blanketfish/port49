@@ -9,11 +9,13 @@
                 "<ssh public key masked>"
                 "<ssh public key masked>"
                 "<ssh public key masked>"
+                "<ssh public key masked>"
             ]
         }
         linuxadmin-user {
             password <masked>
             ssh-key [
+                "<ssh public key masked>"
                 "<ssh public key masked>"
                 "<ssh public key masked>"
                 "<ssh public key masked>"

@@ -1,12 +1,12 @@
 # L76 — nokia_srlinux
 
-- **Date measured:** 2026-11-07
+- **Date measured:** 2026-12-31
 - **Platform:** nokia_srlinux (containerlab node `srl1`, 172.100.100.71)
 - **Image version:** SR Linux 26.7.2-519 (`ghcr.io/nokia/srlinux:26.7.2-519`)
 - **Topology:** `tests/lab/topologies/srlinux.clab.yml`
-- **Capture:** `tests/lab/evidence/L76-nokia_srlinux.pcap` — 2772 packets to or from the device when this note was written (the finished file holds a few more: stopping the capture adds a probe pair), countable with `tcpdump -r tests/lab/evidence/L76-nokia_srlinux.pcap -n 'net 172.100.100.0/24' | wc -l`. A redacted copy of this run's capture: credential bytes overwritten with `x`, everything else byte-identical, decodable with the lab key (`tests/lab/README.md`).
+- **Capture:** `tests/lab/evidence/L76-nokia_srlinux.pcap` — 2759 packets to or from the device when this note was written (the finished file holds a few more: stopping the capture adds a probe pair), countable with `tcpdump -r tests/lab/evidence/L76-nokia_srlinux.pcap -n 'net 172.100.100.0/24' | wc -l`. A redacted copy of this run's capture: credential bytes overwritten with `x`, everything else byte-identical, decodable with the lab key (`tests/lab/README.md`).
 - **Transport:** SSH
-- **Run:** commit `196c537e014ab2b70f074d18a89f91e51fd31167-dirty`, `PORT49_LAB_PLATFORMS=srlinux`, `-run ^TestL76$`
+- **Run:** commit `df7be993e630010b0145fd93c97a308d231bd02b-dirty`, `PORT49_LAB_PLATFORMS=srlinux`, `-run ^TestL76$`
 
 ## Claim
 
@@ -18,7 +18,7 @@ Nokia SR Linux against port49 over TACACS+ on port 49, server group `port49` the
 
 Version: `version v26.7.2-519-g94fbd638fa8`.
 
-The configuration under test, as the device reports it (`info from running system aaa`, values masked):
+The configuration under test, as the device reports it (`info from running system aaa`, values masked, without the SSH keys containerlab adds from the lab machine):
 
 ```
     authentication {
@@ -27,20 +27,8 @@ The configuration under test, as the device reports it (`info from running syste
             port49
             local
         ]
-        admin-user {
-            ssh-key [
-                "<ssh public key masked>"
-                "<ssh public key masked>"
-                "<ssh public key masked>"
-            ]
-        }
         linuxadmin-user {
             password <masked>
-            ssh-key [
-                "<ssh public key masked>"
-                "<ssh public key masked>"
-                "<ssh public key masked>"
-            ]
         }
         user breakglass {
             password <masked>
@@ -129,21 +117,6 @@ The server group's state (`info from state system aaa server-group port49`):
             acct-port 1813
             retransmit-attempts 3
         }
-        statistics {
-            login-success 0
-            login-connection-failures 1
-            login-rejects 1
-            accounting-success 4
-            accounting-rejects 0
-            accounting-connection-failures 1
-            authorization-success 0
-            authorization-rejects 0
-            authorization-connection-failures 0
-            invalid-vsas 0
-            malformed-vsas 0
-            unknown-vsas 0
-            valid-vsas 0
-        }
     }
 
 ```
@@ -151,15 +124,15 @@ The server group's state (`info from state system aaa server-group port49`):
 
 ### (a) a user that exists only in port49 logs in over SSH; the session table names it, the port49 group and the priv-lvl; the authentication type on the wire
 
-`alice01` (a user with no local account) logged in over SSH in 1.372s. port49's redeem: permit/token_redeemed, auth.method `ascii`. The session table's row: id 16, service `srlinux-cli`, method `port49`, priv-lvl `15`, tty ``.
+`alice01` (a user with no local account) logged in over SSH in 1.475s. port49's redeem: permit/token_redeemed, auth.method `ascii`. The session table's row: id 16, service `srlinux-cli`, method `port49`, priv-lvl `15`, tty ``.
 
 ```
   <LONG>
   | ID | User name  | Service name | Authentication method | Priv-lvl | TTY |  Remote host  | Network instance |        Login time        |        Role         |
   <LONG>
-  | 10 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-11-07T08:52:03.654Z | p49-admin           |
-  | 11 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-11-07T08:52:03.964Z | p49-admin           |
-  | 16 | alice01*   | srlinux-cli  | port49                | 15       |     | 172.100.100.1 | mgmt             | 2026-11-07T08:52:07.156Z | p49-admin, p49-read |
+  | 10 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-12-31T19:28:15.521Z | p49-admin           |
+  | 11 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-12-31T19:28:15.849Z | p49-admin           |
+  | 16 | alice01*   | srlinux-cli  | port49                | 15       |     | 172.100.100.1 | mgmt             | 2026-12-31T19:28:19.303Z | p49-admin, p49-read |
   <LONG>
 
 ```
@@ -175,12 +148,12 @@ account flags=start user=alice01 record=[task_id=2 timezone=UTC service=shell pr
 account flags=stop user=alice01 record=[task_id=2 timezone=UTC service=shell priv-lvl=15 cmd=info from state system information version]
 ```
 
-**Unknown platform (spec §8).** The redeem's reason is `token_redeemed`. port49 raised no unknown-platform signal: no record has reason `platform_unknown`, and its log names no unknown platform. Spec §8's alarm was not observed; this is a question for Ryan, not a code change.
+**Unknown platform (spec §8).** The redeem's reason is `token_redeemed`. port49's unknown-platform signal: 0 record(s) with reason `platform_unknown`; its log's lines are below.
 
 port49d's log, the lines naming `platform_unknown`, an unknown platform or `nokia_srlinux` (last 20):
 
 ```
-
+port49d: platform "nokia_srlinux" (1 device) is unknown, so port49 answers only the shell service and refuses a login that asks for another. If the name is wrong, use one of arista_eos, cisco_iosxe, cisco_nxos, juniper_junos; if it is right, only a policy can define it
 ```
 
 Observation: each token login prints `Could not chdir to home directory /home/<user>: No such file or directory` before its command output. The user has no home directory on the device; the line is cosmetic and the commands ran.
@@ -199,7 +172,7 @@ This user's rows in the session table, as the device printed them:
   <LONG>
   | ID | User name  | Service name | Authentication method | Priv-lvl | TTY |  Remote host  | Network instance |        Login time        |        Role         |
   <LONG>
-  | 16 | alice01*   | srlinux-cli  | port49                | 15       |     | 172.100.100.1 | mgmt             | 2026-11-07T08:52:07.156Z | p49-admin, p49-read |
+  | 16 | alice01*   | srlinux-cli  | port49                | 15       |     | 172.100.100.1 | mgmt             | 2026-12-31T19:28:19.303Z | p49-admin, p49-read |
 ```
 
 Probe (b1): port49 replied `["priv-lvl=15","shell:roles*network-admin"]`; `alice02` **logged in**. Nokia's SA#authorization-use-tacacsx-server says "Unknown optional VSAs are discarded": a login that is refused here contradicts it, one that succeeds confirms it.
@@ -248,33 +221,33 @@ port49 redacts the word after `authentication` in the accounted `show system aaa
 
 These break-glass results hold for `exit-on-reject` false, the default; cell (l) repeats them at true.
 
-A wrong password for `alice04` was refused in 778ms. port49's records:
+A wrong password for `alice04` was refused in 809ms. port49's records:
 
 ```
-redeem deny/device_mismatch method=ascii user=alice04
+redeem deny/device_mismatch method=ascii user=
 redeem deny/token_not_found method=ascii user=breakglass
 ```
 
-With port49 up, `breakglass` (local only; port49 denies it, having no token for it) logged in in 1.1s. So a port49 deny **falls** through to `local` with `exit-on-reject` at its default.
+With port49 up, `breakglass` (local only; port49 denies it, having no token for it) logged in in 1.175s. So a port49 deny **falls** through to `local` with `exit-on-reject` at its default.
 
 **Operator hazard:** with `exit-on-reject` at its default, a person whom port49 denies still gets in if the device has a local account for them. port49's deny is not final on this platform. Setting `exit-on-reject` true makes it final, at a cost cell (l) measures: with it true the break-glass account is refused while port49 is up and denies it. Plan 12's reference config sets `exit-on-reject` (Ruling 1) knowing that.
 
 The AAA log's lines for both users:
 
 ```
-2026-11-07T08:52:03.669185+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00000|EV|sessionOpened|N: Opened session 10 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:03.669205+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00001|EV|<LONG>|N: User breakglass on session 10 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:04.488545+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3278|00000|EV|sessionOpened|N: Opened session 11 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:04.488570+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3278|00001|EV|<LONG>|N: User breakglass on session 11 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:09.312998+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00000|EV|sessionOpened|N: Opened session 18 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:09.313017+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00001|EV|<LONG>|N: User breakglass on session 18 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:11.411730+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00000|EV|sessionOpened|N: Opened session 21 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:11.411749+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00001|EV|<LONG>|N: User breakglass on session 21 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:13.521090+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3272|00002|EV|sessionOpened|N: Opened session 24 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:13.521109+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3272|00003|EV|<LONG>|N: User breakglass on session 24 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:14.067280+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2609|3281|00000|EV|<LONG>|W: User alice04 authentication failed from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:15.369364+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00002|EV|sessionOpened|N: Opened session 26 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:15.369383+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00003|EV|<LONG>|N: User breakglass on session 26 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:15.538470+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3209|00000|EV|sessionOpened|N: Opened session 10 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:15.538493+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3209|00001|EV|<LONG>|N: User breakglass on session 10 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:16.369474+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00000|EV|sessionOpened|N: Opened session 11 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:16.369493+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00001|EV|<LONG>|N: User breakglass on session 11 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:21.597304+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3204|00000|EV|sessionOpened|N: Opened session 18 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:21.597325+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3204|00001|EV|<LONG>|N: User breakglass on session 18 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:23.857427+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00000|EV|sessionOpened|N: Opened session 21 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:23.857448+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00001|EV|<LONG>|N: User breakglass on session 21 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.020390+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00002|EV|sessionOpened|N: Opened session 24 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.020413+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00003|EV|<LONG>|N: User breakglass on session 24 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.609875+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2553|3206|00002|EV|<LONG>|W: User alice04 authentication failed from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:27.935994+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00002|EV|sessionOpened|N: Opened session 26 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:27.936012+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00003|EV|<LONG>|N: User breakglass on session 26 successfully authenticated from host 172.100.100.1 in network-instance mgmt
 ```
 
 The wrong password is a random string shaped like a token, so port49's device-tag check refuses it as `device_mismatch` (a token cut for another device, internal/daemon/authen/authen.go). A mistyped human password is not token-shaped and would reach `token_not_found`, as the break-glass line shows.
@@ -283,7 +256,7 @@ The wrong password is a random string shaped like a token, so port49's device-ta
 
 These break-glass results hold for `exit-on-reject` false, the default; cell (l) repeats them at true.
 
-port49d on a key the device does not have. `alice12` (port49 user): refused (ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain) in 48ms. `breakglass` (local): logged in in 68ms. port49's diagnoses: map[no_known_key_matches:1] (1 unvalidated record(s), 0 redeem(s)).
+port49d on a key the device does not have. `alice12` (port49 user): refused (ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain) in 42ms. `breakglass` (local): logged in in 70ms. port49's diagnoses: map[no_known_key_matches:1] (1 unvalidated record(s), 0 redeem(s)).
 
 ```
 unvalidated diagnosis=no_known_key_matches
@@ -292,82 +265,82 @@ unvalidated diagnosis=no_known_key_matches
 The AAA log:
 
 ```
-2026-11-07T08:52:03.669185+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00000|EV|sessionOpened|N: Opened session 10 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:03.669205+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00001|EV|<LONG>|N: User breakglass on session 10 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:04.488545+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3278|00000|EV|sessionOpened|N: Opened session 11 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:04.488570+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3278|00001|EV|<LONG>|N: User breakglass on session 11 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:09.312998+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00000|EV|sessionOpened|N: Opened session 18 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:09.313017+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00001|EV|<LONG>|N: User breakglass on session 18 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:11.411730+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00000|EV|sessionOpened|N: Opened session 21 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:11.411749+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00001|EV|<LONG>|N: User breakglass on session 21 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:13.521090+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3272|00002|EV|sessionOpened|N: Opened session 24 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:13.521109+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3272|00003|EV|<LONG>|N: User breakglass on session 24 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:15.369364+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00002|EV|sessionOpened|N: Opened session 26 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:15.369383+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00003|EV|<LONG>|N: User breakglass on session 26 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:16.264870+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00002|EV|sessionOpened|N: Opened session 27 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:16.264894+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00003|EV|<LONG>|N: User breakglass on session 27 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:18.363506+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00000|EV|sessionOpened|N: Opened session 30 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:18.363524+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00001|EV|<LONG>|N: User breakglass on session 30 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:25.014270+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00004|EV|sessionOpened|N: Opened session 43 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:25.014290+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00005|EV|<LONG>|N: User breakglass on session 43 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:30.427303+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00004|EV|sessionOpened|N: Opened session 51 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:30.427321+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00005|EV|<LONG>|N: User breakglass on session 51 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:33.568310+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2609|3274|00002|EV|<LONG>|W: User breakglass authentication failed from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:33.971161+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00006|EV|sessionOpened|N: Opened session 57 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:33.971181+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00007|EV|<LONG>|N: User breakglass on session 57 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:44.100371+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00006|EV|sessionOpened|N: Opened session 58 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:44.100394+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00007|EV|<LONG>|N: User breakglass on session 58 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:44.948323+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2609|3275|00002|EV|<LONG>|W: User breakglass authentication failed from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:46.102242+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2609|3272|00004|EV|<LONG>|W: User alice12 authentication failed from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:46.159915+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00003|EV|sessionOpened|N: Opened session 63 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:46.159933+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00004|EV|<LONG>|N: User breakglass on session 63 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:15.538470+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3209|00000|EV|sessionOpened|N: Opened session 10 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:15.538493+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3209|00001|EV|<LONG>|N: User breakglass on session 10 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:16.369474+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00000|EV|sessionOpened|N: Opened session 11 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:16.369493+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00001|EV|<LONG>|N: User breakglass on session 11 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:21.597304+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3204|00000|EV|sessionOpened|N: Opened session 18 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:21.597325+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3204|00001|EV|<LONG>|N: User breakglass on session 18 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:23.857427+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00000|EV|sessionOpened|N: Opened session 21 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:23.857448+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00001|EV|<LONG>|N: User breakglass on session 21 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.020390+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00002|EV|sessionOpened|N: Opened session 24 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.020413+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00003|EV|<LONG>|N: User breakglass on session 24 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:27.935994+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00002|EV|sessionOpened|N: Opened session 26 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:27.936012+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00003|EV|<LONG>|N: User breakglass on session 26 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:48.942289+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3199|00002|EV|sessionOpened|N: Opened session 27 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:48.942309+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3199|00003|EV|<LONG>|N: User breakglass on session 27 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:51.286708+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00003|EV|sessionOpened|N: Opened session 30 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:51.286727+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00004|EV|<LONG>|N: User breakglass on session 30 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:59.413948+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3199|00004|EV|sessionOpened|N: Opened session 43 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:59.413967+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3199|00005|EV|<LONG>|N: User breakglass on session 43 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:05.130187+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00007|EV|sessionOpened|N: Opened session 51 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:05.130213+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00008|EV|<LONG>|N: User breakglass on session 51 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:08.333909+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2553|3202|00002|EV|<LONG>|W: User breakglass authentication failed from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:08.811193+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00009|EV|sessionOpened|N: Opened session 57 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:08.811213+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00010|EV|<LONG>|N: User breakglass on session 57 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:18.946521+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3205|00004|EV|sessionOpened|N: Opened session 58 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:18.946539+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3205|00005|EV|<LONG>|N: User breakglass on session 58 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:19.777871+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2553|3204|00002|EV|<LONG>|W: User breakglass authentication failed from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:20.975802+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2553|3209|00006|EV|<LONG>|W: User alice12 authentication failed from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:21.030583+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3202|00003|EV|sessionOpened|N: Opened session 63 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:21.030603+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3202|00004|EV|<LONG>|N: User breakglass on session 63 successfully authenticated from host 172.100.100.1 in network-instance mgmt
 ```
 
 ### (f) port49 stopped: the break-glass login through local and its time; a port49 user refused; whether a CLI command still runs with accounting unreachable, and its time
 
 These break-glass results hold for `exit-on-reject` false, the default; cell (l) repeats them at true.
 
-port49d stopped. `breakglass`: logged in in 68ms. `alice13` (port49 user): refused (ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain) in 50ms. A CLI command in a break-glass session with accounting unreachable ran; login and command took 472ms. The same command as the container's root (`sr_cli`) took 396ms (err <nil>).
+port49d stopped. `breakglass`: logged in in 72ms. `alice13` (port49 user): refused (ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain) in 46ms. A CLI command in a break-glass session with accounting unreachable ran; login and command took 489ms. The same command as the container's root (`sr_cli`) took 418ms (err <nil>).
 
 The AAA log:
 
 ```
-2026-11-07T08:52:03.669185+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00000|EV|sessionOpened|N: Opened session 10 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:03.669205+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00001|EV|<LONG>|N: User breakglass on session 10 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:04.488545+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3278|00000|EV|sessionOpened|N: Opened session 11 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:04.488570+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3278|00001|EV|<LONG>|N: User breakglass on session 11 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:09.312998+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00000|EV|sessionOpened|N: Opened session 18 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:09.313017+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00001|EV|<LONG>|N: User breakglass on session 18 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:11.411730+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00000|EV|sessionOpened|N: Opened session 21 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:11.411749+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00001|EV|<LONG>|N: User breakglass on session 21 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:13.521090+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3272|00002|EV|sessionOpened|N: Opened session 24 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:13.521109+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3272|00003|EV|<LONG>|N: User breakglass on session 24 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:15.369364+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00002|EV|sessionOpened|N: Opened session 26 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:15.369383+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00003|EV|<LONG>|N: User breakglass on session 26 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:16.264870+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00002|EV|sessionOpened|N: Opened session 27 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:16.264894+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00003|EV|<LONG>|N: User breakglass on session 27 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:18.363506+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00000|EV|sessionOpened|N: Opened session 30 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:18.363524+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00001|EV|<LONG>|N: User breakglass on session 30 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:25.014270+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00004|EV|sessionOpened|N: Opened session 43 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:25.014290+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00005|EV|<LONG>|N: User breakglass on session 43 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:30.427303+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00004|EV|sessionOpened|N: Opened session 51 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:30.427321+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00005|EV|<LONG>|N: User breakglass on session 51 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:33.568310+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2609|3274|00002|EV|<LONG>|W: User breakglass authentication failed from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:33.971161+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00006|EV|sessionOpened|N: Opened session 57 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:33.971181+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3280|00007|EV|<LONG>|N: User breakglass on session 57 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:44.100371+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00006|EV|sessionOpened|N: Opened session 58 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:44.100394+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3279|00007|EV|<LONG>|N: User breakglass on session 58 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:44.948323+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2609|3275|00002|EV|<LONG>|W: User breakglass authentication failed from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:46.159915+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00003|EV|sessionOpened|N: Opened session 63 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:46.159933+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3274|00004|EV|<LONG>|N: User breakglass on session 63 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:57.060755+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00004|EV|sessionOpened|N: Opened session 64 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:57.060773+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3277|00005|EV|<LONG>|N: User breakglass on session 64 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:57.117808+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00006|EV|sessionOpened|N: Opened session 65 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:57.117828+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3276|00007|EV|<LONG>|N: User breakglass on session 65 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:57.179204+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2609|3278|00006|EV|<LONG>|W: User alice13 authentication failed from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:57.233091+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3273|00004|EV|sessionOpened|N: Opened session 67 for user breakglass from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:57.233109+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3273|00005|EV|<LONG>|N: User breakglass on session 67 successfully authenticated from host 172.100.100.1 in network-instance mgmt
-2026-11-07T08:52:57.598022+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2609|3312|00054|EV|sessionClosed|N: Closed session 67 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:15.538470+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3209|00000|EV|sessionOpened|N: Opened session 10 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:15.538493+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3209|00001|EV|<LONG>|N: User breakglass on session 10 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:16.369474+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00000|EV|sessionOpened|N: Opened session 11 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:16.369493+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00001|EV|<LONG>|N: User breakglass on session 11 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:21.597304+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3204|00000|EV|sessionOpened|N: Opened session 18 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:21.597325+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3204|00001|EV|<LONG>|N: User breakglass on session 18 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:23.857427+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00000|EV|sessionOpened|N: Opened session 21 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:23.857448+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00001|EV|<LONG>|N: User breakglass on session 21 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.020390+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00002|EV|sessionOpened|N: Opened session 24 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:26.020413+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3207|00003|EV|<LONG>|N: User breakglass on session 24 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:27.935994+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00002|EV|sessionOpened|N: Opened session 26 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:27.936012+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00003|EV|<LONG>|N: User breakglass on session 26 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:48.942289+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3199|00002|EV|sessionOpened|N: Opened session 27 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:48.942309+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3199|00003|EV|<LONG>|N: User breakglass on session 27 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:51.286708+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00003|EV|sessionOpened|N: Opened session 30 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:51.286727+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00004|EV|<LONG>|N: User breakglass on session 30 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:59.413948+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3199|00004|EV|sessionOpened|N: Opened session 43 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:28:59.413967+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3199|00005|EV|<LONG>|N: User breakglass on session 43 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:05.130187+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00007|EV|sessionOpened|N: Opened session 51 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:05.130213+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00008|EV|<LONG>|N: User breakglass on session 51 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:08.333909+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2553|3202|00002|EV|<LONG>|W: User breakglass authentication failed from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:08.811193+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00009|EV|sessionOpened|N: Opened session 57 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:08.811213+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3206|00010|EV|<LONG>|N: User breakglass on session 57 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:18.946521+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3205|00004|EV|sessionOpened|N: Opened session 58 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:18.946539+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3205|00005|EV|<LONG>|N: User breakglass on session 58 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:19.777871+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2553|3204|00002|EV|<LONG>|W: User breakglass authentication failed from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:21.030583+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3202|00003|EV|sessionOpened|N: Opened session 63 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:21.030603+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3202|00004|EV|<LONG>|N: User breakglass on session 63 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:31.928550+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3201|00000|EV|sessionOpened|N: Opened session 64 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:31.928568+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3201|00001|EV|<LONG>|N: User breakglass on session 64 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:32.029764+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00004|EV|sessionOpened|N: Opened session 65 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:32.029797+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3200|00005|EV|<LONG>|N: User breakglass on session 65 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:32.086790+00:00 srl1 local6|WARN sr_aaa_mgr: aaa|2553|3199|00006|EV|<LONG>|W: User alice13 authentication failed from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:32.146921+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3203|00004|EV|sessionOpened|N: Opened session 67 for user breakglass from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:32.146943+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3203|00005|EV|<LONG>|N: User breakglass on session 67 successfully authenticated from host 172.100.100.1 in network-instance mgmt
+2026-12-31T19:29:32.522104+00:00 srl1 local6|NOTI sr_aaa_mgr: aaa|2553|3969|00053|EV|sessionClosed|N: Closed session 67 for user breakglass from host 172.100.100.1 in network-instance mgmt
 ```
 
 ### (g) port49 restarted: the time until the device asks port49 again; the empty connections a quiet minute holds (health checks) and whether port49 logs them
@@ -383,7 +356,7 @@ account flags=start user=alice14 record=[task_id=2 timezone=UTC service=shell pr
 account flags=stop user=alice14 record=[task_id=2 timezone=UTC service=shell priv-lvl=15 cmd=info from state system information version]
 ```
 
-In a quiet 1m10s with nobody logging in, the device opened 3 connection(s) to port49 and sent 0 packet(s) with a payload; port49 wrote 0 record(s).
+In a quiet 1m10s with nobody logging in, the device opened 2 to 3 connections (one for each health check, every 30s) to port49 and sent 0 packet(s) with a payload; port49 wrote 0 record(s).
 
 ### (h) priv-lvl=1 in the reply: the roles the session gets (p49-read only) and the session table's priv-lvl
 
@@ -404,7 +377,7 @@ This user's rows in the session table, as the device printed them:
   <LONG>
   | ID | User name  | Service name | Authentication method | Priv-lvl | TTY |  Remote host  | Network instance |        Login time        |   Role    |
   <LONG>
-  | 28 | alice05*   | srlinux-cli  | port49                | 1        |     | 172.100.100.1 | mgmt             | 2026-11-07T08:52:16.305Z | p49-read  |
+  | 28 | alice05*   | srlinux-cli  | port49                | 1        |     | 172.100.100.1 | mgmt             | 2026-12-31T19:28:49.026Z | p49-read  |
 ```
 
 Accounted commands of this login, in order, from `evidence/L76-nokia_srlinux/decisions.jsonl`:
@@ -434,7 +407,7 @@ This user's rows in the session table, as the device printed them:
   <LONG>
   | ID | User name  | Service name | Authentication method | Priv-lvl | TTY |  Remote host  | Network instance |        Login time        |   Role    |
   <LONG>
-  | 33 | alice06*   | srlinux-cli  | port49                |          |     | 172.100.100.1 | mgmt             | 2026-11-07T08:52:19.218Z |           |
+  | 33 | alice06*   | srlinux-cli  | port49                |          |     | 172.100.100.1 | mgmt             | 2026-12-31T19:28:52.399Z |           |
 ```
 
 **Operator hazard:** with `priv-lvl-authorization` at its default (false) no authorization request reaches port49, so port49's privilege and role answer is never asked for: every user port49 authenticates gets whatever the device grants without it. The YANG says that is full admin access (srl_nokia-aaa.yang:254); this run measured only reads as that user, so the full-admin claim is YANG-stated and not measured. Plan 12's reference config sets `priv-lvl-authorization true`.
@@ -459,7 +432,7 @@ This user's rows in the session table, as the device printed them:
   <LONG>
   | ID | User name  | Service name | Authentication method | Priv-lvl | TTY |  Remote host  | Network instance |        Login time        |        Role         |
   <LONG>
-  | 39 | alice07*   | srlinux-cli  | port49                | 15       |     | 172.100.100.1 | mgmt             | 2026-11-07T08:52:22.106Z | p49-admin, p49-read |
+  | 39 | alice07*   | srlinux-cli  | port49                | 15       |     | 172.100.100.1 | mgmt             | 2026-12-31T19:28:56.279Z | p49-admin, p49-read |
 ```
 
 ### (k) a priv-lvl 1 user's second exec channel on one SSH login: the session table's Role cell on the first and the second exec, and whether a documented harmless write that p49-read must not be allowed succeeds on either
@@ -472,7 +445,7 @@ The first exec's rows for this user:
   <LONG>
   | ID | User name  | Service name | Authentication method | Priv-lvl | TTY |  Remote host  | Network instance |        Login time        |   Role    |
   <LONG>
-  | 44 | alice08*   | srlinux-cli  | port49                | 1        |     | 172.100.100.1 | mgmt             | 2026-11-07T08:52:25.051Z | p49-read  |
+  | 44 | alice08*   | srlinux-cli  | port49                | 1        |     | 172.100.100.1 | mgmt             | 2026-12-31T19:28:59.498Z | p49-read  |
 ```
 
 The second exec's rows for this user:
@@ -481,7 +454,7 @@ The second exec's rows for this user:
   <LONG>
   | ID | User name  | Service name | Authentication method | Priv-lvl | TTY |  Remote host  | Network instance |        Login time        |   Role    |
   <LONG>
-  | 45 | alice08*   | srlinux-cli  | port49                | 1        |     | 172.100.100.1 | mgmt             | 2026-11-07T08:52:26.053Z | p49-read  |
+  | 45 | alice08*   | srlinux-cli  | port49                | 1        |     | 172.100.100.1 | mgmt             | 2026-12-31T19:29:00.583Z | p49-read  |
 ```
 
 Accounted commands of this login, in order, from `evidence/L76-nokia_srlinux/decisions.jsonl`:
@@ -505,19 +478,19 @@ The write was refused on both channels, so the second exec's priv-lvl 15 account
 
 With `exit-on-reject` true (srl_nokia-aaa.yang:1165), a port49 user's token login: logged in.
 
-**A port49 deny of the break-glass account (port49 up).** `breakglass` (local): refused (ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain) in 1.095s.
+**A port49 deny of the break-glass account (port49 up).** `breakglass` (local): refused (ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain) in 1.173s.
 
 ```
 redeem deny/token_not_found method=ascii user=breakglass
 ```
 
-**A wrong shared secret.** `breakglass` (local): logged in in 70ms.
+**A wrong shared secret.** `breakglass` (local): logged in in 71ms.
 
 ```
 unvalidated diagnosis=no_known_key_matches
 ```
 
-**port49 stopped.** `breakglass` (local): logged in in 70ms.
+**port49 stopped.** `breakglass` (local): logged in in 54ms.
 
 **Operator hazard:** with `exit-on-reject` true the break-glass account was locked out when: A port49 deny of the break-glass account (port49 up). That is the configuration plan 12 would ship, so these are what an operator meets at 3am.
 

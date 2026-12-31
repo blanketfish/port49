@@ -2,9 +2,9 @@ $ show system aaa authentication session
   <LONG>
   | ID | User name  | Service name | Authentication method | Priv-lvl | TTY |  Remote host  | Network instance |        Login time        |        Role         |
   <LONG>
-  | 10 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-11-07T08:52:03.654Z | p49-admin           |
-  | 11 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-11-07T08:52:03.964Z | p49-admin           |
-  | 18 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-11-07T08:52:08.789Z | p49-admin           |
-  | 21 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-11-07T08:52:10.888Z | p49-admin           |
-  | 22 | alice03*   | srlinux-cli  | port49                | 15       |     | 172.100.100.1 | mgmt             | 2026-11-07T08:52:11.454Z | p49-admin, p49-read |
+  | 10 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-12-31T19:28:15.521Z | p49-admin           |
+  | 11 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-12-31T19:28:15.849Z | p49-admin           |
+  | 18 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-12-31T19:28:21.074Z | p49-admin           |
+  | 21 | breakglass | sshd         | local                 |          | ssh | 172.100.100.1 | mgmt             | 2026-12-31T19:28:23.333Z | p49-admin           |
+  | 22 | alice03*   | srlinux-cli  | port49                | 15       |     | 172.100.100.1 | mgmt             | 2026-12-31T19:28:23.937Z | p49-admin, p49-read |
   <LONG>
