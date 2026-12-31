@@ -21,7 +21,7 @@ import (
 var faultyPolicy = strings.NewReplacer(
 	"username: alice, token_ttl: 60s}]", "username: alice, token_ttl: 60s, api: [revoke_others]}\n"+
 		"  - {name: g, group: netops, token_ttl: 60s}\n"+
-		"  - {name: mg, machine_group: backup-hosts, token_ttl: 60s}\n"+
+		"  - {name: mg, workload_group: backup-hosts, token_ttl: 60s}\n"+
 		"  - {name: wl, principal: [\"spiffe://port49.test/host/ox\"], username: wl, token_ttl: 60s}\n"+
 		"  - {name: sa, principal: [\"system:serviceaccount:netops:oxidized\"], username: sa, token_ttl: 60s}",
 	"subjects: [{", "subjects:\n  - {",
@@ -44,7 +44,7 @@ key_groups:
 var startOnly = []*regexp.Regexp{
 	regexp.MustCompile(`^(broker listening|listening|metrics|RFC 9887 listener|RFC 8907 listener off) `),
 	regexp.MustCompile(`^(signal received, draining|accounting spool drained, exiting)$`),
-	regexp.MustCompile(`^identity: (humans|machines): |^identity: keys refreshed `),
+	regexp.MustCompile(`^identity: (humans|workloads): |^identity: keys refreshed `),
 	regexp.MustCompile(`^broker: \d+ revocation\(s\) in force from `),
 	regexp.MustCompile(`^broker: certificate status checking is disabled `),
 	regexp.MustCompile(`^at most \d+ TACACS\+ connections at once `),
@@ -98,7 +98,7 @@ func TestCheckConfigSaysEveryFaultTheStartSays(t *testing.T) {
 	for _, want := range []string{
 		"and this broker verifies none: ", "no attestation roots are loaded", "device bare () is quarantined",
 		"device keyless (arista_eos) is refused", "1 group subjects (g) mint for no one",
-		"1 machine_group subjects (mg) mint for no one", "1 workload identities mint for no one",
+		"1 workload_group subjects (mg) mint for no one", "1 workload identities mint for no one",
 		"1 service account identities mint for no one", "cannot be identified", "no CA bundle is sent",
 	} {
 		if !strings.Contains(check, want) {

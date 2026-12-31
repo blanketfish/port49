@@ -95,7 +95,7 @@ func TestAGoodPolicyLoads(t *testing.T) {
 		t.Error("a group is matched through the directory, never as an identity")
 	}
 	s, _ := p.Subject("svc_oxidized")
-	if s.Domain != "machines" || s.Enable != "none" {
+	if s.Domain != "workloads" || s.Enable != "none" {
 		t.Errorf("svc_oxidized: domain %q enable %q", s.Domain, s.Enable)
 	}
 	if g, _ := p.Subject("netops_admins"); g.Domain != "humans" {
@@ -197,15 +197,15 @@ func TestLoadRefusesByName(t *testing.T) {
 			"scopes:\n  - {name: x, match: {site: dc1}, attached_roles: {humans: [d]}}\n" + subjOK, "declare on_missing"},
 		{"a deny granted on a keyed scope without on_missing", scopeOK + "  - {name: x, match: {site: dc1}}\n" + roleOK +
 			"  - {name: d, deny: [reload]}\n" + subjOK + "grants:\n  - {subject: s, scope: x, roles: [r, d]}\n", "declare on_missing"},
-		{"an undeclared attached role", "scopes:\n  - {name: x, match: {}, attached_roles: {machines: [nope]}}\n" + subjOK, "attached_roles.machines"},
+		{"an undeclared attached role", "scopes:\n  - {name: x, match: {}, attached_roles: {workloads: [nope]}}\n" + subjOK, "attached_roles.workloads"},
 		{"a group and identities", roleOK + "subjects:\n  - {name: s, group: G, principal: [\"user:a@example.com\"], username: a, token_ttl: 60s}\n", "not both"},
 		{"neither", roleOK + "subjects:\n  - {name: s, username: a, token_ttl: 60s}\n", "group or a principal"},
 		{"a group with a username", roleOK + "subjects:\n  - {name: s, group: G, username: a, token_ttl: 60s}\n", "from the directory"},
-		{"a human and a machine", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\", \"app:ci\"], username: a, token_ttl: 60s}\n", "trust domains"},
+		{"a human and a workload", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\", \"app:ci\"], username: a, token_ttl: 60s}\n", "trust domains"},
 		{"an identity in no form", roleOK + "subjects:\n  - {name: s, principal: [\"alice\"], username: a, token_ttl: 60s}\n", "no recognized form"},
 		{"an upper-case identity", roleOK + "subjects:\n  - {name: s, principal: [\"user:Alice@Example.com\"], username: a, token_ttl: 60s}\n", `write "user:alice@example.com"`},
 		{"one identity, two subjects", roleOK + subjOK + "  - {name: t, principal: [\"user:a@example.com\"], username: b, token_ttl: 60s}\n", "listed by both"},
-		{"a machine without a username", scopeOK + roleOK + "subjects:\n  - {name: s, principal: \"app:ci\", token_ttl: 60s}\n" + grantOK, "username is required"},
+		{"a workload without a username", scopeOK + roleOK + "subjects:\n  - {name: s, principal: \"app:ci\", token_ttl: 60s}\n" + grantOK, "username is required"},
 		{"a minting subject with no token_ttl", scopeOK + roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a}\n" + grantOK, "token_ttl is required"},
 		{"a non-canonical username", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: 'CORP\\alice', token_ttl: 60s}\n", "already canonical"},
 		{"a shared username", roleOK + subjOK + "  - {name: t, principal: [\"user:b@example.com\"], username: a, token_ttl: 60s}\n", "unique across"},
@@ -298,7 +298,7 @@ subjects:
     principal: ["app:port49-ci"]
     api: [explain_others]
 `)
-	if s, _ := p.Subject("ci_policy_bot"); s.Domain != "machines" || len(s.API) != 1 {
+	if s, _ := p.Subject("ci_policy_bot"); s.Domain != "workloads" || len(s.API) != 1 {
 		t.Fatalf("ci_policy_bot: %+v", s)
 	}
 }
@@ -608,7 +608,7 @@ func TestALoadErrorOnASecretRuleQuotesNoSecret(t *testing.T) {
 }
 
 // A spiffe:// identity outside SPIFFE ID §2 is a load error, never folded
-// (decision 40 ruling 4); one inside it is a machine's.
+// (decision 40 ruling 4); one inside it is a workload's.
 func TestASpiffeIdentityMustBeAWorkloadID(t *testing.T) {
 	const tmpl = `
 scopes: [{name: all_devices, match: {}}]

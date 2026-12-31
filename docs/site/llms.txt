@@ -97,7 +97,7 @@
 - [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a touch on a hardware key or a fresh sign-in at your identity provider each time someone logs in to chosen devices.
 - [Secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/): Put port49's keys in a systemd credential, a Compose secret, Vault or External Secrets, and which of these port49 accepts.
 - [Back up with Velero](https://blanketfish.github.io/port49/latest/install/velero/): Back up a Helm release of port49 with Velero, without losing the keys or leaking them.
-- [Script and machine identities](https://blanketfish.github.io/port49/latest/install/script-identities/): Give a backup job, a script or a pod its own login to devices, with a Kubernetes service account, a certificate or an OIDC client.
+- [Script and service identities](https://blanketfish.github.io/port49/latest/install/script-identities/): Give a backup job, a script or a pod its own login to devices, with a Kubernetes service account, a certificate or an OIDC client.
 
 ## Use
 

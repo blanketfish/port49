@@ -83,8 +83,8 @@ type fileScope struct {
 }
 
 type fileAttached struct {
-	Humans   []string `yaml:"humans"`
-	Machines []string `yaml:"machines"`
+	Humans    []string `yaml:"humans"`
+	Workloads []string `yaml:"workloads"`
 }
 
 type fileRole struct {
@@ -106,14 +106,14 @@ type filePipe struct {
 }
 
 type fileSubject struct {
-	Name         string        `yaml:"name"`
-	Group        string        `yaml:"group"`
-	MachineGroup string        `yaml:"machine_group"`
-	Principal    stringList    `yaml:"principal"`
-	Username     string        `yaml:"username"`
-	Enable       string        `yaml:"enable"`
-	TokenTTL     time.Duration `yaml:"token_ttl"`
-	API          []string      `yaml:"api"`
+	Name          string        `yaml:"name"`
+	Group         string        `yaml:"group"`
+	WorkloadGroup string        `yaml:"workload_group"`
+	Principal     stringList    `yaml:"principal"`
+	Username      string        `yaml:"username"`
+	Enable        string        `yaml:"enable"`
+	TokenTTL      time.Duration `yaml:"token_ttl"`
+	API           []string      `yaml:"api"`
 }
 
 type fileGrant struct {

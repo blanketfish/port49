@@ -177,7 +177,7 @@ type regionPKI struct {
 func newRegionPKI(t *testing.T) *regionPKI { return newRegionPKIFor(t, []string{regionOncall}) }
 
 // newRegionPKIFor is newRegionPKI with the lab client certificates of others
-// (testpki.LabClientFiles) beside alice's: the load run's machine principals.
+// (testpki.LabClientFiles) beside alice's: the load run's workload principals.
 func newRegionPKIFor(t *testing.T, others []string) *regionPKI {
 	t.Helper()
 	p := &regionPKI{dir: t.TempDir(), lab: t.TempDir()}

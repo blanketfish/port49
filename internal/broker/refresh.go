@@ -1039,7 +1039,7 @@ func (b *Broker) storedJudge(ctx context.Context, principal string) (policy.Memb
 // is settled by workloadMember under the policy in force; a collision is the
 // refused member and directory.ErrUsernameTaken.
 func (b *Broker) storedWorkload(ctx context.Context, principal string) (policy.Member, error) {
-	none := policy.Member{Principal: principal, Domain: policy.DomainMachines, Directory: true}
+	none := policy.Member{Principal: principal, Domain: policy.DomainWorkloads, Directory: true}
 	sm, ok, err := b.Directory.Stored(ctx, principal)
 	switch {
 	case err != nil:
@@ -1062,7 +1062,7 @@ func (b *Broker) storedWorkload(ctx context.Context, principal string) (policy.M
 
 // storedMember is the membership a policy pass judges principal by: the
 // store's, if it is unrefused and verified within directory.grace; else no
-// groups (Ruling 12; pre-flight I-14). A machine principal is MemberOf.
+// groups (Ruling 12; pre-flight I-14). A workload principal is MemberOf.
 //
 // A stored username a subject now declares is the resolver's collision
 // (pre-flight M-11), within grace or past it: the member comes back with no
@@ -1074,7 +1074,7 @@ func (b *Broker) storedMember(ctx context.Context, principal string) (policy.Mem
 		return b.storedWorkload(ctx, principal)
 	}
 	if b.Directory == nil || !directory.IsUser(principal) {
-		return policy.MemberOf(principal), nil // a machine principal has no entry (pre-flight I-10)
+		return policy.MemberOf(principal), nil // a workload principal has no entry (pre-flight I-10)
 	}
 	sm, ok, err := b.Directory.Stored(ctx, principal)
 	switch {

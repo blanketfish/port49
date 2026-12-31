@@ -79,7 +79,7 @@ If the change is right, put that line under `tests:` and run both commands again
 | `EXPANDS` | a command that was denied is now allowed | add a test with that command and `expect: permit` |
 | `RAISES` | a higher privilege, or another login reply | add the test it prints |
 | `PRINCIPAL`, `USERNAME` | a person or job is new, moved to another subject, or has another username | add a login test with their `principal` |
-| `SUBJECT` | a new `group:` or `machine_group:` subject, or another group | add a login test with the `subject` |
+| `SUBJECT` | a new `group:` or `workload_group:` subject, or another group | add a login test with the `subject` |
 | `API` | a new right over other people | add a test with the whole new `api:` list |
 | `per_login_mfa_weakened` | a second factor is asked less often, or not at all | add a test with the new `per_login_mfa:` |
 | `REGEX-CONSTRAINED` | a rule with a regular expression changed | add a test with a command it now allows, or [acknowledge it](#acknowledge) |

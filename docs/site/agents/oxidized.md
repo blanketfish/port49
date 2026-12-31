@@ -83,7 +83,7 @@ per certificate a day. Alert on its increase.
 ```yaml title="port49-broker.yaml"
 broker:
   identity:
-    machines:
+    workloads:
       - type: certificate
         client_ca_file: /etc/port49/workload-ca.pem
         spiffe_trust_domains: [corp.example.com]

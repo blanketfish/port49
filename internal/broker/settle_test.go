@@ -627,7 +627,7 @@ func TestAFreshProofSurvivesEveryEncoding(t *testing.T) {
 }
 
 // The per-login proof a token carries is judged against the requirement in
-// force: its method, a machine's touch alone, and a reused proof's age at the
+// force: its method, a workload's touch alone, and a reused proof's age at the
 // mint. A proof not recorded fresh is a reused one: a token an older build
 // minted, with no fresh field, is held to reuse_for (F-I1's polarity).
 func TestATokensOwnProofIsJudged(t *testing.T) {
@@ -647,11 +647,11 @@ func TestATokensOwnProofIsJudged(t *testing.T) {
 		{"a reused proof within reuse_for", nil, nil, func(tk *store.Token) {
 			tk.Credential.MFAFresh, tk.Credential.MFAAt = false, tk.MintedAt.Add(-14*time.Minute)
 		}, true},
-		{"a machine's proof that is not a touch", []mfaOpt{withAppliesToMachines()},
+		{"a workload's proof that is not a touch", []mfaOpt{withAppliesToWorkloads()},
 			func(f *mfaFixture) (*mfaActor, store.TokenKey) {
 				return f.oxidized, store.TokenKey{NAS: "core-sw01", Username: "svc-oxidized"}
 			}, func(tk *store.Token) { tk.Credential.MFAMethod = "idp_mfa" }, false},
-		{"a machine's touch", []mfaOpt{withAppliesToMachines()},
+		{"a workload's touch", []mfaOpt{withAppliesToWorkloads()},
 			func(f *mfaFixture) (*mfaActor, store.TokenKey) {
 				return f.oxidized, store.TokenKey{NAS: "core-sw01", Username: "svc-oxidized"}
 			}, func(*store.Token) {}, true},

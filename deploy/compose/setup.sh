@@ -261,7 +261,7 @@ key "$L/etcd/port49-broker-key.pem" /vol/broker-etc/etcd/port49-broker-key.pem
 crls "$L/broker" /vol/broker-etc/broker
 # The CA of an identity provider with a private certificate (humans[].ca_file: /etc/port49/broker/idp-ca.pem).
 [ ! -f "$L/broker/idp-ca.pem" ] || pub "$L/broker/idp-ca.pem" /vol/broker-etc/broker/idp-ca.pem
-# The CAs for scripts' certificates (identity.machines[].client_ca_file: /etc/port49/broker/workload-ca.pem) and the bundle the broker
+# The CAs for scripts' certificates (identity.workloads[].client_ca_file: /etc/port49/broker/workload-ca.pem) and the bundle the broker
 # sends clients (tls_ca_bundle_file: /etc/port49/broker/ca-bundle.pem). Both are public. The bundle is read again while the broker runs.
 [ ! -f "$L/broker/workload-ca.pem" ] || pub "$L/broker/workload-ca.pem" /vol/broker-etc/broker/workload-ca.pem
 [ ! -f "$L/broker/ca-bundle.pem" ] || pub "$L/broker/ca-bundle.pem" /vol/broker-etc/broker/ca-bundle.pem

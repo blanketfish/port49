@@ -118,29 +118,29 @@ func TestALogoutTokenIsNotAnotherJWT(t *testing.T) {
 	}
 }
 
-// A machine has no session to end: a logout token for a machine verifier's
+// A workload has no session to end: a logout token for a workload verifier's
 // audience is no one's.
-func TestAMachineVerifierTakesNoLogout(t *testing.T) {
+func TestAWorkloadVerifierTakesNoLogout(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
-	set := newSet(t, iss, c, machine(iss))
+	set := newSet(t, iss, c, workload(iss))
 	raw := logoutToken(t, iss, c.Now(), map[string]any{"aud": "api://port49-svc"})
 	if _, err := set.VerifyLogout(context.Background(), raw); !errors.Is(err, oidc.ErrInvalid) {
-		t.Fatalf("a logout for a machine audience: %v", err)
+		t.Fatalf("a logout for a workload audience: %v", err)
 	}
-	// A machine verifier has no client_id: an aud of "" must not match it.
+	// A workload verifier has no client_id: an aud of "" must not match it.
 	raw = logoutToken(t, iss, c.Now(), map[string]any{"aud": []string{""}})
 	if _, err := set.VerifyLogout(context.Background(), raw); !errors.Is(err, oidc.ErrInvalid) {
 		t.Fatalf("a logout with an empty aud: %v", err)
 	}
-	// With the provider down, an issuer of machine verifiers alone still
+	// With the provider down, an issuer of workload verifiers alone still
 	// refuses a logout 400, never 503: no verifier could ever apply it, so a
 	// retry is pointless.
 	down, dc := oidctest.NewIssuer(t), newClock()
-	downSet := newSet(t, down, dc, machine(down))
+	downSet := newSet(t, down, dc, workload(down))
 	raw = logoutToken(t, down, dc.Now(), map[string]any{"aud": "api://port49-svc"})
 	down.Close()
 	if _, err := downSet.VerifyLogout(context.Background(), raw); !errors.Is(err, oidc.ErrInvalid) {
-		t.Fatalf("a logout to machine verifiers alone, keys down: %v", err)
+		t.Fatalf("a logout to workload verifiers alone, keys down: %v", err)
 	}
 }
 

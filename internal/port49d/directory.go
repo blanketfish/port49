@@ -73,7 +73,7 @@ func policyEnv(cfg config.Config) policy.Env {
 	return env
 }
 
-// sayUnmappedGroups names the group: and machine_group: subjects no directory
+// sayUnmappedGroups names the group: and workload_group: subjects no directory
 // here maps anyone to.
 func sayUnmappedGroups(w io.Writer, proc string, cfg config.Config, pol *policy.Policy) {
 	if cfg.Broker == nil {
@@ -84,9 +84,9 @@ func sayUnmappedGroups(w io.Writer, proc string, cfg config.Config, pol *policy.
 		fmt.Fprintf(w, "%s: policy: %d group subjects (%s) mint for no one: no broker.directory is configured\n",
 			proc, len(gs), platform.NameList(gs))
 	}
-	if gs := pol.MachineGroupSubjects(); (d == nil || d.Workload == nil) && len(gs) > 0 {
-		fmt.Fprintf(w, "%s: policy: %d machine_group subjects (%s) mint for no one: no "+
-			"broker.identity.machines[].directory is configured\n", proc, len(gs), platform.NameList(gs))
+	if gs := pol.WorkloadGroupSubjects(); (d == nil || d.Workload == nil) && len(gs) > 0 {
+		fmt.Fprintf(w, "%s: policy: %d workload_group subjects (%s) mint for no one: no "+
+			"broker.identity.workloads[].directory is configured\n", proc, len(gs), platform.NameList(gs))
 	}
 }
 
@@ -140,9 +140,9 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 			"%s; every workload this verifier accepts must have exactly one entry holding its SPIFFE ID: none is "+
 			"refused identity_unmapped, two or more identity_ambiguous, and while the directory is down past grace it is refused "+
 			"directory_unavailable; username from the principal subject listing the SPIFFE ID, else from %s; an entry "+
-			"holding a SPIFFE ID in %s is never a person's; machine_group subjects match them, group subjects never\n",
+			"holding a SPIFFE ID in %s is never a person's; workload_group subjects match them, group subjects never\n",
 			proc, strings.Join(wm.Issuers, "; "), wm.Attribute, wm.UserFilter, d.UsernameAttribute, wm.Attribute)
-		warm := fmt.Sprintf("pre-warm %s keeps mapped workloads verified (machine_group members and each spiffe:// "+
+		warm := fmt.Sprintf("pre-warm %s keeps mapped workloads verified (workload_group members and each spiffe:// "+
 			"identity a subject lists, up to prewarm.max_principals (%d) besides the people's)", every(d.PrewarmInterval),
 			d.PrewarmMax)
 		if d.PrewarmInterval == 0 {
@@ -246,7 +246,7 @@ func prewarm(ctx context.Context, r *directory.Resolver, live *policy.Live, inte
 		}
 		wait = interval
 		pol := live.Load()
-		rep, err := r.PrewarmAll(ctx, pol.GroupValues(), pol.MachineGroupValues(),
+		rep, err := r.PrewarmAll(ctx, pol.GroupValues(), pol.WorkloadGroupValues(),
 			slices.Collect(maps.Keys(pol.SPIFFEIdentities())))
 		switch {
 		case ctx.Err() != nil:

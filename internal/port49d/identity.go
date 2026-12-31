@@ -114,7 +114,7 @@ func openOIDC(cfg config.Config, stateDir string, m *metrics.Metrics, say func(s
 }
 
 // verifierName is how a ca_file error names verifier i of vs (OIDC verifiers
-// first, then k8s): "machines verifier 1", "machines k8s verifier 2".
+// first, then k8s): "workload verifier 1", "workload k8s verifier 2".
 func verifierName(v oidc.VerifierConfig, i int) string {
 	if v.Kind == oidc.KindK8s {
 		return fmt.Sprintf("%s k8s verifier %d", v.Domain, i)
@@ -166,9 +166,9 @@ func announceWorkloadIdentities(w io.Writer, proc string, cfg config.Config, pol
 	if len(ids) == 0 || cfg.Broker == nil {
 		return
 	}
-	var m *oidc.X509Machine
+	var m *oidc.X509Workload
 	if cfg.Broker.Identity != nil {
-		m = cfg.Broker.Identity.X509Machine
+		m = cfg.Broker.Identity.X509Workload
 	}
 	var lines []string
 	for _, id := range slices.Sorted(maps.Keys(ids)) {
@@ -177,10 +177,10 @@ func announceWorkloadIdentities(w io.Writer, proc string, cfg config.Config, pol
 		case err != nil:
 			continue // the policy's load refused it already
 		case m == nil:
-			lines = append(lines, fmt.Sprintf("%s (subject %s): no broker.identity.machines certificate verifier is configured",
+			lines = append(lines, fmt.Sprintf("%s (subject %s): no broker.identity.workloads certificate verifier is configured",
 				id, platform.Name(ids[id])))
 		case !slices.Contains(m.TrustDomains, parsed.TrustDomain):
-			lines = append(lines, fmt.Sprintf("%s (subject %s): no machines certificate verifier lists trust domain %s",
+			lines = append(lines, fmt.Sprintf("%s (subject %s): no workloads certificate verifier lists trust domain %s",
 				id, platform.Name(ids[id]), parsed.TrustDomain))
 		}
 	}
@@ -196,7 +196,7 @@ func announceIdentity(w io.Writer, proc string, cfg config.Config, _ *oidc.Set) 
 	if id == nil {
 		return
 	}
-	var humans, machines []string
+	var humans, workloads []string
 	if id.X509AnchorFile != "" {
 		humans = append(humans, "certificate (client CA "+id.X509AnchorFile+")")
 	}
@@ -216,29 +216,29 @@ func announceIdentity(w io.Writer, proc string, cfg config.Config, _ *oidc.Set) 
 			}
 			humans = append(humans, fmt.Sprintf("oidc %s (client_id %s, %s; algorithms %s)", v.Issuer, v.ClientID,
 				claim, algs(v.Algorithms)))
-		case oidc.Machines:
+		case oidc.Workloads:
 			var clients []string
 			for _, c := range v.Clients {
 				clients = append(clients, fmt.Sprintf("%s (sub %s)", c.ClientID, c.Sub))
 			}
-			machines = append(machines, fmt.Sprintf("oidc %s (audience %s; clients %s; principal app:<azp>; "+
+			workloads = append(workloads, fmt.Sprintf("oidc %s (audience %s; clients %s; principal app:<azp>; "+
 				"algorithms %s)", v.Issuer, v.Audience, strings.Join(clients, ", "), algs(v.Algorithms)))
 		}
 	}
 	for _, v := range id.K8s {
-		machines = append(machines, fmt.Sprintf("k8s cluster %s (issuer %s; keys from %s; audience %s; namespaces %s; "+
+		workloads = append(workloads, fmt.Sprintf("k8s cluster %s (issuer %s; keys from %s; audience %s; namespaces %s; "+
 			"principal system:serviceaccount:<namespace>:<name>; algorithms %s)", v.Cluster, v.Issuer, v.JWKS,
 			v.Audience, strings.Join(v.Namespaces, ", "), algs(v.Algorithms)))
 	}
-	if m := id.X509Machine; m != nil {
-		machines = append([]string{fmt.Sprintf("certificate (client CA %s; SPIFFE trust domains %s; principal: the "+
-			"certificate's one URI SAN)", m.AnchorFile, strings.Join(m.TrustDomains, ", "))}, machines...)
+	if m := id.X509Workload; m != nil {
+		workloads = append([]string{fmt.Sprintf("certificate (client CA %s; SPIFFE trust domains %s; principal: the "+
+			"certificate's one URI SAN)", m.AnchorFile, strings.Join(m.TrustDomains, ", "))}, workloads...)
 	}
 	if len(humans) > 0 {
 		fmt.Fprintf(w, "%s: identity: humans: %s\n", proc, strings.Join(humans, "; "))
 	}
-	if len(machines) > 0 {
-		fmt.Fprintf(w, "%s: identity: machines: %s\n", proc, strings.Join(machines, "; "))
+	if len(workloads) > 0 {
+		fmt.Fprintf(w, "%s: identity: workloads: %s\n", proc, strings.Join(workloads, "; "))
 	}
 	if len(id.K8s) > 0 {
 		fmt.Fprintf(w, "%s: identity: a k8s verifier trusts its cluster's administrators: whoever can create a pod or a "+
@@ -246,7 +246,7 @@ func announceIdentity(w io.Writer, proc string, cfg config.Config, _ *oidc.Set) 
 			"max_token_age after its pod or service account is deleted; port49 revoke --principal ends it at once\n", proc)
 		fmt.Fprintf(w, "%s: identity: k8s namespaces: %s\n", proc, vouching(id.K8s))
 	}
-	if id.X509Machine != nil {
+	if id.X509Workload != nil {
 		fmt.Fprintf(w, "%s: identity: workload certificates are issued and renewed by your CA, never by port49; "+
 			"one presented with under a quarter of its validity left is said here and counted in "+
 			"port49_workload_certificates_renewal_late_total\n", proc)
@@ -322,7 +322,7 @@ func announceServiceAccountIdentities(w io.Writer, proc string, cfg config.Confi
 		case err != nil:
 			continue // the policy's load refused it already
 		case len(ks) == 0:
-			lines = append(lines, fmt.Sprintf("%s (subject %s): no broker.identity.machines k8s verifier is configured",
+			lines = append(lines, fmt.Sprintf("%s (subject %s): no broker.identity.workloads k8s verifier is configured",
 				id, platform.Name(ids[id])))
 		case !slices.ContainsFunc(ks, func(v oidc.VerifierConfig) bool { return v.ListsNamespace(parsed.Namespace) }):
 			lines = append(lines, fmt.Sprintf("%s (subject %s): no k8s verifier lists namespace %s", id, platform.Name(ids[id]),

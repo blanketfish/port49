@@ -42,7 +42,7 @@ Look up a word here. To see them in use, read [How a login works](../start/how-a
 | subject | Who, in the policy: a group, or people or scripts by name. |
 | TACACS+ key | The secret that a device and port49d share. Vendors call it the shared secret. You type it into the device. You make it with [`port49d key device`](commands/port49d.md#port49d-key-device), and [replace it](../operate/keys/device-key.md) when it leaks. |
 | token | A temporary password for one device and one username. The policy says how long it lasts unused, from 30 seconds to 15 minutes. |
-| trust domain | People or scripts: which of the two a credential belongs to. [Why it matters](../start/background/identities.md#trust-domains). |
+| trust domain | People or workloads: which of the two a credential belongs to. [Why it matters](../start/background/identities.md#trust-domains). |
 | verifier | One way the broker checks a credential, such as your CA's certificates. You list them in the broker's config. |
 | where you run kubectl and helm | Any computer that can reach your Kubernetes cluster. |
-| workload | A script, job or service that logs in to devices without a person. |
+| workload | A script or a service that signs in by itself, with a certificate or token of its own. |

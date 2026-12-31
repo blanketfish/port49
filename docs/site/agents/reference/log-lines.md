@@ -210,9 +210,9 @@ it.
 
 **Do this:**
 
-1. On the broker host, open `broker.identity` in the broker's config. Find the `humans` and `machines`
+1. On the broker host, open `broker.identity` in the broker's config. Find the `humans` and `workloads`
    entries that name this provider.
-2. Tighten the one that should not match the token. It is usually a `machines` entry whose client list is
+2. Tighten the one that should not match the token. It is usually a `workloads` entry whose client list is
    too broad, or two entries that share an audience.
 3. Apply the change (the [reference](config/port49d.md) says which settings need a restart),
    then have the person or workload try again. Look for the line to stop.

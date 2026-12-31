@@ -147,7 +147,7 @@ nav:
           - "A second factor at each device login": install/second-factor-per-login.md
           - "Secrets in a secrets manager": install/secret-managers.md
           - "Back up with Velero": install/velero.md
-          - "Script and machine identities": install/script-identities.md
+          - "Script and service identities": install/script-identities.md
   - "Use":
       - "Log in to a device": use/log-in.md
       - "Install the client": use/install-client.md

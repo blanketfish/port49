@@ -22,7 +22,7 @@ import (
 // directory does not answer for is left and unstamped; its contexts
 // deny context_stale past session.stale_after. A workload
 // under the mapping is verified as a person is (decision 41 ruling 6); any
-// other machine principal, and every principal without a directory, is judged
+// other workload principal, and every principal without a directory, is judged
 // on the policy alone and stamped with the pass's instant.
 //
 // Each principal is verified first, with no policy held, then judged and

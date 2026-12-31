@@ -46,7 +46,7 @@ stop the rest.
 
 ## Run it as a job, with no person
 
-A backup job or a cron job signs in with its own certificate ([Script and machine identities](https://blanketfish.github.io/port49/latest/install/script-identities/)). It needs no
+A backup job or a cron job signs in with its own certificate ([Script and service identities](https://blanketfish.github.io/port49/latest/install/script-identities/)). It needs no
 `port49 login`:
 
 ```python title="backup.py"

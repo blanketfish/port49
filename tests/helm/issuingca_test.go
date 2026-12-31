@@ -170,7 +170,7 @@ const everythingNamed = "broker:\n  signInCASecret: sign-in\n  attestationRootsC
 	"          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}\n" +
 	"          - {type: directory_password, second_factor: totp, principal_domains: [pw.example]}\n" +
 	"          - {type: oidc, issuer: https://idp.example.com, client_id: x, principal_claim: email, principal_domains: [example.com], ca_file: /etc/port49/sign-in-ca/idp-ca.pem}\n" +
-	"        machines:\n          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/workload-ca.pem}\n"
+	"        workloads:\n          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/workload-ca.pem}\n"
 
 // Every file of the sign-in Secret that the config names is mounted, the one for workloads too; a file named with no Secret is refused; and with no
 // Secret named the chart trusts no certificate of a person.
@@ -200,7 +200,7 @@ func checkEveryNamedCAIsMountedOrRefused(t *testing.T, r renderer) {
 	for name, c := range map[string]string{
 		"people trusting the workloads' CA":     "humans:\n          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/workload-ca.pem}",
 		"people trusting the provider's CA":     "humans:\n          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/idp-ca.pem}",
-		"workloads trusting the people's CA":    "machines:\n          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}",
+		"workloads trusting the people's CA":    "workloads:\n          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}",
 		"a provider checked with the people CA": "humans:\n          - {type: oidc, issuer: https://i.example.com, client_id: x, principal_claim: email, principal_domains: [e.com], ca_file: /etc/port49/sign-in-ca/people-ca.pem}",
 	} {
 		_, err := goRenderErr(t, baseValues(t, "broker:\n  signInCASecret: sign-in\nconfig:\n  broker:\n    broker:\n      identity:\n        "+c+"\n")...)

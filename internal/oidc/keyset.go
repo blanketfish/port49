@@ -493,7 +493,7 @@ func (s *KeySet) discoveryNote(ctx context.Context) string {
 		return ""
 	}
 	return fmt.Sprintf("the cluster's discovery (%s) names issuer %s: its tokens carry that iss, so each is "+
-		"refused until broker.identity.machines[].issuer is %s", at, printsafe.Line(iss, 200), printsafe.Line(iss, 200))
+		"refused until broker.identity.workloads[].issuer is %s", at, printsafe.Line(iss, 200), printsafe.Line(iss, 200))
 }
 
 // sayDiscovery reads discovery after the fetch's outcome is out, on its own

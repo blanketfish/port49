@@ -72,7 +72,7 @@ func TestAClusterKeySetSaysADifferentIssuer(t *testing.T) {
 	ks := clusterKeys(t, iss, c, s)
 	fetch(t, ks)
 	want := "names issuer https://l69-a.port49.lab: its tokens carry that iss, so each is refused until " +
-		"broker.identity.machines[].issuer is https://l69-a.port49.lab"
+		"broker.identity.workloads[].issuer is https://l69-a.port49.lab"
 	if !strings.Contains(s.all(), want) {
 		t.Fatalf("said %s", s.all())
 	}

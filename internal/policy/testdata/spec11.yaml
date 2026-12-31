@@ -3,7 +3,7 @@
 # plan:
 #
 #   - `platform_set` is added: the shipped set, 1.4.0, since the line is required.
-#   - svc_oxidized declares the username spec §2 gives it. A machine subject
+#   - svc_oxidized declares the username spec §2 gives it. A workload subject
 #     with no username fails at load (spec §14, "Username resolution"), and
 #     §11 as printed omitted it.
 #   - dc_fabric declares `on_missing: exclude`. Its grant carries
@@ -32,7 +32,7 @@ scopes:
     security_log: true
     attached_roles:
       humans:   [cve_2026_xxxx]
-      machines: [cve_2026_xxxx]
+      workloads: [cve_2026_xxxx]
 
   # IR's grant is earned by data: a grant that admits a session on an include scope is a load error (§5.5).
   - name: srx_unpatched_known

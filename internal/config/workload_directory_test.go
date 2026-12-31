@@ -9,7 +9,7 @@ import (
 const mappedLists = `  identity:
     humans:
       - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}
-    machines:
+    workloads:
       - type: certificate
         client_ca_file: /etc/port49/workloads-ca.pem
         spiffe_trust_domains: [corp.example.com]
@@ -72,16 +72,16 @@ func TestWorkloadDirectoryRefusals(t *testing.T) {
 		want  string
 	}{
 		"no broker.directory": {mappedLists, false,
-			"broker.identity.machines[].directory maps workload certificates through broker.directory, which is not configured"},
-		"no kind":    {edit("          kind: spiffe_id\n", ""), true, `broker.identity.machines[].directory.kind "": set it to spiffe_id`},
+			"broker.identity.workloads[].directory maps workload certificates through broker.directory, which is not configured"},
+		"no kind":    {edit("          kind: spiffe_id\n", ""), true, `broker.identity.workloads[].directory.kind "": set it to spiffe_id`},
 		"other kind": {edit("kind: spiffe_id", "kind: issuer_serial"), true, `directory.kind "issuer_serial": set it to spiffe_id`},
 		"no attribute": {edit("          attribute: uid\n", ""), true,
-			"broker.identity.machines[].directory.attribute is required: no schema has one for a SPIFFE ID"},
+			"broker.identity.workloads[].directory.attribute is required: no schema has one for a SPIFFE ID"},
 		"a bad attribute": {edit("attribute: uid", "attribute: \"u id\""), true, "not an attribute descriptor"},
 		"the username attribute": {edit("attribute: uid", "attribute: SAMAccountName"), true,
-			"broker.identity.machines[].directory.attribute \"SAMAccountName\" is broker.directory.username_attribute"},
+			"broker.identity.workloads[].directory.attribute \"SAMAccountName\" is broker.directory.username_attribute"},
 		"the principal attribute": {edit("attribute: uid", "attribute: userprincipalname"), true,
-			"broker.identity.machines[].directory.attribute \"userprincipalname\" is broker.directory.principal_attribute"},
+			"broker.identity.workloads[].directory.attribute \"userprincipalname\" is broker.directory.principal_attribute"},
 		"not weak": {edit("          allow_weak: true\n", ""), true, "only from CAs you name. Set allow_weak: true and list them under issuers"},
 		"no issuers": {edit("          issuers: [\"CN=Workloads Issuing CA,O=Corp\"]\n", ""), true,
 			"directory.issuers: a weak mapping is taken only from CAs you name"},
@@ -92,8 +92,8 @@ func TestWorkloadDirectoryRefusals(t *testing.T) {
 			true, "directory.user_filter"},
 		"on a human x509": {"  identity:\n    humans: [{type: certificate, client_ca_file: /a.pem, directory: {kind: spiffe_id}}]\n",
 			true, "broker.identity.humans[0]: type certificate takes client_ca_file alone"},
-		"on an oidc verifier": {"  identity:\n    machines: [{type: oidc, issuer: \"https://sso.corp.example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}], directory: {kind: spiffe_id}}]\n",
-			true, "broker.identity.machines[0].directory is a certificate machine verifier's"},
+		"on an oidc verifier": {"  identity:\n    workloads: [{type: oidc, issuer: \"https://sso.corp.example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}], directory: {kind: spiffe_id}}]\n",
+			true, "broker.identity.workloads[0].directory is a certificate workload verifier's"},
 	} {
 		cfg := brokerWithIdentity(c.lists)
 		if c.dir {
@@ -110,7 +110,7 @@ func TestWorkloadDirectoryRefusals(t *testing.T) {
 func TestSPIFFEIDIsNoPersonsMapping(t *testing.T) {
 	_, err := checkMapping(mappingYAML{Kind: "spiffe_id", AllowWeak: true, Issuers: []string{"CN=X"}})
 	if err == nil || !strings.Contains(err.Error(), "spiffe_id is a workload certificate's mapping: set it under "+
-		"broker.identity.machines[].directory") {
+		"broker.identity.workloads[].directory") {
 		t.Fatalf("%v", err)
 	}
 }

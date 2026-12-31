@@ -114,7 +114,7 @@ func (failingMembership) DeleteMembership(context.Context, string) (store.Member
 
 // Forget refuses what holds no membership: no directory configured, and a
 // principal that is neither a user: principal nor a workload's spiffe:// ID
-// (pre-flight I-10's machine principals).
+// (pre-flight I-10's workload principals).
 func TestForgetRefusesWhatHoldsNoMembership(t *testing.T) {
 	f := newFixture(t, 8)
 	if _, err := f.b.Forget(context.Background(), alice, "offline uid 0"); err == nil ||
@@ -124,6 +124,6 @@ func TestForgetRefusesWhatHoldsNoMembership(t *testing.T) {
 	f.b.Directory = directory.ForTestsStaticResolver(f.st, nil, nil)
 	if _, err := f.b.Forget(context.Background(), "app:ci-runner", "offline uid 0"); err == nil ||
 		!strings.Contains(err.Error(), "neither a user: principal nor a workload's spiffe:// ID") {
-		t.Fatalf("a machine principal: %v", err)
+		t.Fatalf("a workload principal: %v", err)
 	}
 }

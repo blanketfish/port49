@@ -50,16 +50,16 @@ func Keys(root reflect.Type) []Key {
 	return out
 }
 
-// Humans and machines share one verifier struct, and the loader refuses the other list's keys by name
+// Humans and workloads share one verifier struct, and the loader refuses the other list's keys by name
 // (internal/config/identity.go: checkOIDCVerifier, the x509, k8s and directory_password cases). Each list
 // shows only the keys it takes, the first segment of the key under the item.
 var (
 	humansOnlyKeys = map[string]bool{"client_id": true, "principal_claim": true, "principal_domains": true, "scopes": true,
 		"second_factor": true, "filter": true, "enrollment": true, "rate_limits": true, "totp_label": true}
-	machinesOnlyKeys = map[string]bool{"spiffe_trust_domains": true, "audience": true, "clients": true, "cluster": true,
+	workloadsOnlyKeys = map[string]bool{"spiffe_trust_domains": true, "audience": true, "clients": true, "cluster": true,
 		"jwks": true, "namespaces": true, "directory": true}
 	// sharedIdentityKeys are the keys both lists take: an x509 or oidc
-	// verifier's, on either side (k8s is a machine verifier, identity.go
+	// verifier's, on either side (k8s is a workload verifier, identity.go
 	// refuses it on humans). Every verifier key is in exactly one of the three
 	// sets (TestEveryIdentityVerifierKeyIsClassified).
 	sharedIdentityKeys = map[string]bool{"type": true, "client_ca_file": true, "issuer": true, "algorithms": true,
@@ -68,8 +68,8 @@ var (
 
 func identityKeyBelongs(path string) bool {
 	for list, other := range map[string]map[string]bool{
-		"broker.identity.humans.[].":   machinesOnlyKeys,
-		"broker.identity.machines.[].": humansOnlyKeys,
+		"broker.identity.humans.[].":    workloadsOnlyKeys,
+		"broker.identity.workloads.[].": humansOnlyKeys,
 	} {
 		if rest, ok := strings.CutPrefix(path, list); ok {
 			first, _, _ := strings.Cut(rest, ".")

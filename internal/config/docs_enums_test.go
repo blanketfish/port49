@@ -55,9 +55,9 @@ func portEnums() []portEnum {
 		{key: "stores.session.backend", accept: []string{BackendMemory, BackendEtcd},
 			others: []string{"policy_file"}, takes: storeBackend},
 		{key: "broker.identity.humans.[].type", accept: []string{"certificate", "oidc", "directory_password", "k8s"},
-			others: []string{"humans", "machines"}, takes: identityType},
-		{key: "broker.identity.machines.[].type", accept: []string{"certificate", "oidc", "directory_password", "k8s"},
-			others: []string{"humans", "machines"}, takes: identityType},
+			others: []string{"humans", "workloads"}, takes: identityType},
+		{key: "broker.identity.workloads.[].type", accept: []string{"certificate", "oidc", "directory_password", "k8s"},
+			others: []string{"humans", "workloads"}, takes: identityType},
 		{key: "broker.identity.humans.[].principal_claim",
 			accept: []string{oidc.ClaimPreferredUsername, oidc.ClaimEmail, oidc.ClaimUPN},
 			others: []string{"oidc", "humans", "openid", "profile", "scopes"}, // the scopes a claim needs
@@ -74,8 +74,8 @@ func portEnums() []portEnum {
 				_, err := oidc.ParseAlgs([]string{v})
 				return err == nil
 			}},
-		{key: "broker.identity.machines.[].directory.kind", accept: []string{string(directory.MapSPIFFEID)},
-			others: []string{"certificate", "machines"}},
+		{key: "broker.identity.workloads.[].directory.kind", accept: []string{string(directory.MapSPIFFEID)},
+			others: []string{"certificate", "workloads"}},
 		{key: "broker.directory.certificate_mapping.kind", accept: kindNames(), others: []string{"allow_weak", "issuers"},
 			takes: func(t *testing.T, v string) bool {
 				_, err := checkMapping(mappingYAML{Kind: v})

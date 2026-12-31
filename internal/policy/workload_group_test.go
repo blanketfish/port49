@@ -7,17 +7,17 @@ import (
 	"testing"
 )
 
-const machineYAML = `
+const workloadYAML = `
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: ro, privilege: readonly, permit: ["show **"]}
   - {name: backup, privilege: admin, permit: ["show running-config"]}
 subjects:
   - {name: netops_ro, group: netops-ro, token_ttl: 15m}
-  - {name: backup_hosts, machine_group: backup-hosts, token_ttl: 15m}
-  - {name: backup_dn, machine_group: "CN=Backup-DN,OU=G,DC=corp", token_ttl: 15m}
+  - {name: backup_hosts, workload_group: backup-hosts, token_ttl: 15m}
+  - {name: backup_dn, workload_group: "CN=Backup-DN,OU=G,DC=corp", token_ttl: 15m}
   - {name: shared_people, group: shared, token_ttl: 15m}
-  - {name: shared_hosts, machine_group: shared, token_ttl: 15m}
+  - {name: shared_hosts, workload_group: shared, token_ttl: 15m}
 grants:
   - {subject: netops_ro, scope: all_devices, roles: [ro]}
   - {subject: backup_hosts, scope: all_devices, roles: [backup]}
@@ -33,9 +33,9 @@ func loadWorkloadText(t *testing.T, body string, mode DirectoryMode) (*Policy, e
 	return parseSet([]byte(body), e)
 }
 
-func machinePolicy(t *testing.T, mode DirectoryMode) *Policy {
+func workloadPolicy(t *testing.T, mode DirectoryMode) *Policy {
 	t.Helper()
-	p, err := loadWorkloadText(t, machineYAML, mode)
+	p, err := loadWorkloadText(t, workloadYAML, mode)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,12 +51,12 @@ func everyGroup(m Member) Member {
 	return m
 }
 
-// A machine_group subject matches a workload resolved through the mapping,
+// A workload_group subject matches a workload resolved through the mapping,
 // and a group subject a person; never across (decision 41 ruling 5; Review
 // Focus 3). One group named both ways matches each in its own domain.
-func TestAMachineGroupMatchesAWorkloadAlone(t *testing.T) {
-	p := machinePolicy(t, DirectoryOn)
-	wl := everyGroup(Member{Principal: wlPrincipal, Domain: DomainMachines, Directory: true, Username: "svc"})
+func TestAWorkloadGroupMatchesAWorkloadAlone(t *testing.T) {
+	p := workloadPolicy(t, DirectoryOn)
+	wl := everyGroup(Member{Principal: wlPrincipal, Domain: DomainWorkloads, Directory: true, Username: "svc"})
 	if got := p.SubjectsOf(wl); !slices.Equal(got, []string{"backup_dn", "backup_hosts", "shared_hosts"}) {
 		t.Fatalf("the workload: %v", got)
 	}
@@ -68,8 +68,8 @@ func TestAMachineGroupMatchesAWorkloadAlone(t *testing.T) {
 	for _, m := range []Member{
 		everyGroup(Member{Principal: wlPrincipal, Domain: DomainHumans, Directory: true}),
 		everyGroup(Member{Principal: wlPrincipal, Directory: true}),
-		everyGroup(Member{Principal: "user:alice@corp.example.com", Domain: DomainMachines, Directory: true}),
-		everyGroup(Member{Principal: wlPrincipal, Domain: DomainMachines}),
+		everyGroup(Member{Principal: "user:alice@corp.example.com", Domain: DomainWorkloads, Directory: true}),
+		everyGroup(Member{Principal: wlPrincipal, Domain: DomainWorkloads}),
 	} {
 		if got := p.SubjectsOf(m); len(got) != 0 {
 			t.Fatalf("%+v matched %v", m, got)
@@ -77,20 +77,20 @@ func TestAMachineGroupMatchesAWorkloadAlone(t *testing.T) {
 	}
 }
 
-// With the mapping off, no machine_group subject matches anyone.
-func TestNoMachineGroupMatchesWithTheMappingOff(t *testing.T) {
-	p := machinePolicy(t, DirectoryOff)
-	wl := everyGroup(Member{Principal: wlPrincipal, Domain: DomainMachines, Directory: true, Username: "svc"})
+// With the mapping off, no workload_group subject matches anyone.
+func TestNoWorkloadGroupMatchesWithTheMappingOff(t *testing.T) {
+	p := workloadPolicy(t, DirectoryOff)
+	wl := everyGroup(Member{Principal: wlPrincipal, Domain: DomainWorkloads, Directory: true, Username: "svc"})
 	if got := p.SubjectsOf(wl); len(got) != 0 {
 		t.Fatalf("%v", got)
 	}
 }
 
 // A workload resolves with the username its member carries, and the
-// machine_group's grants.
-func TestAMachineGroupResolvesWithItsMembersUsername(t *testing.T) {
-	p := machinePolicy(t, DirectoryOn)
-	wl := Member{Principal: wlPrincipal, Domain: DomainMachines, Directory: true, Username: "svc-oxidized-01",
+// workload_group's grants.
+func TestAWorkloadGroupResolvesWithItsMembersUsername(t *testing.T) {
+	p := workloadPolicy(t, DirectoryOn)
+	wl := Member{Principal: wlPrincipal, Domain: DomainWorkloads, Directory: true, Username: "svc-oxidized-01",
 		GroupNames: []string{"backup-hosts"}}
 	res, err := p.ResolveMember(wl, device(t, p, "leaf-01"), now)
 	if err != nil || res.Subject != "backup_hosts" || res.Username != "svc-oxidized-01" || !slices.Equal(res.Roles, []string{"backup"}) {
@@ -104,14 +104,14 @@ func TestAMachineGroupResolvesWithItsMembersUsername(t *testing.T) {
 
 func TestOneSubjectOfBothDomainsIsALoadError(t *testing.T) {
 	for name, c := range map[string]struct{ subject, want string }{
-		"both keys": {`{name: a, group: g, machine_group: g, token_ttl: 5m}`,
-			"group names people and machine_group names workloads; a subject is one trust domain"},
-		"a machine_group and identities": {`{name: a, machine_group: g, principal: ["spiffe://corp.example.com/x"], token_ttl: 5m}`,
+		"both keys": {`{name: a, group: g, workload_group: g, token_ttl: 5m}`,
+			"group names people and workload_group names workloads; a subject is one trust domain"},
+		"a workload_group and identities": {`{name: a, workload_group: g, principal: ["spiffe://corp.example.com/x"], token_ttl: 5m}`,
 			"a subject is a group or a list of principals, not both"},
-		"a username on a machine_group": {`{name: a, machine_group: g, username: svc, token_ttl: 5m}`,
-			"a machine_group's members take the username their principal subject declares, or their entry's"},
-		"an equals sign that is no DN": {`{name: a, machine_group: "CN=a,,", token_ttl: 5m}`,
-			`machine_group "CN=a,," holds = but is not a DN`},
+		"a username on a workload_group": {`{name: a, workload_group: g, username: svc, token_ttl: 5m}`,
+			"a workload_group's members take the username their principal subject declares, or their entry's"},
+		"an equals sign that is no DN": {`{name: a, workload_group: "CN=a,,", token_ttl: 5m}`,
+			`workload_group "CN=a,," holds = but is not a DN`},
 	} {
 		_, err := loadWorkloadText(t, "subjects: ["+c.subject+"]\n"+minimalGrant, DirectoryOn)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -120,22 +120,22 @@ func TestOneSubjectOfBothDomainsIsALoadError(t *testing.T) {
 	}
 }
 
-// A machine_group subject is a machines subject: attached_roles.machines
+// A workload_group subject is a workloads subject: attached_roles.workloads
 // reach it. Pre-warm and the start read the two kinds apart (Review Focus 5).
-func TestAMachineGroupIsAMachinesSubject(t *testing.T) {
-	p := machinePolicy(t, DirectoryOn)
+func TestAWorkloadGroupIsAWorkloadsSubject(t *testing.T) {
+	p := workloadPolicy(t, DirectoryOn)
 	s, _ := p.Subject("backup_hosts")
-	if s.Domain != DomainMachines || s.GroupKey() != "machine_group" {
+	if s.Domain != DomainWorkloads || s.GroupKey() != "workload_group" {
 		t.Fatalf("%+v", s)
 	}
 	if h, _ := p.Subject("netops_ro"); h.GroupKey() != "group" {
 		t.Fatalf("%+v", h)
 	}
 	if !slices.Equal(p.GroupValues(), []string{"netops-ro", "shared"}) ||
-		!slices.Equal(p.MachineGroupValues(), []string{"CN=Backup-DN,OU=G,DC=corp", "backup-hosts", "shared"}) ||
+		!slices.Equal(p.WorkloadGroupValues(), []string{"CN=Backup-DN,OU=G,DC=corp", "backup-hosts", "shared"}) ||
 		!slices.Equal(p.GroupSubjects(), []string{"netops_ro", "shared_people"}) ||
-		!slices.Equal(p.MachineGroupSubjects(), []string{"backup_dn", "backup_hosts", "shared_hosts"}) {
-		t.Fatalf("%v %v %v %v", p.GroupValues(), p.MachineGroupValues(), p.GroupSubjects(), p.MachineGroupSubjects())
+		!slices.Equal(p.WorkloadGroupSubjects(), []string{"backup_dn", "backup_hosts", "shared_hosts"}) {
+		t.Fatalf("%v %v %v %v", p.GroupValues(), p.WorkloadGroupValues(), p.GroupSubjects(), p.WorkloadGroupSubjects())
 	}
 }
 
@@ -186,7 +186,7 @@ func TestLintSaysASPIFFEOnlySubjectWithoutUsernameNeedsTheMapping(t *testing.T) 
 		}
 		return got
 	}
-	want := []string{`subject "a" declares no username: it mints only under broker.identity.machines[].directory, ` +
+	want := []string{`subject "a" declares no username: it mints only under broker.identity.workloads[].directory, ` +
 		`where its entry's username_attribute names it`}
 	got := lint(`subjects: [{name: a, principal: ["` + wlPrincipal + `"], token_ttl: 5m}]`)
 	if !slices.Equal(got, want) {
@@ -197,28 +197,28 @@ func TestLintSaysASPIFFEOnlySubjectWithoutUsernameNeedsTheMapping(t *testing.T) 
 	}
 }
 
-// A changed machine_group fails the gate until a session test names the
+// A changed workload_group fails the gate until a session test names the
 // subject (decision 41 ruling 8; Review Focus 3). A new one and a group moved
-// to machine_group are the next tests.
-func TestAChangedMachineGroupIsGated(t *testing.T) {
-	before := loadDiff(t, `subjects: [{name: oncall, machine_group: backup-hosts, token_ttl: 5m}]`+grantOnCall)
-	after := loadDiff(t, `subjects: [{name: oncall, machine_group: other-hosts, token_ttl: 5m}]`+grantOnCall)
+// to workload_group are the next tests.
+func TestAChangedWorkloadGroupIsGated(t *testing.T) {
+	before := loadDiff(t, `subjects: [{name: oncall, workload_group: backup-hosts, token_ttl: 5m}]`+grantOnCall)
+	after := loadDiff(t, `subjects: [{name: oncall, workload_group: other-hosts, token_ttl: 5m}]`+grantOnCall)
 	if d := Compare(before, after, noon); d.UnacknowledgedPrincipals() != 1 {
 		t.Fatalf("%+v", d.Subjects)
 	}
-	tested := loadDiff(t, `subjects: [{name: oncall, machine_group: other-hosts, token_ttl: 5m}]`+grantOnCall+
+	tested := loadDiff(t, `subjects: [{name: oncall, workload_group: other-hosts, token_ttl: 5m}]`+grantOnCall+
 		"\ntests: [{subject: oncall, device: leaf-01, privilege: readonly}]")
 	if d := Compare(before, tested, noon); d.UnacknowledgedPrincipals() != 0 {
 		t.Fatalf("acknowledged: %+v", d.Subjects)
 	}
 }
 
-func TestAGroupMovedToMachineGroupIsGated(t *testing.T) {
+func TestAGroupMovedToWorkloadGroupIsGated(t *testing.T) {
 	before := loadDiff(t, `subjects: [{name: oncall, group: backup-hosts, token_ttl: 5m}]`+grantOnCall)
-	after := loadDiff(t, `subjects: [{name: oncall, machine_group: backup-hosts, token_ttl: 5m}]`+grantOnCall)
+	after := loadDiff(t, `subjects: [{name: oncall, workload_group: backup-hosts, token_ttl: 5m}]`+grantOnCall)
 	d := Compare(before, after, noon)
 	if d.UnacknowledgedPrincipals() != 1 || len(d.Subjects) != 1 || d.Subjects[0].OldGroupKey != "group" ||
-		d.Subjects[0].NewGroupKey != "machine_group" {
+		d.Subjects[0].NewGroupKey != "workload_group" {
 		t.Fatalf("%+v", d.Subjects)
 	}
 	// A principal subject added is still gated by its principals, not as a group.
@@ -230,31 +230,31 @@ func TestAGroupMovedToMachineGroupIsGated(t *testing.T) {
 	}
 }
 
-// A new machine_group subject is gated, as a new group one is.
-func TestANewMachineGroupIsGated(t *testing.T) {
-	before := loadDiff(t, `subjects: [{name: oncall, machine_group: backup-hosts, token_ttl: 5m}]`+grantOnCall)
-	added := loadDiff(t, `subjects: [{name: oncall, machine_group: backup-hosts, token_ttl: 5m}, {name: other, machine_group: x, token_ttl: 5m}]`+
+// A new workload_group subject is gated, as a new group one is.
+func TestANewWorkloadGroupIsGated(t *testing.T) {
+	before := loadDiff(t, `subjects: [{name: oncall, workload_group: backup-hosts, token_ttl: 5m}]`+grantOnCall)
+	added := loadDiff(t, `subjects: [{name: oncall, workload_group: backup-hosts, token_ttl: 5m}, {name: other, workload_group: x, token_ttl: 5m}]`+
 		grantOnCall)
 	if d := Compare(before, added, noon); d.UnacknowledgedPrincipals() != 1 {
-		t.Fatalf("a new machine_group subject: %+v", d.Subjects)
+		t.Fatalf("a new workload_group subject: %+v", d.Subjects)
 	}
 }
 
-// A machine_group DN respelled with the same meaning is not a changed group.
-func TestARespelledMachineGroupDNIsNotAChange(t *testing.T) {
-	a := loadDiff(t, `subjects: [{name: oncall, machine_group: "CN=a,DC=x", token_ttl: 5m}]`+grantOnCall)
-	b := loadDiff(t, `subjects: [{name: oncall, machine_group: "cn=A, dc=x", token_ttl: 5m}]`+grantOnCall)
+// A workload_group DN respelled with the same meaning is not a changed group.
+func TestARespelledWorkloadGroupDNIsNotAChange(t *testing.T) {
+	a := loadDiff(t, `subjects: [{name: oncall, workload_group: "CN=a,DC=x", token_ttl: 5m}]`+grantOnCall)
+	b := loadDiff(t, `subjects: [{name: oncall, workload_group: "cn=A, dc=x", token_ttl: 5m}]`+grantOnCall)
 	if d := Compare(a, b, noon); len(d.Subjects) != 0 || d.UnacknowledgedPrincipals() != 0 {
 		t.Fatalf("%+v", d.Subjects)
 	}
 }
 
-// A machines-domain member whose principal is not a spiffe:// one (an OIDC
-// app: or a Kubernetes service account) matches no machine_group subject.
-func TestAnOIDCMachineMatchesNoMachineGroup(t *testing.T) {
-	p := machinePolicy(t, DirectoryOn)
+// A workloads-domain member whose principal is not a spiffe:// one (an OIDC
+// app: or a Kubernetes service account) matches no workload_group subject.
+func TestAnOIDCWorkloadMatchesNoWorkloadGroup(t *testing.T) {
+	p := workloadPolicy(t, DirectoryOn)
 	for _, principal := range []string{"app:oxidized", "system:serviceaccount:ops:oxidized"} {
-		m := everyGroup(Member{Principal: principal, Domain: DomainMachines, Directory: true, Username: "svc"})
+		m := everyGroup(Member{Principal: principal, Domain: DomainWorkloads, Directory: true, Username: "svc"})
 		if got := p.SubjectsOf(m); len(got) != 0 {
 			t.Fatalf("%s matched %v", principal, got)
 		}

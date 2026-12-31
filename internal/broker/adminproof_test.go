@@ -306,7 +306,7 @@ func TestAPerLoginProofIsNotAnAdminProof(t *testing.T) {
 
 func TestABearerCannotProve(t *testing.T) {
 	f := newAdminFixture(t)
-	w := f.rawBearer(context.Background(), "POST", revokePath, bobBody, f.machineToken(t, f.iss))
+	w := f.rawBearer(context.Background(), "POST", revokePath, bobBody, f.workloadToken(t, f.iss))
 	ans := decodeAdminAnswer(t, w.Body.Bytes())
 	if w.Code != 401 || ans.Error != "admin_touch_refused" || ans.Admin != nil {
 		t.Fatalf("a bearer's admin call: %d %s with a challenge: %v, want 401 admin_touch_refused and none",
@@ -715,7 +715,7 @@ func TestTheRecordHoldsNoProofMaterial(t *testing.T) {
 		return adminHeader(t, ch, sign(key, ch, bobBody), atts)
 	})
 	// A bearer, and a proved call, for the records on either side.
-	if w := f.rawBearer(context.Background(), "POST", revokePath, bobBody, f.machineToken(t, f.iss)); w.Code != 401 {
+	if w := f.rawBearer(context.Background(), "POST", revokePath, bobBody, f.workloadToken(t, f.iss)); w.Code != 401 {
 		t.Fatalf("a bearer: %d", w.Code)
 	}
 	if code, _ := f.adminSend(t, c, revokePath, bobBody, good(f.adminAsk(t, c, revokePath, bobBody).Challenge)); code != 200 {

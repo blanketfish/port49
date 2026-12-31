@@ -7,7 +7,7 @@ description: Every rule, limit, log line and measurement behind the pages on how
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu. The setup steps are under
 [Which one is yours?](../install/sign-in/which-one-is-yours.md), [TACACS+ over TLS](../install/tls.md) and
-[Script and machine identities](../install/script-identities.md).
+[Script and service identities](../install/script-identities.md).
 
 ## OIDC {#oidc}
 
@@ -35,7 +35,7 @@ The config refuses an `oidc` entry under `humans` with no `issuance`, unless a `
 A refused token is one line in the broker's log an hour at most for each kind, such as
 `identity: a bearer token was refused (identity_unmapped): ...`.
 
-A machine client's `sub` comes from the provider: in Keycloak the user id under the client's "Service account roles", in Entra ID the service principal's object id.
+A workload client's `sub` comes from the provider: in Keycloak the user id under the client's "Service account roles", in Entra ID the service principal's object id.
 
 ### What we know about each provider
 
@@ -374,7 +374,7 @@ The broker must end the TLS connection itself, as the admin proof needs: behind 
 1. The strictest level wins. On a device the requirement is what the `accept` lists of `defaults:`, the role and the scope have in common, with the
    shortest `reuse_for` (`0m` to `8h`, `15m` by default). If they have nothing in common, the policy doesn't load.
 2. A scope that selects by an attribute other than `name` must declare `on_missing` and `security_log: true`.
-3. A machine is exempt unless a level sets `applies_to_machines: true`. It can then prove only with `hardware_key_touch`.
+3. A workload is exempt unless a level sets `applies_to_workloads: true`. It can then prove only with `hardware_key_touch`.
 4. An unmet requirement answers `per_login_mfa_required`, or `per_login_mfa_unavailable` when this broker can verify none of the accepted proofs.
 5. It gates logins and refreshes, never a live session. Adding one revokes nothing. Leaving the block out means no requirement: there is no `none`.
 6. On an `on_missing: exclude` scope, [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) reports `per_login_mfa_on_missing_exclude`. Do not put the
@@ -391,20 +391,20 @@ at all. It carried `[pwd otp]` with the AMR mapper on the client and reference v
 ## The workload directory {#workload-directory}
 
 By default a workload's access comes from a subject that names it in `principal:`. With a directory group, adding a host to `cn=ci-runners` grants it what the
-group has. A `machine_group:` subject matches workloads only, takes no `username:` and never sits beside `group:` or `principal:`:
+group has. A `workload_group:` subject matches workloads only, takes no `username:` and never sits beside `group:` or `principal:`:
 
 ```yaml title="policy.yaml"
 subjects:
   - name: ci_runners
-    machine_group: "cn=ci-runners,ou=groups,dc=example,dc=com"
+    workload_group: "cn=ci-runners,ou=groups,dc=example,dc=com"
 ```
 
-The broker finds the entry through a `directory:` block on the `certificate` machine verifier, beside [`broker.directory`](#directory). All four keys are required:
+The broker finds the entry through a `directory:` block on the `certificate` workload verifier, beside [`broker.directory`](#directory). All four keys are required:
 
 ```yaml title="port49-broker.yaml"
 broker:
   identity:
-    machines:
+    workloads:
       - type: certificate
         client_ca_file: /etc/port49/workload-ca.pem
         spiffe_trust_domains: ["example.com"]
@@ -415,7 +415,7 @@ broker:
           issuers: ["CN=Example Workload CA,O=Example"]
 ```
 
-- [`attribute`](../reference/config/port49d.md#broker-identity-machines-directory-attribute) holds the SPIFFE ID. It has no default, and may not be the
+- [`attribute`](../reference/config/port49d.md#broker-identity-workloads-directory-attribute) holds the SPIFFE ID. It has no default, and may not be the
   `username_attribute` or `principal_attribute` of `broker.directory`. Use `uid` or `description`.
 - `allow_weak: true` accepts that the match is a lookup, so it is only as strong as who can write `attribute`. `issuers` are the RFC 4514 names of the CAs.
 - **Never use `wWWHomePage` or `url` on Active Directory.** The entry itself can write those whatever the ACL of its OU says, so a workload could put another

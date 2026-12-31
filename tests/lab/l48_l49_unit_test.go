@@ -977,7 +977,7 @@ func TestTheLocalBrokerKeepsEveryFencedFileOutsideTheTree(t *testing.T) {
 		files2["issuer_file"] = cs.CRLs[0].IssuerFile
 	}
 	if files2["client_ca_file"] == "" || files2["issuer_file"] == "" {
-		t.Errorf("the config names no machines client_ca_file or crls issuer_file to check: %v", files2)
+		t.Errorf("the config names no workloads client_ca_file or crls issuer_file to check: %v", files2)
 	}
 	for name, p := range files2 {
 		if _, err := fence.Read(p, 1<<20, name); err != nil {

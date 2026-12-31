@@ -461,7 +461,7 @@ func TestOxidizedOverlayIsHostNetworked(t *testing.T) {
 }
 
 // the local broker's three files load as port49d's config, with the workload
-// anchor the machines verifier names and the humans' anchor another file, and
+// anchor the workload verifier names and the humans' anchor another file, and
 // the policy compiles.
 func TestLocalBrokerFilesLoad(t *testing.T) {
 	dir := t.TempDir()
@@ -599,7 +599,7 @@ func TestWorkloadE2EFilesLoadForBothRoles(t *testing.T) {
 			t.Errorf("%s: the identity block resolved to %+v", tc.name, id)
 		}
 		if !strings.Contains(files["port49-broker.yaml"], "client_ca_file: "+oxidizedAnchor+", spiffe_trust_domains: [port49.lab]") {
-			t.Errorf("%s: the machines verifier is not the workload anchor:\n%s", tc.name, files["port49-broker.yaml"])
+			t.Errorf("%s: the workload verifier is not the workload anchor:\n%s", tc.name, files["port49-broker.yaml"])
 		}
 		d, err := config.Load(filepath.Join(dir, "etc", "port49d.yaml"))
 		if err != nil {

@@ -63,7 +63,7 @@ var extraList = buildExtras()
 
 func buildExtras() []Extra {
 	out := blocksOf(port49dPage, "encryption.current", "encryption.previous", "stores.directory", "stores.session",
-		"broker.identity", "broker.identity.humans", "broker.identity.machines")
+		"broker.identity", "broker.identity.humans", "broker.identity.workloads")
 	const api = "subjects.[].api"
 	after := api
 	for _, r := range apiRights {

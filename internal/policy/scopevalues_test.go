@@ -172,7 +172,7 @@ func TestTheValuesDevicesHaveAreCapped(t *testing.T) {
 
 // Every role that reaches a device counts for a login there. So a grant that
 // brings the second factor on a misspelled scope loses it, while another grant
-// still gives the access. A workload is asked only with applies_to_machines.
+// still gives the access. A workload is asked only with applies_to_workloads.
 func TestASecondFactorIsLostWithTheRoleThatBringsIt(t *testing.T) {
 	const body = `
 scopes:
@@ -181,7 +181,7 @@ scopes:
 roles:
   - {name: look, privilege: readonly, permit: [show **]}
   - {name: touch, per_login_mfa: {accept: [hardware_key_touch]}}
-  - {name: touch_all, per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+  - {name: touch_all, per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}}
 subjects:
   - {name: person, principal: "user:s@example.com", username: s, token_ttl: 60s}
   - {name: backup, principal: "app:backup", username: svc-backup, token_ttl: 60s}
@@ -198,8 +198,8 @@ grants:
 		{"granted to a workload that is", "{}", "{subject: backup, scope: d, roles: [touch_all]}", true},
 		{"granted elsewhere", "{}", "{subject: person, scope: all_devices, roles: [touch]}", false},
 		{"attached for people", "{humans: [touch]}", "", true},
-		{"attached for workloads that aren't asked", "{machines: [touch]}", "", false},
-		{"attached for workloads that are", "{machines: [touch_all]}", "", true},
+		{"attached for workloads that aren't asked", "{workloads: [touch]}", "", false},
+		{"attached for workloads that are", "{workloads: [touch_all]}", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			text := strings.NewReplacer("ATTACHED", tc.attached, "SITE", "campsu").Replace(body)

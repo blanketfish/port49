@@ -346,7 +346,7 @@ func TestTheListIsCheckedAgainOnTheProvedRequest(t *testing.T) {
 func TestABearerStartsASyncAndNeverApproves(t *testing.T) {
 	f := newMFAFixture(t, withSyncRightOnly())
 	svc := withInventory(f)
-	tok := f.machineToken(t, f.iss)
+	tok := f.workloadToken(t, f.iss)
 	w := f.rawBearer(context.Background(), "POST", invSyncPath, `{}`, tok)
 	if w.Code != 202 {
 		t.Fatalf("a bearer's sync: %d %s", w.Code, w.Body)
