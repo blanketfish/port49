@@ -16,7 +16,7 @@ policy and the log use that name.
 | A script with a client at your identity provider | the token it gets there | `app:backup-job` |
 
 To choose for people, see [Which one is yours?](../../install/sign-in/which-one-is-yours.md). For everything else, see
-[Script and machine identities](../../install/script-identities.md).
+[Script and workload identities](../../install/script-identities.md).
 
 ## Groups {#groups-come-from-your-directory}
 
@@ -47,7 +47,7 @@ broker:
   identity:
     humans:
       - {type: certificate, client_ca_file: /etc/port49/broker/client-ca.pem}
-    machines:
+    workloads:
       - type: certificate
         client_ca_file: /etc/port49/broker/workload-ca.pem
         spiffe_trust_domains: [example.com]
@@ -59,7 +59,7 @@ A credential that neither list accepts is refused with `trust_domain_unresolved`
   that leads to both.
 - For OIDC, set [`principal_claim`](../../reference/config/port49d.md#broker-identity-humans-principal_claim) to something only your
   provider's administrators can change. A person who can edit it can become someone else.
-- In Kubernetes, list only the [namespaces](../../reference/config/port49d.md#broker-identity-machines-namespaces) whose jobs log in to
+- In Kubernetes, list only the [namespaces](../../reference/config/port49d.md#broker-identity-workloads-namespaces) whose jobs log in to
   devices.
 
 ## A device is known by its address {#how-port49-uses-the-inventory}

@@ -1,6 +1,6 @@
 """Netmiko through port49 (design §17; decision 46 rulings 13 and 16; #56).
 
-The token comes from a Workload through `port49 workload token` (connect's workload=, a machine's own
+The token comes from a Workload through `port49 workload token` (connect's workload=, a workload's own
 identity), or from your agent through `port49 token --json` (agent=, by default a person's). The device's key
 is OpenSSH's known_hosts entry under its inventory name: the only key accepted once filed, and filed at first
 contact, before authentication, unless revoked. The token goes to Netmiko and nowhere else, and is never
@@ -203,7 +203,7 @@ def _mint(device, enable, agent, workload):
         except NoAgent as e:
             if agent is not None:
                 raise
-            raise NoAgent(e.code, f"{e.detail or e.code} (that is a person's step; a program with a machine "
+            raise NoAgent(e.code, f"{e.detail or e.code} (that is a person's step; a program with a workload "
                           f"identity of its own passes workload=port49.Workload(...) instead)", device) from None
     try:
         res = workload.tokens([device], enable=enable)
@@ -249,7 +249,7 @@ def _clear_frames(exc, stop):
 
 
 def connect(device, *, enable=False, agent=None, workload=None, ssh_config=None, **netmiko_kwargs):
-    """A Netmiko connection to device, logged in with a port49 token: a Workload's (workload=, a machine's own
+    """A Netmiko connection to device, logged in with a port49 token: a Workload's (workload=, a workload's own
     identity) or an Agent's (agent=, default Agent(): a person's), never both. The token goes to Netmiko, as its
     password and secret, and Netmiko's own log filter holds it to mask it, until disconnect(): call disconnect(),
     or use the connection as a context manager, when done. Nowhere else: the connection returned is the one
@@ -270,7 +270,7 @@ def _connect(device, enable, agent, workload, ssh_config, netmiko_kwargs):
     if owned:
         raise ValueError(f"port49.netmiko.connect sets {', '.join(sorted(owned))} itself")
     if agent is not None and workload is not None:
-        raise ValueError("port49.netmiko.connect takes agent= (a person's) or workload= (a machine's), not both")
+        raise ValueError("port49.netmiko.connect takes agent= (a person's) or workload= (a workload's), not both")
     if isinstance(agent, Workload):
         raise TypeError("a port49.Workload goes in workload=, not agent=")
     if workload is not None and not isinstance(workload, Workload):

@@ -6,7 +6,7 @@ password for your devices is stored on the backup server. We tested Oxidized 0.3
 You need:
 
 - a **backup server**, a Linux server with Oxidized, `ssh` and the [`port49` client](https://blanketfish.github.io/port49/latest/use/install-client/)
-- a certificate for it, `backup.pem` and `backup-key.pem`, and the broker set up to accept it ([Script and machine identities](https://blanketfish.github.io/port49/latest/install/script-identities/#step-ca))
+- a certificate for it, `backup.pem` and `backup-key.pem`, and the broker set up to accept it ([Script and workload identities](https://blanketfish.github.io/port49/latest/install/script-identities/#step-ca))
 
 Do everything on the **backup server** as the user that Oxidized runs as, unless a step says something else.
 

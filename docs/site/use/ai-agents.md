@@ -10,14 +10,14 @@ it exactly that, and port49 records every command it runs.
 
 - **Never let an agent use a person's login.** Don't start it where someone has run `port49 login`. Its commands would run with that
   person's access and be recorded under their name.
-- **Give it no access to devices you keep for people.** Asking for a second factor there isn't enough: by default a machine is exempt
-  from it ([`applies_to_machines`](../reference/config/policy.md#roles-per_login_mfa-applies_to_machines)).
+- **Give it no access to devices you keep for people.** Asking for a second factor there isn't enough: by default a workload is exempt
+  from it ([`applies_to_workloads`](../reference/config/policy.md#roles-per_login_mfa-applies_to_workloads)).
 
 Run the commands on **your computer**.
 
 ## 1. Give the agent an identity
 
-Give it a certificate of its own, like any other program ([Script and machine identities](../install/script-identities.md)). In this example its
+Give it a certificate of its own, like any other program ([Script and workload identities](../install/script-identities.md)). In this example its
 name is `spiffe://example.com/agent/netops-readonly`.
 
 ## 2. Write its policy {#the-worked-example-one-read-only-agent}

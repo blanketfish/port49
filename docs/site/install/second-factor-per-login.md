@@ -43,7 +43,7 @@ port49 explain --policy policy.yaml --inventory inventory.yaml --principal user:
 ```
 
 You should see `per_login_mfa accept hardware_key_touch`. Then [put the policy in place](../operate/policy/put-in-place.md). Open sessions go on. Scripts
-and services need no proof, unless you set [`applies_to_machines`](../reference/config/policy.md#defaults-per_login_mfa-applies_to_machines).
+and services need no proof, unless you set [`applies_to_workloads`](../reference/config/policy.md#defaults-per_login_mfa-applies_to_workloads).
 
 ## The provider instead of a touch
 

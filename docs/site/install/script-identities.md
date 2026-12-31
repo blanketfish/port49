@@ -1,9 +1,9 @@
 ---
-title: Script and machine identities
+title: Script and workload identities
 description: Give a backup job, a script or a pod its own login to devices, with a Kubernetes service account, a certificate or an OIDC client.
 ---
 
-# Script and machine identities
+# Script and workload identities
 
 Let a script, a backup job or another service log in to your devices with its own name, not a person's. You can then limit, see and stop it
 without touching anyone's access.
@@ -31,7 +31,7 @@ On **every broker server**, add one of these entries to the config. Keep the ent
     ```yaml title="port49-broker.yaml"
     broker:
       identity:
-        machines:
+        workloads:
           - type: k8s
             cluster: us_east
             issuer: https://kube.example.com
@@ -41,10 +41,10 @@ On **every broker server**, add one of these entries to the config. Keep the ent
             namespaces: [netops]
     ```
 
-    - [`issuer`](../reference/config/port49d.md#broker-identity-machines-issuer): what the cluster calls itself in its tokens
+    - [`issuer`](../reference/config/port49d.md#broker-identity-workloads-issuer): what the cluster calls itself in its tokens
       (`--service-account-issuer`). Each cluster needs its own.
-    - [`jwks`](../reference/config/port49d.md#broker-identity-machines-jwks): where the broker reads the cluster's public keys.
-    - [`namespaces`](../reference/config/port49d.md#broker-identity-machines-namespaces): whose service accounts may log in.
+    - [`jwks`](../reference/config/port49d.md#broker-identity-workloads-jwks): where the broker reads the cluster's public keys.
+    - [`namespaces`](../reference/config/port49d.md#broker-identity-workloads-namespaces): whose service accounts may log in.
 
     We tested this on kind only, not on GKE, EKS or AKS.
 
@@ -53,7 +53,7 @@ On **every broker server**, add one of these entries to the config. Keep the ent
     ```yaml title="port49-broker.yaml"
     broker:
       identity:
-        machines:
+        workloads:
           - type: certificate
             client_ca_file: /etc/port49/broker/workload-ca.pem
             spiffe_trust_domains: ["example.com"]
@@ -64,8 +64,8 @@ On **every broker server**, add one of these entries to the config. Keep the ent
             issuer_file: /etc/port49/broker/workload-ca.pem
     ```
 
-    - [`client_ca_file`](../reference/config/port49d.md#broker-identity-machines-client_ca_file): the CA that signs these certificates.
-    - [`spiffe_trust_domains`](../reference/config/port49d.md#broker-identity-machines-spiffe_trust_domains): the domain in the names.
+    - [`client_ca_file`](../reference/config/port49d.md#broker-identity-workloads-client_ca_file): the CA that signs these certificates.
+    - [`spiffe_trust_domains`](../reference/config/port49d.md#broker-identity-workloads-spiffe_trust_domains): the domain in the names.
     - [`crls`](../reference/config/port49d.md#broker-certificate_status-crls-url): the list of certificates that this CA revoked. If people sign in with
       certificates too, [their CA](sign-in/client-certificate.md#2-say-how-port49-learns-that-a-certificate-was-revoked) must be covered as well, or they are all
       refused.
@@ -78,7 +78,7 @@ On **every broker server**, add one of these entries to the config. Keep the ent
     ```yaml title="port49-broker.yaml"
     broker:
       identity:
-        machines:
+        workloads:
           - type: oidc
             issuer: https://keycloak.example.com/realms/corp
             audience: "api://port49-svc"
@@ -86,9 +86,9 @@ On **every broker server**, add one of these entries to the config. Keep the ent
               - {client_id: backup-job, sub: <the client's user ID>}
     ```
 
-    - [`audience`](../reference/config/port49d.md#broker-identity-machines-audience): a name for port49 that the token must hold. [Below](#oidc-client) you set it at
+    - [`audience`](../reference/config/port49d.md#broker-identity-workloads-audience): a name for port49 that the token must hold. [Below](#oidc-client) you set it at
       your provider.
-    - [`clients`](../reference/config/port49d.md#broker-identity-machines-clients-client_id): the programs that may log in, each with its `sub`, the ID your
+    - [`clients`](../reference/config/port49d.md#broker-identity-workloads-clients-client_id): the programs that may log in, each with its `sub`, the ID your
       provider gives it.
 
 Put the CA file where the broker reads it:
@@ -144,7 +144,7 @@ To stop a job, run [`port49 revoke --principal`](../reference/commands/port49.md
 
 ## Replace the CA of these certificates {#replace-the-ca}
 
-The broker trusts one CA for each entry under `machines`. At the restart, every script with a certificate from the old CA is refused.
+The broker trusts one CA for each entry under `workloads`. At the restart, every script with a certificate from the old CA is refused.
 [`port49_trusted_ca_expiring`](../reference/alerts.md#port49_trusted_ca_expiring) warns 90 days before the CA ends.
 
 1. Give each script a certificate from the new CA, but leave the old one in use.
@@ -257,7 +257,7 @@ The [Kubernetes guide](https://github.com/blanketfish/port49/blob/main/examples/
 ## Many jobs in one directory group {#many-jobs-in-one-directory-group}
 
 A policy can also give access to a group of jobs, with
-[`machine_group`](../reference/config/policy.md#subjects-machine_group). Your directory then holds an entry for every job.
+[`workload_group`](../reference/config/policy.md#subjects-workload_group). Your directory then holds an entry for every job.
 
 !!! warning "Whoever can write a job's name in the directory can become that job"
     On Active Directory, never keep the name in `wWWHomePage` or `url`: an entry can change those itself. Read

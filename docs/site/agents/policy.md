@@ -50,8 +50,8 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 
 ## Subjects and grants
 
-- A subject with both `group:` and `machine_group:`, or either with `principal:`, is refused. `attached_roles.machines` reaches workloads alone.
-- The broker resolves a `machine_group:` through `broker.identity.machines[].directory`. With no mapping the subject mints for no one, and port49d's start
+- A subject with both `group:` and `workload_group:`, or either with `principal:`, is refused. `attached_roles.workloads` reaches workloads alone.
+- The broker resolves a `workload_group:` through `broker.identity.workloads[].directory`. With no mapping the subject mints for no one, and port49d's start
   says so. Members take the username their own entry gives, or the one a `principal:` subject listing the same SPIFFE ID declares.
 - A subject that names a workload in `principal:` declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline `port49 policy test` reports `workload_no_username`.

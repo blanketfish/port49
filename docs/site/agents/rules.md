@@ -16,9 +16,9 @@ into your context. On any refusal, stop, report the device and the code, and ask
    a person's shell with that person's agent running: its commands would be recorded under the person.
 2. **The agent has a subject of its own, with the narrowest roles.** The subject names the agent's one
    identity: a workload certificate (`spiffe://<trust domain>/<path>`), a Kubernetes service account
-   (`system:serviceaccount:<namespace>:<name>`) or a machine OIDC client (`app:<client_id>`). Give it a
-   read-only role first, and widen it only when a human decides to ([Script and machine identities](../install/script-identities.md),
-   [How to write a policy](../operate/policy/roles-scopes-grants.md#machine_group)).
+   (`system:serviceaccount:<namespace>:<name>`) or a workload OIDC client (`app:<client_id>`). Give it a
+   read-only role first, and widen it only when a human decides to ([Script and workload identities](../install/script-identities.md),
+   [How to write a policy](../operate/policy/roles-scopes-grants.md#workload_group)).
 
 3. **The tooling [mints](../reference/glossary.md) and presents the token. The token never enters the
    agent's context.** Use one of these two, each of which hands the token to the connection and nowhere
@@ -92,11 +92,11 @@ minted.
 A device can require a proof at each login: a touch on a hardware key, or a fresh sign-in at the identity
 provider ([Second factor per login](../install/second-factor-per-login.md#per_login_mfa)). Keep those devices for people.
 
-- **A machine is exempt from the requirement by default.** A `per_login_mfa` level applies to a workload
-  only when it says `applies_to_machines: true`. So a requirement alone does **not** keep an agent off the
+- **A workload is exempt from the requirement by default.** A `per_login_mfa` level applies to a workload
+  only when it says `applies_to_workloads: true`. So a requirement alone does **not** keep an agent off the
   device. What keeps it off is that **no grant of the agent's subject reaches the device**. For the agent
   that is `deny no_grants_matched`, as the worked example shows.
-- **With `applies_to_machines: true` an agent cannot meet it.** A workload proves only with
+- **With `applies_to_workloads: true` an agent cannot meet it.** A workload proves only with
   `hardware_key_touch`, from a PKCS#11 key and a touch key on one token. An agent has nobody to touch it.
   The mint is `deny per_login_mfa_required`. A Kubernetes service account has no key to touch. A
   requirement the broker cannot verify is `deny per_login_mfa_unavailable`
@@ -199,7 +199,7 @@ table above says where the code is on each ansible-core version.
 
 **Always give all four of `broker`, `broker_ca`, `cert` and `key`.** Leave out any one, and the lookup
 would use a person's agent instead of the agent's certificate. A Kubernetes service-account agent is a
-human's setup ([Script and machine identities](../install/script-identities.md#kubernetes-service-accounts)).
+human's setup ([Script and workload identities](../install/script-identities.md#kubernetes-service-accounts)).
 
 ### Or run it from Python
 

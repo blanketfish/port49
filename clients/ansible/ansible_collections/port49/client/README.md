@@ -67,7 +67,7 @@ log. Before a longer gap, repeat the first task.
 
 ## Run it as a job, with no person
 
-A job signs in with its own certificate ([Script and machine identities](https://blanketfish.github.io/port49/latest/install/script-identities/)). Add these four options to the
+A job signs in with its own certificate ([Script and workload identities](https://blanketfish.github.io/port49/latest/install/script-identities/)). Add these four options to the
 lookup. It then runs [`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-workload-token) and needs no `port49 login`:
 
 ```yaml title="play.yml"
