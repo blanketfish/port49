@@ -25,7 +25,8 @@ type onceRec struct {
 }
 
 // PutOnce writes key only where no live record is, by a compare on its
-// revision.
+// revision. A record that does not decode is refused: it may be the mark of a
+// sign-in that was used already, and writing over it would accept it twice.
 func (s *Store) PutOnce(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
 	if key == "" {
 		return false, store.ErrNoKey
@@ -35,7 +36,7 @@ func (s *Store) PutOnce(ctx context.Context, key string, value []byte, ttl time.
 	}
 	now := s.now()
 	wrote := false
-	err := casRepair(ctx, s.tok, s.tokLeases, s.k.once(key), "once-only record", func(r onceRec) bool { return now.Before(r.ExpiresAt) },
+	err := casAs(ctx, s.tok, s.tokLeases, s.k.once(key), "once-only record", func(r onceRec) bool { return now.Before(r.ExpiresAt) },
 		func(r *onceRec, found bool) (bool, time.Time, bool, error) {
 			if found {
 				wrote = false

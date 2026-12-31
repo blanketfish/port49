@@ -133,9 +133,9 @@ func casAs[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what st
 	return casAsR(ctx, cli, ls, key, what, false, live, f)
 }
 
-// casRepair is casAs for a record that is only a mark or a proof: one that does
-// not decode is read as absent and written over, so that it never stands in the
-// way of the next write.
+// casRepair is casAs for a kept proof: one that does not decode is read as
+// absent and written over, which costs its owner one more proof. It is not for
+// a mark that something was used, where absent means not used.
 func casRepair[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, live func(R) bool,
 	f func(r *R, found bool) (write bool, exp time.Time, keep bool, err error)) error {
 	return casAsR(ctx, cli, ls, key, what, true, live, f)
