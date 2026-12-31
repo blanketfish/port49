@@ -139,6 +139,8 @@ The agent, a small program on the person's computer, holds the session. Only pro
 - **They can't** read tokens, sessions, group memberships or authenticator secrets without the encryption key. With it, they can read them all.
 - **With write access, they can** delete records, which ends sessions, put back older ones, and undo revocations. Treat the right to write to etcd as you
   treat admin access to port49 itself.
+- **They can also** make a real touch count again, by putting its record back: for 5 minutes after the touch, or for as long as
+  [`reuse_for`](config/policy.md#scopes-per_login_mfa-reuse_for) lets one touch cover more logins. They need the person's certificate and its key for that too.
 - **Even then they can't** use another person's token, give anyone rights they never had, or fake the touch for a login, without the encryption key. Each such
   record is encrypted for one person and one purpose, so a changed or moved one doesn't open.
 - **You notice** alerts such as [`port49_crypt_context_open_failures`](alerts.md#port49_crypt_context_open_failures) if records were damaged. A stolen
