@@ -385,3 +385,17 @@ func TestAChallengeFromTheFutureIsRefused(t *testing.T) {
 		t.Fatalf("a proved record from the future covered a mint: %+v", it)
 	}
 }
+
+// A broker that knows people by certificate or directory password alone has no oidc.Set, and a touch there proves and covers a mint all the same.
+func TestATouchProvesAtABrokerWithNoIdentityProvider(t *testing.T) {
+	f := newMFAFixture(t, withReuseFor(0))
+	f.b.Identity = nil
+	ch := f.ask(t, f.alice, "core-sw01")
+	sig := f.signWith(t, f.alice.touchKey, ch, f.alice.conn.exporter(t))
+	if c, _ := f.postTouchAs(t, f.alice.conn, f.alice.agent, ch, sig, f.alice.atts); c != 200 {
+		t.Fatalf("the touch: status %d, want 200", c)
+	}
+	if it := f.mint(t, f.alice, "core-sw01", ch).Results[0]; it.Verdict != "permit" {
+		t.Fatalf("the mint after the touch: %s %s, want permit", it.Verdict, it.Reason)
+	}
+}
