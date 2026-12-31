@@ -19,7 +19,7 @@ device. Your devices need nothing new. [How a login works](../start/how-a-login-
      1       +------ 1 --+  2                  3
      |                   |  |                  |
  person's computer --- 4 -- broker --- 5 --- inventory service
- or script                  |                  |
+ or workload                |                  |
      |                      6                  5
      |                      |                  |
      |                     etcd                |
@@ -41,10 +41,10 @@ every line below.
 | 1. Identity provider, to the person and the broker | HTTPS | The person signs in in a browser (OpenID Connect with PKCE). The broker checks the signature on the provider's token |
 | 2. Broker to the directory | LDAPS, or LDAP with StartTLS. Plain LDAP is refused | The directory's certificate. The broker signs in with a password, a keytab or a certificate |
 | 3. Inventory service to NetBox or Nautobot | HTTPS | The source's certificate, and an API token |
-| 4. Person or script to the broker | HTTPS, TLS 1.3 only | The broker's certificate. A client certificate, or for a script also a signed token from its platform |
+| 4. Person, or workload (a script or a service), to the broker | HTTPS, TLS 1.3 only | The broker's certificate. A client certificate, or for a workload also a signed token from its platform |
 | 5. port49d and the broker to the inventory service | HTTPS, TLS 1.2 or later | Certificates on both sides. The device list is also signed |
 | 6. port49d and the broker to etcd | gRPC over TLS 1.2 or later | Certificates on both sides. Each program has its own etcd user |
-| 7. Person or script to the device | SSH, or what the device offers | The device's host key, and the token as the password |
+| 7. Person or workload to the device | SSH, or what the device offers | The device's host key, and the token as the password |
 | 8. Device to port49d | TACACS+ over TCP, or over TLS 1.3 ([RFC 9887](https://www.rfc-editor.org/rfc/rfc9887)) | TCP: the device's address and the TACACS+ key. TLS: certificates on both sides |
 
 ## What is secret, and where it is {#secrets}
@@ -188,14 +188,14 @@ Someone copied one file, and has none of the servers. They also need to reach th
 | port49d's, for etcd | Read the names in etcd, stop logins by deleting tokens and sessions, make `port49 keys status` show the wrong devices, and read the device list from the inventory service. They can't undo a revocation |
 | The broker's, for etcd. Also etcd's `root`, or an etcd member's | Everything that write access to etcd gives (above). The inventory service also takes the broker's as proof that a change was approved, without a touch. Its log then names whoever the caller says approved it, so compare that name with the broker's decision log |
 | That of etcd's CA | Make each of the certificates above, `root` too |
-| The broker's, for HTTPS | Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and scripts' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key |
+| The broker's, for HTTPS | Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and workloads' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key |
 | port49d's, for TLS devices | Pose as port49d to those devices, if they can redirect the devices' traffic: read tokens and let anyone in |
 | A device's, for TLS | Pose as that device to port49d, from that device's address only |
 | That of the CA of the devices' certificates | Pose as any device on TLS, from that device's address only |
 | A TACACS+ key | Read the TACACS+ traffic of the devices that have it, and answer them in port49d's place, if they can get between them |
 | The issuing CA's, or that of the CA of people's certificates | Sign in as anyone |
-| The CA of scripts' certificates | Sign in as any script that signs in with a certificate |
-| A person's or a script's own | Sign in as them, until the certificate ends or is revoked |
+| The CA of workloads' certificates | Sign in as any workload that signs in with a certificate |
+| A person's or a workload's own | Sign in as them, until the certificate ends or is revoked |
 | The encryption key | Nothing alone. With a copy of etcd or a backup, read all of it. With port49d's or the broker's certificate for etcd too, make a login on any device for anyone |
 | The inventory signing key | Sign a device list. port49d and the broker fetch lists only from the inventory service, so they need to pose as it too |
 | The inventory service's, for HTTPS | Pose as the service, if they can also redirect port49 to their own server. They can hold back new lists, but not change one |
