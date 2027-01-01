@@ -109,6 +109,7 @@ jobs:
           subject-name: ghcr.io/blanketfish/port49
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false # an optional index of GitHub's; it needs one more permission
 
   chart:
     needs: [check, build-python, goreleaser]
@@ -141,6 +142,7 @@ jobs:
           subject-name: ghcr.io/blanketfish/charts/port49
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false # an optional index of GitHub's; it needs one more permission
 
   build-python:
     needs: check
