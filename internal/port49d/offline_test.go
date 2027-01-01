@@ -42,7 +42,7 @@ func TestAnOfflineRevokeRefusesWhatItCannotRun(t *testing.T) {
 			2, "name --principal, or --cert-issuer and --cert-serial"},
 		{[]string{"--offline", "--config", "/nonexistent", "extra"}, 2, "port49-broker revoke: it takes flags and no other words"},
 		{[]string{"--offline", "--config", filepath.Join(t.TempDir(), "absent.yaml"), "--principal",
-			"user:a@example.com"}, 1, "with no broker host, write the mark as etcd's root under rv/"},
+			"user:a@example.com"}, 1, "with no broker host, write the mark as etcd's root under rv/ in the directory store's etcd"},
 	} {
 		var o, e bytes.Buffer
 		if code := offlineRevoke(c.args, &o, &e); code != c.code || !strings.Contains(e.String(), c.says) {
@@ -93,7 +93,8 @@ func TestAnOfflineFailureGivesTheToolsOwnAdvice(t *testing.T) {
 		if strings.Contains(s, "this port49d") || strings.Contains(s, "stop port49d") ||
 			!strings.Contains(s, store.ErrUnavailable.Error()) || !strings.HasPrefix(s, offlineSay) ||
 			!strings.Contains(s, "the same command is safe to run again") ||
-			!strings.Contains(s, "as etcd's root under rv/") {
+			!strings.Contains(s, "as etcd's root under rv/ in the directory store's etcd") ||
+			strings.Contains(s, "no context marked") {
 			t.Errorf("undo %v: %q", lift, s)
 		}
 	}

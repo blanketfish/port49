@@ -24,6 +24,9 @@ You need [admin access](../../install/admin-access.md) and your YubiKey. Ask ano
     From now on they get no token and no login, and devices that ask port49 about each command refuse the next one. The exit code is 0 when all of it
     worked. [What the others mean](../../reference/commands/port49.md#exit-codes-revoke).
 
+    **Several regions:** a region that can't reach the directory etcd keeps the person's access.
+    [End it by hand](../../agents/problems.md#end-access-by-hand).
+
 2. <a id="close-open-sessions"></a>Close the sessions that port49 can't end. A device that asks only at login, such as Junos or SR Linux, lets an open session go on. The answer names them:
 
     ```text title="You should see"
@@ -98,6 +101,9 @@ new certificate.
 | all your own sessions | `port49 revoke --mine` | yes |
 
 Without the certificate's file, copy `--cert-issuer` and `--cert-serial` from the log.
+
+With several regions, `--device` and `--mine` reach only the region of the broker you are logged in to. `--cert` and `--principal` with another
+person's name reach every region.
 
 !!! warning "If someone else used your token"
     Close their session on the device before you log in there again. Your next login also lets back in any session that is still open under your

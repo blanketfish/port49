@@ -297,6 +297,8 @@ If one doesn't start, see [port49 won't start](https://blanketfish.github.io/por
 
 A device on another Docker network of this same host can't log in: port49d sees Docker's address instead of the device's.
 
+port49d, port49-broker and port49-inventory keep at most ten log files of 100 MB each. `docker compose up -d` applies this to existing containers too: it makes them again. The entry replaces a log driver that you set for them in Docker. To keep yours, change the `x-logging` block at the top of `compose.yaml` and the `logging` entry in `compose.inventory.yaml`.
+
 ## 7. Make the issuing CA
 
 Only for OIDC and a directory password. The broker signs a short-lived certificate for each person who signs in, with a CA of its own.

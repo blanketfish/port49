@@ -29,8 +29,10 @@ serving.
 - **The session store fails.** [`port49d`](../reference/commands/port49d.md#port49d-running) closes its listeners after 5
   failed checks in a row, so devices use their local login. It opens them again by itself. The broker never
   closes anything: it answers 503 `store_unavailable`.
-- **A region loses the directory store.** Devices notice nothing. port49 serves from the copy it last read,
-  for at most [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4 hours).
+- **A region loses the directory store.** Devices notice nothing. port49 serves from the copy it last read until
+  the directory is back. Someone revoked in another region keeps their access here, new logins too. Only a
+  process that restarts meanwhile has a limit: it stops when its saved copy is
+  [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4 hours) old.
 - **etcd answers reads and takes no writes.** A token login fails at its write, so port49d closes its
   listeners as for a store that is down.
 
@@ -86,6 +88,9 @@ it arrives. When the region that receives it cannot reach the directory:
 3. When the link comes back, the process that forwards pending logouts sends it to the other regions.
 4. To end the session in the other regions before then, run [`port49 revoke --principal <principal>`](../reference/commands/port49.md#port49-revoke) from a
    region that reaches the directory.
+
+A region whose brokers are all down ends the session when one of them starts. `port49 revoke --principal` with another person's name doesn't wait for a
+broker. `port49 revoke --mine`, `--device` and `--principal` with your own name reach only the region of the broker you are logged in to.
 
 ??? info "Retries and a person who signs in again"
     A region that cannot finish reaching a logout says `not every step finished (...)` and retries after a

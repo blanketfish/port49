@@ -136,8 +136,8 @@ func offlineRevoke(args []string, log, out io.Writer) int {
 	}
 	run, err := offlineBroker(ctx, *cfgPath, log, out)
 	if err != nil {
-		fmt.Fprintf(out, "%s%v; nothing was revoked; with no broker host, write the mark as etcd's root under rv/, "+
-			"which every port49d follows\n", offlineSay, err)
+		fmt.Fprintf(out, "%s%v; nothing was revoked; with no broker host, write the mark as etcd's root under rv/ "+
+			"in the directory store's etcd, which every port49d follows\n", offlineSay, err)
 		return 1
 	}
 	defer run.close()
@@ -321,11 +321,11 @@ func offlineFailed(lift bool, err error) string {
 	}
 	if lift {
 		return fmt.Sprintf("%sthe undo did not finish (%v): the mark may still stand; the same command is safe to run "+
-			"again; with no broker host, delete the mark as etcd's root under rv/", offlineSay, cause)
+			"again; with no broker host, delete the mark as etcd's root under rv/ in the directory store's etcd", offlineSay, cause)
 	}
-	return fmt.Sprintf("%sthe revocation did not finish (%v): the mark may or may not have landed, and no token was "+
-		"deleted and no context marked; the same command is safe to run again; with no broker host, write the "+
-		"mark as etcd's root under rv/, which every port49d follows", offlineSay, cause)
+	return fmt.Sprintf("%sthe revocation did not finish (%v): the mark may or may not have landed; the same command "+
+		"is safe to run again; with no broker host, write the mark as etcd's root under rv/ in the directory "+
+		"store's etcd, which every port49d follows", offlineSay, cause)
 }
 
 // offlineRun is what offlineBroker builds: the broker, whether it runs on the
@@ -418,7 +418,7 @@ func offlineBroker(ctx context.Context, cfgPath string, log, out io.Writer) (run
 		closeAll = func() { b.Close(); d.Close() }
 		run.dir = d
 	}
-	brk := &broker.Broker{Policy: policy.NewLive(pol), Store: st, Now: time.Now, Metrics: m,
+	brk := &broker.Broker{Regions: !cfg.Stores.Shared, Policy: policy.NewLive(pol), Store: st, Now: time.Now, Metrics: m,
 		Log:            decision.NewJSONLinesWithFailureHook(log, m.DecisionLogWriteFailures.Inc),
 		ContextIdleTTL: cfg.ContextIdleTTL, GraceWindow: cfg.Session.GraceWindow, RevokeTimeout: revokeRunTimeout,
 		Proc: "port49-broker"}

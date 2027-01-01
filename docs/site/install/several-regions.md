@@ -106,6 +106,9 @@ On each device, list only the port49d servers of its own region.
 !!! warning "Never list two regions on one device"
     A token works only in the region that made it. Another region refuses it, and most devices don't try the emergency account after a refusal.
 
+To end someone's access, [revoke](../operate/people/revoke.md#one-certificate) them by name or certificate. `port49 revoke --mine` and `--device` reach only the
+region of the broker you are logged in to.
+
 **Next:** [Check that everything is healthy](../operate/check-health.md).
 
 When you need it: [what each etcd holds and what fails with it](../agents/stores.md).

@@ -118,6 +118,8 @@ type signInAttempt struct {
 	// touched is set once the request's security key touch was proved, and
 	// said in the issue record (spec §13 decision 77).
 	touched bool
+	// req is the request's own context: it ends when the caller goes away.
+	req context.Context
 }
 
 // newSignInAttempt is a sign-in's state; a confirm's records are enroll's.
@@ -127,7 +129,7 @@ type signInAttempt struct {
 // counts only the time before the request opens, never the touch. TestTheBrokerTakesACodeThatWas19SecondsOld...
 // (cmd/port49/codeage_linux_test.go) fails if a handler reads the clock after readSignInBody.
 func (b *Broker) newSignInAttempt(w http.ResponseWriter, r *http.Request, event string) *signInAttempt {
-	return &signInAttempt{b: b, w: w, now: b.Now(), src: sourcePrefix(r.RemoteAddr), event: event}
+	return &signInAttempt{b: b, w: w, now: b.Now(), src: sourcePrefix(r.RemoteAddr), event: event, req: r.Context()}
 }
 
 // rec emits a deny record of event for principal ("" when none is known).
@@ -163,10 +165,16 @@ func (s *signInAttempt) giveBack(keys ...string) {
 			left = append(left, k)
 			continue
 		}
-		if err := s.b.Store.UndoSignInAttempt(ctx, k); err != nil {
+		err := errors.New("no slot in time")
+		if release, ok := slot(ctx, nil); ok {
+			err = s.b.Store.UndoSignInAttempt(ctx, k)
+			release()
+		}
+		if err != nil {
 			s.b.sayOnce("sign_in_undo", sayEvery, "sign-in: an attempt could not be taken back: %s",
 				printsafe.Line(err.Error(), 300))
 		}
+		s.b.over.forget(k) // the count fell: the store is asked again
 	}
 	s.counted = left
 	if len(keys) == 0 { // the person's tries are no source's: only a fault gives them back
@@ -303,7 +311,13 @@ func (s *signInAttempt) answerUnavailable(principal string) {
 // throttled is 429 sign_in_throttled, the words fixed by who is over their
 // limit; neither names the principal (I3).
 func (s *signInAttempt) throttled(failed, principal, text string, end time.Time) {
-	s.rec(s.event, decision.SignInThrottled, principal, decision.SignIn{Failed: failed})
+	// A source past its limit is recorded once a minute, with how many refusals
+	// were left out; the metric, which the alert reads, counts each one.
+	if failed != "source_limit" {
+		s.rec(s.event, decision.SignInThrottled, principal, decision.SignIn{Failed: failed})
+	} else if left, ok := s.b.saidOver.say(s.src, s.now); ok {
+		s.rec(s.event, decision.SignInThrottled, principal, decision.SignIn{Failed: failed, Repeated: left})
+	}
 	s.b.Metrics.SignIns.WithLabelValues("throttled").Inc()
 	wait := int(math.Ceil(end.Sub(s.now).Seconds()))
 	s.w.Header().Set("Retry-After", strconv.Itoa(max(wait, 1)))
@@ -359,12 +373,61 @@ func (s *signInAttempt) touch(r *http.Request, der []byte, pub crypto.PublicKey,
 	return true
 }
 
+// signInSlots is how many sign-ins may count themselves in the store at once.
+// A flood from many addresses waits here, and leaves the store's slots for
+// token requests and revocations.
+var signInSlots = make(chan struct{}, 8)
+
+// slot waits for one of signInSlots until ctx ends, or gone: a request whose
+// caller went away stops waiting, and a give back does not.
+func slot(ctx context.Context, gone <-chan struct{}) (release func(), ok bool) {
+	select {
+	case signInSlots <- struct{}{}:
+		return func() { <-signInSlots }, true
+	case <-ctx.Done():
+	case <-gone:
+	}
+	return nil, false
+}
+
+// sourceHeld answers 429 when this broker remembers that the source is past
+// its limit. It runs before the body is read or a signature checked, so that a
+// flood costs as little as it can, and it asks no store.
+func (s *signInAttempt) sourceHeld(cfg *oidc.PasswordSignIn) bool {
+	if cfg.FailuresPerSource <= 0 {
+		return false
+	}
+	end, held := s.b.over.held("source:"+s.src, cfg.FailuresPerSource, s.now)
+	if held {
+		s.throttled("source_limit", "", sourceLimitText, end)
+	}
+	return held
+}
+
+const sourceLimitText = "too many failed sign-ins from this address; try again after %s."
+
 // underLimit takes one attempt under key and reports whether it is within
 // limit; over it, it has answered 429 with text (one %s: when the window
 // ends). A store that does not answer fails closed, 503.
 func (s *signInAttempt) underLimit(ctx context.Context, cfg *oidc.PasswordSignIn, key, failed, principal string,
 	limit int, text string) bool {
+	// A key already past its limit is refused from memory until its window
+	// ends: the store is not written to, and the attempt is not counted.
+	if end, held := s.b.over.held(key, limit, s.now); held {
+		s.throttled(failed, principal, text, end)
+		return false
+	}
+	var gone <-chan struct{}
+	if s.req != nil {
+		gone = s.req.Done()
+	}
+	release, ok := slot(ctx, gone)
+	if !ok {
+		s.storeUnavailable(principal, "attempts", errors.New("the request ended while it waited"), "")
+		return false
+	}
 	n, end, err := s.b.Store.NoteSignInAttempt(ctx, key, cfg.Window)
+	release()
 	if err != nil {
 		s.storeUnavailable(principal, "attempts", err, "")
 		return false
@@ -372,6 +435,7 @@ func (s *signInAttempt) underLimit(ctx context.Context, cfg *oidc.PasswordSignIn
 	s.ctx = ctx
 	s.counted = append(s.counted, key)
 	if n > limit {
+		s.b.over.remember(key, end, limit, s.now)
 		s.throttled(failed, principal, text, end)
 		return false
 	}
@@ -385,7 +449,7 @@ func (s *signInAttempt) underSourceLimit(ctx context.Context, cfg *oidc.Password
 		return true
 	}
 	return s.underLimit(ctx, cfg, "source:"+s.src, "source_limit", "", cfg.FailuresPerSource,
-		"too many failed sign-ins from this address; try again after %s.")
+		sourceLimitText)
 }
 
 // attemptKey is the principal's failed-attempt count key under its latest
@@ -735,6 +799,9 @@ func (b *Broker) signIn(w http.ResponseWriter, r *http.Request) {
 		s.storeLost("")
 		return
 	}
+	if s.sourceHeld(cfg) {
+		return
+	}
 	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
 		writeError(w, http.StatusBadRequest, "bad_request", "a sign-in carries no client certificate")
 		return
@@ -949,6 +1016,9 @@ func (b *Broker) signInConfirm(w http.ResponseWriter, r *http.Request) {
 	s := b.newSignInAttempt(w, r, decision.EventEnroll) // as signIn: the clock is read before the body
 	if b.enrollmentLost() != "" {
 		s.storeLost("")
+		return
+	}
+	if s.sourceHeld(cfg) {
 		return
 	}
 	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {

@@ -120,6 +120,11 @@ type RevokeReport struct {
 	// (Workload.Issued): the workload renews under a new serial (decision 40
 	// ruling 8).
 	workload bool
+	// regions is Broker.Regions.
+	regions bool
+	// reachErr is why applying the mark to this region's sessions before an
+	// undo did not finish, nil when it did.
+	reachErr error
 }
 
 // normal checks req and puts it in the form a mark holds (pre-flight I2,
@@ -426,6 +431,11 @@ func (b *Broker) readMark(ctx context.Context, kind, key string) (store.Revocati
 	return r, err
 }
 
+// liftReachTimeout bounds how long an undo applies the mark to this region's
+// sessions first: the undo itself must still land, also for a workload with
+// thousands of sessions or a session store that is slow.
+var liftReachTimeout = 10 * time.Second
+
 // Lift removes a mark, from the store and the listener. It restores no
 // token and un-marks no context: the contexts it marked stay revoked until
 // a login whose token was minted after the lift joins them (spec §5.6).
@@ -453,6 +463,19 @@ func (b *Broker) Lift(ctx context.Context, req RevokeRequest) (RevokeReport, err
 	case err != nil:
 		return RevokeReport{}, fmt.Errorf("%w: the store did not answer the read, so nothing was sent (%w)", ErrLiftNotDone, err)
 	}
+	// The mark's effect first, in this region: a session it never reached
+	// (no broker ran here while it stood) would work again with the mark gone.
+	var reached []store.ContextRef
+	var reachErr error
+	if store.KnownRevocationKind(cur.Kind) {
+		reach := liftReachTimeout
+		if end, ok := ctx.Deadline(); ok {
+			reach = min(reach, time.Until(end)/2)
+		}
+		rctx, cancel := context.WithTimeout(ctx, reach)
+		_, reached, reachErr = b.ReachMark(rctx, cur)
+		cancel()
+	}
 	if err := b.Store.DeleteRevocation(ctx, kind, key, store.Lift{At: b.Now(), Origin: req.Origin}); err != nil {
 		if errors.Is(err, store.ErrConflict) {
 			// The store's "context changed" would send an operator to the
@@ -468,10 +491,14 @@ func (b *Broker) Lift(ctx context.Context, req RevokeRequest) (RevokeReport, err
 			"if it stands", ErrLiftUnrecorded, err, b.proc())
 	}
 	b.Marks.Set(cur, false)
+	if reachErr != nil {
+		b.logf("broker: before the undo of %s, applying the mark to this region's sessions: %v; %d session(s) reached",
+			key, reachErr, len(reached))
+	}
 	if b.Conns != nil {
 		b.Conns.Revoked(cur, false)
 	}
-	rep := RevokeReport{Request: req, By: cur.Kind, Mark: cur}
+	rep := RevokeReport{Request: req, By: cur.Kind, Mark: cur, regions: b.Regions, reachErr: reachErr}
 	if !store.KnownRevocationKind(cur.Kind) {
 		rep.By = ByUnknown
 	}
@@ -711,8 +738,14 @@ func (r RevokeReport) Text() string {
 			b.WriteString(r.OwnNote + "\n")
 		}
 		where := "everywhere"
+		if r.regions {
+			where = "in this region"
+		}
 		if r.Key != (store.TokenKey{}) {
 			where = fmt.Sprintf("on %s (%s)", r.Key.NAS, r.Key.Username)
+			if r.regions {
+				where += " in this region"
+			}
 		}
 		fmt.Fprintf(&b, "ended %s's sessions %s at %s: %d live context(s) marked, the unspent tokens under %d "+
 			"(device, username) key(s) deleted; nothing stands against %s, so a new `port49 token` and login work "+
@@ -723,10 +756,15 @@ func (r RevokeReport) Text() string {
 		b.WriteString("\nyour next login on a device re-admits every session open there under your username: if " +
 			"anyone else used your token, close their session on the device (or ask an operator to revoke your " +
 			"principal) before you log in there again")
+		b.WriteString(r.otherRegions())
 	case ByKey:
 		if len(r.Contexts) == 0 && r.TokenKeys == 0 && r.Err == nil {
 			fmt.Fprintf(&b, "nothing was found under %s (%s): check the device and username as the log names them",
 				r.Key.NAS, r.Key.Username)
+			if r.regions {
+				b.WriteString("; the device may be served by another region: log in to that region's broker " +
+					"(`port49 login --broker URL`) and run this again there")
+			}
 			break
 		}
 		owner := ""
@@ -738,6 +776,7 @@ func (r RevokeReport) Text() string {
 			"revoke the principal)", r.Key.NAS, r.Key.Username, owner, at, len(r.Contexts), r.TokenKeys)
 		fmt.Fprintf(&b, "\nthe owner's next login on %s re-admits any session still open on it under %s; close it "+
 			"on the device", r.Key.NAS, r.Key.Username)
+		b.WriteString(r.otherRegions())
 	case ByLogoutSid, ByLogoutSub:
 		what := "session sid " + r.Sid
 		if r.By == ByLogoutSub {
@@ -780,6 +819,17 @@ func (r RevokeReport) Text() string {
 			"same command again, which repeats every step", r.Err)
 	}
 	return b.String()
+}
+
+// otherRegions is what a session ended in one region leaves: with several
+// regions, the same person's sessions and unused tokens in the others go on.
+func (r RevokeReport) otherRegions() string {
+	if !r.regions {
+		return ""
+	}
+	return "\nthis ended sessions in this region only: sessions and unused tokens in other regions go on. Log in to each other " +
+		"region's broker (`port49 login --broker URL`) and run this again there, or ask an admin to revoke the " +
+		"principal, which reaches every region"
 }
 
 // markText is what Text prints first for a standing mark: a warning first
@@ -849,6 +899,14 @@ func (r RevokeReport) LiftedText() string {
 	fmt.Fprintf(&b, "undid the revocation of %s (in force since %s); mints are made for it again unless another "+
 		"revocation stands (port49 revoke --list). Contexts it marked stay revoked until a login with a token minted from now joins them", r.what(),
 		r.Mark.At.UTC().Format(time.RFC3339))
+	if r.reachErr != nil {
+		b.WriteString("\nthe person's old sessions in this region could not all be ended before the undo, so some work again " +
+			"now: end each one with `port49 revoke --device NAME --username NAME`")
+	}
+	if r.regions {
+		b.WriteString("\nWith several regions: where no port49-broker ran while the revocation stood, the person's old " +
+			"sessions work again after the undo. End them with `port49 revoke --device NAME --username NAME`")
+	}
 	if r.SaveErr != nil {
 		fmt.Fprintf(&b, "\nNOT saved to broker.revocations_file (%v): the undo is in force now, and a restart of "+
 			"port49d puts the revocation back", r.SaveErr)

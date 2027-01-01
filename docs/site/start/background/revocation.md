@@ -38,6 +38,9 @@ On Arista EOS and Cisco devices the session also stays open, but each command in
 A script gets a new certificate all the time, and a revocation of the old one doesn't cover the new one. So revoke the script's name,
 with `port49 revoke --principal spiffe://...`, and stop its CA from renewing.
 
+With several regions, a region that can't reach the directory etcd doesn't learn of a revocation until the link is back. Until then the person can still
+log in there. [End their access there by hand](../../agents/problems.md#end-access-by-hand).
+
 ## What else ends access
 
 You don't always have to revoke. port49 also refuses a person's next command when:

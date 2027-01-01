@@ -21,6 +21,10 @@ services:
     pull_policy: never
     entrypoint: [/usr/local/bin/port49-inventory]
     restart: unless-stopped
+    # as in compose.yaml: at most ten files of 100 MB
+    logging:
+      driver: json-file
+      options: {max-size: 100m, max-file: "10"}
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     read_only: true

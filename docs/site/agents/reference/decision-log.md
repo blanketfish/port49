@@ -250,6 +250,7 @@ A report event is not a decision, so it has no verdict.
 | `admin.why` | string | For a refusal or an unavailable answer, a fixed cause. |
 | `sign_in.source` | string | The source network a directory-password sign-in came from. |
 | `sign_in.failed` | string | On a refusal, which check failed. |
+| `sign_in.repeated` | integer | On a refusal at the source limit: how many refusals of this source were left out since its last record. A source is recorded once a minute. |
 | `sign_in.skew_seconds` | integer | For a clock too far off, by how many seconds. |
 | `sign_in.directory_result` | integer | The directory's result code, on a refusal that has one. |
 | `sign_in.directory_data` | string | The directory's diagnostic data, on a refusal that has one. Never the name typed, the password or the code. |

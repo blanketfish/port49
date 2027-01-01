@@ -13,6 +13,14 @@
 
 name: port49
 
+# Docker keeps every log line until the container is removed. The broker writes a line for each refused
+# request, so port49d and port49-broker keep at most ten files of 100 MB each; a container made again takes
+# this up. etcd has no entry, so that an update does not make its three members again at once. To keep a log
+# driver of your own for them, change this block.
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 100m, max-file: "10"}
+
 x-etcd: &etcd
   image: gcr.io/etcd-development/etcd:v3.6.15@sha256:5ed4e32061aa061f970d6500629213e8579ef17571dcf9789074966acb9afad1
   user: "65532:65532"
@@ -126,6 +134,7 @@ services:
     build: {context: ../.., target: port49}
     entrypoint: [/usr/local/bin/port49-broker]
     restart: unless-stopped
+    logging: *logging
     # the chart's hardening (deploy/helm/port49/templates/_helpers.tpl): neither process writes outside its
     # volumes, and port49d binds 49 by the sysctl, so no capability is needed
     security_opt: [no-new-privileges:true]
@@ -159,6 +168,7 @@ services:
     # on the one tag, and `never` keeps `up` from trying to pull it
     pull_policy: never
     restart: unless-stopped
+    logging: *logging
     # port49 names this server by its host name: a fixed one, so a container made again is the same server.
     # A second port49d on the same etcd needs a name of its own.
     hostname: port49d

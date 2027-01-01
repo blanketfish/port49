@@ -67,12 +67,13 @@ with the host. Each broker has its own.
 
 ## State files {#state-files}
 
-port49 writes three small files so that it can tell after an etcd restore what the restore lost. Keep each on a
+port49 writes four small files: three so that it can tell after an etcd restore what the restore lost, and one so that a port49d that restarts while the directory is unreachable knows which revocations stand. Keep each on a
 volume that survives a restart, and back it up ([what to back up](../../install/backups.md#what-to-back-up)).
 
 | File | Who writes it, and where | If you lose it |
 |---|---|---|
 | `restore.json` | port49d, beside the accounting spool: [`accounting.spool_path`](config/port49d.md#accounting-spool_path) plus `.restore.json`. | After a restore, port49d can't tell that a token it gets back was spent. Delete the unspent tokens before port49d reaches the restored store ([why](../restores.md#the-restore-floor)). |
+| `revocations.json` | port49d, beside the accounting spool: [`accounting.spool_path`](config/port49d.md#accounting-spool_path) plus `.revocations.json`. Written only with [several regions](../../install/several-regions.md). It holds the revocations port49d last had from the directory, at mode 0600 and at most 8 MiB, and no secret. | Nothing, unless port49d restarts while the directory etcd is away. |
 | `marks.json` | Each broker, in its `broker.state_dir`. It copies the revocations. | The broker can't put back a revocation that a restore lost, and logs `had no marks.json at this start`. If no broker's copy survived, make every revocation since the snapshot again. |
 | `witness.json` | Each broker, in its `broker.state_dir`. It records the store's last state. | The broker can't tell a restore, so the first time it takes over the store's records it deletes every unspent token. Each person asks for a new token once. |
 

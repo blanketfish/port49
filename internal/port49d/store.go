@@ -450,6 +450,10 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 		}
 	}
 	dir := &dirHandle{}
+	var kept *keptMarks // port49d's own copy of the marks, on its disk; nil with one etcd
+	if !cfg.Stores.Shared {
+		kept = &keptMarks{path: keptMarksPath(cfg.Accounting.SpoolPath), prefix: cfg.Stores.Directory.Etcd.Prefix, out: out}
+	}
 	fail := func(err error) (stores, error) {
 		d.Close()
 		if !cfg.Stores.Shared {
@@ -539,6 +543,7 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 			ceiling := snapshotCeiling(cfg)
 			snap, ok, serr := loadSnapshots(ctx, d, keys, false, ceiling, 4*e.CallTimeout, out, "port49d")
 			if serr == nil && ok {
+				kept.add(&snap, ceiling)
 				if err := loadFrom(snapFeed{snap}, e.BulkTimeout); err != nil {
 					return fail(err)
 				}
@@ -606,6 +611,8 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 			go func() { defer wg.Done(); watchCeiling(ctx, dc, snapshotCeiling(cfg), gone, out) }()
 		}
 		if !cfg.Stores.Shared {
+			wg.Add(1)
+			go func() { defer wg.Done(); kept.keep(ctx, dc.fresh, authMarks.All) }()
 			wg.Add(1)
 			go func() {
 				defer wg.Done()

@@ -72,6 +72,9 @@ type Broker struct {
 	// (plan 4b), and a request resolves against the one version it held from
 	// its first mint to its last, never half of each.
 	Policy *policy.Live
+	// Regions is set when the directory store is an etcd of its own, which
+	// other regions share: an undo then says what it does not reach there.
+	Regions bool
 	// Directory maps a certificate to a directory principal at the TLS bind
 	// and reads its membership (plan 7g). Nil: no directory, and the
 	// certificate's email SAN is the principal.
@@ -271,6 +274,8 @@ type Broker struct {
 	// of a person's sign-in tries (local_memory.go).
 	spent          spentSet
 	tries          localTries
+	over           overLimit
+	saidOver       saidSet
 	enrollLost     string
 	enrollChecked  bool // a check has got an answer
 	enrollLostSaid string

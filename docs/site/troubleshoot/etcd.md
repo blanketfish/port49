@@ -129,7 +129,7 @@ This is only for [several regions](../install/several-regions.md). Logins go on,
    [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4 hours).
 
 !!! warning "A person revoked elsewhere still gets in here"
-    To stop them now, take their grants out of the policy file of this region, or stop its port49d.
+    To stop them now, [end their access by hand](../agents/problems.md#end-access-by-hand), or stop port49d here.
 
 Password sign-in doesn't work in this region until then. The metric `port49_store_directory_reachable` is 0 meanwhile.
 

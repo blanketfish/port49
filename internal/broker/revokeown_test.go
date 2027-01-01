@@ -450,3 +450,46 @@ func TestAnIncompleteSelfOrKeyRevocationSaysToRunItAgain(t *testing.T) {
 		}
 	}
 }
+
+// With several regions, --mine and --device reach the region of the broker
+// that was asked, and the answer says so and what to do next. With one region
+// the text is as it was.
+func TestTheOwnRevokeAnswerNamesTheRegionWhenThereAreSeveral(t *testing.T) {
+	for _, regions := range []bool{false, true} {
+		f := newFixtureWithPolicy(t, 8, sharedPolicy)
+		f.b.Regions = regions
+		f.mintFor(t, "alice@example.com", "leaf1")
+		f.liveContext(t, "leaf1", "alice", alicePrincipal, "")
+		k := store.TokenKey{NAS: "leaf1", Username: "alice"}
+		for name, rep := range map[string]RevokeReport{
+			"all":    f.b.RevokeOwn(context.Background(), alicePrincipal, nil, "api"),
+			"one":    f.b.RevokeOwn(context.Background(), alicePrincipal, &k, "api"),
+			"device": f.b.RevokeKey(context.Background(), k, "api"),
+		} {
+			txt := rep.Text()
+			if strings.Contains(txt, "everywhere") && regions {
+				t.Errorf("%s, several regions: %s", name, txt)
+			}
+			if name == "all" && !regions && !strings.Contains(txt, "sessions everywhere at") {
+				t.Errorf("%s, one region: %s", name, txt)
+			}
+			has := strings.Contains(txt, "in this region") && strings.Contains(txt, "port49 login --broker")
+			if has != regions {
+				t.Errorf("%s, regions=%v: %s", name, regions, txt)
+			}
+		}
+	}
+}
+
+func TestNothingFoundForADeviceSaysAnotherRegionMayServeIt(t *testing.T) {
+	for _, regions := range []bool{false, true} {
+		f := newFixtureWithPolicy(t, 8, sharedPolicy)
+		f.b.Regions = regions
+		rep := f.b.RevokeKey(context.Background(), store.TokenKey{NAS: "leaf1", Username: "nobody"}, "api")
+		txt := rep.Text()
+		if !strings.Contains(txt, "nothing was found under leaf1 (nobody)") ||
+			strings.Contains(txt, "another region") == !regions {
+			t.Errorf("regions=%v: %s", regions, txt)
+		}
+	}
+}

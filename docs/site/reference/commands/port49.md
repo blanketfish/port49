@@ -937,13 +937,13 @@ If every broker is down, use `port49-broker revoke --offline` on the broker's ho
 | `--cert` | `FILE` | Lock out the one certificate in this file, PEM or DER, until someone undoes it. Its owner's other certificates keep working. |
 | `--cert-issuer` | `DN` | The same without the file: the certificate's issuer, spelled as in the log, such as "CN=Example CA,O=Example". Needs --cert-serial. |
 | `--cert-serial` | `HEX` | With --cert-issuer: the certificate's serial number, in hex. |
-| `--device` | `NAME` | End one session: the device, by its name in the inventory. Needs --username. If the session is still open on the device, its owner's next login there lets it back in. |
+| `--device` | `NAME` | End one session: the device, by its name in the inventory. Needs --username. If the session is still open on the device, its owner's next login there lets it back in. With several regions, it reaches only the region of the broker you are logged in to. |
 | `--list` | nothing | List the revocations in force. Only --principal and certificate revocations are on it. |
-| `--mine` | nothing | End all your own sessions and delete your unused tokens. Add --device and --username to end just one. Your next login to a device also lets back in any session still open there under your user name. If someone else used your token, close their session on the device first. |
+| `--mine` | nothing | End all your own sessions and delete your unused tokens. Add --device and --username to end just one. Your next login to a device also lets back in any session still open there under your user name. If someone else used your token, close their session on the device first.<br><br>With several regions, it reaches only the region of the broker you are logged in to: log in to the others and run it again there. |
 | `--principal` | `PRINCIPAL` | Lock out this person or workload everywhere, until someone undoes it. Your own is not locked. Name them as the log does, such as user:alice@example.com. |
 | `--sid` | `SID` | End what one sign-in at the identity provider started: its session ID (sid), from the log. Needs --sid-issuer. |
 | `--sid-issuer` | `ISSUER` | With --sid: the identity provider's issuer URL, as the log names it. |
-| `--undo` | nothing | Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. |
+| `--undo` | nothing | Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. With several regions: where no port49-broker ran while the revocation stood, the person's old sessions work again after the undo. End them with --device and --username. |
 | `--unknown-key` | `KEY` | With --undo and --unknown-kind: the entry's key, as --list prints it. |
 | `--unknown-kind` | `KIND` | With --undo and --unknown-key: remove an entry that --list shows as unknown kind, named as --list prints it. |
 | `--username` | `NAME` | With --device: the user name on the device. |

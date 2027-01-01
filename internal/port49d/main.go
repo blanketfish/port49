@@ -388,7 +388,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 		anchors = append(anchors, *w)
 		workload = &broker.Workload{Anchor: w.cert, TrustDomains: cfg.Broker.Identity.X509Workload.TrustDomains}
 	}
-	b := &broker.Broker{Policy: policy.NewLive(pol), Minter: minter, Store: st, Log: log, Metrics: m, Now: time.Now,
+	b := &broker.Broker{Regions: !cfg.Stores.Shared, Policy: policy.NewLive(pol), Minter: minter, Store: st, Log: log, Metrics: m, Now: time.Now,
 		MaxSessionAge: cfg.Session.MaxSessionAgeDefault, BatchMax: cfg.Broker.BatchMax,
 		EndWarning: cfg.Session.EndWarning, ContextIdleTTL: cfg.ContextIdleTTL,
 		GraceWindow: cfg.Session.GraceWindow}

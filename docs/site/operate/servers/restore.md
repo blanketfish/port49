@@ -323,7 +323,8 @@ those that were made while every broker was down. If you lost every broker's `st
    `had no marks.json at this start`, its list was empty: stop it, and revoke everything on your list from step 4.
 6. **[Reset the second factor](../people/reset-second-factor.md) again** of each person on your list who was reset: their old one works again. Who enrolled since
    enrolls again at once. At `enrollment_closed`, reset them too.
-7. Start the other brokers, then every port49d, in the same way. With Helm, scale port49d and the broker to your old numbers.
+7. Start the other brokers, then every port49d, never port49d first: it lets in people revoked after the snapshot until a broker puts them back. With Helm, scale
+   to the numbers you noted.
 8. [Check that everything is healthy](../check-health.md).
 
 ### If you rotated the issuing CA after the snapshot {#issuing-ca-changed}
