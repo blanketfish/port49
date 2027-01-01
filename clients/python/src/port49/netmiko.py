@@ -160,7 +160,12 @@ def _pin(conn, kh, accepted, device, field, refresh):
     timeout it reports an SSHException as, or Paramiko's own exception (fix rounds 1 to 3)."""
     conn.alt_host_keys, conn.alt_key_file = False, ""
     pin = conn.key_policy = Pinned(accepted, kh.name, device, refresh=refresh)
-    build = conn._build_ssh_client
+    build, params = conn._build_ssh_client, getattr(conn, "_connect_params_dict", None)
+
+    def without_password():
+        """Netmiko's parameters for one more SSH connection (a reconnect, SCP) without the token: its callers
+        keep them in a local, which an error's traceback would show. connect_ adds it back for Paramiko's call."""
+        return {**params(), "password": None}
 
     def rebuild():
         client = build()
@@ -168,9 +173,11 @@ def _pin(conn, kh, accepted, device, field, refresh):
         inner = getattr(client, "connect", None)
         if inner is not None:
             def connect_(*args, **kwargs):
+                outer = sys.exc_info()[1]
                 try:
-                    return inner(*args, **kwargs)
-                except Exception as e:
+                    return inner(*args, **({**kwargs, "password": conn.password} if "password" in kwargs else kwargs))
+                except BaseException as e:  # a Ctrl-C too
+                    _clear_frames(e, outer)  # Paramiko's frames hold the token as the password
                     if isinstance(e, HostKeyError) or not is_host_key_failure(e):
                         raise
                     raise HostKeyError("host_key_changed", _CHANGED.format(name=kh.name, address=field),
@@ -179,6 +186,8 @@ def _pin(conn, kh, accepted, device, field, refresh):
         return client
 
     conn._build_ssh_client = rebuild
+    if params is not None:
+        conn._connect_params_dict = without_password
     return pin
 
 
@@ -251,8 +260,10 @@ def _clear_frames(exc, stop):
 def connect(device, *, enable=False, agent=None, workload=None, ssh_config=None, **netmiko_kwargs):
     """A Netmiko connection to device, logged in with a port49 token: a Workload's (workload=, the job's own
     identity) or an Agent's (agent=, default Agent(): a person's), never both. The token goes to Netmiko, as its
-    password and secret, and Netmiko's own log filter holds it to mask it, until disconnect(): call disconnect(),
-    or use the connection as a context manager, when done. Nowhere else: the connection returned is the one
+    password and secret, and Netmiko's own log filter holds it to mask it, as long as the connection object exists,
+    also after disconnect() (it takes the filter off Netmiko's logger and empties nothing, since Netmiko logs in
+    again with the token): call disconnect(), or use the connection as a context manager, when done, and don't
+    keep the object. Nowhere else: the connection returned is the one
     return value that holds it (to log in again), and no closure, exception or traceback local of connect's
     does. Never print, log or pickle the connection's attributes."""
     outer = sys.exc_info()[1]

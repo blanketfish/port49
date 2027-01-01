@@ -95,9 +95,9 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 		var other string
 		switch {
 		case strings.TrimRight(sf.broker, "/") != st.Broker:
-			other = fmt.Sprintf("an agent logged in to %s", st.Broker)
+			other = fmt.Sprintf("an agent logged in to %s", safeLine(st.Broker))
 		case heldErr != nil && !keyOut || agent.CertFingerprint(held) != st.CertFingerprint:
-			other = fmt.Sprintf("an agent for %s with another certificate", st.Broker)
+			other = fmt.Sprintf("an agent for %s with another certificate", safeLine(st.Broker))
 		}
 		if other != "" {
 			fmt.Fprintf(stderr, "port49 login: %s already holds the agent; run 'port49 refresh' to extend that session, "+
@@ -106,12 +106,12 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 		}
 		if sf.signIn {
 			fmt.Fprintf(stderr, "port49 login: an agent already holds your session at %s, with your certificate for %s "+
-				"valid until %s; `port49 refresh` extends it; to sign in again, run `port49 logout` first\n", st.Broker,
+				"valid until %s; `port49 refresh` extends it; to sign in again, run `port49 logout` first\n", safeLine(st.Broker),
 				s.Principal, rfc3339(held.Leaf.NotAfter))
 			return 1
 		}
 		if !humanOut(stdout) {
-			fmt.Fprintf(stdout, "port49: already logged in to %s as %s; refreshing\n", st.Broker, s.Principal)
+			fmt.Fprintf(stdout, "port49: already logged in to %s as %s; refreshing\n", safeLine(st.Broker), s.Principal)
 		}
 		out, err := agent.NewClient(sf.socket).Refresh(ctx, "")
 		if err != nil {
@@ -239,7 +239,7 @@ func loginToIssuedHeldKey(ctx context.Context, sf *sessionFlags, pair issuedPair
 	}
 	if sf.signIn {
 		fmt.Fprintf(stderr, "port49 login: an agent already holds your session at %s on this key; `port49 refresh` "+
-			"extends it; to sign in again, run `port49 logout` first\n", st.Broker)
+			"extends it; to sign in again, run `port49 logout` first\n", safeLine(st.Broker))
 		return 1, true
 	}
 	code = loginThroughAgent(ctx, sf, c, st, refLabel(pair.key), stdout, stderr)

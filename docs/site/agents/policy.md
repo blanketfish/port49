@@ -61,7 +61,7 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - A subject with both `group:` and `workload_group:`, or either with `principal:`, is refused. `attached_roles.workloads` reaches workloads alone.
 - The broker resolves a `workload_group:` through `broker.identity.workloads[].directory`. With no mapping the subject mints for no one, and port49d's start
   says so. Members take the username their own entry gives, or the one a `principal:` subject listing the same SPIFFE ID declares.
-- A subject that names a workload in `principal:` declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
+- A subject that names a workload in `principal:` declares a `username:`: lowercase printable ASCII (`port49 ssh` and the libraries take only letters, digits and `.`, `_`, `-`, `@` and `+`, starting with a letter, a digit or `_`), never `remote`, a `p49-` name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline `port49 policy test` reports `workload_no_username`.
 - An admin is a subject of people (`principal: user:...` or `group:`) with `revoke_others` in `api:`. A workload doesn't count. With no admin,
   `port49 policy test` fails with `no_admin`, and port49d and the broker start anyway, log it once and set `port49_policy_no_admin` to 1. With one admin named by

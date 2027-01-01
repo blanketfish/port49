@@ -520,13 +520,13 @@ func TestADryRunOfAnEditedFileSaysSoFirst(t *testing.T) {
 
 // With an edited file the output does not offer an approval that the running service would judge with the old file.
 func TestADryRunOfAnEditedFileOffersNoApproveLine(t *testing.T) {
-	res := inventory.Result{Outcome: "unchanged", DryRun: true, Sequence: 5, HeldID: "abc123", RemovalLimit: 2, SourceDevices: map[string]int{"a": 100},
+	res := inventory.Result{Outcome: "unchanged", DryRun: true, Sequence: 5, HeldID: "0123456789abcdef", RemovalLimit: 2, SourceDevices: map[string]int{"a": 100},
 		Held:          []inventory.HeldChange{{Device: "sw1", From: "key x", To: "key y"}},
 		ConfigChanged: "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", ConfigEdited: true}
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	out := b.String()
-	if strings.Contains(out, "--approve abc123") || !strings.Contains(out, "Right?         Restart the service, then run the dry run again for an ID.") {
+	if strings.Contains(out, "--approve 0123456789abcdef") || !strings.Contains(out, "Right?         Restart the service, then run the dry run again for an ID.") {
 		t.Fatalf("%s", out)
 	}
 	// The cause can be the edited file itself, and the next sync of the running service clears nothing that only this dry run found.
@@ -537,7 +537,7 @@ func TestADryRunOfAnEditedFileOffersNoApproveLine(t *testing.T) {
 	res.ConfigChanged, res.ConfigEdited = "", false
 	b.Reset()
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
-	if !strings.Contains(b.String(), "port49-inventory sync --approve abc123") || strings.Contains(b.String(), "Restart the service") ||
+	if !strings.Contains(b.String(), "port49-inventory sync --approve 0123456789abcdef") || strings.Contains(b.String(), "Restart the service") ||
 		!strings.Contains(b.String(), "The next sync clears it.") {
 		t.Fatalf("%s", b.String())
 	}

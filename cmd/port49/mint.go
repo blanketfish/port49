@@ -94,7 +94,7 @@ func tokenFailureOf(device string, item api.MintItem, err error) tokenFailure {
 		f.Verdict, f.Reason = item.Verdict, item.Reason
 		f.Detail = printsafe.Line(item.Detail, safeLimit)
 	case err == nil:
-		f.Error = failNoToken
+		f.Error, f.Detail = failNoToken, noTokenWords(item)
 	case errors.As(err, &ie):
 		f.Error, f.Detail = ie.Code, printsafe.Line(ie.Detail, safeLimit)
 	case agent.KeyCode(err) != "":
@@ -154,6 +154,8 @@ func mintFailed(cmd, socket, device string, item api.MintItem, err error, stderr
 		fmt.Fprintf(stderr, "%s: %s: %s\n", cmd, device, unprefixed(ie))
 	case errors.Is(err, agent.ErrNoAgent):
 		fmt.Fprint(stderr, noAgentLine(cmd, socket))
+	case errors.Is(err, agent.ErrTouchWaiting), errors.Is(err, agent.ErrTouchBusy):
+		fmt.Fprintf(stderr, "%s: %s\n", cmd, touchBusyWords(err))
 	case err != nil:
 		// An ended session says to log in and why: an expired certificate
 		// has to be renewed before a login will work. A revocation says
@@ -175,7 +177,10 @@ func mintFailed(cmd, socket, device string, item api.MintItem, err error, stderr
 		fmt.Fprintf(stderr, "%s: %s: %s %s%s\n", cmd, device, item.Verdict, item.Reason, detail)
 	case item.Login == "":
 		// Printed, it would be an empty password to whatever reads stdout.
-		fmt.Fprintf(stderr, "%s: %s: the broker answered permit with no token\n", cmd, device)
+		fmt.Fprintf(stderr, "%s: %s: %s\n", cmd, device, noTokenWords(item))
+	case !typableItem(item):
+		// Refused whole, never cleaned: a cleaned token is another token.
+		fmt.Fprintf(stderr, "%s: %s: %s\n", cmd, device, noTokenWords(item))
 	default:
 		return false
 	}
@@ -231,4 +236,28 @@ func noAgentLine(cmd, socket string, other ...string) string {
 	next := append([]string{"start one with 'port49 login'"}, other...)
 	next = append(next, "check that XDG_RUNTIME_DIR is the one the agent started under")
 	return fmt.Sprintf("%s: no agent at %s; %s, or %s\n", cmd, socket, strings.Join(next[:len(next)-1], ", "), next[len(next)-1])
+}
+
+// typable is a token a person could type: bytes 0x21 to 0x7E only. An empty
+// one is allowed here (an enable secret may be absent); the login is checked
+// for being empty on its own.
+func typable(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x21 || s[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+// typableItem is whether the tokens of a permit can be typed.
+func typableItem(it api.MintItem) bool { return typable(it.Login) && typable(it.Enable) }
+
+// noTokenWords is why a permit has no token that can be used.
+func noTokenWords(it api.MintItem) string {
+	if it.Login == "" {
+		return "the broker answered permit with no token"
+	}
+	return "the broker answered permit with a token that is not text, so it was not used. " +
+		"Tell whoever runs port49: the broker may be misconfigured or broken into"
 }

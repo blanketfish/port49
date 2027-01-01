@@ -85,7 +85,7 @@ func agentStub(t *testing.T, h http.Handler) string {
 	return p
 }
 
-var permit = api.MintItem{Device: "leaf1", Verdict: "permit", Username: "alice", Login: "LOGINTOKEN", Enable: "ENABLETOKEN"}
+var permit = api.MintItem{Device: "leaf1", Verdict: "permit", Address: "10.0.0.11", Username: "alice", Login: "LOGINTOKEN", Enable: "ENABLETOKEN"}
 
 // stdout carries the login token and nothing else, so `$(port49 token leaf1)`
 // is the credential; --json carries the whole item, enable token included.

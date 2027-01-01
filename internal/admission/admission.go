@@ -532,6 +532,45 @@ func decodeFile(raw []byte, at string) (fileInventory, error) {
 	return f, nil
 }
 
+var plainZone = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// PlainZone reports whether zone is empty or an interface name: letters,
+// digits, '.', '_' and '-'. A zone is passed on to ssh as part of an address.
+func PlainZone(zone string) bool { return zone == "" || plainZone.MatchString(zone) }
+
+// ZonePlaces is the place in the file of each address of devs whose zone is not
+// an interface name, such as "devices[3]: addresses[0]". It never holds the zone.
+func ZonePlaces(devs []Device) []string {
+	var out []string
+	for n, d := range devs {
+		for i, a := range d.Addresses {
+			if !PlainZone(a.Zone()) {
+				out = append(out, fmt.Sprintf("devices[%d]: addresses[%d]", n, i))
+			}
+		}
+	}
+	return out
+}
+
+// ZoneLine is the one line port49d says at a start and a reload, and check-config
+// warns with, for the addresses of devs whose zone is not an interface name: the
+// first one's place in the file and how many there are, never a zone. It is "" when
+// there is none. The device is served as before; a client is not given such an
+// address, and is given the device's next address when it has one.
+func ZoneLine(devs []Device) string {
+	places := ZonePlaces(devs)
+	if len(places) == 0 {
+		return ""
+	}
+	which := places[0] + " has a zone"
+	if len(places) > 1 {
+		which = fmt.Sprintf("%s and %d more addresses have a zone", places[0], len(places)-1)
+	}
+	return which + " that is not an interface name; the device is served as before, but clients are not given " +
+		"such an address (they get the device's next address, if it has one). Write the zone as an interface name " +
+		"(letters, digits, '.', '_' and '-'), or leave it out"
+}
+
 // ParseFile is LoadFile for bytes already read, named by path in its errors:
 // port49d loads exactly the bytes its watch agreed on (plan 6a). An empty
 // path names nothing, for a caller whose own error already names the file.
@@ -566,6 +605,9 @@ func ParseFile(raw []byte, path string) (Inventory, error) {
 				return Inventory{}, fmt.Errorf("admission: %sdevices[%d]: addresses[%d] is an IPv4-mapped IPv6 address "+
 					"with a zone; write the IPv4 form", at, n, i)
 			}
+			// A zone that is not an interface name does not stop the file
+			// from loading: the device is served by its source address as
+			// before, and ZoneLine says where it is.
 			// The accepted source is unmapped, so a mapped entry is read as
 			// the IPv4 it is; written mapped it would never match.
 			dev.Addresses = append(dev.Addresses, a.Unmap())

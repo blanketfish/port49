@@ -13,7 +13,8 @@ or when you need an option the short page leaves out.
 ## The lookup's options {#options}
 
 - `field` is `login` (the default), `enable` (needs `enable=true`), `username`, `address`, `platform`, or `all`: a dict of those plus
-  `device` and `expires_at`.
+  `device` and `expires_at`. With `address`, `username`, `platform` or `all`, the lookup leaves out a device whose address is not an IP address, whose
+  platform holds more than letters, digits, `.`, `_` and `-`, or whose username holds a character port49 doesn't hand on, and says why.
 - `port49` is the path of the client, if it isn't on `PATH`. `ttl` asks for a shorter token life, in seconds.
 - `broker`, `broker_ca`, `cert` and `key` together turn on workload mode. One given without the other three, or given empty (an unset
   variable), is an error: the lookup never falls back to a person's agent. `touch_key` (a `pkcs11:` reference with a `pin-source`) and

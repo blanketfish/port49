@@ -11,10 +11,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
 
+	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/clientkey"
 	"github.com/blanketfish/port49/internal/cmdhelp"
@@ -148,7 +150,8 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 	purpose := fs.String("purpose", "", "A few words on what the tokens are for, such as \"nightly backup\". They are "+
 		"written to the decision log, so put no secret in them. They don't affect access.")
 	asJSON := fs.Bool("json", false, "Print JSON, which also says why a device got no token. Default: one line a device: "+
-		"device, address, platform, user name, login token, enable token (with --enable), expiry time.")
+		"device, address, platform, user name, login token, enable token (with --enable), expiry time. In both forms the "+
+		"user name may hold an apostrophe inside it and one `$` at its end, which `port49 ssh` doesn't take.")
 	out := fs.String("out", "", "The file to write the tokens to. Only you can read it, and each run replaces it. If no "+
 		"device gets a token, the old file stays. Default: standard output.")
 	scope := fs.String("scope", "", "Instead of naming devices, get a token for every device in this scope of the policy "+
@@ -230,6 +233,19 @@ func workloadToken(args []string, stdout, stderr io.Writer) int {
 				line += ": " + safe(it.Detail)
 			}
 			fmt.Fprintf(stderr, "%s: %s\n", cmd, line)
+			code = max(code, 1)
+			continue
+		}
+		if r := dataHandOnRefusal(it, ""); r != nil {
+			// A job hands the name, the address and the username to ssh, a shell
+			// or a file name: what port49's own readers refuse is not passed on.
+			fmt.Fprintf(stderr, "%s: %s: left out, %s. %s\n", cmd, safe(it.Device), r.said(), r.todo)
+			code = max(code, 1)
+			continue
+		}
+		if !typableItem(it) {
+			// As every other command: a token that is not text is no token, and is not passed on.
+			fmt.Fprintf(stderr, "%s: %s: left out, %s\n", cmd, safe(it.Device), noTokenWords(it))
 			code = max(code, 1)
 			continue
 		}
@@ -390,6 +406,16 @@ func refusedOf(items []api.MintItem, stop *stoppedRun) []refusedItem {
 func render(format string, resp api.MintResponse, permitted []api.MintItem, enable bool, stop *stoppedRun) ([]byte, error) {
 	if format == "json" {
 		refused := refusedOf(resp.Results, stop)
+		for _, it := range resp.Results {
+			// Permitted by the broker and left out here: said under its own code, not lost.
+			if it.Verdict == "permit" && it.Login != "" && !slices.ContainsFunc(permitted, func(p api.MintItem) bool { return p.Device == it.Device }) {
+				if r := dataHandOnRefusal(it, ""); r != nil {
+					refused = append(refused, refusedItem{Device: safe(it.Device), Error: r.code, Detail: r.detail()})
+				} else if !typableItem(it) {
+					refused = append(refused, refusedItem{Device: safe(it.Device), Error: failNoToken, Detail: noTokenWords(it)})
+				}
+			}
+		}
 		resp.Results = permitted
 		if resp.Results == nil {
 			// "results": [], never null: MintResponse.Results has no
@@ -401,7 +427,8 @@ func render(format string, resp api.MintResponse, permitted []api.MintItem, enab
 		if stop != nil {
 			j.Stopped = stop.code
 		}
-		return json.Marshal(j)
+		b, err := json.Marshal(j)
+		return []byte(escapeControls(string(b))), err
 	}
 	var b strings.Builder
 	for _, it := range permitted {
@@ -509,44 +536,9 @@ func workloadIdentity(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if *asJSON {
-		// JSON escapes control characters itself.
-		enc := json.NewEncoder(stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(id)
+		_ = encodeJSON(stdout, id, true)
 		return 0
 	}
-	printIdentity(stdout, safeIdentity(id))
+	printIdentity(stdout, agent.SafeIdentity(id))
 	return 0
-}
-
-// safeIdentity is id with every string the broker sent made printable, the
-// slices copied so id is untouched.
-func safeIdentity(id api.Identity) api.Identity {
-	each := func(in []string) []string {
-		if in == nil {
-			return nil
-		}
-		out := make([]string, len(in))
-		for i, s := range in {
-			out[i] = safe(s)
-		}
-		return out
-	}
-	id.Principal, id.Method, id.Fingerprint = safe(id.Principal), safe(id.Method), safe(id.Fingerprint)
-	id.Subject, id.Username = safe(id.Subject), safe(id.Username)
-	id.VerifiedAt, id.Source = safe(id.VerifiedAt), safe(id.Source)
-	id.AuthTime, id.ConnectionEndsAt = safe(id.AuthTime), safe(id.ConnectionEndsAt)
-	id.Subjects, id.GroupDNs, id.Groups, id.API = each(id.Subjects), each(id.GroupDNs), each(id.Groups), each(id.API)
-	grants := make([]api.IdentityGrant, len(id.Grants))
-	for i, g := range id.Grants {
-		grants[i] = api.IdentityGrant{Scope: safe(g.Scope), Roles: each(g.Roles), MaxPrivilege: safe(g.MaxPrivilege),
-			Expires: safe(g.Expires)}
-	}
-	id.Grants = grants
-	if id.OIDC != nil {
-		o := *id.OIDC
-		o.Issuer, o.Sub, o.Sid, o.ACR, o.AMR = safe(o.Issuer), safe(o.Sub), safe(o.Sid), safe(o.ACR), each(o.AMR)
-		id.OIDC = &o
-	}
-	return id
 }

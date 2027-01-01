@@ -19,6 +19,10 @@ type Key struct {
 	*ecdsa.PrivateKey
 	module, serial string
 
+	// gate is held for a whole Sign, the wait for a touch included, and taken by State,
+	// Probe, Unlock and Certificates, as the PKCS#11 signer holds its one lock: what
+	// asks the key while it waits for a touch waits too.
+	gate    sync.Mutex
 	mu      sync.Mutex
 	certs   []*x509.Certificate
 	onSign  func() error
@@ -44,8 +48,8 @@ func (k *Key) SetCertificates(certs ...*x509.Certificate) {
 	k.mu.Unlock()
 }
 
-// OnSign sets f, which runs at the start of each Sign without the key's lock
-// held: it may block (a touch not yet made) or fail (a touch that timed out,
+// OnSign sets f, which runs at the start of each Sign without the key's state
+// lock held, but with the gate held (see gate): it may block (a touch not yet made) or fail (a touch that timed out,
 // a key that was pulled). A nil error lets the Sign go on.
 func (k *Key) OnSign(f func() error) {
 	k.mu.Lock()
@@ -71,6 +75,8 @@ func (k *Key) Unlocks() int {
 // Sign counts the call, runs the OnSign hook and signs. A pulled token
 // signs nothing: ErrKeyAbsent, and State says Absent from then on.
 func (k *Key) Sign(rd io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+	k.gate.Lock()
+	defer k.gate.Unlock()
 	k.mu.Lock()
 	k.signs++
 	f := k.onSign
@@ -97,6 +103,8 @@ func (k *Key) SetState(s hwkey.State) {
 
 // State is what SetState set, Present at first.
 func (k *Key) State() hwkey.State {
+	k.gate.Lock()
+	defer k.gate.Unlock()
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.state
@@ -114,6 +122,8 @@ func (k *Key) Pull(out bool) {
 // Probe looks for the token now (hwkey.Prober): Absent while it is pulled,
 // and State says so from then on; else State.
 func (k *Key) Probe() hwkey.State {
+	k.gate.Lock()
+	defer k.gate.Unlock()
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.probes++
@@ -133,6 +143,8 @@ func (k *Key) Probes() int {
 // Unlock counts the PIN it was given and clears it.
 func (k *Key) Unlock(pin []byte) error {
 	defer clear(pin)
+	k.gate.Lock()
+	defer k.gate.Unlock()
 	k.mu.Lock()
 	k.pinSeen++
 	k.mu.Unlock()
@@ -153,6 +165,8 @@ func (k *Key) TokenSerial() string { return k.serial }
 
 // Certificates is the token's certificate objects.
 func (k *Key) Certificates() ([]*x509.Certificate, error) {
+	k.gate.Lock()
+	defer k.gate.Unlock()
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return append([]*x509.Certificate(nil), k.certs...), nil

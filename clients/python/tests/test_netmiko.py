@@ -26,6 +26,10 @@ PRESENTED = ("ssh-ed25519", "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH
 AUTH_FAILS = []  # set: the next _open fails in a frame that holds the password, as Paramiko's auth does
 
 
+def _login_interrupted(password):
+    raise KeyboardInterrupt
+
+
 def _authenticate(password):
     raise Exception("Authentication to device failed.")
 
@@ -755,6 +759,37 @@ class NetmikoTest(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"paramiko": types.SimpleNamespace(PKey=PKey)}):
             with self.assertRaises(OSError):
                 conn._build_ssh_client().connect("10.0.0.11")
+
+    def test_a_ctrl_c_during_a_reconnects_login_leaves_no_token_in_a_frame(self):
+        conn, _ = self.connect(known(" ".join(PRESENTED)), agent=self.minted())
+
+        class Client:
+            def get_host_keys(self):
+                return types.SimpleNamespace(add=lambda *a: None)
+
+            def connect(self, *a, **k):
+                _login_interrupted(k["password"])
+
+        class PKey:
+            @staticmethod
+            def from_type_string(keytype, blob):
+                return (keytype, blob)
+
+        CLIENT["c"] = Client()
+        conn.password = self.login
+        with mock.patch.dict(sys.modules, {"paramiko": types.SimpleNamespace(PKey=PKey)}):
+            try:  # not assertRaises, which strips the traceback
+                conn._build_ssh_client().connect("10.0.0.11", password="x")
+            except KeyboardInterrupt as e:
+                caught = e
+            else:
+                self.fail("the interrupt did not arrive")
+        tb, held = caught.__traceback__, False
+        while tb is not None:  # from the rebuilt client's connect inward
+            if tb.tb_frame.f_code.co_name in ("connect_", "connect", "_login_interrupted"):
+                held = held or self.login in str(dict(tb.tb_frame.f_locals))
+            tb = tb.tb_next
+        self.assertFalse(held, "the login token in a frame's locals")
 
     def test_a_key_type_paramiko_cannot_load_is_not_a_changed_key(self):  # M2
         NEXT_ERROR.append(Exception("Server '10.0.0.11' not found in known_hosts"))

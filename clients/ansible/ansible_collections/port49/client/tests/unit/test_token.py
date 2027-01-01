@@ -238,6 +238,90 @@ class Plugin(PluginCase):
 NETWORK_CLI = "ansible.netcommon.network_cli"
 
 
+class FieldsHandedOnAreSafe(PluginCase):
+    """The address and username go on to the playbook, which may put them in a shell or an ssh command line."""
+
+    def serve(self, **changes):
+        tok = port49.Token(**{**TOK.__dict__, **changes})
+
+        class Agent:
+            def __init__(self, **kw):
+                pass
+
+            def token(self, device, enable=False, ttl=None):
+                return tok
+
+        plugin._agent = Agent
+
+    def test_an_address_that_is_not_an_ip_address_is_refused(self):
+        for bad in ("10.0.0.1$(id)", "10.0.0.1;id", "fe80::1%x'y'", "leaf1.example.com", "-oProxyCommand=id"):
+            for field in ("address", "all"):
+                self.serve(address=bad)
+                with self.assertRaises(AnsibleError) as cm:
+                    self.lookup(["leaf1"], field=field)
+                self.assertIn("not an IP address", str(cm.exception))
+                self.assertIn("broken into", str(cm.exception))
+                self.assertNotIn("LOGINTOKEN", str(cm.exception))
+
+    def test_a_device_with_no_address_is_not_called_a_break_in(self):
+        for field in ("address", "all"):
+            self.serve(address="")
+            with self.assertRaises(AnsibleError) as cm:
+                self.lookup(["leaf1"], field=field)
+            self.assertIn("no address for leaf1", str(cm.exception))
+            self.assertIn("device list", str(cm.exception))
+            self.assertNotIn("broken into", str(cm.exception))
+
+    def test_a_username_ssh_does_not_take_is_refused_and_the_policy_is_named(self):
+        for bad in ("alice;id", "alice$(id)", "alice\x1b[2J", "-oProxyCommand=id", "../x", "a/b", "#x", "jos\u00e9"):
+            for field in ("username", "all"):
+                self.serve(username=bad)
+                with self.assertRaises(AnsibleError) as cm:
+                    self.lookup(["leaf1"], field=field)
+                self.assertIn("a character ssh does not take", str(cm.exception))
+                self.assertIn("the policy sets the name", str(cm.exception))
+                self.assertNotIn("broken into", str(cm.exception))
+                self.assertNotIn("LOGINTOKEN", str(cm.exception))
+
+    def test_two_honest_usernames_are_handed_on(self):
+        for good in ("o'brien", "svc_backup$"):
+            for field in ("username", "all"):
+                self.serve(username=good)
+                got = self.lookup(["leaf1"], field=field)[0]
+                self.assertEqual(got if field == "username" else got["username"], good)
+
+    def test_a_platform_that_is_not_a_plain_name_leaves_the_device_out(self):
+        for bad in ("$(id)", ";id", "../../x", "-oProxyCommand=id", "arista eos", "a\nb", "\x1b[2J"):
+            for field in ("platform", "all"):
+                self.serve(platform=bad)
+                with self.assertRaises(AnsibleError) as cm:
+                    self.lookup(["leaf1"], field=field)
+                self.assertIn("the platform for leaf1 has a character that port49 does not hand on", str(cm.exception))
+                self.assertNotIn("broken into", str(cm.exception))
+                self.assertNotIn("LOGINTOKEN", str(cm.exception))
+        for good in ("arista_eos", "cisco_xe", "juniper_junos", "linux-2.0"):
+            self.serve(platform=good)
+            self.assertEqual(self.lookup(["leaf1"], field="platform"), [good])
+        self.serve(platform="$(id)")
+        self.assertEqual(self.lookup(["leaf1"]), ["LOGINTOKEN"])  # the token alone is the lookup's default
+
+    def test_a_device_name_port49_does_not_hand_on_is_refused_in_all(self):
+        self.serve(device="leaf1;id")
+        with self.assertRaises(AnsibleError) as cm:
+            self.lookup(["leaf1"], field="all")
+        self.assertIn("names a device that port49 does not hand on", str(cm.exception))
+
+    def test_plain_ones_are_handed_on(self):
+        self.serve(address="fe80::1%eth0.100", username="alice@example.com")
+        self.assertEqual(self.lookup(["leaf1"], field="address"), ["fe80::1%eth0.100"])
+        self.assertEqual(self.lookup(["leaf1"], field="username"), ["alice@example.com"])
+        self.assertEqual(self.lookup(["leaf1"], field="all")[0]["login"], "LOGINTOKEN")
+
+    def test_the_login_token_alone_is_handed_on_whatever_the_address_says(self):
+        self.serve(address="10.0.0.1$(id)")
+        self.assertEqual(self.lookup(["leaf1"]), ["LOGINTOKEN"])
+
+
 class Undefined(Exception):
     """Not a KeyError, TypeError or AttributeError, as ansible-core's undefined-variable errors are not."""
 

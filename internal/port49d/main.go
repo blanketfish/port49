@@ -251,6 +251,24 @@ func announce(w io.Writer, cfg *config.Config) {
 	}
 }
 
+// zoneLines are the lines about an address of the inventory whose zone is not an
+// interface name: where it is in the file, never the zone. The file loads and the
+// device is served as before, but the broker gives no client that address.
+func zoneLines(cfg config.Config) []startLine {
+	var out []startLine
+	if n := admission.ZoneLine(cfg.Inventory.Devices); n != "" {
+		out = append(out, startLine{text: "inventory_file " + cfg.InventoryFile + ": " + n})
+	}
+	return out
+}
+
+// sayZones is zoneLines at a start.
+func sayZones(proc string, cfg config.Config) {
+	for _, l := range zoneLines(cfg) {
+		fmt.Fprintf(stderr, "%s: %s\n", proc, l.text)
+	}
+}
+
 // labWarning is the line port49d prints at start when its config has a
 // `lab:` block (owner's ruling 2026-09-24; design §13): what the block
 // enables, and that it must never be in production. The block is the lab's
@@ -933,6 +951,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		cfg.Inventory, inventoryRaw, inventoryAtStart = inv, raw, v
 	}
 	announce(stderr, &cfg)
+	sayZones(procOf(cfg), cfg)
 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()

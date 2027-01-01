@@ -15,6 +15,7 @@ import base64
 import fcntl
 import hashlib
 import hmac
+import ipaddress
 import os
 import pwd
 import re
@@ -59,6 +60,91 @@ class KnownHosts:
 def valid_name(device):
     """Whether device can be written into known_hosts as a host field, as `port49 ssh`'s sshName says."""
     return isinstance(device, str) and _NAME.fullmatch(device) is not None
+
+
+_ZONE = re.compile(r"[A-Za-z0-9._-]+")
+# A device username: ASCII letters, digits and . _ - @ + , the first a letter, a digit or _. The same rule as `port49 ssh`.
+_USERNAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._@+-]*")
+# What an answer that only hands a username on may carry: the rule above, an apostrophe inside the name (o'brien) and
+# one $ as its last character (svc_backup$). Where ssh is started the strict rule stays; the same as `port49 token`.
+_DATA_USERNAME = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9._@+-]|'[A-Za-z0-9._@+-])*\$?")
+
+
+def valid_address(address):
+    """Whether address is an IP address ssh may be handed as HostName: ssh expands %h to it in ProxyCommand,
+    ProxyJump and Match exec, which a shell runs. The zone of an IPv6 address is an interface name, checked by
+    itself since ipaddress takes any text as one."""
+    if not isinstance(address, str):
+        return False
+    ip, sep, zone = address.partition("%")
+    try:
+        if sep:
+            ipaddress.IPv6Address(ip)
+        else:
+            ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return not sep or _ZONE.fullmatch(zone) is not None
+
+
+_PLATFORM = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def valid_platform(platform):
+    """Whether platform is text a playbook may put in a command or a path: letters, digits, '.', '_' and '-'."""
+    return isinstance(platform, str) and _PLATFORM.fullmatch(platform) is not None
+
+
+def valid_username(username, *, handed_on=False):
+    """Whether username may follow ssh's -l and stand for %r in the operator's ssh_config: ASCII letters, digits and
+    . _ - @ + , the first a letter, a digit or _. With handed_on, for a value that is only passed on, also an
+    apostrophe inside the name and one $ at its end."""
+    rule = _DATA_USERNAME if handed_on else _USERNAME
+    return isinstance(username, str) and rule.fullmatch(username) is not None
+
+
+def _bad_username_character(name, handed_on):
+    last = len(name) - 1
+    for i, c in enumerate(name):
+        ok = _USERNAME.fullmatch(("a" if i else "") + c) is not None
+        if handed_on and i:
+            ok = ok or (c == "'" and i < last and name[i - 1] != "'" and name[i + 1] not in "'$") or (c == "$" and i == last)
+        if not ok:
+            return c
+    return "?"
+
+
+_BROKEN = "Tell whoever runs port49: the broker may be misconfigured or broken into."
+
+
+def hand_on_refusal(device, address, username, *, handed_on=False, platform=None):
+    """Why address and username cannot be handed on for device, in plain words, or "". Only what no honest broker
+    sends says the broker may be broken into: a device with no address, and a name the policy sets that ssh does not
+    take, are the configuration's to change."""
+    if not valid_name(device):
+        return (f"the device list names a device that port49 does not hand on ({_run.printable(str(device), 64)!r}). "
+                f"Rename it in the device list: {NAME_RULE}")
+    if platform and not valid_platform(platform):
+        return (f"the platform for {device} has a character that port49 does not hand on "
+                f"({_run.printable(str(platform), 64)!r}). Use letters, digits, '.', '_' and '-' in it. "
+                f"Tell whoever runs port49: the device list sets it, so change it there.")
+    if address is not None and not valid_address(address):
+        if address == "":
+            return (f"port49 has no address for {device}. Tell whoever runs port49: the device needs an address in "
+                    f"the device list (your source of truth, or the inventory file).")
+        return (f"the broker sent an address for {device} that is not an IP address "
+                f"({_run.printable(str(address), 64)!r}). {_BROKEN}")
+    if username is None or valid_username(username, handed_on=handed_on):
+        return ""
+    if username == "":
+        return f"the broker sent no username for {device}. {_BROKEN}"
+    bad = _bad_username_character(str(username), handed_on)
+    first = " first" if str(username).startswith(bad) else ""
+    return (f"the username for {device} has a character ssh does not take "
+            f"({_run.printable(str(username), 64)!r}: the{first} character {bad.encode('unicode_escape').decode()!r}). "
+            f"Usernames may hold letters, digits and '.', '_', '-', '@' and '+', and start with a letter, a digit or '_'"
+            f"{'; an apostrophe inside the name and one $ at its end are also handed on' if handed_on else ''}. "
+            f"Tell whoever runs port49: the policy sets the name, so change it there.")
 
 
 def _passwd_home():
@@ -169,8 +255,9 @@ def lookup(device, address, *, port=22, username=None, ssh_config=None, ssh="ssh
     before anything connects, what this client cannot honour as ssh does (decision 46 ruling 13)."""
     if not valid_name(device):
         raise HostKeyError("device_name", f"{str(device)[:64]!r}: {NAME_RULE}")  # repr: no newline, no escape
-    if '"' in address or "\n" in address:
-        raise HostKeyError("address", "the broker gives an address ssh cannot be handed; tell the operator", device)
+    said = hand_on_refusal(device, address, username)
+    if said:
+        raise HostKeyError("address", f"{said} port49 did not start ssh.", device)
     conf = _ssh_g(device, address, port, username, ssh_config, ssh)
     command = conf.get("knownhostscommand", "")
     if command and command != "none":

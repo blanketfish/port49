@@ -15,7 +15,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -237,9 +236,10 @@ type sessionFlags struct {
 	// brokerCRL is broker_crl: check (the default), require or off (plan 9c,
 	// ruling 9). verify is the one check every connection this process makes
 	// to the broker shares, made on first use.
-	brokerCRL string
-	verify    func(tls.ConnectionState) error
-	verified  bool
+	brokerCRL  string
+	verify     func(tls.ConnectionState) error
+	background bool
+	verified   bool
 	// touchKey is touch_key, a key reference on the sign-in key's token
 	// (plan 9c, ruling 12). pinFD is an inherited descriptor the PIN comes on
 	// (the agent child's; hidden: the login sets it). 0 is unset.
@@ -262,6 +262,12 @@ type sessionFlags struct {
 // are fetched each run instead. warn says, once, a list that could not be
 // had under check.
 func brokerVerifier(mode string, warn func(string)) (func(tls.ConnectionState) error, error) {
+	return brokerVerifierIn(mode, warn, false)
+}
+
+// brokerVerifierIn is brokerVerifier; with background, for the agent, a list that
+// is slow to answer goes on loading and warn says so.
+func brokerVerifierIn(mode string, warn func(string), background bool) (func(tls.ConnectionState) error, error) {
 	m, err := brokercrl.ParseMode(mode)
 	if err != nil || m == brokercrl.ModeOff {
 		return nil, err
@@ -284,6 +290,9 @@ func brokerVerifier(mode string, warn func(string)) (func(tls.ConnectionState) e
 				}
 				warn(msg)
 			})
+			if background {
+				chk.LoadInBackground(warn)
+			}
 		})
 		err := chk.VerifyConnection(cs)
 		var unchecked *brokercrl.UncheckedError
@@ -298,7 +307,7 @@ func brokerVerifier(mode string, warn func(string)) (func(tls.ConnectionState) e
 // said to log.
 func (s *sessionFlags) verifyBroker(log io.Writer) (func(tls.ConnectionState) error, error) {
 	if !s.verified {
-		v, err := brokerVerifier(s.brokerCRL, func(m string) { fmt.Fprintln(log, "port49: warning:", m) })
+		v, err := brokerVerifierIn(s.brokerCRL, func(m string) { fmt.Fprintln(log, "port49: warning:", m) }, s.background)
 		if err != nil {
 			return nil, err
 		}
@@ -518,6 +527,7 @@ func (s *sessionFlags) config(log io.Writer) (agent.Config, error) {
 	if err != nil {
 		return agent.Config{}, err
 	}
+	s.background = true // the agent lives on: a slow list goes on loading
 	verify, err := s.verifyBroker(log)
 	if err != nil {
 		return agent.Config{}, err
@@ -657,9 +667,9 @@ func login(args []string, stdout, stderr io.Writer) int {
 		var other string
 		switch {
 		case strings.TrimRight(sf.broker, "/") != st.Broker:
-			other = fmt.Sprintf("an agent logged in to %s", st.Broker)
+			other = fmt.Sprintf("an agent logged in to %s", safeLine(st.Broker))
 		case agent.CertFingerprint(cfg.Cert) != st.CertFingerprint:
-			other = fmt.Sprintf("an agent for %s with another certificate", st.Broker)
+			other = fmt.Sprintf("an agent for %s with another certificate", safeLine(st.Broker))
 		}
 		if other != "" {
 			fmt.Fprintf(stderr, "port49 login: %s already holds the agent; run 'port49 refresh' to extend that session, "+
@@ -681,7 +691,7 @@ func login(args []string, stdout, stderr io.Writer) int {
 // refreshRunning refreshes the session of the agent that is already logged in.
 func refreshRunning(ctx context.Context, sf *sessionFlags, st agent.Status, stdout, stderr io.Writer) int {
 	if !humanOut(stdout) {
-		fmt.Fprintf(stdout, "port49: already logged in to %s; refreshing\n", st.Broker)
+		fmt.Fprintf(stdout, "port49: already logged in to %s; refreshing\n", safeLine(st.Broker))
 	}
 	out, err := agent.NewClient(sf.socket).Refresh(ctx, "")
 	if err != nil {
@@ -805,7 +815,7 @@ func startAgentDown(sf *sessionFlags, issued bool, stdout, stderr io.Writer) (in
 					sf.broker, until)
 				return 1, true
 			}
-			fmt.Fprintf(stderr, "port49 login: the agent exited (%v); the end of %s:\n%s", err, logPath, lastLines(string(tail), 10))
+			fmt.Fprintf(stderr, "port49 login: the agent exited (%v); the end of %s:\n%s", err, logPath, agent.SafeText(lastLines(string(tail), 10)))
 			return 1, false
 		case <-time.After(100 * time.Millisecond):
 		}
@@ -813,7 +823,7 @@ func startAgentDown(sf *sessionFlags, issued bool, stdout, stderr io.Writer) (in
 			// A script reads the pid and the log from this line; a person at a terminal gets one closing line.
 			if !humanOut(stdout) {
 				fmt.Fprintf(stdout, "port49: logged in to %s; the session ends at %s (agent pid %d, log %s)\n",
-					st.Broker, st.SessionEndsAt, cmd.Process.Pid, logPath)
+					safeLine(st.Broker), safeLine(st.SessionEndsAt), cmd.Process.Pid, logPath)
 			}
 			// The session is up whatever the refresh does: a failure is
 			// said, and the login still succeeds, unless the broker refused
@@ -1020,7 +1030,8 @@ func tokenCmd(args []string, stdout, stderr io.Writer) int {
 	ttl := fs.Duration("ttl", 0, "How long the token can be used to log in, such as 90s or 2m. Default: the most your "+
 		"policy allows (token_ttl), which is also the limit.")
 	asJSON := fs.Bool("json", false, "Print the broker's whole answer as JSON: the tokens, the address, your user name and "+
-		"when the token expires.")
+		"when the token expires. The user name may hold an apostrophe inside it and one `$` at its end, which "+
+		"`port49 ssh` doesn't take.")
 	socket := agent.SocketPath()
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
@@ -1039,8 +1050,16 @@ func tokenCmd(args []string, stdout, stderr io.Writer) int {
 	}, tokenRetryClock, "port49 token", stderr)
 	if mintFailed("port49 token", socket, device, item, err, stderr) {
 		if *asJSON {
-			_ = json.NewEncoder(stdout).Encode(tokenFailureOf(device, item, err))
+			_ = encodeJSON(stdout, tokenFailureOf(device, item, err), false)
 		}
+		return 1
+	}
+	// Only --json hands on the name, the address and the username; the plain form prints the token alone, which a
+	// console login can use for a device that has no address.
+	if r := dataHandOnRefusal(item, device); *asJSON && r != nil {
+		// What `port49 ssh` and `port49 workload token` refuse is not handed on here either.
+		fmt.Fprintf(stderr, "port49 token: %s, so nothing is shown and the token it minted was not used. %s\n", r.said(), r.todo)
+		_ = encodeJSON(stdout, tokenFailure{Device: device, Error: r.code, Detail: r.detail()}, false)
 		return 1
 	}
 	// The device's own ceiling, said where the operator is looking, for a
@@ -1048,7 +1067,7 @@ func tokenCmd(args []string, stdout, stderr io.Writer) int {
 	// Before the --json and plain prints, so both get it.
 	warnNearCeiling(stderr, device, item, endWarning(socket))
 	if *asJSON {
-		_ = json.NewEncoder(stdout).Encode(item)
+		_ = encodeJSON(stdout, item, false)
 		return 0
 	}
 	fmt.Fprintln(stdout, item.Login)

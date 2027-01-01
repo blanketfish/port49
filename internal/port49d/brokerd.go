@@ -498,6 +498,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 		cfg.Inventory, inventoryRaw, inventoryAtStart = inv, raw, v
 	}
 	announceBroker(stderr, &cfg)
+	sayZones(procOf(cfg), cfg)
 
 	// What the broker keeps in broker.state_dir is its own: refused if
 	// anyone else owns it, before anything there is read or written. Owned

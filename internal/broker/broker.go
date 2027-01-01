@@ -30,6 +30,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
@@ -1690,10 +1691,15 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	case age > 0:
 		item.SessionExpiresAt = c.authTime.Add(age).UTC().Format(time.RFC3339)
 	}
-	if len(dev.Addresses) > 0 {
-		// A fact from the source of truth; the client must not trust it
-		// further than an SSH host key (design §17).
-		item.Address = dev.Addresses[0].String()
+	// A fact from the source of truth; the client must not trust it further
+	// than an SSH host key (design §17). An address whose zone is not an
+	// interface name is left out, as if the device had none: the client hands
+	// the address on, and a zone is the part of it that cannot be trusted.
+	for _, a := range dev.Addresses {
+		if admission.PlainZone(a.Zone()) {
+			item.Address = a.String()
+			break
+		}
 	}
 	return item, nil
 }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -37,12 +36,10 @@ func identityCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if *asJSON {
-		enc := json.NewEncoder(stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(id)
+		_ = encodeJSON(stdout, id, true)
 		return 0
 	}
-	printIdentity(stdout, id)
+	printIdentity(stdout, agent.SafeIdentity(id))
 	return 0
 }
 

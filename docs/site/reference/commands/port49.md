@@ -130,7 +130,7 @@ Needs `port49 login` first. The token is printed on standard output and works as
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--enable` | nothing | Also get a token for the device's enable prompt. Use it with --json, the only output that shows it. You get one only where your policy says enable: token. |
-| `--json` | nothing | Print the broker's whole answer as JSON: the tokens, the address, your user name and when the token expires. |
+| `--json` | nothing | Print the broker's whole answer as JSON: the tokens, the address, your user name and when the token expires. The user name may hold an apostrophe inside it and one `$` at its end, which `port49 ssh` doesn't take. |
 | `--ttl` | `DURATION` | How long the token can be used to log in, such as 90s or 2m. Default: the most your policy allows (token_ttl), which is also the limit. |
 
 Example:
@@ -282,7 +282,7 @@ Each output line holds a password. Under cron, use --out, because cron mails wha
 | `--deadline` | `DURATION` | How long to keep trying while the broker can't answer. Default: 2m. |
 | `--devices-file` | `FILE` | A file of device names, one a line. Lines that start with # are skipped. Names on the command line are added to it. |
 | `--enable` | nothing | Also get a token for each device's enable prompt. You get one only where the policy says enable: token. |
-| `--json` | nothing | Print JSON, which also says why a device got no token. Default: one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time. |
+| `--json` | nothing | Print JSON, which also says why a device got no token. Default: one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time. In both forms the user name may hold an apostrophe inside it and one `$` at its end, which `port49 ssh` doesn't take. |
 | `--key` | `FILE` | The private key of --cert: a PEM file only its owner can read, or a pkcs11: or tpm: reference to a key in hardware. Nobody is there to type a PIN, so a pkcs11: reference must name a file that holds it (pin-source=file:///PATH). |
 | `--out` | `FILE` | The file to write the tokens to. Only you can read it, and each run replaces it. If no device gets a token, the old file stays. Default: standard output. |
 | `--purpose` | `TEXT` | A few words on what the tokens are for, such as "nightly backup". They are written to the decision log, so put no secret in them. They don't affect access. |

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -49,11 +50,106 @@ var adminTimeout = revokeWait + api.ImportReadTimeout + time.Minute
 // the result: one JSON event per line.
 const adminStreamType = "application/x-ndjson"
 
-// ErrTouchBusy is a second admin call asked while one waits on the key: a
-// touch proves presence, and two waiting at once could not be told apart by
-// the person at the key.
-var ErrTouchBusy = errors.New("agent: another touch is waiting on your key; touch it or let it time out, then " +
-	"run this again")
+// touchTurn is who holds the touch key for a request. An admin call takes it
+// only when nothing holds it, and is refused otherwise. A login's touch waits
+// behind another login's, one after the other, and is refused only while an
+// admin call holds the key: a touch meant for a login must not approve a
+// revocation, and the other way round.
+type touchTurn struct {
+	mu      sync.Mutex
+	holder  string        // "", "admin" or "login"
+	waiting int           // logins queued behind the one that holds the key
+	slot    chan struct{} // held by the login that holds the key
+}
+
+const (
+	holdAdmin = "admin"
+	holdLogin = "login"
+)
+
+// takeTouch holds the touch key for a request, an admin call or a login's
+// touch, and gives back what lets it go. A refused request gets ErrTouchWaiting
+// while the key is waited on and ErrTouchBusy otherwise. The request is
+// written to agent.log when it takes the key, so that the line a refusal points
+// at is this request's.
+func (a *Agent) takeTouch(ctx context.Context, kind, op, target string) (func(), error) {
+	t := &a.turn
+	refused := func() error {
+		if a.touchWaiting.Load() {
+			return ErrTouchWaiting
+		}
+		return ErrTouchBusy
+	}
+	t.mu.Lock()
+	if t.slot == nil {
+		t.slot = make(chan struct{}, 1)
+	}
+	if kind == holdAdmin {
+		if t.holder != "" {
+			t.mu.Unlock()
+			return nil, refused()
+		}
+		t.holder = holdAdmin
+		t.mu.Unlock()
+		a.logTouch(ctx, kind, op, target)
+		return func() { t.mu.Lock(); t.holder = ""; t.mu.Unlock() }, nil
+	}
+	if t.holder == holdAdmin {
+		t.mu.Unlock()
+		return nil, refused()
+	}
+	t.waiting++
+	t.holder = holdLogin // stays set while logins are queued, so an admin call cannot slip between two
+	t.mu.Unlock()
+	select {
+	case t.slot <- struct{}{}:
+	case <-ctx.Done():
+		t.mu.Lock()
+		t.waiting--
+		if t.waiting == 0 && len(t.slot) == 0 {
+			t.holder = ""
+		}
+		t.mu.Unlock()
+		return nil, ctx.Err()
+	}
+	t.mu.Lock()
+	t.waiting--
+	t.mu.Unlock()
+	a.logTouch(ctx, kind, op, target)
+	return func() {
+		t.mu.Lock()
+		<-t.slot
+		if t.waiting == 0 {
+			t.holder = ""
+		}
+		t.mu.Unlock()
+	}, nil
+}
+
+func (a *Agent) logTouch(ctx context.Context, kind, op, target string) {
+	fmt.Fprintf(a.log, "port49 agent: touch_request kind=%s operation=%s target=%q%s\n", kind, op,
+		printsafe.Line(target, 300), peerText(ctx))
+}
+
+// touchHeld is whether a request holds the touch key.
+func (a *Agent) touchHeld() bool {
+	a.turn.mu.Lock()
+	defer a.turn.mu.Unlock()
+	return a.turn.holder != ""
+}
+
+// ErrTouchBusy is a second admin call asked while another is running and no
+// touch is asked for: the first has not been answered by the broker yet, or has
+// been touched and is being carried out. One call at a time holds the key: a
+// touch proves presence, and two could not be told apart by the person at the
+// key.
+var ErrTouchBusy = errors.New("agent: your agent is still busy with another request. Run this again when it is done")
+
+// ErrTouchWaiting is a second admin call asked while the key is being waited on
+// for the first. The words do not ask for a touch: a program running as the
+// person can start the call that waits, and touching the key would approve it.
+var ErrTouchWaiting = errors.New("agent: your key is waiting for a touch for another request. If you didn't start it, " +
+	"don't touch the key and let it time out: it stops after 15 seconds; logins queued behind it are asked in turn")
 
 // ErrChallengeMismatch is a challenge whose operation or target is not the
 // request the agent is sending. Nothing was shown and nothing was signed. The
@@ -352,6 +448,13 @@ func (a *Agent) AdminPrompt(ctx context.Context, req AdminRequest, prompt func(s
 		return AdminResponse{}, &TouchUnusableError{"no touch_key is configured; add touch_key to your config and run " +
 			"`port49 login` again"}
 	}
+	// One request holds the key at a time, and this is looked at before the
+	// key is: a key that is waiting for a touch cannot answer State or Probe.
+	release, err := a.takeTouch(ctx, holdAdmin, call.op, call.target)
+	if err != nil {
+		return AdminResponse{}, err
+	}
+	defer release()
 	// The token is looked for now, with no PIN: State is the state last seen,
 	// and a key pulled since would be found only by the Sign, after the
 	// broker had been asked and had issued its challenge (L86 (d)).
@@ -365,11 +468,6 @@ func (a *Agent) AdminPrompt(ctx context.Context, req AdminRequest, prompt func(s
 	case hwkey.Locked:
 		return AdminResponse{}, a.absentOrLocked(&KeyError{Err: hwkey.ErrLocked}, true)
 	}
-	if !a.touching.CompareAndSwap(false, true) {
-		return AdminResponse{}, ErrTouchBusy
-	}
-	defer a.touching.Store(false)
-
 	reply, ekm, err := a.adminAsk(ctx, req, nil)
 	if err != nil {
 		return AdminResponse{}, err
@@ -410,7 +508,9 @@ func (a *Agent) AdminPrompt(ctx context.Context, req AdminRequest, prompt func(s
 		}
 		prompt(line)
 	}
+	a.touchWaiting.Store(true) // only while the key is asked for
 	sig, err := mfatouch.SignAdmin(a.touch, challenge, api.AdminRequestSHA256(req.Method, req.Path, req.Body), ekm)
+	a.touchWaiting.Store(false)
 	if err != nil {
 		if keyFault(err) != nil {
 			return AdminResponse{}, a.absentOrLocked(&KeyError{Err: err}, true)

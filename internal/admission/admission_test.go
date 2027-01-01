@@ -580,3 +580,29 @@ func TestAFileDevicesWrongCaseTransportSaysWhatToWrite(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// A zone that is no interface name does not stop the file from loading: the
+// device is served by that address as before, and ZoneLine says where it is
+// and never prints the zone.
+func TestAZoneThatIsNoInterfaceNameLoads(t *testing.T) {
+	raw := []byte("devices:\n  - {name: leaf1, platform: arista_eos, addresses: [\"fe80::1%x;id\", \"fe80::2%eth0.100\", 10.0.0.1]}\n" +
+		"  - {name: leaf2, platform: arista_eos, addresses: [\"fe80::3%a b\"]}\n")
+	inv, err := ParseFile(raw, "inv.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inv.Devices) != 2 || len(inv.Devices[0].Addresses) != 3 || inv.Devices[1].Addresses[0].Zone() != "a b" {
+		t.Fatalf("%+v", inv.Devices)
+	}
+	if p := ZonePlaces(inv.Devices); len(p) != 2 || p[0] != "devices[0]: addresses[0]" || p[1] != "devices[1]: addresses[0]" {
+		t.Fatalf("%q", p)
+	}
+	line := ZoneLine(inv.Devices)
+	if !strings.HasPrefix(line, "devices[0]: addresses[0] and 1 more addresses have a zone that is not an interface name") ||
+		!strings.Contains(line, "clients are not given such an address") || strings.Contains(line, "x;id") || strings.Contains(line, "a b") {
+		t.Fatalf("%q", line)
+	}
+	if ZoneLine(nil) != "" {
+		t.Fatal("a line with no such address")
+	}
+}

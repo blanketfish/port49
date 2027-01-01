@@ -20,7 +20,7 @@ devices.[].platform:
   full: "The device's platform, lowercase letters, digits and `_`, for example `cisco_iosxe`. `port49 platform list` prints the ones port49 ships. A platform that neither port49 nor your policy file knows gets generic settings."
 devices.[].addresses:
   short: "The addresses the device connects from, as a list. port49d knows the device by them."
-  full: "The IP addresses the device's connections come from, as a list. A connection is matched to its device by source address."
+  full: "The IP addresses the device's connections come from, as a list. A connection is matched to its device by source address. An IPv6 address may name a zone (`fe80::1%eth0`); the zone must be an interface name, letters, digits, `.`, `_` and `-`. A file with another zone still loads and the device is served as before, but the broker gives no client that address. The start, the reload and `check-config` say the device's place in the file, such as `devices[3]: addresses[0]`; write the zone as an interface name, or leave it out."
 devices.[].attributes:
   short: "Your own key and value pairs, such as `site` and `role`, for scopes and key groups."
   full: "Free key and value pairs, such as `site`, `role` and `os_version`, that scopes match on and key groups can match on."

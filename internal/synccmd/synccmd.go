@@ -403,6 +403,9 @@ func removalKind(r inventory.HeldRemoval) string {
 	if r.Has(inventory.ReasonMoved) {
 		return kindWords[inventory.ReasonMoved]
 	}
+	if len(r.Reasons) == 0 {
+		return "change"
+	}
 	return cmp.Or(kindWords[r.Reasons[0]], "change")
 }
 
@@ -445,6 +448,9 @@ func approvedKind(r inventory.HeldRemoval) string {
 	if r.Has(inventory.ReasonMoved) {
 		return inventory.ReasonMoved
 	}
+	if len(r.Reasons) == 0 {
+		return "" // kindLabel[""] is "changed"
+	}
 	return r.Reasons[0]
 }
 
@@ -461,7 +467,7 @@ func printApproved(w io.Writer, res inventory.Result, st termstyle.Style) {
 	if n := len(each); n > 0 {
 		fmt.Fprintf(w, "\n%s\n", st.Green(fmt.Sprintf("Approved: %s", devicesOf(n))))
 		width := len("changed")
-		order := []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin, inventory.AttributeLost, inventory.PlatformChanged, inventory.ReasonMoved}
+		order := []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin, inventory.AttributeLost, inventory.PlatformChanged, inventory.ReasonMoved, ""}
 		for _, r := range res.ApprovedRemovals {
 			if slices.Contains(order, approvedKind(r)) {
 				width = max(width, len(kindLabel[approvedKind(r)]))
@@ -470,7 +476,7 @@ func printApproved(w io.Writer, res inventory.Result, st termstyle.Style) {
 		for _, reason := range order {
 			var names []string
 			for _, r := range res.ApprovedRemovals {
-				if approvedKind(r) == reason {
+				if approvedKind(r) == reason && (reason != "" || r.Change == "") { // one with a change is in the line below
 					names = append(names, r.Device)
 				}
 			}
@@ -611,9 +617,15 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	}
 	if res.ConfigEdited { // the running service would judge an approval with the old file
 		fmt.Fprintf(w, "Right?         Restart the service, then run the dry run again for an ID.\n")
+	} else if !changeID.MatchString(res.HeldID) {
+		// What the line below would tell a person to paste into a shell.
+		fmt.Fprintln(w, "Right?         The answer has no ID that port49 can approve, so no approve command is shown. "+
+			dryRunAgain(name, res.DryRun)+"; if it says this again, tell whoever runs port49: the service may be misconfigured or broken into.")
 	} else {
 		fmt.Fprintf(w, "Right?         %s --approve %s\n", name, res.HeldID)
-		fmt.Fprintf(w, "Only one?      %s\n", inventory.Printable(only))
+		if shellName.MatchString(first) { // a device list takes more than a name that is safe to paste
+			fmt.Fprintf(w, "Only one?      %s\n", inventory.Printable(only))
+		}
 	}
 	label := "Not planned?"
 	if undo != "" {
@@ -915,4 +927,16 @@ func printLeftOut(w io.Writer, res inventory.Result, full bool) {
 	for _, l := range res.WithoutAddress {
 		fmt.Fprintf(w, "  no address: %s\n", inventory.Printable(l))
 	}
+}
+
+// shellName is a device name that is safe to paste into a shell: the rule for the
+// names port49 hands to ssh.
+var shellName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$`)
+
+// dryRunAgain says how to get a new answer: "again" only after a dry run.
+func dryRunAgain(name string, wasDry bool) string {
+	if wasDry {
+		return "Run the dry run again"
+	}
+	return "Run " + name + " --dry-run"
 }
