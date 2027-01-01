@@ -88,7 +88,7 @@ func restoreAfterARedemption(t *testing.T, before func(f *fleet)) *restoredFleet
 
 // login is alice's login with cred at the daemon at addr, presented again
 // while port49d answers ERROR, as a device retries, for up to 10s. ERROR is
-// store_unavailable: a store call past the fleet's 200ms call_timeout on a
+// store_unavailable: a store call past the fleet's call_timeout on a
 // loaded runner, or a restore floor whose read has not answered, leaves the
 // token unspent, and the retry is served once the store answers (#102). A
 // refusal of any other kind is answered at once.

@@ -539,7 +539,7 @@ port49_policy_matches_upkeep_broker == 0
 
 A broker has been refusing to issue tokens for over a minute, so people who reach it cannot get a new one. Either the store is not answering it, no broker has approved the policy it uses, or it is clearing old tokens after a store restore. Run `port49-broker store-status` on that broker, then read its log for the reason.
 
-**Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason.
+**Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason. After a restart or a change of policy or devices, about a minute is normal, and the other brokers go on. If it lasts longer, the log says `mints wait for a takeover` and etcd is healthy, restart the other brokers, one at a time.
 
 **Why this threshold:** A broker issues no tokens for a short time after a start or a policy change. More than a minute is a fault. A ticket, because the other brokers still issue tokens.
 

@@ -107,7 +107,7 @@ func withDirectory(t *testing.T, path string, proxy *etcdtest.Proxy, srv *etcdte
 		t.Fatal(err)
 	}
 	dir := fmt.Sprintf("stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n"+
-		"      ca_file: %s\n      %s: {cert_file: %s, key_file: %s}\n      call_timeout: 200ms\n  session:\n",
+		"      ca_file: %s\n      %s: {cert_file: %s, key_file: %s}\n      call_timeout: "+fleetCallTimeout+"\n  session:\n",
 		proxy.Addr(), filepath.Join(srv.Dir, "ca.pem"), role, cert, key)
 	body := strings.Replace(string(raw), "stores:\n  directory:\n", dir, 1)
 	if body == string(raw) {

@@ -130,7 +130,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	const metrics = "'^port49_inventory_bundle_sequence'\ndone"
 	page.upgrade("startOnly: false", "rollout status statefulset/t-broker", nil)
 	m := shapetest.Move{NetBox: nb, Self: s.gateway, Daemon: s.forward("pod/t-port49d-0", 9049), Broker: s.forward("pod/t-broker-0", 9050),
-		Login: login, Sync: sync}
+		Brokers: []string{s.forward("pod/t-broker-1", 9050)}, Login: login, Sync: sync}
 	seq := m.Removed(t, m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter), kindtest.Filter)
 	page.run(metrics)
 
@@ -149,6 +149,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		service["url"] = "https://t-inventory." + ns + ".svc.cluster.local:8445"
 	})
 	m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
+	m.Brokers = []string{s.forward("pod/t-broker-1", 9050)}
 	// Only an answer under the new name brings port49d a newer inventory.
 	nb.SetAddr(6, "10.5.9.6/32")
 	if out, err := sync(); err != nil {
@@ -189,6 +190,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	rollout("inventory")
 	login("after a new signing key", "leaf-01")
 	m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
+	m.Brokers = []string{s.forward("pod/t-broker-1", 9050)}
 	seq = m.Taken(t, seq)
 
 	// The Secret is lost, and the key comes from the saved files.
@@ -203,7 +205,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	service := s.forward("pod/t-inventory-0", 9051)
 	shapetest.WaitFor(t, "port49d and the broker to take the first inventory of the new volume", 2*time.Minute, func() bool {
 		now := shapetest.Gauge(t, service, "port49_inventory_published_sequence")
-		for _, at := range []string{m.Daemon, m.Broker} {
+		for _, at := range append([]string{m.Daemon, m.Broker}, m.Brokers...) {
 			if shapetest.Gauge(t, at, "port49_inventory_bundle_sequence") != now || shapetest.Gauge(t, at, "port49_inventory_bundle_refused") != 0 {
 				return false
 			}

@@ -134,12 +134,12 @@ stores:
       endpoints: [https://%s]
       ca_file: %s
       broker: {cert_file: %s, key_file: %s}
-      call_timeout: 200ms
+      call_timeout: %s
       hold_ttl: 10s
       breaker: {failures: 3, open_for: 2s}
 %s`, f.inventory, pol, filepath.Join(f.pki, testpki.LabServerCert),
 		filepath.Join(f.pki, testpki.LabServerKey), filepath.Join(f.pki, testpki.LabCA), state, endpoint,
-		filepath.Join(f.srv.Dir, "ca.pem"), bc, bk, extra)), 0o600); err != nil {
+		filepath.Join(f.srv.Dir, "ca.pem"), bc, bk, fleetCallTimeout, extra)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return p

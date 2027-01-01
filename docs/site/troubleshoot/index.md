@@ -73,6 +73,9 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
     docker compose logs --tail 100 port49-inventory
     ```
 
+    If a Docker log driver sends the logs to another server, set its option `mode: non-blocking`. port49 then never waits for that server. Docker drops
+    new lines while its buffer is full: 1 MB, or your `max-buffer-size`. Apply it with `docker compose up -d`.
+
 === "Helm"
 
     Each pod has its own log. The second pod's name ends in `-1`.

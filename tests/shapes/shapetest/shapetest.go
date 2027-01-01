@@ -178,7 +178,9 @@ func mintRaw(t *testing.T, brokerDir, cert, key, addr, device string) (int, []by
 		if resp.StatusCode != http.StatusServiceUnavailable || time.Now().After(deadline) {
 			return resp.StatusCode, body
 		}
-		t.Logf("mint: 503, the broker's start gate; trying again")
+		var e api.Error
+		json.Unmarshal(body, &e)
+		t.Logf("mint: 503 %s (%s); trying again", e.Error, e.Detail) // the two fields, never the body
 	}
 }
 

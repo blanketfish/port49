@@ -255,7 +255,7 @@ port49_policy_matches_upkeep_broker == 0
 
 **ticket**, after 1m. A broker has issued no tokens for over a minute.
 
-**Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason.
+**Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason. After a restart or a change of policy or devices, about a minute is normal, and the other brokers go on. If it lasts longer, the log says `mints wait for a takeover` and etcd is healthy, restart the other brokers, one at a time.
 
 ```promql title="expr in port49.rules.yaml"
 port49_broker_minting_paused == 1

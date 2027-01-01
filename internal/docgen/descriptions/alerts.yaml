@@ -86,7 +86,7 @@ port49_policy_bundle_mismatch:
 port49_broker_minting_paused:
   family: policy-mint-and-admin-calls
   short: "A broker has issued no tokens for over a minute."
-  do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason."
+  do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason. After a restart or a change of policy or devices, about a minute is normal, and the other brokers go on. If it lasts longer, the log says `mints wait for a takeover` and etcd is healthy, restart the other brokers, one at a time."
 port49_devices_generic_platform:
   family: policy-mint-and-admin-calls
   short: "port49 doesn't know the platform of some devices. It sends them no privilege level, and some then refuse logins or commands."

@@ -84,7 +84,7 @@ func etcdSplitServerOpts(t *testing.T, policyBody string, others []string, o etc
 	body := string(raw)
 	body = body[:strings.Index(body, "broker:\n")] + fmt.Sprintf("stores:\n  directory:\n    backend: etcd\n    packet_deadline: 1s\n    etcd:\n"+
 		"      endpoints: [https://%s]\n      ca_file: %s\n      port49d: {cert_file: %s, key_file: %s}\n"+
-		"      call_timeout: 200ms\n      hold_ttl: 10s\n      breaker: {failures: 3, open_for: 2s}\n"+
+		"      call_timeout: "+fleetCallTimeout+"\n      hold_ttl: 10s\n      breaker: {failures: 3, open_for: 2s}\n"+
 		"limits: {idle_timeout: 2m}\n", proxy.Addr(),
 		filepath.Join(srv.Dir, "ca.pem"), dc, dk)
 	if err := os.WriteFile(daemonCfg, []byte(body), 0o600); err != nil {
@@ -124,7 +124,7 @@ func lastCommandPrincipal(t *testing.T, log *syncBuffer) string {
 // to the context's ceiling there, not at the login.
 func loginSession(t *testing.T, dev tacacsClient, tok string, log *syncBuffer) {
 	t.Helper()
-	// ERROR is store_unavailable: a store call past the fleet's 200ms call_timeout on a loaded runner leaves the token
+	// ERROR is store_unavailable: a store call past the fleet's call_timeout on a loaded runner leaves the token
 	// unspent, and a device asks again (#102). Any other refusal fails at once, and so does an ERROR that stays for 10s.
 	st, begin := dev.login("alice", tok), time.Now()
 	for st == wire.AuthenStatusError && time.Since(begin) < 10*time.Second {
@@ -226,6 +226,31 @@ func waitForLedgerSeq(t *testing.T, root *clientv3.Client, key string, above uin
 	}
 	t.Fatalf("the ledger record at %s never rose above %d", key, above)
 	return 0
+}
+
+// fleetCallTimeout is etcd.call_timeout in every fleet's config. Each fleet's
+// etcd runs inside the test process, so on a busy machine a healthy call can
+// take several hundred milliseconds. 1s is the most that port49d's default
+// etcd.health.interval and the fleet's packet_deadline allow.
+const fleetCallTimeout = "1s"
+
+// shortCalls sets call_timeout to 200ms in each config: for a test that
+// measures what follows a call that timed out.
+func shortCalls(t *testing.T, cfgs ...string) {
+	t.Helper()
+	for _, p := range cfgs {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := strings.ReplaceAll(string(raw), "call_timeout: "+fleetCallTimeout+"\n", "call_timeout: 200ms\n")
+		if body == string(raw) {
+			t.Fatalf("%s has no call_timeout of %s", p, fleetCallTimeout)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // addUnderEtcd inserts lines (each indented four spaces, newline-ended; the
