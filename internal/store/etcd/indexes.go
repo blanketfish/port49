@@ -56,7 +56,7 @@ func (s *Store) refsUnder(ctx context.Context, fam, key string) ([]store.Context
 			i++
 			for _, kv := range op.GetResponseRange().Kvs {
 				var x idxRec
-				if err := json.Unmarshal(kv.Value, &x); err != nil {
+				if err := json.Unmarshal(kv.Value, &x); err != nil || x.undated() {
 					s.undecodableIndex(kv.Key, "a lookup takes its ref unread")
 					out = append(out, r)
 					continue
@@ -107,7 +107,7 @@ func (s *Store) eachIndexed(ctx context.Context, f func(key string, mod int64, x
 		}
 		for _, kv := range resp.Kvs {
 			var x idxRec
-			if err := json.Unmarshal(kv.Value, &x); err != nil {
+			if err := json.Unmarshal(kv.Value, &x); err != nil || x.undated() {
 				s.undecodableIndex(kv.Key, "a walk of the index skips it")
 				if bad != nil {
 					bad(string(kv.Key))
@@ -321,7 +321,7 @@ func (s *Store) sweepLookups(ctx context.Context, fam string) (int, error) {
 				i++
 				var r rec
 				for _, kv := range op.GetResponseRange().Kvs {
-					if err := json.Unmarshal(kv.Value, &r.x); err != nil {
+					if err := json.Unmarshal(kv.Value, &r.x); err != nil || r.x.undated() {
 						s.undecodableIndex(kv.Key, "the sweep leaves the lookup entries naming it")
 						r.bad = true
 					}
@@ -434,7 +434,7 @@ func (s *Store) Unindexed(ctx context.Context) ([]store.IndexedRef, error) {
 				i++
 				for _, kv := range op.GetResponseRange().Kvs {
 					var x idxRec
-					if err := json.Unmarshal(kv.Value, &x); err != nil {
+					if err := json.Unmarshal(kv.Value, &x); err != nil || x.undated() {
 						s.undecodableIndex(kv.Key, "the re-index writes it whole again")
 						continue
 					}

@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -88,6 +89,8 @@ type Store struct {
 	ownLifts             ownLifts           // this process's own lifts, by key (marks.go)
 	seenRev              atomic.Uint64      // Seen: the highest revision a response carried
 	logf                 func(format string, args ...any)
+	saidMu               sync.Mutex
+	said                 map[string]struct{} // unreadable logout records already said, by key hash and revision
 	legsColocated        func(feed string, on bool)
 	idxUndecodable       prometheus.Counter // nil counts nothing
 	// user is the etcd user this identity authenticates as, its client

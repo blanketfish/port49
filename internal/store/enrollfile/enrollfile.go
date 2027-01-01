@@ -610,39 +610,58 @@ func (f *File) PutUnlock(_ context.Context, principal string, at time.Time) erro
 	return nil
 }
 
-func (f *File) GetUnlockSealed(_ context.Context, principal string) ([]byte, error) {
+func (f *File) ReadUnlock(_ context.Context, principal string) (store.UnlockRecord, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	_ = f.pickUpLate()
 	if err := f.lostErr(); err != nil {
-		return nil, err
+		return store.UnlockRecord{}, err
 	}
-	if _, ok := f.unlocks[principal]; !ok {
-		return nil, store.ErrNotFound
-	}
-	return append([]byte(nil), f.unlockSeals[principal]...), nil
+	return f.unlockLocked(principal), nil
 }
 
-func (f *File) PutUnlockSealed(_ context.Context, principal string, sealed []byte) error {
+func (f *File) unlockLocked(principal string) store.UnlockRecord {
+	at, ok := f.unlocks[principal]
+	if !ok {
+		return store.UnlockRecord{}
+	}
+	sealed := append([]byte(nil), f.unlockSeals[principal]...)
+	return store.UnlockRecord{At: at, Sealed: sealed, Rev: store.UnlockRev(at, sealed)}
+}
+
+// SwapUnlock writes the unlock and its sealed part in one write of the file,
+// only if the record is still the one read.
+func (f *File) SwapUnlock(_ context.Context, principal string, at time.Time, sealed []byte, rev uint64) error {
+	switch {
+	case principal == "":
+		return store.ErrNoPrincipal
+	case at.IsZero():
+		return store.ErrBadUnlock
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	_ = f.pickUpLate()
 	if err := f.lostErr(); err != nil {
 		return err
 	}
-	if _, ok := f.unlocks[principal]; !ok {
-		return store.ErrNotFound
+	if f.unlockLocked(principal).Rev != rev {
+		return store.ErrConflict
 	}
+	next := make(map[string]time.Time, len(f.unlocks)+1)
+	for p, t := range f.unlocks {
+		next[p] = t
+	}
+	next[principal] = at.UTC()
 	seals := make(map[string][]byte, len(f.unlockSeals)+1)
 	for p, b := range f.unlockSeals {
 		seals[p] = b
 	}
 	seals[principal] = append([]byte(nil), sealed...)
-	nb := body(f.mark, f.records, f.unlocks)
+	nb := body(f.mark, f.records, next)
 	nb.UnlocksSealed = seals
 	if err := f.write(nb); err != nil {
 		return fmt.Errorf("enrollfile: writing %s: %w", f.path, err)
 	}
-	f.unlockSeals = seals
+	f.unlocks, f.unlockSeals, f.present = next, seals, true
 	return nil
 }

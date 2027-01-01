@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/etcd"
@@ -212,5 +215,53 @@ func TestAReLogoutDuringAForwardStaysPending(t *testing.T) {
 	got, err := sess.GetLogout(ctx, first.Key)
 	if err != nil || !got.At.Equal(again.At) {
 		t.Fatalf("the second logout, landed mid-pass, is no longer pending: %+v %v", got, err)
+	}
+}
+
+// A directory logout record that does not read stands for the key it names:
+// a broker that loads the set while it is damaged refuses that session, and
+// no other.
+func TestAnUnreadableDirectoryLogoutStandsInTheSet(t *testing.T) {
+	ctx := context.Background()
+	srv := etcdtest.Start(t, etcdtest.Options{})
+	dir, err := etcd.Open(etcd.Config{Endpoints: []string{srv.Endpoint}, Prefix: "/unreadable/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { dir.Close() })
+	l := store.Logout{Key: store.SidKey("https://idp", "s1"), At: time.Now().Add(-time.Minute), Origin: "logout"}
+	if err := dir.PutLogout(ctx, l, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := clientv3.New(clientv3.Config{Endpoints: []string{srv.Endpoint}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { raw.Close() })
+	resp, err := raw.Get(ctx, "/unreadable/", clientv3.WithPrefix(), clientv3.WithKeysOnly())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range resp.Kvs {
+		if strings.Contains(string(kv.Key), "/lo/") {
+			if _, err := raw.Put(ctx, string(kv.Key), "{"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	set := store.NewLogoutSet(time.Now)
+	_, es, err := dir.Logouts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set.Merge(es)
+	sess := memory.New(time.Now)
+	s := Wrap(Config{Session: sess, Directory: memory.New(time.Now), Marks: store.NewMarks(), Logouts: set,
+		LogoutDir: memory.New(time.Now), CallTimeout: time.Second, BulkTimeout: time.Second})
+	if _, err := s.GetLogout(ctx, l.Key); err != nil {
+		t.Fatalf("the session whose logout record is damaged is not refused: %v", err)
+	}
+	if _, err := s.GetLogout(ctx, store.SidKey("https://idp", "s2")); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("another session: %v, want absent", err)
 	}
 }

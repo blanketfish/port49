@@ -256,39 +256,80 @@ type unlockBody struct {
 func unlockAAD(principal string) []byte { return []byte("unlock\x00" + principal) }
 
 func (e *wrappedEnrollments) GetUnlock(ctx context.Context, principal string) (time.Time, error) {
-	sealed, err := e.Enrollments.GetUnlockSealed(ctx, principal)
+	rec, err := e.Enrollments.ReadUnlock(ctx, principal)
 	if err != nil {
 		return time.Time{}, err
 	}
-	b, err := e.w.keys.OpenBound(sealed, unlockAAD(principal))
+	at := e.sealedUnlock(principal, rec)
+	if at.IsZero() {
+		return time.Time{}, store.ErrNotFound
+	}
+	return at, nil
+}
+
+// sealedUnlock is the time sealed in rec, or zero for none: no record, a
+// record with no sealed part, or one that does not open (counted and logged).
+func (e *wrappedEnrollments) sealedUnlock(principal string, rec store.UnlockRecord) time.Time {
+	if rec.Rev == 0 {
+		return time.Time{}
+	}
+	b, err := e.w.keys.OpenBound(rec.Sealed, unlockAAD(principal))
 	var body unlockBody
 	if err == nil && json.Unmarshal(b, &body) != nil {
 		err = errUnlockBody
 	}
 	if err != nil || body.At.IsZero() {
-		_ = e.w.openErr("unlock", sealed, err)
-		return time.Time{}, store.ErrNotFound
+		_ = e.w.openErr("unlock", rec.Sealed, err)
+		return time.Time{}
 	}
-	return body.At, nil
+	return body.At
 }
 
 var errUnlockBody = errors.New("crypt: an unlock's sealed part does not decode")
 
+// unlockTries is how many times PutUnlock reads and swaps again when another
+// unlock lands between its read and its swap.
+const unlockTries = 8
+
+// ErrUnlockBusy is an unlock that gave up: other unlocks of the same person
+// kept changing the record between its read and its write.
+var ErrUnlockBusy = errors.New("the unlock was not recorded, because other unlocks of the same person kept " +
+	"changing it; run the unlock again")
+
+// PutUnlock records an unlock, ordered by the newest time sealed in the
+// record it reads, never by the clear time at its key, and writes the time
+// and its seal in one swap on the revision it read, so two unlocks at once
+// leave the later one and none is taken back.
 func (e *wrappedEnrollments) PutUnlock(ctx context.Context, principal string, at time.Time) error {
-	if err := e.Enrollments.PutUnlock(ctx, principal, at); err != nil {
-		return err
+	switch {
+	case principal == "":
+		return store.ErrNoPrincipal
+	case at.IsZero():
+		return store.ErrBadUnlock
 	}
-	standing, err := e.Enrollments.GetUnlock(ctx, principal)
-	if err != nil {
-		return err
+	for range unlockTries {
+		rec, err := e.Enrollments.ReadUnlock(ctx, principal)
+		if err != nil {
+			return err
+		}
+		want := at
+		if newest := e.sealedUnlock(principal, rec); !at.After(newest) {
+			want = newest.Add(time.Nanosecond)
+		}
+		b, err := json.Marshal(unlockBody{At: want.UTC()})
+		if err != nil {
+			return err
+		}
+		sealed, err := e.w.keys.SealBound(b, unlockAAD(principal))
+		if err != nil {
+			return err
+		}
+		switch err := e.Enrollments.SwapUnlock(ctx, principal, want, sealed, rec.Rev); {
+		case err == nil:
+			return nil
+		case !errors.Is(err, store.ErrConflict):
+			return err
+		}
 	}
-	b, err := json.Marshal(unlockBody{At: standing.UTC()})
-	if err != nil {
-		return err
-	}
-	sealed, err := e.w.keys.SealBound(b, unlockAAD(principal))
-	if err != nil {
-		return err
-	}
-	return e.Enrollments.PutUnlockSealed(ctx, principal, sealed)
+	return ErrUnlockBusy
 }

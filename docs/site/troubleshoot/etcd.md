@@ -21,6 +21,7 @@ port49d store-status
 | `is full`, or the alarm `NOSPACE` | [Make room](#etcd-make-room) |
 | `reports corruption`, or a line about port49d's role or its writes | [etcd takes no writes](#etcd-takes-no-writes) |
 | Only the directory store is `unreachable` | [A region can't reach the directory](#a-region-loses-the-directory) |
+| `a logout record cannot be read` | [A record cannot be read](../operate/servers/etcd.md#a-record-cannot-be-read) |
 
 ## etcd doesn't answer {#when-the-session-store-is-the-one-that-is-down}
 

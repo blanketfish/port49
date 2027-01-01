@@ -118,6 +118,10 @@ type markRec struct {
 	LandedAfterLift bool      `json:"landed_after_lift,omitempty"`
 }
 
+// complete is a mark that names its subject and its time. One that does not
+// ({} or null) is read as one that does not decode.
+func (r markRec) complete() bool { return r.Kind != "" && r.Key != "" && !r.At.IsZero() }
+
 func markRecOf(r store.Revocation) markRec {
 	return markRec{Kind: r.Kind, Key: r.Key, At: r.At, Origin: r.Origin, LandedAfterLift: r.LandedAfterLift}
 }

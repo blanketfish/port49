@@ -115,7 +115,7 @@ func (s *Store) tokenIndexOps(ctx context.Context, k store.TokenKey, t store.Tok
 		}
 		key := s.k.tokenIndexed(ix.fam, ix.key, k)
 		var r expiryRec
-		mod, found, err := getJSON(ctx, s.tok, key, &r)
+		mod, found, err := getJSONLax(ctx, s.tok, key, &r)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -410,7 +410,7 @@ func (s *Store) tokenKeys(ctx context.Context, fam, key string) ([]store.TokenKe
 			s.unparseable("token index entry", kv.Key, "a lookup skips it")
 			continue
 		}
-		if err := json.Unmarshal(kv.Value, &r); err != nil {
+		if err := json.Unmarshal(kv.Value, &r); err != nil || r.undated() {
 			return nil, notDecoded(fmt.Sprintf("token index entry %q", kv.Key))
 		}
 		if !r.ExpiresAt.After(now) {

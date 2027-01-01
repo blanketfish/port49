@@ -168,7 +168,7 @@ func (s *Store) markOf(key string) (string, string, bool) {
 // who reads it.
 func (s *Store) markAt(etcdKey, value []byte, who string) (r store.Revocation, ok bool) {
 	var rec markRec
-	if json.Unmarshal(value, &rec) != nil {
+	if json.Unmarshal(value, &rec) != nil || !rec.complete() {
 		kind, key, ok := s.markOf(string(etcdKey))
 		if !ok {
 			s.logf("etcd: the mark key %q does not parse; %s skipped it", etcdKey, who)
@@ -270,7 +270,7 @@ func (s *Store) WatchRevocations(ctx context.Context, after uint64,
 				continue
 			}
 			var r markRec
-			if json.Unmarshal(ev.Kv.Value, &r) != nil {
+			if json.Unmarshal(ev.Kv.Value, &r) != nil || !r.complete() {
 				s.logf("etcd: the mark at %q does not decode; the marks feed stands it as of now", ev.Kv.Key)
 				r = markRec{Kind: kind, Key: key, At: s.now()}
 			}

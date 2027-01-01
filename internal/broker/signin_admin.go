@@ -370,6 +370,9 @@ func (b *Broker) UnlockSignIn(ctx context.Context, principal, origin string) (st
 	switch err := b.Enrollments.PutUnlock(ctx, principal, b.Now()); {
 	case errors.Is(err, store.ErrEnrollmentStoreLost):
 		return "", fmt.Errorf("broker: the enrollment store is lost (%s): %s", lostWhy(err), lostRemedy)
+	case errors.Is(err, crypt.ErrUnlockBusy):
+		b.logf("broker: unlocking %s failed: %v", printsafe.Line(principal, 200), err)
+		return "", fmt.Errorf("broker: unlocking %s failed: %v", printsafe.Line(principal, 200), err)
 	case err != nil:
 		b.logf("broker: unlocking %s failed: %v", printsafe.Line(principal, 200), err)
 		return "", fmt.Errorf("broker: unlocking %s failed: the directory store did not answer, so nothing "+

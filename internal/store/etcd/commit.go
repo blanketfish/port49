@@ -130,7 +130,7 @@ func cas[R any](ctx context.Context, cli clientv3.KV, ls *leases, key string, li
 // carries (plan 7h).
 func casAs[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, live func(R) bool,
 	f func(r *R, found bool) (write bool, exp time.Time, keep bool, err error)) error {
-	return casAsR(ctx, cli, ls, key, what, false, live, f)
+	return casAsR(ctx, cli, ls, key, what, casStrict, live, f)
 }
 
 // casRepair is casAs for a kept proof: one that does not decode is read as
@@ -138,10 +138,27 @@ func casAs[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what st
 // a mark that something was used, where absent means not used.
 func casRepair[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, live func(R) bool,
 	f func(r *R, found bool) (write bool, exp time.Time, keep bool, err error)) error {
-	return casAsR(ctx, cli, ls, key, what, true, live, f)
+	return casAsR(ctx, cli, ls, key, what, casRepairAll, live, f)
 }
 
-func casAsR[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, repair bool, live func(R) bool,
+// casAsMint is casAs for a record a mint writes: one that is valid JSON with
+// no end time is replaced by the write, so a mint is not refused for it; one
+// that does not decode is an error, as for casAs.
+func casAsMint[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, live func(R) bool,
+	f func(r *R, found bool) (write bool, exp time.Time, keep bool, err error)) error {
+	return casAsR(ctx, cli, ls, key, what, casReplaceEmpty, live, f)
+}
+
+// casMode is what a cas does with a record it cannot read.
+type casMode int
+
+const (
+	casStrict       casMode = iota // an error
+	casRepairAll                   // read as absent, written over
+	casReplaceEmpty                // an error if it does not decode; read as absent, written over, if it has no end time
+)
+
+func casAsR[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what string, mode casMode, live func(R) bool,
 	f func(r *R, found bool) (write bool, exp time.Time, keep bool, err error)) error {
 	for round := 0; ; round++ {
 		if round > 0 {
@@ -157,8 +174,8 @@ func casAsR[R any](ctx context.Context, cli clientv3.KV, ls *leases, key, what s
 		var mod int64
 		found := false
 		if len(resp.Kvs) == 1 {
-			if err := json.Unmarshal(resp.Kvs[0].Value, &r); err != nil {
-				if !repair {
+			if err := json.Unmarshal(resp.Kvs[0].Value, &r); err != nil || isUndated(&r) {
+				if mode == casStrict || mode == casReplaceEmpty && err != nil {
 					return notDecoded(what)
 				}
 				var zero R
@@ -219,9 +236,45 @@ var errNotDecoded = errors.New("does not decode")
 
 func notDecoded(what string) error { return fmt.Errorf("etcd: %s %w", what, errNotDecoded) }
 
+// undatable is a record whose presence refuses someone until its end time. A
+// record that is valid JSON with no end time ({} or null) cannot be told from
+// one past its end, so it is read as one that does not decode.
+type undatable interface{ undated() bool }
+
+func isUndated(v any) bool { u, ok := v.(undatable); return ok && u.undated() }
+
+func (r onceRec) undated() bool          { return r.ExpiresAt.IsZero() }
+func (r logoutRec) undated() bool        { return r.ExpiresAt.IsZero() || r.At.IsZero() }
+func (r supersededRec) undated() bool    { return r.ExpiresAt.IsZero() }
+func (r signInAttemptRec) undated() bool { return r.End.IsZero() }
+func (r signInTriesRec) undated() bool   { return r.Last.IsZero() }
+func (r receiptRec) undated() bool       { return r.RetainUntil.IsZero() }
+func (r ownerRec) undated() bool         { return r.ExpiresAt.IsZero() }
+func (r expiryRec) undated() bool        { return r.ExpiresAt.IsZero() }
+func (r membershipRec) undated() bool    { return r.Principal == "" } // an empty expiry is a record that does not lapse
+func (r ledgerRec) undated() bool        { return r == ledgerRec{} }
+func (x idxRec) undated() bool           { return len(x.Principals)+len(x.Sids)+len(x.Certs) == 0 }
+
 // getJSON reads key into v; false when it is absent.
 func getJSON(ctx context.Context, cli clientv3.KV, key string, v any) (mod int64, ok bool, err error) {
 	return getJSONAs(ctx, cli, key, key, v)
+}
+
+// getJSONLax is getJSON for a record a mint writes over: one that is valid
+// JSON with no end time reads as absent, with its revision; one that does not
+// decode is an error.
+func getJSONLax(ctx context.Context, cli clientv3.KV, key string, v any) (mod int64, ok bool, err error) {
+	resp, err := cli.Get(ctx, key)
+	if err != nil {
+		return 0, false, unavailable(err)
+	}
+	if len(resp.Kvs) == 0 {
+		return 0, false, nil
+	}
+	if err := json.Unmarshal(resp.Kvs[0].Value, v); err != nil {
+		return resp.Kvs[0].ModRevision, false, notDecoded(key)
+	}
+	return resp.Kvs[0].ModRevision, !isUndated(v), nil
 }
 
 // getJSONAs is getJSON that names a record that does not decode as what.
@@ -233,7 +286,7 @@ func getJSONAs(ctx context.Context, cli clientv3.KV, key, what string, v any) (m
 	if len(resp.Kvs) == 0 {
 		return 0, false, nil
 	}
-	if err := json.Unmarshal(resp.Kvs[0].Value, v); err != nil {
+	if err := json.Unmarshal(resp.Kvs[0].Value, v); err != nil || isUndated(v) {
 		// The revision comes back with the error, so a caller that may write
 		// over the record can.
 		return resp.Kvs[0].ModRevision, false, notDecoded(what)
@@ -259,3 +312,5 @@ func chunked(ctx context.Context, cli clientv3.KV, ops []clientv3.Op, f func(*cl
 }
 
 const maxTxnOps = 64
+
+func (r membershipKeyRec) undated() bool { return len(r.Claimants) == 0 && r.RefusedAt.IsZero() }

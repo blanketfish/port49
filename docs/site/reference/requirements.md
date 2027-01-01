@@ -63,6 +63,8 @@ shortest [`token_ttl`](config/policy.md#subjects-token_ttl).
 - **A broker that is behind** gives out tokens that expire too early, or at once. Those logins fail with `token_not_found`, and
   nothing else points at the clock. port49 can't see this.
 - **A broker that is ahead** gives out tokens that live too long. [port49_token_clock_skew](alerts.md#port49_token_clock_skew) tells you.
+- **A wrong clock** also moves the time from which a person's sign-in counts again after a logout record that could not be read: the broker that
+  replaces the record uses its own clock, so every broker's clock must agree.
 
 So alert on the servers' own time sync. With node_exporter, that is `node_timex_sync_status == 0` and
 `abs(node_timex_offset_seconds) > 1`.

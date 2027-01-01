@@ -105,7 +105,7 @@ func (s *Store) casPin(ctx context.Context, m store.Membership, exp time.Time, e
 	var mod int64
 	live := false
 	if len(resp.Kvs) == 1 {
-		if json.Unmarshal(resp.Kvs[0].Value, &r) != nil {
+		if json.Unmarshal(resp.Kvs[0].Value, &r) != nil || r.undated() {
 			return notDecoded(key)
 		}
 		mod, live = resp.Kvs[0].ModRevision, alive(r.ExpiresAt, now)
@@ -210,6 +210,9 @@ func laterOf(a, b time.Time) time.Time {
 // verified after it answers the key again, one verified at or before it
 // does not. The claimants are kept.
 func (s *Store) RefuseMapKeys(ctx context.Context, mapKeys []string, at time.Time, ttl time.Duration) error {
+	if at.IsZero() {
+		return nil // refused as of no time: a record verified at any time answers
+	}
 	now := s.now()
 	exp := expiry(now, ttl)
 	for _, key := range mapKeys {
@@ -279,7 +282,7 @@ func (s *Store) DeleteMembership(ctx context.Context, principal string) (store.M
 		absent := len(resp.Kvs) == 0
 		if !absent {
 			mod = resp.Kvs[0].ModRevision
-			if json.Unmarshal(resp.Kvs[0].Value, &r) != nil || r.Principal != principal {
+			if json.Unmarshal(resp.Kvs[0].Value, &r) != nil || r.undated() || r.Principal != principal {
 				held = store.Membership{Principal: principal}
 			} else {
 				if r.tombstone() && alive(r.ExpiresAt, now) {
@@ -381,7 +384,7 @@ func (s *Store) eachMembership(ctx context.Context, fn func(r membershipRec, mod
 		}
 		for _, kv := range resp.Kvs {
 			var r membershipRec
-			if json.Unmarshal(kv.Value, &r) != nil {
+			if json.Unmarshal(kv.Value, &r) != nil || r.undated() {
 				s.logf("etcd: membership record %q does not decode; it is left out of the list", kv.Key)
 				continue
 			}
@@ -413,7 +416,7 @@ func (s *Store) getLiveRev(ctx context.Context, key string, v any, live func() b
 	if len(resp.Kvs) == 0 {
 		return 0, store.ErrNotFound
 	}
-	if json.Unmarshal(resp.Kvs[0].Value, v) != nil {
+	if json.Unmarshal(resp.Kvs[0].Value, v) != nil || isUndated(v) {
 		return 0, notDecoded(key)
 	}
 	if !live() {

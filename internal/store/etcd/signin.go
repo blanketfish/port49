@@ -34,23 +34,58 @@ func (s *Store) NoteSignInAttempt(ctx context.Context, key string, window time.D
 		return 0, time.Time{}, store.ErrBadTTL
 	}
 	now := s.now()
-	var n int
-	var end time.Time
-	err := casAs(ctx, s.tok, s.tokLeases, s.k.signInAttempts(key), "sign-in attempt count",
-		func(r signInAttemptRec) bool { return now.Before(r.End) },
-		func(r *signInAttemptRec, found bool) (bool, time.Time, bool, error) {
-			if !found {
-				*r = signInAttemptRec{End: now.Add(window)}
+	k := s.k.signInAttempts(key)
+	for {
+		var n int
+		var end time.Time
+		err := casAs(ctx, s.tok, s.tokLeases, k, "sign-in attempt count",
+			func(r signInAttemptRec) bool { return now.Before(r.End) },
+			func(r *signInAttemptRec, found bool) (bool, time.Time, bool, error) {
+				if !found {
+					*r = signInAttemptRec{End: now.Add(window)}
+				}
+				r.N++
+				n, end = r.N, r.End
+				return true, r.End, false, nil
+			})
+		if !errors.Is(err, errNotDecoded) {
+			if err != nil {
+				return 0, time.Time{}, err
 			}
-			r.N++
-			n, end = r.N, r.End
-			return true, r.End, false, nil
-		})
-	if err != nil {
-		return 0, time.Time{}, err
+			return n, end, nil
+		}
+		// A count that cannot be read stands as full for one window, written
+		// back on a lease, and then ends: whoever counts under this key is
+		// held no longer than that.
+		var old signInAttemptRec
+		mod, _, gerr := getJSONAs(ctx, s.tok, k, "sign-in attempt count", &old)
+		if !errors.Is(gerr, errNotDecoded) {
+			if gerr != nil {
+				return 0, time.Time{}, gerr
+			}
+			continue
+		}
+		if f := afterUnreadableRead; f != nil {
+			f()
+		}
+		full := signInAttemptRec{N: fullAttemptCount, End: now.Add(window)}
+		body, err := json.Marshal(full)
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		ok, err := commit(ctx, s.tok, s.tokLeases, []clientv3.Cmp{unchanged(k, mod)}, []put{{key: k, val: body, exp: full.End}})
+		if err != nil {
+			return 0, time.Time{}, err
+		}
+		if ok {
+			return full.N, full.End, nil
+		}
 	}
-	return n, end, nil
 }
+
+// fullAttemptCount is the count a window holds when the record of its count
+// could not be read: past any limit.
+const fullAttemptCount = 1 << 30
 
 // UndoSignInAttempt takes one back, never below zero, leaving the record's
 // lease as it is.
@@ -424,42 +459,43 @@ func (s *Store) GetUnlock(ctx context.Context, principal string) (time.Time, err
 	return r.At, nil
 }
 
-func (s *Store) GetUnlockSealed(ctx context.Context, principal string) ([]byte, error) {
-	r, _, ok, err := s.readUnlock(ctx, s.k.unlock(principal))
-	switch {
-	case err != nil:
-		return nil, err
-	case !ok:
-		return nil, store.ErrNotFound
+// ReadUnlock is the record at principal's unlock key and its revision; one
+// that does not decode is read with a zero time and no sealed part, at its
+// revision.
+func (s *Store) ReadUnlock(ctx context.Context, principal string) (store.UnlockRecord, error) {
+	r, mod, _, err := s.readUnlock(ctx, s.k.unlock(principal))
+	if err != nil {
+		return store.UnlockRecord{}, err
 	}
-	return r.Sealed, nil
+	return store.UnlockRecord{At: r.At, Sealed: r.Sealed, Rev: uint64(mod)}, nil
 }
 
-// PutUnlockSealed sets the sealed part of the standing unlock, by a compare on
-// its revision.
-func (s *Store) PutUnlockSealed(ctx context.Context, principal string, sealed []byte) error {
-	key := s.k.unlock(principal)
-	for {
-		r, mod, ok, err := s.readUnlock(ctx, key)
-		switch {
-		case err != nil:
-			return err
-		case !ok:
-			return store.ErrNotFound
-		}
-		r.Sealed = sealed
-		body, err := json.Marshal(r)
-		if err != nil {
-			return err
-		}
-		resp, err := s.tok.Txn(ctx).If(unchanged(key, mod)).Then(clientv3.OpPut(key, string(body))).Commit()
-		if err != nil {
-			return unavailable(err)
-		}
-		if resp.Succeeded {
-			return nil
-		}
+// SwapUnlock writes the unlock's time and sealed part in one transaction, by
+// a compare on the record's revision (its absence for rev 0).
+func (s *Store) SwapUnlock(ctx context.Context, principal string, at time.Time, sealed []byte, rev uint64) error {
+	switch {
+	case principal == "":
+		return store.ErrNoPrincipal
+	case at.IsZero():
+		return store.ErrBadUnlock
 	}
+	key := s.k.unlock(principal)
+	body, err := json.Marshal(unlockRec{At: at.UTC(), Sealed: sealed})
+	if err != nil {
+		return err
+	}
+	cmp := unchanged(key, int64(rev))
+	if rev == 0 {
+		cmp = clientv3.Compare(clientv3.CreateRevision(key), "=", 0)
+	}
+	resp, err := s.tok.Txn(ctx).If(cmp).Then(clientv3.OpPut(key, string(body))).Commit()
+	switch {
+	case err != nil:
+		return unavailable(err)
+	case !resp.Succeeded:
+		return store.ErrConflict
+	}
+	return nil
 }
 
 // PutUnlock advances the unlock by a compare on the key's revision (its
@@ -481,7 +517,10 @@ func (s *Store) PutUnlock(ctx context.Context, principal string, at time.Time) e
 			return err
 		}
 		next := at
-		if ok && !at.After(r.At) {
+		// A standing time at the last moment the format holds has no
+		// nanosecond after it: the write takes at, and a sealing layer orders
+		// by the time it sealed, not by this one.
+		if ok && !at.After(r.At) && r.At.Year() < 9999 {
 			next = r.At.Add(time.Nanosecond)
 		}
 		body, err := json.Marshal(unlockRec{At: next.UTC()})

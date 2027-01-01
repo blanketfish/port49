@@ -66,7 +66,7 @@ var pools = map[string]Pool{
 
 	// store.Enrollments (plan 9e), guarded by WrapEnrollments.
 	"GetSecondFactor": Token, "SwapSecondFactor": Token, "GetEnrollmentMark": Token,
-	"GetUnlock": Token, "PutUnlock": Token, "GetUnlockSealed": Token, "PutUnlockSealed": Token,
+	"GetUnlock": Token, "PutUnlock": Token, "ReadUnlock": Token, "SwapUnlock": Token,
 	"CreateEnrollmentMark": Token, "PutEnrollmentMark": Token, "SwapEnrollmentMark": Token,
 	"SecondFactorPrincipals": Bulk, "Export": Bulk, "Import": Bulk,
 }
@@ -959,13 +959,13 @@ func (e *guardedEnrollments) GetUnlock(ctx context.Context, principal string) (a
 	return
 }
 
-func (e *guardedEnrollments) GetUnlockSealed(ctx context.Context, principal string) (b []byte, err error) {
-	err = e.g.do(ctx, Token, func(ctx context.Context) (x error) { b, x = e.inner.GetUnlockSealed(ctx, principal); return })
+func (e *guardedEnrollments) ReadUnlock(ctx context.Context, principal string) (r store.UnlockRecord, err error) {
+	err = e.g.do(ctx, Token, func(ctx context.Context) (x error) { r, x = e.inner.ReadUnlock(ctx, principal); return })
 	return
 }
 
-func (e *guardedEnrollments) PutUnlockSealed(ctx context.Context, principal string, sealed []byte) error {
-	return e.g.do(ctx, Token, func(ctx context.Context) error { return e.inner.PutUnlockSealed(ctx, principal, sealed) })
+func (e *guardedEnrollments) SwapUnlock(ctx context.Context, principal string, at time.Time, sealed []byte, rev uint64) error {
+	return e.g.do(ctx, Token, func(ctx context.Context) error { return e.inner.SwapUnlock(ctx, principal, at, sealed, rev) })
 }
 
 func (e *guardedEnrollments) PutUnlock(ctx context.Context, principal string, at time.Time) error {
