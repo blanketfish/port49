@@ -5957,7 +5957,7 @@
 <td><a id="platforms-name-redact-after"></a><code>platforms.&lt;name&gt;.redact.[].after</code></td>
 <td>string</td>
 <td></td>
-<td>Hide everything after this word. Set this or <code>from</code>.</td>
+<td>Hide everything after this word. <code>*-password</code> means every word that ends in <code>-password</code>. Set this or <code>from</code>.</td>
 </tr>
 <tr>
 <td><a id="platforms-name-redact-from"></a><code>platforms.&lt;name&gt;.redact.[].from</code></td>
@@ -6229,7 +6229,7 @@
 <td><a id="roles-pipe-permit"></a><code>roles.[].pipe.permit</code></td>
 <td>list of string</td>
 <td></td>
-<td>What the role allows after a pipe. An empty list allows no pipe.</td>
+<td>What the role allows after a pipe, where the device sends port49 that part. No platform port49 ships does: <a href="../../../operate/policy/roles-scopes-grants/#what-readonly-allows">use <code>privilege</code></a>.</td>
 </tr>
 <tr>
 <td><a id="roles-attributes"></a><code>roles.[].attributes</code></td>
@@ -6267,7 +6267,7 @@
 <p>Who. The rights under <code>api</code> are for <a href="../../../install/admin-access/">admins of port49</a>.</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">helpdesk</span>
-<span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">network-helpdesk</span>
+<span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=network-helpdesk,ou=groups,dc=example,dc=com"</span>
 <span class="w">    </span><span class="nt">token_ttl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">120s</span>
 </code></pre></div>
 <table>
@@ -6314,7 +6314,7 @@
 <td><a id="subjects-enable"></a><code>subjects.[].enable</code></td>
 <td>string</td>
 <td><code>none</code></td>
-<td>What <code>enable</code> on a device asks for: <code>none</code> (enable is refused), <code>auto</code> or <code>token</code>.</td>
+<td>What <code>enable</code> on a device asks for. <code>none</code>: enable is refused. <code>auto</code>: a signed-in person can enable with any password. <code>token</code>: they need a second token. Set <code>max_privilege</code> on the grant too: if no grant sets it, enable reaches level 15.</td>
 </tr>
 <tr>
 <td><a id="subjects-token_ttl"></a><code>subjects.[].token_ttl</code></td>
@@ -6423,7 +6423,7 @@
 <td><a id="grants-max_privilege"></a><code>grants.[].max_privilege</code></td>
 <td>string</td>
 <td></td>
-<td>The highest privilege level a token from this grant may have. If the roles reach higher, port49 issues no token there.</td>
+<td>The highest privilege level a token from this grant may have. If the roles reach higher, port49 issues no token there. If no grant sets it, there is no limit.</td>
 </tr>
 <tr>
 <td><a id="grants-expires"></a><code>grants.[].expires</code></td>

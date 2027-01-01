@@ -5622,7 +5622,8 @@ real cluster.</p>
 </div>
 <ol>
 <li>In each region, set up a session etcd of three members (<a href="../systemd/#2-set-up-etcd">step 2 of the install</a>), with certificates from the same CA. The name in each
-   certificate must be the member's name in <code>endpoints</code> below.</li>
+   certificate must be the member's name in <code>endpoints</code> below. Give each cluster's members common names of their own, such as <code>eu-etcd-1</code>, and list only those
+   in that cluster's <a href="../../operate/servers/etcd/#members-port"><code>allowed-cn</code></a>. Otherwise one region's members can use another's port.</li>
 <li>If people sign in with OIDC or a directory password, give the brokers of every region the same issuing CA. The directory etcd records one, and a broker with another
    doesn't start. With Helm, put the same Secret <code>port49-issuing-ca</code> in every cluster, from one secrets manager. <a href="../../operate/keys/issuing-ca/">Rotate it</a>
    once, in that manager, and then restart the brokers of each region.</li>
@@ -5683,6 +5684,8 @@ sh<span class="w"> </span>roles-directory.sh
 <p class="admonition-title">Never list two regions on one device</p>
 <p>A token works only in the region that made it. Another region refuses it, and most devices don't try the emergency account after a refusal.</p>
 </div>
+<p>To end someone's access, <a href="../../operate/people/revoke/#one-certificate">revoke</a> them by name or certificate. <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --mine</code></a> and <code>--device</code> reach only the
+region of the broker you are logged in to.</p>
 <p><strong>Next:</strong> <a href="../../operate/check-health/">Check that everything is healthy</a>.</p>
 <p>When you need it: <a href="../../agents/stores/">what each etcd holds and what fails with it</a>.</p>
 

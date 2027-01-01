@@ -5718,6 +5718,7 @@ a second list with requests of their own.</p>
 <li>NetBox by default, and Nautobot, don't send a refused or lost delivery again. The scheduled sync picks the change up.</li>
 <li>For virtual machines, add their object type. A renamed region, a site that moves to another region and a region that moves under another parent
   change no device, so no device webhook fires. The scheduled sync picks them up, or add <code>dcim.site</code>, <code>dcim.region</code> and <code>dcim.sitegroup</code>.</li>
+<li>The webhook listener takes 256 connections, 64 from one address. Many workers or a proxy in front of the source share their address's 64; the next connection from it is closed and counted in <code>port49_connections_refused_total</code>, and the change waits for the next sync.</li>
 <li>The shipped <code>compose.inventory.yaml</code> publishes only the metrics port, and the Helm chart's Service has only the API port. A webhook port there needs
   a change of your own, and isn't tested.</li>
 </ul>
@@ -6000,15 +6001,16 @@ serves, or if no device would be left. Make sure that nothing blocks <code>/api/
 3 too. A held device keeps its old key, transport, platform and attributes. If only its address changed, it keeps the old address, and the rest of the edit
 applies. Later changes to it are held with it. The alert
 <a href="../../reference/alerts/#port49_inventory_changes_held"><code>port49_inventory_changes_held</code></a> fires after 10 minutes.</p>
-<p><strong>What counts as a change:</strong> another TACACS+ key, a move between TCP and TLS, and an address change where a device had IPv4 addresses and keeps none of them, or the
-same for IPv6. Taking wrong IPv6 addresses away again counts too.</p>
+<p><strong>What counts as a change:</strong> another TACACS+ key, a move between TCP and TLS, a device that loses an address it had, and a device whose first address, the one <a href="../../reference/commands/port49/#port49-ssh"><code>port49 ssh</code></a>
+connects to, is another, also by an added address that comes first. The same addresses in another order are no change. An exchange of addresses between devices counts. Changes over several syncs count together within the hour. A device that goes from
+a platform port49 knows to another one counts against <a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>, with the devices that lose an attribute the policy uses.</p>
 <p><strong>What doesn't count:</strong></p>
 <ul>
 <li>A new version of the same key, and a key set that accepts every key of the old one under the same <code>secret_ref</code>. So you can move a site without failed
   logins: list the old key under <code>accept</code> in the new key set first.</li>
 <li>An edit of <code>key_groups</code> in the policy, in the service. port49d and <a href="../../reference/commands/port49/#port49-policy-diff"><code>port49 policy diff</code></a> refuse that one.</li>
-<li>A device that keeps an address but loses the one it connects from. Its logins fail. port49 can't tell which address a device connects from.</li>
-<li>A device that gets one more address that sorts before the others. <a href="../../reference/commands/port49/#port49-ssh"><code>port49 ssh</code></a> then connects to that one.</li>
+<li>A device that gets one more address after its first one, or an IPv6 address after its IPv4 one.</li>
+<li>A new site or role, a new device, and a platform that was unknown and is known now.</li>
 </ul>
 <p><strong>A key that comes from the address:</strong> if a device's key comes from a <code>key_groups</code> match on its address, an address change would give it another key too. port49 then keeps the old address and the old record together, whole, since the old address needs the old values.</p>
 <p><strong>In the first hour without <code>connection_changes.json</code></strong> in <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a>, every change and every removal is held, even of one device, until someone approves it.</p>

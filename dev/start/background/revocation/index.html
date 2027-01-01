@@ -5597,10 +5597,13 @@ session works again too. Close their session on the device first, or ask an admi
 </div>
 <p>A script gets a new certificate all the time, and a revocation of the old one doesn't cover the new one. So revoke the script's name,
 with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal spiffe://...</code></a>, and stop its CA from renewing.</p>
+<p>With several regions, a region that can't reach the directory etcd doesn't learn of a revocation until the link is back. Until then the person can still
+log in there. <a href="../../../agents/problems/#end-access-by-hand">End their access there by hand</a>.</p>
 <h2 id="what-else-ends-access">What else ends access<a class="headerlink" href="#what-else-ends-access" title="Permanent link">&para;</a></h2>
 <p>You don't always have to revoke. port49 also refuses a person's next command when:</p>
 <ul>
-<li>your CA lists their certificate as revoked</li>
+<li>your CA lists their certificate as revoked, if port49 reads the CA's list (a CRL). With OCSP, port49 notices only when they use the
+  certificate at the broker again, and up to an hour late, and open sessions go on. Revoke them too.</li>
 <li>they sign out at an identity provider that tells port49, such as Keycloak</li>
 <li>the policy or the directory no longer gives them access. The broker checks every 5 minutes
   (<a href="../../../reference/config/port49d/#broker-refresh_interval"><code>broker.refresh_interval</code></a>).</li>

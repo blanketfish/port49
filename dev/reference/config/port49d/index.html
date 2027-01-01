@@ -6766,7 +6766,7 @@
 <td><a id="broker-refresh_interval"></a><code>broker.refresh_interval</code></td>
 <td>duration</td>
 <td><code>5m</code></td>
-<td>How often the broker checks again that everyone with an open session may still have it, <code>1m</code> to <code>1h</code>.</td>
+<td>How often the broker checks again that everyone with an open session or an unused token may still have it, <code>1m</code> to <code>1h</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -7539,7 +7539,7 @@
 <td><a id="inventory-max_connection_changes"></a><code>inventory.max_connection_changes</code></td>
 <td>integer</td>
 <td><code>3</code></td>
-<td>How many devices one inventory or policy change may give another key or address, or move between TCP and TLS. port49d refuses more and keeps the old list, because those devices can't log in until someone changes them too. <code>0</code> refuses all. SIGHUP re-reads it. <a href="../../../operate/devices/held-changes/">What to do then</a>.</td>
+<td>How many devices one inventory or policy change may give another key or transport, or take every address of a family from. port49d refuses more and keeps the old list, because those devices can't log in until someone changes them. <code>0</code> refuses all. SIGHUP re-reads it. <a href="../../../operate/devices/held-changes/">What to do then</a>.</td>
 </tr>
 <tr>
 <td><a id="inventory-approve_changes"></a><code>inventory.approve_changes</code></td>
@@ -7787,7 +7787,7 @@
 <td><a id="stores-directory-etcd-context_cache-ttl"></a><code>stores.directory.etcd.context_cache.ttl</code></td>
 <td>duration</td>
 <td></td>
-<td>How long port49d may answer from its own copy of a session, <code>100ms</code> to <code>1m</code>. A revocation can take this much longer to reach the session. Without the block, port49d asks the store every time. Only in <code>port49d.yaml</code>.</td>
+<td>How long port49d may answer from its own copy of a session, <code>100ms</code> to <code>1m</code>. A revocation can take this much longer to reach the session. While the store doesn't answer, port49d uses older copies until it closes its listeners. Without the block, port49d asks the store every time. Only in <code>port49d.yaml</code>.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-context_cache-max_entries"></a><code>stores.directory.etcd.context_cache.max_entries</code></td>

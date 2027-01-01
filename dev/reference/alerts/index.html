@@ -6248,6 +6248,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_directory_walks_truncated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_directory_walks_truncated
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49_directory_enrollment_store_lost" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7877,6 +7888,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_directory_walks_truncated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_directory_walks_truncated
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49_directory_enrollment_store_lost" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8401,7 +8423,7 @@
 <h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
 <h3 id="port49_global_cap_shedding">port49_global_cap_shedding<a class="headerlink" href="#port49_global_cap_shedding" title="Permanent link">&para;</a></h3>
 <p><strong>page</strong>, at once. port49d turns devices away because it has reached its connection limit. They try their next TACACS+ server, then their local accounts.</p>
-<p><strong>Do:</strong> Run <code>ss -tn</code> on the server, to see whether a few addresses hold most connections. Then <a href="../../install/scaling/">add a replica</a>, or raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a> (<a href="../log-lines/#shedding">more</a>).</p>
+<p><strong>Do:</strong> Run <code>ss -tn</code> on the server, to see whether a few addresses or networks hold most connections. If they do, block those networks in the firewall: a bigger limit doesn't help against a flood. If the load is your devices, <a href="../../install/scaling/">add a replica</a>, or raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a> (<a href="../log-lines/#shedding">more</a>).</p>
 <p><strong>Don't:</strong> restart port49d to clear it. That closes every connection and leaves the limit as it is.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_connections_shed_total</span><span class="p">{</span><span class="nl">reason</span><span class="o">=</span><span class="p">"</span><span class="s">global_cap</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
@@ -8485,7 +8507,7 @@
 </code></pre></div>
 <h3 id="port49_broker_minting_paused">port49_broker_minting_paused<a class="headerlink" href="#port49_broker_minting_paused" title="Permanent link">&para;</a></h3>
 <p><strong>ticket</strong>, after 1m. A broker has issued no tokens for over a minute.</p>
-<p><strong>Do:</strong> Run <a href="../commands/port49-broker/#port49-broker-store-status"><code>port49-broker store-status</code></a> there, then read its log for the reason.</p>
+<p><strong>Do:</strong> Run <a href="../commands/port49-broker/#port49-broker-store-status"><code>port49-broker store-status</code></a> there, then read its log for the reason. After a restart or a change of policy or devices, about a minute is normal, and the other brokers go on. If it lasts longer, the log says <code>mints wait for a takeover</code> and etcd is healthy, restart the other brokers, one at a time.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_broker_minting_paused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <h3 id="port49_devices_generic_platform">port49_devices_generic_platform<a class="headerlink" href="#port49_devices_generic_platform" title="Permanent link">&para;</a></h3>
@@ -8783,9 +8805,14 @@
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_directory_server_up</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_directory_group_names_ambiguous">port49_directory_group_names_ambiguous<a class="headerlink" href="#port49_directory_group_names_ambiguous" title="Permanent link">&para;</a></h3>
-<p><strong>ticket</strong>, after 5m. Two directory groups have the same name, so port49 ignores it, and people miss access your policy gives them.</p>
+<p><strong>ticket</strong>, after 5m. Two directory groups have the same name, so port49 ignores it: people miss access your policy gives them, or keep access that a deny takes away.</p>
 <p><strong>Do:</strong> <a href="../../troubleshoot/#read-the-log">Read the broker's log</a>: it lists the names. Use the group's full DN in the policy, or rename one.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_directory_group_names_ambiguous</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+</code></pre></div>
+<h3 id="port49_directory_walks_truncated">port49_directory_walks_truncated<a class="headerlink" href="#port49_directory_walks_truncated" title="Permanent link">&para;</a></h3>
+<p><strong>ticket</strong>, at once. port49 stopped looking up someone's nested groups at a limit, so a deny or limit given through a deeper group is missing.</p>
+<p><strong>Do:</strong> <a href="../../troubleshoot/#read-the-log">Read the broker's log</a>: it names the person. Raise <a href="../config/port49d/#broker-directory-max_depth"><code>max_depth</code></a>; at the 2000-group limit, narrow <code>groups_base_dn</code> or <code>group_filter</code>; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached.</p>
+<div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_directory_walks_truncated_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_directory_enrollment_store_lost">port49_directory_enrollment_store_lost<a class="headerlink" href="#port49_directory_enrollment_store_lost" title="Permanent link">&para;</a></h3>
 <p><strong>page</strong>, after 2m. A broker can't use its store of second factors, so every password sign-in fails. Other sign-ins work.</p>
@@ -8843,7 +8870,7 @@
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_sync_refused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <h3 id="port49_inventory_changes_held">port49_inventory_changes_held<a class="headerlink" href="#port49_inventory_changes_held" title="Permanent link">&para;</a></h3>
-<p><strong>ticket</strong>, after 10m. Devices wait for approval: many were removed at once, or would get another TACACS+ key, address or transport. port49 keeps them as they were, also a stolen one.</p>
+<p><strong>ticket</strong>, after 10m. Devices wait for approval after a change in NetBox or Nautobot that was over a limit. port49 keeps them as they were, also a stolen one.</p>
 <p><strong>Do:</strong> List them with <a href="../commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> on its host. <a href="../../operate/devices/held-changes/#held-changes">Approve them or undo the edit</a>.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_devices_held</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>

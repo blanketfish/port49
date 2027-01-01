@@ -5738,7 +5738,7 @@
 <tr>
 <td><a id="platforms-name-redact-after"></a><a href="../../../../reference/config/policy/#platforms-name-redact-after"><code>platforms.&lt;name&gt;.redact.[].after</code></a></td>
 <td>string</td>
-<td>Remove every word after the first word equal to this one. One word. Give <code>after</code> or <code>from</code>, not both.</td>
+<td>Remove every word after the first word equal to this one. One word. A word that starts with <code>*</code> counts only whole and by its ending: <code>*-password</code> is every word that ends in <code>-password</code>. Give <code>after</code> or <code>from</code>, not both.</td>
 </tr>
 <tr>
 <td><a id="platforms-name-redact-from"></a><a href="../../../../reference/config/policy/#platforms-name-redact-from"><code>platforms.&lt;name&gt;.redact.[].from</code></a></td>
@@ -5971,7 +5971,7 @@
 <tr>
 <td><a id="roles-pipe-permit"></a><a href="../../../../reference/config/policy/#roles-pipe-permit"><code>roles.[].pipe.permit</code></a></td>
 <td>list of string</td>
-<td>Rules for the part of a command after the pipe that the role permits. Present with an empty list means no pipe is allowed.</td>
+<td>Rules for the part of a command after the pipe that the role permits, where the device sends port49 that part. No platform port49 ships does, so the list protects nothing there: use <code>privilege</code>. <a href="../../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> applies it to a command written with a pipe; an empty list allows none.</td>
 </tr>
 <tr>
 <td><a id="roles-attributes"></a><a href="../../../../reference/config/policy/#roles-attributes"><code>roles.[].attributes</code></a></td>
@@ -6004,7 +6004,7 @@
 <p>Who. The rights under <code>api</code> are for <a href="../../../../install/admin-access/">admins of port49</a>.</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">helpdesk</span>
-<span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">network-helpdesk</span>
+<span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=network-helpdesk,ou=groups,dc=example,dc=com"</span>
 <span class="w">    </span><span class="nt">token_ttl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">120s</span>
 </code></pre></div>
 <table>
@@ -6039,12 +6039,12 @@
 <tr>
 <td><a id="subjects-username"></a><a href="../../../../reference/config/policy/#subjects-username"><code>subjects.[].username</code></a></td>
 <td>string</td>
-<td>The username the device sends, for a <code>principal</code> subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no <code>DOMAIN\</code> prefix, no <code>@suffix</code>), unique across subjects, and never <code>remote</code>, <code>p49-*</code> or a platform system user.</td>
+<td>The username the device sends, for a <code>principal</code> subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no <code>DOMAIN\</code> prefix, no <code>@suffix</code>), unique across subjects, and never <code>remote</code>, <code>p49-*</code> or a platform system user.<br><br>To log in with <a href="../../../../reference/commands/port49/#port49-ssh"><code>port49 ssh</code></a> or the Python library, use only letters, digits and <code>.</code>, <code>_</code>, <code>-</code>, <code>@</code> and <code>+</code>, starting with a letter, a digit or <code>_</code>: with another character they refuse the login and name the character.<br><br><a href="../../../../reference/commands/port49/#port49-token"><code>port49 token --json</code></a>, <a href="../../../../reference/commands/port49/#port49-workload-token"><code>port49 workload token</code></a> and the Ansible lookup also hand on an apostrophe inside the name and one <code>$</code> at its end, and refuse any other character the same way.</td>
 </tr>
 <tr>
 <td><a id="subjects-enable"></a><a href="../../../../reference/config/policy/#subjects-enable"><code>subjects.[].enable</code></a></td>
 <td>string</td>
-<td>What the enable command on a device takes to give the subject more privilege: <code>none</code> (default), <code>auto</code> or <code>token</code>.</td>
+<td>What the enable command on a device takes to give the subject more privilege: <code>none</code> (default), <code>auto</code> or <code>token</code>. <code>none</code>: enable is refused. <code>auto</code>: a signed-in person can enable with any password. <code>token</code>: they need a second token. Set <code>max_privilege</code> on the grant too. If no grant sets it, enable reaches level 15.</td>
 </tr>
 <tr>
 <td><a id="subjects-token_ttl"></a><a href="../../../../reference/config/policy/#subjects-token_ttl"><code>subjects.[].token_ttl</code></a></td>
@@ -6137,7 +6137,7 @@
 <tr>
 <td><a id="grants-max_privilege"></a><a href="../../../../reference/config/policy/#grants-max_privilege"><code>grants.[].max_privilege</code></a></td>
 <td>string</td>
-<td>The highest privilege level a token from this grant may have. If several grants apply on a device, the highest limit among them counts. It does not lower a role: if the roles reach above the limit, port49 issues no token there, and usually quarantines the device.<br><br>At least one platform must give the level a number, with a <code>priv-lvl</code> or in <code>ceiling_levels</code>.</td>
+<td>The highest privilege level a token from this grant may have. If no grant sets it, there is no limit. If several grants apply on a device, the highest limit among them counts. It does not lower a role: if the roles reach above the limit, port49 issues no token there, and usually quarantines the device.<br><br>At least one platform must give the level a number, with a <code>priv-lvl</code> or in <code>ceiling_levels</code>.</td>
 </tr>
 <tr>
 <td><a id="grants-expires"></a><a href="../../../../reference/config/policy/#grants-expires"><code>grants.[].expires</code></a></td>

@@ -5724,8 +5724,8 @@ place where Ansible looks.</p>
 </ul>
 <p>If a device got a new key, the lookup stops with <code>host_key_changed</code>. Check the new key on the device's console first, then remove both
 old entries, the name and the address:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>ssh-keygen<span class="w"> </span>-R<span class="w"> </span>leaf1
-ssh-keygen<span class="w"> </span>-R<span class="w"> </span><span class="m">10</span>.0.0.11
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>ssh-keygen<span class="w"> </span>-R<span class="w"> </span>leaf1<span class="w"> </span>-f<span class="w"> </span>~/.ssh/known_hosts
+ssh-keygen<span class="w"> </span>-R<span class="w"> </span><span class="m">10</span>.0.0.11<span class="w"> </span>-f<span class="w"> </span>~/.ssh/known_hosts
 </code></pre></div>
 <p>Every other case, all options and what we measured are on
 <a href="https://blanketfish.github.io/port49/latest/agents/ansible/">Ansible collection: every case</a>.</p>

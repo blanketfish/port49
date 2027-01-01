@@ -5695,6 +5695,10 @@ openssl<span class="w"> </span>verify<span class="w"> </span>-CAfile<span class=
 </code></pre></div>
 <p><strong>You should see:</strong> six lines that end in <code>OK</code>.</p>
 <div class="admonition warning">
+<p class="admonition-title">Keep <code>etcd-ca-key.pem</code> and <code>root-key.pem</code> offline</p>
+<p>Whoever has one of them can change everything in etcd, and let themselves into your devices. Only the setup and the backups need a copy of <code>root-key.pem</code>.</p>
+</div>
+<div class="admonition warning">
 <p class="admonition-title">Write down the expiry date</p>
 <p>These certificates last 365 days. When they expire, port49 can't reach etcd and logins stop. <a href="../reference/alerts/#port49_store_client_cert_expiring">port49 warns you</a>
 30 days before for its own two, and for the etcd members' certificates (<a href="../reference/alerts/#port49_store_member_cert_expiring">port49_store_member_cert_expiring</a>) and the CA (<a href="../reference/alerts/#port49_store_ca_cert_expiring">port49_store_ca_cert_expiring</a>, 90 days). <code>root</code>'s end can't be seen: put it in your calendar.</p>

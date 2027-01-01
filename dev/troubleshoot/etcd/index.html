@@ -5732,6 +5732,10 @@ itself. <strong>Fix etcd and don't restart port49d.</strong></p>
 <td>Only the directory store is <code>unreachable</code></td>
 <td><a href="#a-region-loses-the-directory">A region can't reach the directory</a></td>
 </tr>
+<tr>
+<td><code>a logout record cannot be read</code></td>
+<td><a href="../../operate/servers/etcd/#a-record-cannot-be-read">A record cannot be read</a></td>
+</tr>
 </tbody>
 </table>
 <h2 id="when-the-session-store-is-the-one-that-is-down">etcd doesn't answer<a class="headerlink" href="#when-the-session-store-is-the-one-that-is-down" title="Permanent link">&para;</a></h2>
@@ -5780,36 +5784,16 @@ etcdctl<span class="w"> </span>alarm<span class="w"> </span>disarm<span class="w
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<p>This starts a pod with a shell, for the chart's example etcd. <strong>We haven't tested it.</strong> It downloads etcdctl, so it needs
-access to the Alpine mirror.</p>
-<p><strong>Where you run kubectl and helm</strong>:</p>
+<p><a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/etcd/etcd-root-shell.yaml"><code>etcd-root-shell.yaml</code></a> starts a pod with a shell, for
+the chart's example etcd. <strong>We haven't tested it on a cluster.</strong> It downloads etcdctl from etcd's own release and checks it, so it needs access to
+<code>storage.googleapis.com</code>.</p>
+<p><strong>Where you run kubectl and helm</strong>, in the <code>port49</code> folder:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>etcd-root-shell<span class="w"> </span>--ignore-not-found
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;'YAML'</span>
-<span class="s">apiVersion: v1</span>
-<span class="s">kind: Pod</span>
-<span class="s">metadata: {name: etcd-root-shell}</span>
-<span class="s">spec:</span>
-<span class="s">  automountServiceAccountToken: false</span>
-<span class="s">  restartPolicy: Never</span>
-<span class="s">  containers:</span>
-<span class="s">    - name: shell</span>
-<span class="s">      image: alpine:3.22</span>
-<span class="s">      command: [sh, -c, "apk add --no-cache etcd-ctl &gt;/dev/null &amp;&amp; sleep 3600"]</span>
-<span class="s">      env:</span>
-<span class="s">        - {name: ETCDCTL_ENDPOINTS, value: "https://etcd-0.etcd.port49-etcd.svc:2379,https://etcd-1.etcd.port49-etcd.svc:2379,https://etcd-2.etcd.port49-etcd.svc:2379"}</span>
-<span class="s">        - {name: ETCDCTL_CACERT, value: /etcd-root/ca.crt}</span>
-<span class="s">        - {name: ETCDCTL_CERT, value: /etcd-root/tls.crt}</span>
-<span class="s">        - {name: ETCDCTL_KEY, value: /etcd-root/tls.key}</span>
-<span class="s">      volumeMounts:</span>
-<span class="s">        - {name: etcd-root, mountPath: /etcd-root, readOnly: true}</span>
-<span class="s">  volumes:</span>
-<span class="s">    - name: etcd-root</span>
-<span class="s">      secret: {secretName: port49-etcd-root, defaultMode: 0400}</span>
-<span class="s">YAML</span>
+kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/etcd/etcd-root-shell.yaml
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Ready<span class="w"> </span>pod/etcd-root-shell<span class="w"> </span>--timeout<span class="o">=</span>2m
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>etcd-root-shell<span class="w"> </span>--<span class="w"> </span>sh
 </code></pre></div>
-<p>If it says <code>etcdctl: not found</code>, wait a few seconds: the pod is still installing it.</p>
+<p>If the second to last line times out, <code>kubectl -n port49-etcd logs etcd-root-shell</code> says why.</p>
 <p>Delete the pod afterwards, because it can change everything in etcd: <code>kubectl -n port49-etcd delete pod etcd-root-shell</code>.</p>
 </div>
 </div>
@@ -5859,7 +5843,7 @@ revoked people get back in.</p>
 </ol>
 <div class="admonition warning">
 <p class="admonition-title">A person revoked elsewhere still gets in here</p>
-<p>To stop them now, take their grants out of the policy file of this region, or stop its port49d.</p>
+<p>To stop them now, <a href="../../agents/problems/#end-access-by-hand">end their access by hand</a>, or stop port49d here.</p>
 </div>
 <p>Password sign-in doesn't work in this region until then. The metric <code>port49_store_directory_reachable</code> is 0 meanwhile.</p>
 <h2 id="port49d-stays-open">port49d stays open and break-glass is refused<a class="headerlink" href="#port49d-stays-open" title="Permanent link">&para;</a></h2>

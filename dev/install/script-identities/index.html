@@ -5894,8 +5894,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>restart<span class=
 <span class="w">    </span><span class="nt">token_ttl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5m</span>
 </code></pre></div>
 <p>Add a grant with a role that only reads (<a href="../../operate/policy/roles-scopes-grants/">How to write a policy</a>). For a backup job,
-copy <a href="../../operate/policy/examples/#a-backup-account-that-can-only-read">both example roles</a>: <code>config_backup</code> for Arista and Cisco, <code>config_backup_junos</code> for
-Junos. Then <a href="../../operate/policy/put-in-place/">put the policy in place</a>.</p>
+copy the <a href="../../operate/policy/examples/#a-backup-account-that-can-only-read">example role for each platform</a>. Then <a href="../../operate/policy/put-in-place/">put the policy in place</a>.</p>
 <h2 id="4-check-it">4. Check it<a class="headerlink" href="#4-check-it" title="Permanent link">&para;</a></h2>
 <p>On <strong>the server the job runs on</strong>, see who the broker thinks the job is
 (<a href="../../reference/commands/port49/#port49-workload-identity"><code>port49 workload identity</code></a>):</p>

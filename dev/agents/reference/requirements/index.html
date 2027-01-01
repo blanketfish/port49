@@ -5557,7 +5557,7 @@ caps accounting latency. The <code>port49_accounting_spool_disk_slow</code> aler
 state) and the issuing CA. It must survive a restart, so put it on a volume that is kept and back it up
 with the host. Each broker has its own.</p>
 <h2 id="state-files">State files<a class="headerlink" href="#state-files" title="Permanent link">&para;</a></h2>
-<p>port49 writes three small files so that it can tell after an etcd restore what the restore lost. Keep each on a
+<p>port49 writes four small files: three so that it can tell after an etcd restore what the restore lost, and one so that a port49d that restarts while the directory is unreachable knows which revocations stand. Keep each on a
 volume that survives a restart, and back it up (<a href="../../../install/backups/#what-to-back-up">what to back up</a>).</p>
 <table>
 <thead>
@@ -5572,6 +5572,11 @@ volume that survives a restart, and back it up (<a href="../../../install/backup
 <td><code>restore.json</code></td>
 <td>port49d, beside the accounting spool: <a href="../config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a> plus <code>.restore.json</code>.</td>
 <td>After a restore, port49d can't tell that a token it gets back was spent. Delete the unspent tokens before port49d reaches the restored store (<a href="../../restores/#the-restore-floor">why</a>).</td>
+</tr>
+<tr>
+<td><code>revocations.json</code></td>
+<td>port49d, beside the accounting spool: <a href="../config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a> plus <code>.revocations.json</code>. Written only with <a href="../../../install/several-regions/">several regions</a>. It holds the revocations port49d last had from the directory, at mode 0600 and at most 8 MiB, and no secret.</td>
+<td>Nothing, unless port49d restarts while the directory etcd is away.</td>
 </tr>
 <tr>
 <td><code>marks.json</code></td>

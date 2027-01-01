@@ -5717,7 +5717,8 @@ install<span class="w"> </span>-m<span class="w"> </span><span class="m">600</sp
 <p>What you see depends on how your company set it up:</p>
 <ul>
 <li><strong>Company login:</strong> a browser opens. Sign in there as usual. On a remote host without a browser, port49 prints an address to open
-  and says how to bring the answer back.</li>
+  and says how to bring the answer back.
+  On a computer that other people use too, run <a href="../../reference/commands/port49/#port49-login"><code>port49 login --no-browser</code></a>: the address you open holds a value that anyone on that computer can read from the browser's command line while it opens, and with it they can finish your sign-in under their own account. Paste the address into a browser that is already open: starting a browser with it shows it again.</li>
 <li><strong>Directory password:</strong> port49 asks for your directory username (not your e-mail address), your password and a code from your
   authenticator app. The first time, leave the code empty: port49 shows a QR code to scan with the app.</li>
 <li><strong>Certificate:</strong> port49 uses your certificate. <code>config.yaml</code> says where its files must be. If your key is on a <a href="../hardware-keys/">YubiKey</a>, it asks for the PIN.</li>

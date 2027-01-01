@@ -5736,7 +5736,7 @@ imported key with no certificate a curve that port49 can't read (by Yubico's sou
 <tr>
 <td><code>device_unconfigured</code>, <code>attribute_too_long</code>, <code>attribute_unsafe</code>, <code>broker_error</code>, <code>no_token</code></td>
 <td><code>DeviceFault</code></td>
-<td>The broker couldn't decide this one device. Fix its inventory entry (<code>device_unconfigured</code>, <code>attribute_*</code>) or read the broker's log.</td>
+<td>This one device got no usable token. <code>device_unconfigured</code> is a device with no address or a name port49 doesn't hand on (fix it in the device list) or an entry the broker couldn't decide (fix its inventory entry). <code>attribute_unsafe</code> is a username the policy gives that port49 doesn't hand on: change it in the policy. <code>attribute_too_long</code> is an attribute of the device that is too long for a token. <code>broker_error</code> is the broker's own failure (read its log), or an address in its answer that is not an IP address (tell whoever runs port49). <code>no_token</code> is a request that minted none.</td>
 </tr>
 <tr>
 <td><code>agent_error</code>, <code>exit_N</code>, <code>timeout</code></td>
@@ -5778,7 +5778,7 @@ idempotency key. When the deadline runs out, the page in flight may be minted wi
 <ul>
 <li>It is never in the arguments, the environment, a log or a <code>repr</code>. The library reads it from the client's standard output and hands it
   to Netmiko only.</li>
-<li><code>connect</code>'s connection holds it as Netmiko's <code>password</code> and <code>secret</code> until <code>disconnect()</code>.</li>
+<li><code>connect</code>'s connection holds it as Netmiko's <code>password</code> and <code>secret</code> as long as the object exists, also after <code>disconnect()</code>: Netmiko logs in again with it.</li>
 <li>An exception from <code>connect</code> has its frames' locals cleared, and so have the ones it chains.</li>
 <li>The client's standard error (a touch prompt, a sign-in address) goes to yours. <code>Agent(stderr=file)</code> sends it elsewhere.</li>
 </ul>
@@ -5798,6 +5798,10 @@ each write one whole line.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>address</code></td>
+<td>The address or username the broker gave for the device cannot be handed to ssh: no address, one that is not an IP address, or a username with a character ssh does not take. Checked before ssh starts, and no token is used.</td>
+</tr>
 <tr>
 <td><code>device_name</code></td>
 <td>A name known_hosts would read as a pattern or a marker (<code>leaf*</code>, <code>a,b</code>, <code>@x</code>, ...). Checked before the mint.</td>

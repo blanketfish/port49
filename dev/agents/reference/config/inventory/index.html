@@ -5501,7 +5501,7 @@
 <tr>
 <td><a id="devices-addresses"></a><a href="../../../../reference/config/inventory/#devices-addresses"><code>devices.[].addresses</code></a></td>
 <td>list of string</td>
-<td>The IP addresses the device's connections come from, as a list. A connection is matched to its device by source address.</td>
+<td>The IP addresses the device's connections come from, as a list. A connection is matched to its device by source address. An IPv6 address may name a zone (<code>fe80::1%eth0</code>); the zone must be an interface name, letters, digits, <code>.</code>, <code>_</code> and <code>-</code>.<br><br>A file with another zone still loads and the device is served as before, but the broker gives no client that address. The start, the reload and <code>check-config</code> say the device's place in the file, such as <code>devices[3]: addresses[0]</code>; write the zone as an interface name, or leave it out.</td>
 </tr>
 <tr>
 <td><a id="devices-attributes"></a><a href="../../../../reference/config/inventory/#devices-attributes"><code>devices.[].attributes</code></a></td>

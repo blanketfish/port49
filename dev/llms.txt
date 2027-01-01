@@ -125,7 +125,7 @@
 - [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone set up a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
 - [A directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/people/recreated-directory-entry/): Let a person sign in again after their entry in LDAP or Active Directory was deleted and made again.
 - [How to write a policy](https://blanketfish.github.io/port49/latest/operate/policy/roles-scopes-grants/): Who may do what on which devices: the parts of a policy file, how to write each one, and which rule wins when two match.
-- [Example policies](https://blanketfish.github.io/port49/latest/operate/policy/examples/): Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account that can only read.
+- [Example policies](https://blanketfish.github.io/port49/latest/operate/policy/examples/): Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account.
 - [Test and review a change](https://blanketfish.github.io/port49/latest/operate/policy/test-and-review/): Check what a policy change gives to whom before it ships, write a test, clear a failed diff, and see why port49 decided something.
 - [Put a policy in place](https://blanketfish.github.io/port49/latest/operate/policy/put-in-place/): Test a change to the policy, put it in place for each install method, and check that every port49d and broker has it.
 - [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): What a platform set is, how to see what a newer one changes for your devices, and how to move your policy to it.

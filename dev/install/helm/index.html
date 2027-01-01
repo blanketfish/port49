@@ -5815,23 +5815,24 @@
 <p>Install port49d (the TACACS+ server) and the broker (the program that signs people in) in your cluster, two pods of each, with their own
 three-member etcd.</p>
 <p>You need everything on <a href="https://blanketfish.github.io/port49/latest/install/">Before you start</a>, above all <a href="https://blanketfish.github.io/port49/latest/install/#the-certificates">the certificates</a>.</p>
-<p>Run every command where you run <code>kubectl</code> and <code>helm</code>, in the <code>port49</code> folder from step 1. The examples use the namespace <code>port49</code>, the release
+<p>Run the commands <strong>where you run kubectl and helm</strong>, in the <code>port49</code> folder from step 1. The examples use the namespace and release
 name <code>port49</code>, and <code>port49-etcd</code> for etcd.</p>
-<p>Run the commands <strong>where you run kubectl and helm</strong>.</p>
 <h2 id="1-get-the-software">1. Get the software<a class="headerlink" href="#1-get-the-software" title="Permanent link">&para;</a></h2>
-<p>You need the chart, from the repository, and the <code>port49d</code> program on this computer, to make keys. The cluster pulls the image itself.</p>
 <ol>
 <li>
 <p>Get the release:</p>
 <p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/blanketfish/port49.git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>port49
 git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
 </code></pre></div>
-2. Download <code>port49-server_0.1.0_linux_&lt;arch&gt;.tar.gz</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a>,
-   unpack <code>port49d</code> from it, and put it in your <code>PATH</code>.
-3. Check that port49's release workflow built the image. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.0<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
+2. Download <code>port49-server_0.1.0_linux_&lt;arch&gt;.tar.gz</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a> into this folder.
+3. Check that port49's release workflow built it, and the image from the source you have. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.0_linux_&lt;arch&gt;.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0
+gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.0<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--source-digest<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
-<p><strong>You should see:</strong> <code>Verification succeeded</code>.
+<p><strong>You should see:</strong> <code>Verification succeeded</code>, twice. Then unpack <code>port49d</code> and put it in your <code>PATH</code>.
 4. Make both namespaces. The chart prepares its volumes as root, so its namespace must allow the Pod Security level <code>baseline</code>. In a
    <code>restricted</code> one, no pod starts:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>port49
@@ -5843,7 +5844,8 @@ kubectl<span class="w"> </span>label<span class="w"> </span>--overwrite<span cla
 <h2 id="2-set-up-etcd">2. Set up etcd<a class="headerlink" href="#2-set-up-etcd" title="Permanent link">&para;</a></h2>
 <p>etcd is port49's database. It holds revocations, second factors and open sessions. The chart doesn't install it. This step runs the
 three-member example in <code>examples/etcd/</code>. Never use the cluster's own etcd.</p>
-<p>etcd needs <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">a fast disk</a>: on a slow one, logins fail in bursts.</p>
+<p>etcd needs <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">a fast disk</a>: on a slow one, logins fail in bursts.
+<a href="https://blanketfish.github.io/port49/latest/reference/threat-model/#your-part">Close etcd's and the metrics ports</a> with a NetworkPolicy. Fill in <code>examples/network-policy.yaml</code>.</p>
 <ol>
 <li>
 <p>Put the certificates in a Secret. They are on this computer in <code>~/port49-pki</code>, a folder that only you can read:</p>
@@ -5940,11 +5942,15 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-issuing-ca-new"><code>port49d key issuing-ca new</code></a>:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>new<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>-
 </code></pre></div>
-<p>Run it once. If the Secret exists already, <code>kubectl</code> refuses, and that is right.</p>
+<p><code>kubectl</code> refuses if the Secret exists already.</p>
 <h3 id="check-them">Check them<a class="headerlink" href="#check-them" title="Permanent link">&para;</a></h3>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret
 </code></pre></div>
 <p><strong>You should see:</strong> all six, and <code>port49-sign-in-ca</code> or <code>port49-issuing-ca</code> if you made it. Delete <code>~/port49-secrets</code> once your devices have their key and the offline copy is safe.</p>
+<div class="admonition warning">
+<p class="admonition-title">First copy the CAs' keys to offline storage</p>
+<p>Copy <code>etcd-ca-key.pem</code>, <code>broker-ca-key.pem</code> and <code>root-key.pem</code>, if they are here: you need them to renew certificates. Delete the keys in <code>~/port49-pki</code> once <a href="https://blanketfish.github.io/port49/latest/install/backups/">backups</a> run.</p>
+</div>
 <h2 id="4-write-the-config">4. Write the config<a class="headerlink" href="#4-write-the-config" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
@@ -6069,7 +6075,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class=
 <p>Put the policy and the inventory into <code>values.yaml</code>, under <code>policy:</code> and <code>inventory:</code>. Run this once:</p>
 <p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code><span class="o">{</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s1">'policy: |'</span><span class="p">;</span><span class="w"> </span>sed<span class="w"> </span><span class="s1">'s/^/  /'</span><span class="w"> </span>policy.yaml<span class="p">;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s1">'inventory: |'</span><span class="p">;</span><span class="w"> </span>sed<span class="w"> </span><span class="s1">'s/^/  /'</span><span class="w"> </span>inventory.yaml<span class="p">;</span><span class="w"> </span><span class="o">}</span><span class="w"> </span>&gt;&gt;<span class="w"> </span>values.yaml
 </code></pre></div>
-2. Install the chart. It has no check of its own before the start: a config that port49 refuses shows as a pod that keeps restarting.</p>
+2. Install the chart. A config that port49 refuses shows as a pod that keeps restarting.</p>
 <div class="admonition warning">
 <p class="admonition-title">Keep <code>externalTrafficPolicy: Local</code>, the chart's default</p>
 <p>port49d knows a device by its source address. With <code>Cluster</code> it sees the cluster's address instead, and every login fails. We haven't
@@ -6081,8 +6087,7 @@ tested a cloud load balancer.</p>
 3. Wait a minute, and check that it's ready:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pods,services
 </code></pre></div>
-<p><strong>You should see:</strong> four pods, all <code>1/1</code>, and an external address for <code>port49-port49d</code> and <code>port49-broker</code>. With OIDC or a directory
-password, step 7 checks the issuing CA.
+<p><strong>You should see:</strong> four pods, all <code>1/1</code>, and an external address for <code>port49-port49d</code> and <code>port49-broker</code>.
 4. Give your devices the external address of <code>port49-port49d</code>, never a node's. Give the broker's address the name that is in its
    certificate. We haven't tested the broker's <code>LoadBalancer</code>. An ingress works only if it
    passes TLS through.</p>
@@ -6090,7 +6095,7 @@ password, step 7 checks the issuing CA.
 </ol>
 <p>If a pod doesn't start, see <a href="https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-helm/">port49 won't start</a>.</p>
 <h2 id="7-make-the-issuing-ca">7. Make the issuing CA<a class="headerlink" href="#7-make-the-issuing-ca" title="Permanent link">&para;</a></h2>
-<p>Only for OIDC and a directory password, which have <code>issuance: {}</code> in step 4. The brokers sign people's certificates with this CA. You made it in step 3. Check both brokers:</p>
+<p>Only for OIDC and a directory password, which have <code>issuance: {}</code> in step 4. The brokers sign people's certificates with this CA. Check both brokers:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-broker-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'issuing as'</span>
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-broker-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'issuing as'</span>
 </code></pre></div>

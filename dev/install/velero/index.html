@@ -5697,6 +5697,7 @@ velero<span class="w"> </span>backup<span class="w"> </span>create<span class="w
 <p>Read <a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md#restore">the restore steps</a> now. Their order matters:</p>
 <ul>
 <li>A restore brings back access that you revoked since the backup. The steps revoke it again before port49 starts.</li>
+<li>Second factors that you reset since the backup work again. The steps say when to reset them again.</li>
 <li>Never restore while port49 is scaled to 0 replicas. The restore never finishes.</li>
 </ul>
 <p>We tested one backup and restore on a small, idle test cluster

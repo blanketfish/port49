@@ -5745,7 +5745,8 @@ uses its example files. Nothing starts by itself.</p>
 <li>Download the <code>.deb</code> or <code>.rpm</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a>.</li>
 <li>
 <p>Check that port49's release workflow built it. This needs the <code>gh</code> CLI, logged in to GitHub. You can run it on any computer, such as <strong>your computer</strong>:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.0_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.0_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0
 </code></pre></div>
 <p><strong>You should see:</strong> <code>Verification succeeded</code>.
 3. Install it on <strong>the port49d server</strong>, and on <strong>every etcd server</strong>:</p>
@@ -5758,12 +5759,15 @@ systemctl<span class="w"> </span>list-unit-files<span class="w"> </span><span cl
 <h2 id="2-set-up-etcd">2. Set up etcd<a class="headerlink" href="#2-set-up-etcd" title="Permanent link">&para;</a></h2>
 <p>etcd is port49's database. It holds revocations, second factors and open sessions. Do this on each of the three etcd servers. The
 commands are for the first: on the others, write <code>etcd-2</code> and <code>etcd-3</code>.</p>
-<p>etcd needs <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">a fast disk</a>: on a slow one, logins fail in bursts.</p>
+<p>etcd needs <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">a fast disk</a>: on a slow one, logins fail in bursts. In each
+server's firewall, <a href="https://blanketfish.github.io/port49/latest/reference/threat-model/#your-part">let only port49, your backup job and the other members reach etcd</a>.</p>
 <ol>
 <li>
-<p>On <strong>an etcd server</strong>, download etcd 3.6.15 or later from <a href="https://github.com/etcd-io/etcd/releases">etcd's releases</a>, and install its three programs:</p>
-<p><div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>tar<span class="w"> </span>-xzf<span class="w"> </span>etcd-v3.6.15-linux-amd64.tar.gz
-<span class="nb">cd</span><span class="w"> </span>etcd-v3.6.15-linux-amd64<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0755</span><span class="w"> </span>etcd<span class="w"> </span>etcdctl<span class="w"> </span>etcdutl<span class="w"> </span>/usr/local/bin/
+<p>On <strong>an etcd server</strong>, download etcd 3.6.15 or later from <a href="https://github.com/etcd-io/etcd/releases">etcd's releases</a>. Check the file, and install its three
+   programs. For another version or arm64, take the checksum from <code>SHA256SUMS</code> in that release:</p>
+<p><div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code><span class="nb">echo</span><span class="w"> </span><span class="s2">"b51d86e6bff2168de5ba8cd631c0fe6c785c7a1b32b083079f5677d6b7e2772c  etcd-v3.6.15-linux-amd64.tar.gz"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sha256sum<span class="w"> </span>-c<span class="w"> </span>-<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>tar<span class="w"> </span>-xzf<span class="w"> </span>etcd-v3.6.15-linux-amd64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span><span class="nb">cd</span><span class="w"> </span>etcd-v3.6.15-linux-amd64<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0755</span><span class="w"> </span>etcd<span class="w"> </span>etcdctl<span class="w"> </span>etcdutl<span class="w"> </span>/usr/local/bin/
 </code></pre></div>
 2. Make etcd's user and folders, and copy the unit and this member's config:</p>
 <p><div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/usr/share/doc/port49-server/examples/systemd
@@ -5777,7 +5781,8 @@ sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </
 4. Copy <code>etcd-ca.pem</code>, <code>etcd-1.pem</code> and <code>etcd-1-key.pem</code> from your CA to this server, and put them in place:</p>
 <p><div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>etcd-ca.pem<span class="w"> </span>/etc/etcd/pki/ca.pem
 sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>etcd-1.pem<span class="w"> </span>/etc/etcd/pki/
-sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </span>etcd<span class="w"> </span>-g<span class="w"> </span>etcd<span class="w"> </span>-m<span class="w"> </span><span class="m">0400</span><span class="w"> </span>etcd-1-key.pem<span class="w"> </span>/etc/etcd/pki/
+sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </span>etcd<span class="w"> </span>-g<span class="w"> </span>etcd<span class="w"> </span>-m<span class="w"> </span><span class="m">0400</span><span class="w"> </span>etcd-1-key.pem<span class="w"> </span>/etc/etcd/pki/<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>shred<span class="w"> </span>-u<span class="w"> </span>etcd-1-key.pem<span class="w">      </span><span class="c1"># deletes the copy you brought here</span>
 </code></pre></div>
 5. Start the member. It waits until a second one is up:</p>
 <div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>etcd@etcd-1
@@ -5786,7 +5791,7 @@ sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </
 </ol>
 <p>To check, copy <code>root.pem</code> and <code>root-key.pem</code> to one etcd server. As root, run this in the folder where they are.
 Step 5 uses the same variables:</p>
-<div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>install<span class="w"> </span>-d<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>/root/port49-etcd<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0400</span><span class="w"> </span>root.pem<span class="w"> </span>root-key.pem<span class="w"> </span>/root/port49-etcd/
+<div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>install<span class="w"> </span>-d<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>/root/port49-etcd<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0400</span><span class="w"> </span>root.pem<span class="w"> </span>root-key.pem<span class="w"> </span>/root/port49-etcd/<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>shred<span class="w"> </span>-u<span class="w"> </span>root-key.pem
 <span class="nb">export</span><span class="w"> </span><span class="nv">ETCDCTL_ENDPOINTS</span><span class="o">=</span>https://etcd-1.example.com:2379<span class="w"> </span><span class="nv">ETCDCTL_CACERT</span><span class="o">=</span>/etc/etcd/pki/ca.pem<span class="w"> </span><span class="se">\</span>
 <span class="w">       </span><span class="nv">ETCDCTL_CERT</span><span class="o">=</span>/root/port49-etcd/root.pem<span class="w"> </span><span class="nv">ETCDCTL_KEY</span><span class="o">=</span>/root/port49-etcd/root-key.pem
 etcdctl<span class="w"> </span>endpoint<span class="w"> </span>health<span class="w"> </span>--cluster
@@ -5825,12 +5830,13 @@ sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </
 sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </span>port49-broker<span class="w"> </span>-g<span class="w"> </span>port49-broker<span class="w"> </span>-m<span class="w"> </span><span class="m">0400</span><span class="w"> </span>broker-key.pem<span class="w"> </span>/etc/port49/broker/
 sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>client-ca.pem<span class="w"> </span>/etc/port49/broker/<span class="w">      </span><span class="c1"># only if people sign in with a certificate</span>
 </code></pre></div>
+<p>Then delete the keys you brought here: <code>shred -u port49d-key.pem port49-broker-key.pem broker-key.pem</code>.</p>
 </li>
 </ol>
 <p>To check, list them:</p>
 <div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>/etc/port49/secrets<span class="w"> </span>/etc/port49/keys<span class="w"> </span>/etc/port49/etcd<span class="w"> </span>/etc/port49/broker
 </code></pre></div>
-<p><strong>You should see</strong> these owners and modes. port49 refuses a secret that others can read. The <code>.pem</code> certificates are <code>root</code>, 0644.</p>
+<p><strong>You should see</strong> these owners and modes. The <code>.pem</code> certificates are <code>root</code>, 0644.</p>
 <table>
 <thead>
 <tr>
@@ -5876,9 +5882,11 @@ sudo<span class="w"> </span>cp<span class="w"> </span>port49d.yaml<span class="w
 <p>Set up one of these in <code>port49-broker.yaml</code> now: the broker doesn't start with a half-made choice. To give access by group, connect your
 <a href="https://blanketfish.github.io/port49/latest/install/sign-in/groups/">directory</a> too, now or later. Not sure? See
 <a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/">Which one is yours?</a></p>
-<p><strong>Client certificates.</strong> The shipped file is right if your CA runs an OCSP responder, a service that says whether a certificate was
-revoked. Many don't, AD CS and step-ca among them. Then set <code>certificate_status</code> to <code>crls:</code>, or every sign-in is refused
-(<a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/">how</a>).</p>
+<p><strong>Client certificates.</strong> Keep this line if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
+and step-ca among them. Then use <code>crls:</code>, or every sign-in is refused (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/">how</a>).</p>
+<div class="highlight"><span class="filename">/etc/port49/port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">certificate_status</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">ocsp</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">use_aia</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">}}</span>
+</code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Never set <code>certificate_status</code> to <code>disabled</code> outside a trial</p>
 <p>With it, a certificate that your CA revoked still signs in.</p>
@@ -5950,8 +5958,15 @@ etcdctl<span class="w"> </span>auth<span class="w"> </span>status
 <div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config
 sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config
 </code></pre></div>
-<p><strong>You should see:</strong> <code>0 refusals</code> at the end of each, and a warning that the inventory lists no devices. That is right for now.
-2. Start both. Wait a few seconds, then ask if they are ready (<a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck"><code>port49d healthcheck</code></a>,
+<p><strong>You should see:</strong> <code>0 refusals</code> at the end of each, and a warning that the inventory lists no devices.
+2. Tighten both units. Skip this if a drop-in of yours runs another program, or an address in your config names an interface, such as
+   <code>fe80::1%eth0</code>:</p>
+<p><div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code><span class="k">for</span><span class="w"> </span>u<span class="w"> </span><span class="k">in</span><span class="w"> </span>port49d<span class="w"> </span>port49-broker<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>sudo<span class="w"> </span>install<span class="w"> </span>-D<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>/usr/share/doc/port49-server/examples/systemd/hardening.conf<span class="w"> </span>/etc/systemd/system/<span class="nv">$u</span>.service.d/hardening.conf
+<span class="k">done</span>
+sudo<span class="w"> </span>systemctl<span class="w"> </span>daemon-reload
+</code></pre></div>
+3. Start both, and after a few seconds ask if they are ready (<a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck"><code>port49d healthcheck</code></a>,
    <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-healthcheck"><code>port49-broker healthcheck</code></a>):</p>
 <div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>port49d<span class="w"> </span>port49-broker
 </code></pre></div>

@@ -6359,6 +6359,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_directory_walks_truncated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_directory_walks_truncated
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49_directory_enrollment_store_lost" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6888,7 +6899,7 @@
 <tr>
 <td><a href="#directory-and-password-sign-in">Directory and password sign-in</a></td>
 <td><a href="#port49_directory_refresh_stale_soon">port49_directory_refresh_stale_soon</a>, <a href="#port49_directory_enrollment_store_lost">port49_directory_enrollment_store_lost</a>, <a href="#port49_sign_ins_enrollment_store_lost">port49_sign_ins_enrollment_store_lost</a></td>
-<td><a href="#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="#port49_directory_lookups_ambiguous">port49_directory_lookups_ambiguous</a>, <a href="#port49_directory_server_down">port49_directory_server_down</a>, <a href="#port49_directory_group_names_ambiguous">port49_directory_group_names_ambiguous</a>, <a href="#port49_sign_ins_throttled">port49_sign_ins_throttled</a>, <a href="#port49_directory_client_cert_expiring">port49_directory_client_cert_expiring</a></td>
+<td><a href="#port49_directory_refresh_stale">port49_directory_refresh_stale</a>, <a href="#port49_directory_lookups_ambiguous">port49_directory_lookups_ambiguous</a>, <a href="#port49_directory_server_down">port49_directory_server_down</a>, <a href="#port49_directory_group_names_ambiguous">port49_directory_group_names_ambiguous</a>, <a href="#port49_directory_walks_truncated">port49_directory_walks_truncated</a>, <a href="#port49_sign_ins_throttled">port49_sign_ins_throttled</a>, <a href="#port49_directory_client_cert_expiring">port49_directory_client_cert_expiring</a></td>
 </tr>
 <tr>
 <td><a href="#accounting-and-the-decision-log">Accounting and the decision log</a></td>
@@ -7063,8 +7074,9 @@
 </code></pre></div>
 <h3 id="port49_global_cap_shedding">port49_global_cap_shedding<a class="headerlink" href="#port49_global_cap_shedding" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none. <strong>Family:</strong> <a href="#connections">Connections</a>.</p>
-<p>port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (<code>ss -tn</code> on the port49d host). Then add a replica, or raise <a href="../../../reference/config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>, which needs a restart that drops open connections.</p>
-<p><strong>Do:</strong> Run <code>ss -tn</code> on the server, to see whether a few addresses hold most connections. Then <a href="../../../install/scaling/">add a replica</a>, or raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a> (<a href="../log-lines/#shedding">more</a>).</p>
+<p>port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (<code>ss -tn</code> on the port49d host). If they do, block those networks in the firewall: a bigger limit does not help against a flood.</p>
+<p>If the load is your devices, add a replica, or raise <a href="../../../reference/config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>, which needs a restart that drops open connections.</p>
+<p><strong>Do:</strong> Run <code>ss -tn</code> on the server, to see whether a few addresses or networks hold most connections. If they do, block those networks in the firewall: a bigger limit doesn't help against a flood. If the load is your devices, <a href="../../../install/scaling/">add a replica</a>, or raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a> (<a href="../log-lines/#shedding">more</a>).</p>
 <p><strong>Don't:</strong> restart port49d to clear it. That closes every connection and leaves the limit as it is.</p>
 <p><strong>Why this threshold:</strong> Every connection counted here is a device that was turned away, so one is enough.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_connections_shed_total</span><span class="p">{</span><span class="nl">reason</span><span class="o">=</span><span class="p">"</span><span class="s">global_cap</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
@@ -7184,7 +7196,7 @@
 <h3 id="port49_broker_minting_paused">port49_broker_minting_paused<a class="headerlink" href="#port49_broker_minting_paused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 1m. <strong>Family:</strong> <a href="#policy-mint-and-admin-calls">Policy, mint and admin calls</a>.</p>
 <p>A broker has been refusing to issue tokens for over a minute, so people who reach it cannot get a new one. Either the store is not answering it, no broker has approved the policy it uses, or it is clearing old tokens after a store restore. Run <a href="../../../reference/commands/port49-broker/#port49-broker-store-status"><code>port49-broker store-status</code></a> on that broker, then read its log for the reason.</p>
-<p><strong>Do:</strong> Run <a href="../commands/port49-broker/#port49-broker-store-status"><code>port49-broker store-status</code></a> there, then read its log for the reason.</p>
+<p><strong>Do:</strong> Run <a href="../commands/port49-broker/#port49-broker-store-status"><code>port49-broker store-status</code></a> there, then read its log for the reason. After a restart or a change of policy or devices, about a minute is normal, and the other brokers go on. If it lasts longer, the log says <code>mints wait for a takeover</code> and etcd is healthy, restart the other brokers, one at a time.</p>
 <p><strong>Why this threshold:</strong> A broker issues no tokens for a short time after a start or a policy change. More than a minute is a fault. A ticket, because the other brokers still issue tokens.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_broker_minting_paused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
@@ -7556,10 +7568,18 @@
 </code></pre></div>
 <h3 id="port49_directory_group_names_ambiguous">port49_directory_group_names_ambiguous<a class="headerlink" href="#port49_directory_group_names_ambiguous" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m. <strong>Family:</strong> <a href="#directory-and-password-sign-in">Directory and password sign-in</a>.</p>
-<p>Two or more directory groups share a name, so port49 ignores that name, and people do not get the access your policy gives it. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.</p>
+<p>Two or more directory groups share a name, so port49 ignores that name: people do not get the access your policy gives it, or keep access that a deny takes away. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.</p>
 <p><strong>Do:</strong> <a href="../../../troubleshoot/#read-the-log">Read the broker's log</a>: it lists the names. Use the group's full DN in the policy, or rename one.</p>
-<p><strong>Why this threshold:</strong> Grants that name one of these groups give nobody access, so one is enough. The metric covers the last hour.</p>
+<p><strong>Why this threshold:</strong> Grants that name one of these groups give nobody access, and a deny that names one may not apply, so one is enough. The metric covers the last hour.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_directory_group_names_ambiguous</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+</code></pre></div>
+<h3 id="port49_directory_walks_truncated">port49_directory_walks_truncated<a class="headerlink" href="#port49_directory_walks_truncated" title="Permanent link">&para;</a></h3>
+<p><strong>Severity:</strong> ticket. <strong>For:</strong> none. <strong>Family:</strong> <a href="#directory-and-password-sign-in">Directory and password sign-in</a>.</p>
+<p>port49 stopped looking up someone's nested groups at a limit (<code>max_depth</code> or 2000 groups) before it had checked every group. The groups it did not check give no access, and a deny or limit they carry is missing. The broker's log names the person.</p>
+<p>To bring them back, raise <code>max_depth</code>; at the 2000-group limit, narrow <code>groups_base_dn</code> or <code>group_filter</code>; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached.</p>
+<p><strong>Do:</strong> <a href="../../../troubleshoot/#read-the-log">Read the broker's log</a>: it names the person. Raise <a href="../config/port49d/#broker-directory-max_depth"><code>max_depth</code></a>; at the 2000-group limit, narrow <code>groups_base_dn</code> or <code>group_filter</code>; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached.</p>
+<p><strong>Why this threshold:</strong> A healthy install never cuts a walk, and a low <code>max_depth</code> set on purpose keeps the alert on. Each one is someone whose deeper groups were not checked, so a deny or limit given through them is missing.</p>
+<div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_directory_walks_truncated_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_directory_enrollment_store_lost">port49_directory_enrollment_store_lost<a class="headerlink" href="#port49_directory_enrollment_store_lost" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> 2m. <strong>Family:</strong> <a href="#directory-and-password-sign-in">Directory and password sign-in</a>.</p>

@@ -2418,6 +2418,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#check-who-built-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check who built it
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#from-a-package" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2433,17 +2444,6 @@
     <span class="md-ellipsis">
       
         From the archive
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#check-who-built-it" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check who built it
       
     </span>
   </a>
@@ -5524,6 +5524,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#check-who-built-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check who built it
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#from-a-package" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5539,17 +5550,6 @@
     <span class="md-ellipsis">
       
         From the archive
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#check-who-built-it" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check who built it
       
     </span>
   </a>
@@ -5592,6 +5592,12 @@
 <a href="../hardware-keys/#windows">WSL</a>.</p>
 <p>Get the files from the <a href="https://github.com/blanketfish/port49/releases">releases page</a>. Take the ones that start with <code>port49_</code>. The
 <code>port49-server</code> files are for servers: their <code>port49</code> can't read a YubiKey, and the two packages can't be on one computer.</p>
+<h2 id="check-who-built-it">Check who built it<a class="headerlink" href="#check-who-built-it" title="Permanent link">&para;</a></h2>
+<p>Check each file you download before you install it. This shows that port49's release workflow built it. It needs GitHub's <code>gh</code> tool, logged in:</p>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49_0.1.0_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0
+</code></pre></div>
+<p><strong>You should see</strong> <code>Verification succeeded</code>.</p>
 <h2 id="from-a-package">From a package<a class="headerlink" href="#from-a-package" title="Permanent link">&para;</a></h2>
 <p>On Debian and Ubuntu, use the <code>.deb</code>. It also installs the <a href="../python/">Python library</a> and the <a href="../ansible/">Ansible collection</a>:</p>
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49_0.1.0_amd64.deb
@@ -5609,19 +5615,19 @@ port49<span class="w"> </span>--version
 curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">base</span><span class="si">}</span><span class="s2">/port49_</span><span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span><span class="s2">_linux_amd64.tar.gz"</span>
 curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">base</span><span class="si">}</span><span class="s2">/SHA256SUMS"</span>
 sha256sum<span class="w"> </span>--ignore-missing<span class="w"> </span>-c<span class="w"> </span>SHA256SUMS
-tar<span class="w"> </span>-xzf<span class="w"> </span><span class="s2">"port49_</span><span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span><span class="s2">_linux_amd64.tar.gz"</span><span class="w"> </span>port49
+gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span><span class="s2">"port49_</span><span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span><span class="s2">_linux_amd64.tar.gz"</span><span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span><span class="s2">"refs/tags/v</span><span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span><span class="s2">"</span>
+</code></pre></div>
+<p><strong>You should see</strong> the archive's name with <code>: OK</code>, and <code>Verification succeeded</code>. Then install it from the same shell:</p>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>tar<span class="w"> </span>-xzf<span class="w"> </span><span class="s2">"port49_</span><span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span><span class="s2">_linux_amd64.tar.gz"</span><span class="w"> </span>port49
 sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0755</span><span class="w"> </span>port49<span class="w"> </span>/usr/local/bin/port49
 port49<span class="w"> </span>--version
 </code></pre></div>
-<p><strong>You should see</strong> the archive's name with <code>: OK</code>, then the release version.</p>
+<p><strong>You should see</strong> the release version.</p>
 <div class="admonition warning">
 <p class="admonition-title">Install it with mode <code>0755</code>, and no setgid bit or file capabilities</p>
 <p>With either of those, every <a href="../../reference/commands/port49/#port49-ssh"><code>port49 ssh</code></a> login fails, because <code>ssh</code> can't get the password from port49.</p>
 </div>
-<h2 id="check-who-built-it">Check who built it<a class="headerlink" href="#check-who-built-it" title="Permanent link">&para;</a></h2>
-<p>The checksum shows that the download is complete. To check that port49's release workflow built it, use GitHub's <code>gh</code> tool:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49_0.1.0_linux_amd64.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
-</code></pre></div>
 <h2 id="build-it-yourself">Build it yourself<a class="headerlink" href="#build-it-yourself" title="Permanent link">&para;</a></h2>
 <p>You need Go 1.26 or later. In <strong>the <code>port49</code> folder</strong>, build it. Without the tag, the client can't read a YubiKey:</p>
 <div class="highlight"><span class="filename">In the port49 folder</span><pre><span></span><code>go<span class="w"> </span>build<span class="w"> </span>-tags<span class="w"> </span>hwkey_dlopen<span class="w"> </span>-o<span class="w"> </span>port49<span class="w"> </span>./cmd/port49

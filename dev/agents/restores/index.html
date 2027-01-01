@@ -5557,6 +5557,16 @@ re-issued before any broker starts, and port49d starts after the first broker.</
 <td>Run it again.</td>
 </tr>
 <tr>
+<td>A reset of a second factor</td>
+<td>the old second factor works again</td>
+<td>Reset the person again once one broker runs, before port49d starts.</td>
+</tr>
+<tr>
+<td>An enrollment</td>
+<td>gone, so the person has no second factor, and can enroll one if enrolling is open to them</td>
+<td>They enroll again at once.</td>
+</tr>
+<tr>
 <td>The issuing CA record</td>
 <td>as it was at the snapshot. After a rotation since then, a broker refuses to start and names two fingerprints</td>
 <td><a href="../../operate/servers/restore/#issuing-ca-changed"><code>forget-issuing-ca</code></a>, once every broker holds the CA you want. Put back nothing of a CA that leaked.</td>

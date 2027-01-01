@@ -5573,7 +5573,9 @@
 </div>
 <div class="tabbed-block">
 <ol>
-<li>Admit only Prometheus and the kubelet to the ports, with a NetworkPolicy of your own. The chart has none.</li>
+<li>Admit only Prometheus and the kubelet to the ports, with a NetworkPolicy of your own. The chart has none. Start from
+   <a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/network-policy.yaml"><code>network-policy.yaml</code></a>: put your own networks in,
+   and apply it. We haven't tested it on a cluster.</li>
 <li>If you run the Prometheus Operator, set <code>prometheusRule.enabled: true</code> in <code>values.yaml</code> and run step 6's command of the
    <a href="../helm/#6-start-port49">Helm guide</a> with <code>helm upgrade</code>. This adds the scrapes and the alert rules, so go on to the check.</li>
 <li>Without the operator, add the jobs below to Prometheus.</li>

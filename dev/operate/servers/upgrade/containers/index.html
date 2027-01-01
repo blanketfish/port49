@@ -5636,8 +5636,8 @@
 <h1 id="upgrade-with-containers">Upgrade with containers<a class="headerlink" href="#upgrade-with-containers" title="Permanent link">&para;</a></h1>
 <p>Upgrade port49 where it runs in containers.</p>
 <div class="admonition warning">
-<p class="admonition-title">Nobody can log in on this host while port49d restarts</p>
-<p>Have the <a href="https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/">break-glass</a> password at hand.</p>
+<p class="admonition-title">port49d doesn't answer for about ten seconds while it restarts</p>
+<p>Devices then use their next TACACS+ server, or their local account. Upgrade one server at a time, and have the <a href="https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/">break-glass</a> password at hand.</p>
 </div>
 <p>Read the <a href="https://github.com/blanketfish/port49/releases">release notes</a> of every version you skip. They say whether you must change a role, a setting or a key
 (<a href="https://blanketfish.github.io/port49/latest/reference/versions/">how versions work</a>).</p>
@@ -5647,7 +5647,21 @@
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags
 git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
 </code></pre></div>
-<p>If git says that it would overwrite your edits in <code>config/</code>, copy those files aside, check out, and put them back.</p>
+<p>If git says that it would overwrite your edits, check out this way. Your files in <code>config/</code> stay as they are, and git merges your edits of <code>compose.yaml</code> into
+the new one:</p>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>cp<span class="w"> </span>-a<span class="w"> </span>config<span class="w"> </span>config.mine
+git<span class="w"> </span>checkout<span class="w"> </span>--<span class="w"> </span>config<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </span>-m<span class="w"> </span>v0.1.0
+cp<span class="w"> </span>-a<span class="w"> </span>config.mine/.<span class="w"> </span>config/<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>rm<span class="w"> </span>-r<span class="w"> </span>config.mine
+git<span class="w"> </span>diff<span class="w"> </span>--check
+</code></pre></div>
+<p><strong>You should see:</strong> nothing from the last command. If it says <code>leftover conflict marker</code>, you and the release changed the same lines of <code>compose.yaml</code>. Open the file, keep what
+you need of both versions, and delete the lines with <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code> and <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>. Then run <code>git reset -q</code>.</p>
+<p>Check that port49's release workflow built the release from the source you have. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.0<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--source-digest<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p><strong>You should see:</strong> <code>Verification succeeded</code>.</p>
 <h2 id="2-take-a-snapshot">2. Take a snapshot<a class="headerlink" href="#2-take-a-snapshot" title="Permanent link">&para;</a></h2>
 <p><a href="https://blanketfish.github.io/port49/latest/install/backups/">Save etcd</a>. Then save your config, which holds no secrets:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>cp<span class="w"> </span>-a<span class="w"> </span>config<span class="w"> </span>config.before-upgrade
@@ -5666,12 +5680,16 @@ docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w">
 <span class="w">  </span>--entrypoint<span class="w"> </span>sh<span class="w"> </span>etcd-init<span class="w"> </span>/etcd-root/roles.sh
 </code></pre></div>
 <h2 id="4-rebuild-and-restart">4. Rebuild and restart<a class="headerlink" href="#4-rebuild-and-restart" title="Permanent link">&para;</a></h2>
+<p>People sign in with a certificate, and <code>config/port49-broker.yaml</code> has <code>certificate_status: {disabled: true}</code>? A revoked certificate then still signs in. We
+recommend that you <a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/">choose OCSP or a CRL</a>.</p>
 <p>Build the new version and check your config with it. Nothing restarts yet:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>build
+docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup<span class="w">        </span><span class="c1"># the containers read a copy of config/, and this makes it</span>
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49d<span class="w"> </span>check-config
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>check-config
 </code></pre></div>
-<p>Each check must end with <code>0 refusals</code>. If not, <a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart">fix what it names</a> first. Then restart, which ends the
+<p>Each check must end with <code>0 refusals</code>. If not, <a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart">fix what it names</a> first, and run
+the last three commands again. Then restart, which ends the
 sessions in flight:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 docker<span class="w"> </span>compose<span class="w"> </span>ps
@@ -5685,16 +5703,24 @@ docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">ex
 </code></pre></div>
 <p>Then <a href="https://blanketfish.github.io/port49/latest/operate/check-health/">check that everything is healthy</a>.</p>
 <h2 id="5-go-back-if-the-new-version-wont-start">5. Go back if the new version won't start<a class="headerlink" href="#5-go-back-if-the-new-version-wont-start" title="Permanent link">&para;</a></h2>
-<p>Check out the old release, put your copies back, and rebuild. Keep the <code>/*</code> in the <code>cp</code> line: without it nothing is replaced, and <code>cp</code> gives no error. If the
-release notes say that the encryption key changed, follow them instead. We haven't tested going back.</p>
+<p>Check out the old release. Your files in <code>config/</code> stay as they are, so today's policy and keys stay in force. If the release notes say that the
+encryption key changed, follow them instead. We haven't tested going back.</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>git<span class="w"> </span>checkout<span class="w"> </span>v&lt;old-version&gt;
-cp<span class="w"> </span>-a<span class="w"> </span>config.before-upgrade/*<span class="w"> </span>config/
-cp<span class="w"> </span>-a<span class="w"> </span>.env.before-upgrade<span class="w"> </span>.env<span class="w">        </span><span class="c1"># if you made one</span>
-docker<span class="w"> </span>compose<span class="w"> </span>build
+</code></pre></div>
+<p>If git says that it would overwrite your edits, do as in step 1. Then build the old version and check your config with it:</p>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>build
+docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49d<span class="w"> </span>check-config
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>check-config
-docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
+<p>Each check must end with <code>0 refusals</code>. If one refuses a file, copy only that file from
+<code>config.before-upgrade</code>, make the changes in it that you have made since, and run the last three commands again. Then restart:</p>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Never copy the whole folder back</p>
+<p>That brings back every person and every key you have taken out since.</p>
+</div>
 <h2 id="6-two-groups-of-servers">6. Two groups of servers<a class="headerlink" href="#6-two-groups-of-servers" title="Permanent link">&para;</a></h2>
 <p>If you run two separate stacks, for example a lab and production, upgrade one, check it, then the other.</p>
 
