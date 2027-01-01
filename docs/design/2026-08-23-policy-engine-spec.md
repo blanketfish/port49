@@ -10601,7 +10601,9 @@ certificate while the certificate is valid.
   the browser: it carries `state`, the `nonce` (a public key's hash) and the `code_challenge`. It is
   not a credential, but its `state` must not leave this user, since whoever holds it can complete
   this sign-in with their own account (a login CSRF; RFC 6749 §10.12). So the login prints the
-  principal it was issued for.
+  principal it was issued for. The launchers (`$BROWSER`, `xdg-open`, `open`) take the whole address
+  as an argument, so on a computer other people use too, the `state` is in the browser's command
+  line, which they can read; there the sign-in uses `--no-browser` (2026-12-31, client review L1).
 - **21. The agent.** Unchanged but in two points. Its process exits at the certificate's end when
   that comes before `max_session_age`, saying so; a request past it meets the broker's refusal of
   an expired certificate, as on every certificate path. It makes itself non-dumpable on Linux and
@@ -12845,6 +12847,13 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   UserKnownHostsFile=<file> -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o
   PreferredAuthentications=none -o PubkeyAuthentication=no -o IdentityAgent=none -o IdentitiesOnly=yes
   -o ConnectTimeout=15 -- <address> exit`, so it ignores the operator's ssh configuration.*
+  Each node's keys are also filed under its name (2026-12-31, client review M1): every name is filed as
+  `node+<name>` (lower case), a prefix no device name can hold, so that the entry never speaks for a host or
+  an address that the user's own ssh knows. A node whose name's keys and address's keys share none is asked once
+  more for a key of the name's types, into a file of its own; if that is not the name's key too, it
+  gets no token and is named with the command to run after a real replacement. An address that does
+  not answer files nothing. A node with no key under its name takes the address's, which is the same
+  trust as a first contact.
 - **10. Velero** is named in the chart README only if L89 passes. The example uses file-system backup
   (the node agent), because kind has no snapshot-capable CSI driver; CSI snapshots stay unmeasured
   and unnamed. The backup holds the broker's

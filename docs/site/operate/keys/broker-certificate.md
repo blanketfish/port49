@@ -5,17 +5,17 @@ description: Give the broker a new certificate for the address people connect to
 
 # Replace the broker's HTTPS certificate
 
-Give the broker a new certificate before the old one ends. People's computers check it each time they connect. When it ends, everyone's
-session ends too, and nobody gets a token for any device.
+Replace the broker's certificate before the old one ends. When it ends, everyone's
+session ends.
 
 An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) warns 30 days before.
 
 ## If it leaked {#leaked}
 
-1. **Close the access that leaked it,** or the new one leaks too.
-2. **Shut the old certificate out.** A new one alone doesn't: whoever has the key can pose as the broker until the old one ends.
+1. **Close the access that leaked it,** or the new one leaks.
+2. **Shut the old certificate out.** A new one alone doesn't.
    [Revoke it, or move to another CA](#leaked-steps).
-3. **Look at who signed in since the leak.** If people sign in with a directory password, have each of them change it.
+3. **Look at who signed in since the leak.** Whoever signs in with a directory password changes it.
 
 ## With the same CA {#with-the-same-ca}
 
@@ -52,17 +52,15 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
         **By hand,** make the Secret
         `port49-broker-tls` again with the command of the install and `--dry-run=client -o yaml | kubectl apply -f -` at its end. Keep every entry it had.
 
-        Kubernetes hands the new Secret to the pods within about two minutes, and each broker takes it within one more. Don't restart the brokers.
+       
 
-3. Wait for the broker to take it (with Helm, up to three minutes). Then, on **your computer**, check that the broker shows the new one. `Could not find certificate` or the old date means that it isn't taken yet: try again. If the broker's log says `can't be read again` or `is not used`, it names why, and the old certificate stays in use. Correct the files before the next restart: the broker doesn't start with them. With several brokers, put
-   each server's own name in `-connect`.
+3. Wait for the broker to take it (with Helm, up to three minutes). Then, on **your computer**, check that it shows the new one. `Could not find certificate` or the old date means it isn't taken yet: try again. If the broker's log says `can't be read again` or `is not used`, it names why and keeps the old certificate. Correct the files before the next restart. With several brokers, put each server's own name in `-connect`.
 
     ```sh title="On your computer"
     openssl s_client -connect broker.example.com:8443 </dev/null 2>/dev/null | openssl x509 -noout -enddate
     ```
 
-[`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) finds a missing file or a wrong mode. It doesn't read the private key, so it can't tell you that the key
-belongs to another certificate. The broker's log does, within two minutes.
+[`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) finds a missing file or a wrong mode. The broker's log tells within two minutes if the key belongs to another certificate.
 
 ## From another CA {#another-ca}
 
@@ -158,8 +156,13 @@ People's computers know only the old CA. Teach them the new one first, or everyo
 ## After a leak: shut the old certificate out {#leaked-steps}
 
 - **Your CA has a revocation list:** [replace the certificate](#with-the-same-ca), with a new private key, and revoke the old one at your CA. port49's client refuses a revoked
-  certificate. Set [`broker_crl: require`](../../reference/config/client.md#broker_crl) too, so that it also refuses when it can't read the list.
-- **You made the CA with our example, or the CA's own key leaked:** no list helps. [Move to another CA](#another-ca) at once, and replace the file that
-  [`broker_ca`](../../reference/config/client.md#broker_ca) names on every computer and in every script. A computer that still has the old file can still be fooled.
+  certificate. Set [`broker_crl: require`](../../reference/config/client.md#broker_crl) too, so that it also refuses when it can't read the list. Publish the list so that it is good for a day: a computer that can't
+  fetch a new one keeps the old one until it ends.
+- **You made the CA with our example, or the CA's own key leaked:** no list helps. Don't use the bundle of [another CA](#another-ca): it keeps trusting the old CA. In this order:
+    1. Take any [`tls_ca_bundle_file`](../../reference/config/port49d.md#broker-tls_ca_bundle_file) out of the broker's configuration and restart the brokers ([commands](#another-ca), step 5). With it set, they refuse a certificate from another CA.
+    2. Put a certificate from a new CA in place as [above](#with-the-same-ca).
+    3. Replace the file that [`broker_ca`](../../reference/config/client.md#broker_ca) names on every computer and in every script. Until then, nobody there can sign in, but an impostor can fool them.
+
+Then have everyone run [`port49 logout`](../../reference/commands/port49.md#port49-logout), delete `~/.port49/broker_ca/`, and run [`port49 login`](../../reference/commands/port49.md#port49-login): a running agent keeps the old CA, and the folder may hold an impostor's.
 
 We haven't tested moving to another CA with External Secrets.

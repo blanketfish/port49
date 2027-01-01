@@ -26,7 +26,7 @@ host. Three files fit together:
 ## 1. What runs where
 
 Oxidized and `port49-oxidized-run` run on one host, under one user. The workload certificate and
-its key are that user's files. Cron runs the wrapper once per backup window:
+its key are that user's files. The host has no other users: Oxidized's web interface listens on `127.0.0.1:8888` without a sign-in, so anyone on the host can read every backup through it. Cron runs the wrapper once per backup window:
 
 ```text title="crontab"
 17 2 * * *  PORT49_BROKER=https://broker.example.com:8443 PORT49_BROKER_CA=... \
@@ -241,9 +241,30 @@ through a jump host or a `ProxyCommand`, or one saved under a `HostKeyAlias`, is
 that device's key with your own tooling (`ssh-keyscan`, or ssh with your config); the wrapper then finds
 it listed and leaves it alone. Only IP literals are visited.
 
-- **A listed node is never visited.** A changed key stays refused until you remove its line
-  (`ssh-keygen -R <address>`) after checking the change. The wrapper stays green for it: the symptom is
-  one node whose backups stop, and Oxidized's log says `Net::SSH::HostKeyMismatch` for it. Look there.
+- **A node's key is filed under its name and its address.** An address that known_hosts has keys for
+  is not visited. A node with no key under its name takes the keys of its address. That is how an
+  installation whose entries are by address alone is taken over with no step: the first run files each
+  under the node's name and believes what is saved for the address then, so a device given a false
+  address by then has the false key filed. Compare the addresses with your records before that run.
+  Every name is filed as `node+` and the name, such as `node+core1`. No device name can hold the `+`, so a device named like a real host (`git.example.com`) never gets that host's entry in the user's `known_hosts`.
+- **A node that moves is checked against its own key.** With the same key it is backed up with no step.
+  If the keys of the name and of the address share none, the script asks the device once more, for the
+  key types filed under its name, into a file of its own. That finds a device with a new key type, and a
+  device at an address that another device had. The visit has its own host-key budget, apart from the visits': a run can take twice `OXIDIZED_HOSTKEY_BUDGET`. A node nobody could ask for want of time is left out with a line that says so, and the next run asks it. A run that asked mints again afterwards, so that no token is old. If the key
+  is still not the name's, the node gets no token and is left out of `router.db`, the address's entries
+  are removed, and stderr says which node and gives the command for after a real replacement:
+  `ssh-keygen -R node+<name> -f <known_hosts>`. The run exits 1. An address that does not answer files
+  nothing: the node is named and tried at the next window. A changed key at a listed address is
+  refused by Oxidized, and its log says `Net::SSH::HostKeyMismatch`; run `ssh-keygen -R` with `-f` for `node+<name>`
+  and for the address after checking the change.
+- **A file that can't be written** is said, the run exits 1, and the devices whose keys already match are
+  backed up. No first contact is accepted that can't be saved. If the address's key of a refused node
+  can't be removed, that node is left out with the reason from `ssh-keygen` (a line it can't read, or no
+  permission), the others are backed up, and the run exits 1. If a refused node can't be taken out of
+  `router.db`, the run exits 75 before any token is given out.
+- **Names that differ only in case** count as one in `known_hosts`: the second device gets no token.
+  With `PORT49_SCOPE`, a device renamed and moved in one step is a new name, so its first key is accepted as
+  a first contact; a list in `OXIDIZED_NODES` prevents that.
 - **The sweep is bounded.** The visits run `OXIDIZED_HOSTKEY_JOBS` at a time (default 32) and none
   starts after `OXIDIZED_HOSTKEY_BUDGET` seconds (default 600), nor runs past it. A node not reached is
   named on stderr, the run exits 1, and the node is tried again at the next window; this window its
@@ -314,7 +335,7 @@ it listed and leaves it alone. Only IP literals are visited.
   because its output line would hold a control character. Its line on stderr says why; the rest
   are queued. A node whose platform has no Oxidized model in the script (add one in `OXIDIZED_MODELS`,
   section 5b), or whose name is outside `A-Z a-z 0-9 . _ -`, is skipped with a line and exits 1 the same
-  way; when the run reaches its end, its last line says how many devices were skipped and not backed up, and other
+  way, as is a node whose key is not the one filed for its name (section 7a); when the run reaches its end, its last line says how many devices were skipped and not backed up, and other
   lines may name more. A run that stops before its end (75, 77, a fault) gives no number. A run that has both a
   node of this kind (1) and a failed queue or reload (75) exits 75: 75 takes precedence over 1,
   and the stderr lines name every node either way.

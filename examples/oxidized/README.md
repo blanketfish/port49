@@ -10,6 +10,8 @@ You need:
 
 Do everything on the **backup server** as the user that Oxidized runs as, unless a step says something else.
 
+The backup server must have no other users. Oxidized's web interface listens on `127.0.0.1:8888` without a sign-in, and anyone on the server can read every backup through it.
+
 | File here | What it is |
 |---|---|
 | `policy.yaml` | the subject, roles, scopes and grants to add to your policy |
@@ -39,7 +41,7 @@ port49 workload identity --broker https://broker.example.com:8443 \
 1. Copy `config` to `~/.config/oxidized/config`, and start Oxidized. Keep `secure: true`: with any other value, Oxidized accepts a device whose SSH host key changed.
 2. Write the devices to back up in `/etc/port49/oxidized-nodes`, one name on each line, as port49 has them.
 3. Copy `port49-oxidized-run` to `/usr/local/bin/`, with mode 0755.
-4. Let only this user read Oxidized's folder: `chmod 700 ~/.config/oxidized`. Guard every copy of it the same way.
+4. Let only this user read Oxidized's folder: `chmod 700 ~/.config/oxidized`. Guard every copy of it the same way. The folder is then closed to other users, but Oxidized's web interface is not: it shows every backup to anyone on the server (see the top of this page).
 
 **Secrets in the backups.** `config` has `remove_secret: true`, so Oxidized leaves out the secrets it knows: passwords, TACACS+ keys and SNMP secrets in their common forms. It doesn't know every form:
 
@@ -128,11 +130,27 @@ The script says which device and why. Its exit code says what to do:
 |---|---|---|
 | 1 | Some devices weren't backed up. | Read the line for each device. |
 | 2 | A setting is wrong, or `ssh`, `ssh-keygen` or `timeout` is missing. | Correct it. |
-| 75 | The broker or Oxidized didn't answer in time. | Nothing: the next run tries again. If it stays, check the broker. |
+| 75 | The broker or Oxidized didn't answer in time, or the list of devices can't be written. | Nothing: the next run tries again. If it stays, check the broker, and that the disk isn't full. |
 | 77 | port49 refused the server, for example because its certificate expired. | Read the line, and renew the certificate or correct the policy. |
 
-- **One device stops being backed up:** look in Oxidized's log for `Net::SSH::HostKeyMismatch`. The device's SSH host key changed. Find out why, then remove the old one with
-  `ssh-keygen -R <address>`.
+- **A device is left out, and the line says its key isn't the key at its address:** the script saves each device's SSH host key under its name and under its address. It asked the device again, and the key is not the one saved for the name. The address may belong to another device, so no password is given out for it. Check the address in your inventory. If the device was replaced on purpose, run the command the line gives, on **the backup server**. The next run saves the new key.
+- **One device stops being backed up with no such line:** look in Oxidized's log for `Net::SSH::HostKeyMismatch`. The device's SSH host key changed. Find out why, then run on **the backup server**, with the name and the address of the device:
+
+  ```sh
+  ssh-keygen -R node+<name> -f ~/.ssh/known_hosts
+  ssh-keygen -R <address> -f ~/.ssh/known_hosts
+  ```
+
+  The script files each device's keys as `node+` and its name, such as `node+core1`, so that a device named like a real host never gets that host's entry in your `known_hosts`.
+
+- A device that gets a new address needs nothing, and neither does one that gets an additional kind of key. A device that no longer has its old kind of key, and has a new one, is left out at a new address: run the command the line gives.
+- **The line says known_hosts can't be written:** give the user the script runs as write access to the file. Devices whose keys already match are still backed up; a new device isn't until its key can be saved.
+- **The line says the key saved for an address can't be removed:** it gives the reason from `ssh-keygen`, such as a line in `known_hosts` that it can't read (a cut line, or an old `ssh-dss` key) or a file or folder you can't write. That device gets no password and is left out; the others are backed up and the run exits 1. Correct the file, and the next run tries again.
+- **The run exits 75 and says a refused device can't be taken out of the list:** the disk is full, or the files beside `router.db` can't be written. Nobody was given a password, and nothing was changed. Correct it, and the next run tries again.
+
+**The first run on a server that already has host keys** believes the key saved for each address, and saves it under the device's name. If somebody had given a device a false address by then, that key is the false address's. Before that run, compare the addresses in your inventory with your own records.
+
+Two devices whose names differ only in case count as one: the second gets no password. With `PORT49_SCOPE`, a device that is renamed and moved to another address in one step is a new device, and its first key is accepted as a first contact; a list of names in `/etc/port49/oxidized-nodes` prevents that.
 
 To stop the backups' access, run `port49 revoke --principal` with the name in the certificate, and revoke the certificate at your CA.
 
