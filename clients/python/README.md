@@ -1,9 +1,12 @@
 # port49 for Python
 
-Log in to network devices from a Python script with port49, with Netmiko or your own SSH library. No password is stored in the script:
+Log in to network devices from a Python script, with Netmiko or your own SSH library. No password is stored in the script:
 the library runs the `port49` command, which gets a new password for each login.
 
-You need Python 3.10 or later and the [`port49` client](https://blanketfish.github.io/port49/latest/use/install-client/) on the computer that runs the script.
+The computer that runs the script needs:
+
+- Python 3.10 or later
+- [the `port49` client](https://blanketfish.github.io/port49/latest/use/install-client/)
 
 ## Install
 
