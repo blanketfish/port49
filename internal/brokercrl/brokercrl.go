@@ -113,6 +113,8 @@ type Checker struct {
 	note     func(string)
 	slowSaid bool
 	failSaid bool
+
+	loads sync.WaitGroup // asks under way, for a test to wait for
 }
 
 // said calls note with msg, once for each flag, and says whether a note is set.
@@ -373,7 +375,9 @@ func (s *set) refresh(c *Checker) {
 		ctx, cancel = context.WithTimeout(context.Background(), slowLimit)
 	}
 	done := make(chan struct{})
+	c.loads.Add(1)
 	go func() {
+		defer c.loads.Done()
 		defer close(done)
 		errs := s.chk.LoadEach(ctx)
 		cancel()
