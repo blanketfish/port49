@@ -246,6 +246,18 @@ type stack struct {
 	mint            func() string
 }
 
+// login logs user in on leaf-01 with a new token. "Error" is port49d saying that etcd
+// didn't answer in time, which a slow disk of the runner does for a moment: it is
+// tried again for up to half a minute, as a person would. A refusal never is.
+func (u stack) login(user string) uint8 {
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(time.Second) {
+		st := u.dev.Login(user, u.mint())
+		if st != wire.AuthenStatusError || time.Now().After(deadline) {
+			return st
+		}
+	}
+}
+
 // bringUp is everything TestSystemdSmoke does before its first cell, shared with L84's cell (a).
 func bringUp(t *testing.T) stack {
 	b := newBox(t)

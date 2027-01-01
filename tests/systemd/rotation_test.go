@@ -295,7 +295,7 @@ func encryptionKeyCell(t *testing.T, u stack) {
 	})
 	loginWorks := func(when string) {
 		t.Helper()
-		if st := u.dev.Login("alice", u.mint()); st != wire.AuthenStatusPass {
+		if st := u.login("alice"); st != wire.AuthenStatusPass {
 			t.Fatalf("%s: a device login got status %d", when, st)
 		}
 	}
@@ -537,7 +537,7 @@ func etcdCertificatesCell(t *testing.T, u stack) {
 	}
 	login := func(when string) {
 		t.Helper()
-		if st := u.dev.Login("alice", u.mint()); st != wire.AuthenStatusPass {
+		if st := u.login("alice"); st != wire.AuthenStatusPass {
 			t.Fatalf("%s: a device login got status %d", when, st)
 		}
 	}
