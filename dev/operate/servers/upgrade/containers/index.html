@@ -5645,20 +5645,20 @@
 <h2 id="1-check-out-the-release">1. Check out the release<a class="headerlink" href="#1-check-out-the-release" title="Permanent link">&para;</a></h2>
 <p>Use a release, never a branch, which can hold unreleased code:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags
-git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
+git<span class="w"> </span>checkout<span class="w"> </span>v0.1.1
 </code></pre></div>
 <p>If git says that it would overwrite your edits, check out this way. Your files in <code>config/</code> stay as they are, and git merges your edits of <code>compose.yaml</code> into
 the new one:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>cp<span class="w"> </span>-a<span class="w"> </span>config<span class="w"> </span>config.mine
-git<span class="w"> </span>checkout<span class="w"> </span>--<span class="w"> </span>config<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </span>-m<span class="w"> </span>v0.1.0
+git<span class="w"> </span>checkout<span class="w"> </span>--<span class="w"> </span>config<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </span>-m<span class="w"> </span>v0.1.1
 cp<span class="w"> </span>-a<span class="w"> </span>config.mine/.<span class="w"> </span>config/<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>rm<span class="w"> </span>-r<span class="w"> </span>config.mine
 git<span class="w"> </span>diff<span class="w"> </span>--check
 </code></pre></div>
 <p><strong>You should see:</strong> nothing from the last command. If it says <code>leftover conflict marker</code>, you and the release changed the same lines of <code>compose.yaml</code>. Open the file, keep what
 you need of both versions, and delete the lines with <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code> and <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>. Then run <code>git reset -q</code>.</p>
 <p>Check that port49's release workflow built the release from the source you have. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.0<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.1<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--source-digest<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <p><strong>You should see:</strong> <code>Verification succeeded</code>.</p>

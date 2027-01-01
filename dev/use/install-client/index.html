@@ -5594,23 +5594,23 @@
 <code>port49-server</code> files are for servers: their <code>port49</code> can't read a YubiKey, and the two packages can't be on one computer.</p>
 <h2 id="check-who-built-it">Check who built it<a class="headerlink" href="#check-who-built-it" title="Permanent link">&para;</a></h2>
 <p>Check each file you download before you install it. This shows that port49's release workflow built it. It needs GitHub's <code>gh</code> tool, logged in:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49_0.1.0_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49_0.1.1_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1
 </code></pre></div>
 <p><strong>You should see</strong> <code>Verification succeeded</code>.</p>
 <h2 id="from-a-package">From a package<a class="headerlink" href="#from-a-package" title="Permanent link">&para;</a></h2>
 <p>On Debian and Ubuntu, use the <code>.deb</code>. It also installs the <a href="../python/">Python library</a> and the <a href="../ansible/">Ansible collection</a>:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49_0.1.0_amd64.deb
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49_0.1.1_amd64.deb
 port49<span class="w"> </span>--version
 </code></pre></div>
 <p>On Fedora and RHEL, use the <code>.rpm</code>, which has the collection but not the Python library:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>./port49_0.1.0_amd64.rpm
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>./port49_0.1.1_amd64.rpm
 port49<span class="w"> </span>--version
 </code></pre></div>
 <p><strong>You should see</strong> the release version.</p>
 <h2 id="from-the-archive">From the archive<a class="headerlink" href="#from-the-archive" title="Permanent link">&para;</a></h2>
 <p>Use this on a Mac, or on Linux without a package. On a Mac, write <code>darwin</code> for <code>linux</code>, and <code>shasum -a 256</code> for <code>sha256sum</code>:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code><span class="nv">PORT49_VERSION</span><span class="o">=</span><span class="m">0</span>.1.0
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code><span class="nv">PORT49_VERSION</span><span class="o">=</span><span class="m">0</span>.1.1
 <span class="nv">base</span><span class="o">=</span><span class="s2">"https://github.com/blanketfish/port49/releases/download/v</span><span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span><span class="s2">"</span>
 curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">base</span><span class="si">}</span><span class="s2">/port49_</span><span class="si">${</span><span class="nv">PORT49_VERSION</span><span class="si">}</span><span class="s2">_linux_amd64.tar.gz"</span>
 curl<span class="w"> </span>-fsSLO<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">base</span><span class="si">}</span><span class="s2">/SHA256SUMS"</span>

@@ -5893,24 +5893,76 @@ parts, and what you must protect yourself.</p>
 <p>port49 is a TACACS+ server. People sign in once with your company's sign-in. For each device they get a <strong>token</strong>, a password that works only on that
 device. Your devices need nothing new. <a href="../../start/how-a-login-works/">How a login works</a> has the steps.</p>
 <h2 id="parts">The parts and the lines between them<a class="headerlink" href="#parts" title="Permanent link">&para;</a></h2>
-<div class="highlight"><span class="filename">The numbers are the lines of the table below</span><pre><span></span><code> identity provider      directory      NetBox or Nautobot
-     |       |              |                  |
-     1       +------ 1 --+  2                  3
-     |                   |  |                  |
- person's computer --- 4 -- broker --- 5 --- inventory service
- or workload                |                  |
-     |                      6                  5
-     |                      |                  |
-     |                     etcd                |
-     |                      |                  |
-     7                      6                  |
-     |                      |                  |
-     |                    port49d -------------+
-     |                      |
-     |                      8
-     |                      |
-     +------------------- device
-</code></pre></div>
+<figure class="p49-diagram" markdown="0">
+<svg viewBox="0 0 800 560" role="img" aria-labelledby="parts-title parts-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="parts-title">The parts of port49 and the numbered lines between them</title>
+<desc id="parts-desc">1: the identity provider to the person and to the broker. 2: the broker to the directory. 3: the inventory service to NetBox or Nautobot. 4: the person or workload to the broker. 5: the broker and port49d to the inventory service. 6: the broker and port49d to etcd. 7: the person or workload to the device. 8: the device to port49d.</desc>
+<rect class="zone" x="10" y="10" width="780" height="112" rx="10"/>
+<text class="zone-name" x="24" y="32">What you already have</text>
+<rect class="zone own" x="290" y="172" width="500" height="378" rx="10"/>
+<text class="zone-name" x="728" y="194">port49</text>
+<path class="line" d="M110 102 V232"/>
+<path class="line" d="M200 88 L 330 232"/>
+<path class="line" d="M400 102 V232"/>
+<path class="line" d="M680 102 V232"/>
+<path class="line" d="M200 262 H310"/>
+<path class="line" d="M490 262 H590"/>
+<path class="line" d="M680 292 V500 H490"/>
+<path class="line" d="M400 292 V350"/>
+<path class="line" d="M400 410 V470"/>
+<path class="line" d="M110 292 V470"/>
+<path class="line" d="M200 500 H310"/>
+<rect class="part" x="20" y="42" width="180" height="60" rx="6"/>
+<text class="name" x="110" y="78">Identity provider</text>
+<rect class="part" x="310" y="42" width="180" height="60" rx="6"/>
+<text class="name" x="400" y="69">Directory</text>
+<text class="sub" x="400" y="88">LDAP or AD</text>
+<rect class="part" x="590" y="42" width="180" height="60" rx="6"/>
+<text class="name" x="680" y="78">NetBox or Nautobot</text>
+<rect class="part" x="20" y="232" width="180" height="60" rx="6"/>
+<text class="name" x="110" y="259">Person or workload</text>
+<text class="sub" x="110" y="278">computer or script</text>
+<rect class="part own" x="310" y="232" width="180" height="60" rx="6"/>
+<text class="name" x="400" y="259">Broker</text>
+<text class="sub" x="400" y="278">hands out tokens</text>
+<rect class="part own" x="590" y="232" width="180" height="60" rx="6"/>
+<text class="name" x="680" y="259">Inventory service</text>
+<text class="sub" x="680" y="278">signs the device list</text>
+<rect class="part own" x="310" y="350" width="180" height="60" rx="6"/>
+<text class="name" x="400" y="377">etcd</text>
+<text class="sub" x="400" y="396">tokens and sessions</text>
+<rect class="part own" x="310" y="470" width="180" height="60" rx="6"/>
+<text class="name" x="400" y="497">port49d</text>
+<text class="sub" x="400" y="516">answers the devices</text>
+<rect class="part" x="20" y="470" width="180" height="60" rx="6"/>
+<text class="name" x="110" y="497">Device</text>
+<text class="sub" x="110" y="516">router, switch, firewall</text>
+<circle class="dot" cx="110" cy="167" r="13"/>
+<text class="num" x="110" y="172">1</text>
+<circle class="dot" cx="252" cy="146" r="13"/>
+<text class="num" x="252" y="151">1</text>
+<circle class="dot" cx="400" cy="147" r="13"/>
+<text class="num" x="400" y="152">2</text>
+<circle class="dot" cx="680" cy="147" r="13"/>
+<text class="num" x="680" y="152">3</text>
+<circle class="dot" cx="245" cy="262" r="13"/>
+<text class="num" x="245" y="267">4</text>
+<circle class="dot" cx="540" cy="262" r="13"/>
+<text class="num" x="540" y="267">5</text>
+<circle class="dot" cx="680" cy="396" r="13"/>
+<text class="num" x="680" y="401">5</text>
+<circle class="dot" cx="400" cy="321" r="13"/>
+<text class="num" x="400" y="326">6</text>
+<circle class="dot" cx="400" cy="440" r="13"/>
+<text class="num" x="400" y="445">6</text>
+<circle class="dot" cx="110" cy="381" r="13"/>
+<text class="num" x="110" y="386">7</text>
+<circle class="dot" cx="245" cy="500" r="13"/>
+<text class="num" x="245" y="505">8</text>
+</svg>
+<figcaption>The numbers are the lines of the table below.</figcaption>
+</figure>
+
 <p>The broker hands out tokens. port49d checks them and answers the devices. Each part is a trust boundary: it checks who is at the other end of
 every line below.</p>
 <table>

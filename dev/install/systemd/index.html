@@ -5745,12 +5745,12 @@ uses its example files. Nothing starts by itself.</p>
 <li>Download the <code>.deb</code> or <code>.rpm</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a>.</li>
 <li>
 <p>Check that port49's release workflow built it. This needs the <code>gh</code> CLI, logged in to GitHub. You can run it on any computer, such as <strong>your computer</strong>:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.0_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.1_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1
 </code></pre></div>
 <p><strong>You should see:</strong> <code>Verification succeeded</code>.
 3. Install it on <strong>the port49d server</strong>, and on <strong>every etcd server</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d and broker servers, and every etcd server</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_0.1.0_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm, with your rpm tool</span>
+<div class="highlight"><span class="filename">On the port49d and broker servers, and every etcd server</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_0.1.1_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm, with your rpm tool</span>
 systemctl<span class="w"> </span>list-unit-files<span class="w"> </span><span class="s1">'port49*'</span>
 </code></pre></div>
 <p><strong>You should see:</strong> three units, all <code>disabled</code>. <code>port49-inventory</code> is optional and stays off.</p>

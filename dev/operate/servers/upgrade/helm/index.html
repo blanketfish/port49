@@ -5667,15 +5667,15 @@
 <h2 id="1-check-out-the-release">1. Check out the release<a class="headerlink" href="#1-check-out-the-release" title="Permanent link">&para;</a></h2>
 <p>The chart comes from your <code>port49</code> folder. Use a release, never a branch, which can hold unreleased code:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags
-git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
+git<span class="w"> </span>checkout<span class="w"> </span>v0.1.1
 </code></pre></div>
-<p>Download <code>port49-server_0.1.0_linux_&lt;arch&gt;.tar.gz</code> into the same folder too, if step 3 applies. Then check that port49's release workflow built both the
+<p>Download <code>port49-server_0.1.1_linux_&lt;arch&gt;.tar.gz</code> into the same folder too, if step 3 applies. Then check that port49's release workflow built both the
 archive and the image, and the image from the source you have. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.0<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.1<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--source-digest<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
-gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.0_linux_&lt;arch&gt;.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0
+gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.1_linux_&lt;arch&gt;.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1
 </code></pre></div>
 <p><strong>You should see:</strong> <code>Verification succeeded</code> for each.</p>
 <h2 id="2-take-a-snapshot">2. Take a snapshot<a class="headerlink" href="#2-take-a-snapshot" title="Permanent link">&para;</a></h2>

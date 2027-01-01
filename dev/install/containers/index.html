@@ -5745,11 +5745,11 @@ throwaway certificates, use <a href="https://blanketfish.github.io/port49/latest
 <li>
 <p>On <strong>the port49d server</strong>, get the release:</p>
 <p><div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/blanketfish/port49.git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>port49
-git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
+git<span class="w"> </span>checkout<span class="w"> </span>v0.1.1
 </code></pre></div>
 2. Check that port49's release workflow built the release from the source you have. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.0<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.1<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--source-digest<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <p><strong>You should see:</strong> <code>Verification succeeded</code>.

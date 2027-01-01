@@ -5822,14 +5822,14 @@ name <code>port49</code>, and <code>port49-etcd</code> for etcd.</p>
 <li>
 <p>Get the release:</p>
 <p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/blanketfish/port49.git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>port49
-git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
+git<span class="w"> </span>checkout<span class="w"> </span>v0.1.1
 </code></pre></div>
-2. Download <code>port49-server_0.1.0_linux_&lt;arch&gt;.tar.gz</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a> into this folder.
+2. Download <code>port49-server_0.1.1_linux_&lt;arch&gt;.tar.gz</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a> into this folder.
 3. Check that port49's release workflow built it, and the image from the source you have. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.0_linux_&lt;arch&gt;.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0
-gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.0<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.0<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.1_linux_&lt;arch&gt;.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1
+gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.1<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--source-digest<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <p><strong>You should see:</strong> <code>Verification succeeded</code>, twice. Then unpack <code>port49d</code> and put it in your <code>PATH</code>.
