@@ -113,7 +113,7 @@ func TestTheOutdatedNoticeOverrideHardCodesNoColor(t *testing.T) {
 	if cfg.Extra.Version.Provider != "mike" || cfg.Extra.Version.Default != "latest" {
 		t.Errorf("mkdocs.yml extra.version is %+v, want provider mike and default latest", cfg.Extra.Version)
 	}
-	// the one stylesheet sets the page width and marks the tab of the current area
+	// the one stylesheet sets the page width, marks the tab of the current area and colors the diagrams
 	if len(cfg.ExtraCSS) != 1 || cfg.ExtraCSS[0] != "stylesheets/extra.css" {
 		t.Fatalf("mkdocs.yml extra_css is %v, want only stylesheets/extra.css", cfg.ExtraCSS)
 	}
@@ -122,9 +122,15 @@ func TestTheOutdatedNoticeOverrideHardCodesNoColor(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := string(css)
-	for _, bad := range []string{"@import", "url(", "hsl(", "shadow", "fill"} {
+	for _, bad := range []string{"@import", "url(", "hsl(", "shadow"} {
 		if strings.Contains(c, bad) {
-			t.Errorf("stylesheets/extra.css holds %q: it sets the page width and marks the current tab, no more", bad)
+			t.Errorf("stylesheets/extra.css holds %q: it sets the page width, marks the current tab and colors the diagrams, no more", bad)
+		}
+	}
+	// A diagram's colors are the theme's own, so it follows light and dark.
+	for _, m := range regexp.MustCompile(`(?m)^\s*(?:fill|stroke):\s*(.+);$`).FindAllStringSubmatch(c, -1) {
+		if m[1] != "none" && !regexp.MustCompile(`^var\(--md-[a-z-]+\)$`).MatchString(m[1]) {
+			t.Errorf("stylesheets/extra.css draws with %q, which is not a color of the theme", m[1])
 		}
 	}
 	// The mark on the current tab reads the same in light and dark: it takes the theme's text color, or white over the

@@ -18,3 +18,68 @@
   font-weight: 700;
   opacity: 1;
 }
+
+/* A diagram drawn as SVG in the page: its colours are the theme's, so it follows light and dark. */
+.p49-diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 34rem;
+  max-width: 44rem;
+  height: auto;
+  margin: 0 auto;
+  font-family: var(--md-text-font-family, sans-serif);
+}
+.md-typeset .p49-diagram {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.p49-diagram text {
+  fill: var(--md-default-fg-color);
+  font-size: 15px;
+}
+.p49-diagram .name,
+.p49-diagram .sub,
+.p49-diagram .num {
+  text-anchor: middle;
+}
+.p49-diagram .name {
+  font-weight: 700;
+}
+.p49-diagram .sub {
+  font-size: 12px;
+}
+.p49-diagram .zone-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.p49-diagram .zone {
+  fill: none;
+  stroke: var(--md-default-fg-color--light);
+  stroke-dasharray: 5 5;
+}
+.p49-diagram .zone.own {
+  stroke: var(--md-typeset-a-color);
+}
+.p49-diagram .part {
+  fill: var(--md-code-bg-color);
+  stroke: var(--md-default-fg-color--light);
+}
+.p49-diagram .part.own {
+  stroke: var(--md-typeset-a-color);
+  stroke-width: 2;
+}
+.p49-diagram .line {
+  fill: none;
+  stroke: var(--md-default-fg-color--light);
+  stroke-width: 2;
+}
+.p49-diagram .dot {
+  fill: var(--md-default-bg-color);
+  stroke: var(--md-typeset-a-color);
+  stroke-width: 2;
+}
+.p49-diagram .num {
+  font-size: 14px;
+  font-weight: 700;
+}
