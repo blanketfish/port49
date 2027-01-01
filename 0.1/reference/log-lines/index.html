@@ -5230,6 +5230,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#shedding-unlisted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connections from addresses that are not in the inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5655,6 +5666,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#shedding-unlisted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connections from addresses that are not in the inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5818,6 +5840,14 @@ anchor.</p>
 <td><a href="#shedding">Shedding</a></td>
 </tr>
 <tr>
+<td><code>shedding: all &lt;N&gt; places for connections from addresses that are not in the inventory ...</code></td>
+<td><a href="#shedding-unlisted">Shedding</a></td>
+</tr>
+<tr>
+<td><code>shedding: &lt;N&gt; connection(s) from addresses that are not in the inventory were reset without a record ...</code></td>
+<td><a href="#shedding-unlisted">Shedding</a></td>
+</tr>
+<tr>
 <td><code>clock: a token was minted &lt;N&gt; ahead ...</code></td>
 <td><a href="#a-token-was-minted-ahead-of-this-hosts-clock">A token was minted ahead of this host's clock</a></td>
 </tr>
@@ -5867,7 +5897,8 @@ anchor.</p>
 <p><strong>You see:</strong> <code>shedding: all &lt;N&gt; TACACS+ connection slots (limits.max_connections) are in use</code></p>
 <p><strong>It means:</strong> port49d has as many connections as it can take. It closes each new one at once, so the device tries its next TACACS+
 server right away, or its local accounts if it has no other server.</p>
-<p><strong>Do this:</strong> raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>, or add another port49d.</p>
+<p><strong>Do this:</strong> if a few addresses or networks hold the connections, block them in the firewall: a bigger limit doesn't help against a flood. If the
+load is your devices, raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>, or add another port49d.</p>
 <p><strong>Don't:</strong> restart port49d. That closes every connection and leaves the limit as it is.</p>
 <h3 id="what-happens-at-the-connection-limit">What happens at the connection limit<a class="headerlink" href="#what-happens-at-the-connection-limit" title="Permanent link">&para;</a></h3>
 <ul>
@@ -5876,6 +5907,18 @@ server right away, or its local accounts if it has no other server.</p>
 <li><a href="../alerts/#port49_connections_near_cap">port49_connections_near_cap</a> warns you at 80% of the limit.
   <a href="../alerts/#port49_global_cap_shedding">port49_global_cap_shedding</a> fires when connections are closed.</li>
 </ul>
+<h3 id="shedding-unlisted">Connections from addresses that are not in the inventory<a class="headerlink" href="#shedding-unlisted" title="Permanent link">&para;</a></h3>
+<p><strong>You see:</strong> <code>shedding: all &lt;N&gt; places for connections from addresses that are not in the inventory are in use</code></p>
+<p><strong>It means:</strong> addresses that aren't in your inventory hold all the places port49d keeps for them: a sixteenth of the connection limit, at least 32 (fewer when a limit you set leaves the open-file limit no room).
+It resets each new connection from such an address. Devices in the inventory are not affected. The line names the address that holds most places.</p>
+<p><strong>Do this:</strong> if a new device is among them, read its address on the device and <a href="../../troubleshoot/one-login-fails/#find-the-attempt">put it in the inventory</a>.
+If the addresses aren't your devices, block them in the firewall: only your devices need ports 49 and 300.</p>
+<p><strong>You see:</strong> <code>shedding: &lt;N&gt; connection(s) from addresses that are not in the inventory were reset without a record</code></p>
+<p><strong>It means:</strong> port49d keeps a record and a back-off for at most 16384 addresses that are not in the inventory, and 256 in one IPv6 /64, for as long as <a href="../config/port49d/#limits-malformed_window"><code>limits.malformed_window</code></a> says (10 minutes unless you changed it).
+It resets the next ones without a record. Devices in the inventory are not affected. A new device that isn't in the inventory yet may be among them.</p>
+<p><strong>Do this:</strong> read the device's address on the device itself, and put it in the inventory (<a href="../../troubleshoot/one-login-fails/#find-the-attempt">how</a>).
+If the addresses aren't yours, block them in the firewall.</p>
+<p>Each reset adds one to <code>port49_connection_events_total{event="unadmitted_shed"}</code>. On port 49 it writes no record, so a health check that only connects stays quiet. On the TLS port an address that is not in the inventory gets a record and a strike as soon as it connects.</p>
 <h2 id="a-token-was-minted-ahead-of-this-hosts-clock">A token was minted ahead of this host's clock<a class="headerlink" href="#a-token-was-minted-ahead-of-this-hosts-clock" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>clock: a token was minted &lt;N&gt; ahead of this host's clock</code></p>
 <p><strong>It means:</strong> the broker's clock is ahead of port49d's by that much. Its tokens live that much longer. The alert

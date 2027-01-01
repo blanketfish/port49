@@ -5595,22 +5595,23 @@
 <h2 id="take-the-access-away">Take the access away<a class="headerlink" href="#take-the-access-away" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">A misspelt name locks nobody out</p>
-<p>port49 accepts any name. Check the first line of the answer: <code>no subject in the policy in force names it</code> means that you may have locked out nobody. Look
-the name up in the log and run the command again.</p>
+<p>port49 accepts any name. Check the first line of the answer: <code>no subject in the policy in force names it</code> means that you may have locked out nobody. Find
+the name in the log and run it again.</p>
 </div>
 <ol>
 <li>
 <p>Revoke the person. On <strong>your computer</strong>, run <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a>. It asks before it does anything:</p>
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>revoke<span class="w"> </span>--principal<span class="w"> </span>user:alice@example.com
 </code></pre></div>
-<p>From now on they get no token and no login, and devices that ask port49 about each command refuse the next one. The exit code is 0 when all of it
-worked. <a href="../../../reference/commands/port49/#exit-codes-revoke">What the others mean</a>.</p>
+<p>From now on they get no token and no login, and devices that ask port49 about each command refuse the next one. Exit code 0: all of it worked (<a href="../../../reference/commands/port49/#exit-codes-revoke">the others</a>).</p>
+<p><strong>Several regions:</strong> a region that can't reach the directory etcd keeps the person's access.
+<a href="../../../agents/problems/#end-access-by-hand">End it by hand</a>.</p>
 </li>
 <li>
 <p><a id="close-open-sessions"></a>Close the sessions that port49 can't end. A device that asks only at login, such as Junos or SR Linux, lets an open session go on. The answer names them:</p>
 <div class="highlight"><span class="filename">You should see</span><pre><span></span><code>not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
 </code></pre></div>
-<p>Close each one on the device, with the login name the answer shows (<code>alice</code>), not a template user such as <code>remote</code>. Use an admin account whose class allows these commands (on Junos we tested <code>super-user</code>) or <a href="../../../reference/glossary/">break-glass</a>, which works while port49d is stopped.</p>
+<p>Close each one on the device, with the login name the answer shows (<code>alice</code>), not a template user such as <code>remote</code>. Use an admin account whose class allows these commands (on Junos we tested <code>super-user</code>) or <a href="../../../reference/glossary/">break-glass</a>.</p>
 <p><code>request system logout</code> on Junos and <code>disconnect</code> on SR Linux leave the SSH connection open, so the person can start a new session.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Junos</label><label for="__tabbed_1_2">SR Linux</label></div>
 <div class="tabbed-content">
@@ -5649,7 +5650,8 @@ person: they can sign in and log in again. You need the <a href="../../../refere
 <li>
 <p>Make sure that the old laptop can't sign in. A certificate that is still valid on it would work again too.</p>
 <ul>
-<li><strong>They sign in with a certificate:</strong> revoke the old one at your CA, or <a href="#one-certificate">here</a>.</li>
+<li><strong>They sign in with a certificate:</strong> revoke the old one <a href="#one-certificate">here</a> and at your CA. With OCSP, the CA alone may leave the laptop
+  in for an hour.</li>
 <li><strong>They sign in with OIDC or a directory password:</strong> end their sessions at the provider and change the password. The laptop also has a certificate
   from port49 that is valid for up to 12 hours (<a href="../../../reference/config/port49d/#broker-identity-issuance-certificate_lifetime"><code>certificate_lifetime</code></a>). Wait until
   it has ended, or <a href="#one-certificate">revoke it</a>: its issuer and serial are in the <code>issue</code> record in the broker's <a href="../../../troubleshoot/#read-the-log">log</a>.</li>
@@ -5694,12 +5696,14 @@ new certificate.</p>
 </tbody>
 </table>
 <p>Without the certificate's file, copy <code>--cert-issuer</code> and <code>--cert-serial</code> from the log.</p>
+<p>With several regions, <code>--device</code> and <code>--mine</code> reach only the region of the broker you are logged in to. <code>--cert</code> and <code>--principal</code> with another
+person's name reach every region.</p>
 <div class="admonition warning">
 <p class="admonition-title">If someone else used your token</p>
 <p>Close their session on the device before you log in there again. Your next login also lets back in any session that is still open under your
 user name.</p>
 </div>
-<p>A script or service renews its certificate by itself. So revoke its name, not only the certificate, and stop the renewal at your CA.</p>
+<p>A script renews its certificate by itself: revoke its name, not only the certificate, and stop the renewal at your CA.</p>
 <h2 id="break-glass">When every broker is down<a class="headerlink" href="#break-glass" title="Permanent link">&para;</a></h2>
 <p>You can also revoke on a broker server. etcd must be up.</p>
 <div class="admonition warning">

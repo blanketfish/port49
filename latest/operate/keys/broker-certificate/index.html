@@ -5590,15 +5590,15 @@
 
 
 <h1 id="replace-the-brokers-https-certificate">Replace the broker's HTTPS certificate<a class="headerlink" href="#replace-the-brokers-https-certificate" title="Permanent link">&para;</a></h1>
-<p>Give the broker a new certificate before the old one ends. People's computers check it each time they connect. When it ends, everyone's
-session ends too, and nobody gets a token for any device.</p>
+<p>Replace the broker's certificate before the old one ends. When it ends, everyone's
+session ends.</p>
 <p>An <a href="../../../reference/alerts/#port49_broker_tls_certificate_expiring">alert</a> warns 30 days before.</p>
 <h2 id="leaked">If it leaked<a class="headerlink" href="#leaked" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Close the access that leaked it,</strong> or the new one leaks too.</li>
-<li><strong>Shut the old certificate out.</strong> A new one alone doesn't: whoever has the key can pose as the broker until the old one ends.
+<li><strong>Close the access that leaked it,</strong> or the new one leaks.</li>
+<li><strong>Shut the old certificate out.</strong> A new one alone doesn't.
    <a href="#leaked-steps">Revoke it, or move to another CA</a>.</li>
-<li><strong>Look at who signed in since the leak.</strong> If people sign in with a directory password, have each of them change it.</li>
+<li><strong>Look at who signed in since the leak.</strong> Whoever signs in with a directory password changes it.</li>
 </ol>
 <h2 id="with-the-same-ca">With the same CA<a class="headerlink" href="#with-the-same-ca" title="Permanent link">&para;</a></h2>
 <ol>
@@ -5626,20 +5626,17 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </code></pre></div>
 <p><strong>By hand,</strong> make the Secret
 <code>port49-broker-tls</code> again with the command of the install and <code>--dry-run=client -o yaml | kubectl apply -f -</code> at its end. Keep every entry it had.</p>
-<p>Kubernetes hands the new Secret to the pods within about two minutes, and each broker takes it within one more. Don't restart the brokers.</p>
 </div>
 </div>
 </div>
 </li>
 <li>
-<p>Wait for the broker to take it (with Helm, up to three minutes). Then, on <strong>your computer</strong>, check that the broker shows the new one. <code>Could not find certificate</code> or the old date means that it isn't taken yet: try again. If the broker's log says <code>can't be read again</code> or <code>is not used</code>, it names why, and the old certificate stays in use. Correct the files before the next restart: the broker doesn't start with them. With several brokers, put
-   each server's own name in <code>-connect</code>.</p>
+<p>Wait for the broker to take it (with Helm, up to three minutes). Then, on <strong>your computer</strong>, check that it shows the new one. <code>Could not find certificate</code> or the old date means it isn't taken yet: try again. If the broker's log says <code>can't be read again</code> or <code>is not used</code>, it names why and keeps the old certificate. Correct the files before the next restart. With several brokers, put each server's own name in <code>-connect</code>.</p>
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>broker.example.com:8443<span class="w"> </span>&lt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>x509<span class="w"> </span>-noout<span class="w"> </span>-enddate
 </code></pre></div>
 </li>
 </ol>
-<p><a href="../../../reference/commands/port49-broker/#port49-broker-check-config"><code>port49-broker check-config</code></a> finds a missing file or a wrong mode. It doesn't read the private key, so it can't tell you that the key
-belongs to another certificate. The broker's log does, within two minutes.</p>
+<p><a href="../../../reference/commands/port49-broker/#port49-broker-check-config"><code>port49-broker check-config</code></a> finds a missing file or a wrong mode. The broker's log tells within two minutes if the key belongs to another certificate.</p>
 <h2 id="another-ca">From another CA<a class="headerlink" href="#another-ca" title="Permanent link">&para;</a></h2>
 <p>People's computers know only the old CA. Teach them the new one first, or everyone's session ends and nobody can come back.</p>
 <ol>
@@ -5711,10 +5708,16 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <h2 id="leaked-steps">After a leak: shut the old certificate out<a class="headerlink" href="#leaked-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Your CA has a revocation list:</strong> <a href="#with-the-same-ca">replace the certificate</a>, with a new private key, and revoke the old one at your CA. port49's client refuses a revoked
-  certificate. Set <a href="../../../reference/config/client/#broker_crl"><code>broker_crl: require</code></a> too, so that it also refuses when it can't read the list.</li>
-<li><strong>You made the CA with our example, or the CA's own key leaked:</strong> no list helps. <a href="#another-ca">Move to another CA</a> at once, and replace the file that
-  <a href="../../../reference/config/client/#broker_ca"><code>broker_ca</code></a> names on every computer and in every script. A computer that still has the old file can still be fooled.</li>
+  certificate. Set <a href="../../../reference/config/client/#broker_crl"><code>broker_crl: require</code></a> too, so that it also refuses when it can't read the list. Publish the list so that it is good for a day: a computer that can't
+  fetch a new one keeps the old one until it ends.</li>
+<li><strong>You made the CA with our example, or the CA's own key leaked:</strong> no list helps. Don't use the bundle of <a href="#another-ca">another CA</a>: it keeps trusting the old CA. In this order:<ol>
+<li>Take any <a href="../../../reference/config/port49d/#broker-tls_ca_bundle_file"><code>tls_ca_bundle_file</code></a> out of the broker's configuration and restart the brokers (<a href="#another-ca">commands</a>, step 5). With it set, they refuse a certificate from another CA.</li>
+<li>Put a certificate from a new CA in place as <a href="#with-the-same-ca">above</a>.</li>
+<li>Replace the file that <a href="../../../reference/config/client/#broker_ca"><code>broker_ca</code></a> names on every computer and in every script. Until then, nobody there can sign in, but an impostor can fool them.</li>
+</ol>
+</li>
 </ul>
+<p>Then have everyone run <a href="../../../reference/commands/port49/#port49-logout"><code>port49 logout</code></a>, delete <code>~/.port49/broker_ca/</code>, and run <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a>: a running agent keeps the old CA, and the folder may hold an impostor's.</p>
 <p>We haven't tested moving to another CA with External Secrets.</p>
 
 

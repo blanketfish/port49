@@ -5660,9 +5660,9 @@ the library runs the <code>port49</code> command, which gets a new password for 
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <p>The <code>.deb</code> package of the client already installed the library for the system's own Python. In a virtual environment, on macOS and with
 the <code>.rpm</code>, install it with pip, in the version that <code>port49 --version</code> prints:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'port49[netmiko]==0.1.0'</span>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'port49[netmiko]==0.1.1'</span>
 </code></pre></div>
-<p>Leave out <code>[netmiko]</code> if you don't use Netmiko. Before the first release, install <code>./clients/python</code> from a checkout of the repository.</p>
+<p>Leave out <code>[netmiko]</code> if you don't use Netmiko.</p>
 <h2 id="run-a-command-on-a-device">Run a command on a device<a class="headerlink" href="#run-a-command-on-a-device" title="Permanent link">&para;</a></h2>
 <p>Sign in first with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login"><code>port49 login</code></a>. Then use the device's name as port49 knows it:</p>
 <div class="highlight"><span class="filename">show_version.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">port49.netmiko</span><span class="w"> </span><span class="kn">import</span> <span class="n">connect</span>
@@ -5730,7 +5730,7 @@ stop the rest.</p>
 retried, is on <a href="https://blanketfish.github.io/port49/latest/agents/client/#errors">Client and Python library: every case</a>.</p>
 <h2 id="keep-the-passwords-safe">Keep the passwords safe<a class="headerlink" href="#keep-the-passwords-safe" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Disconnect when you are done.</strong> The connection holds the password until then. <code>with</code> does it for you.</li>
+<li><strong>Disconnect when you are done, and don't keep the connection.</strong> The connection object holds the password as long as it exists, also after <code>disconnect()</code>. <code>with</code> only disconnects: the variable outlives the block.</li>
 <li><strong>Never print, log or pickle</strong> a connection, a token, <code>.tokens</code>, or an error's <code>.results</code>.</li>
 <li><strong>Leave Netmiko's DEBUG log off in production.</strong> It masks the password and writes everything else in the session.</li>
 <li><strong>Put no secret in <code>purpose=</code>.</strong> It goes to port49's log.</li>
@@ -5740,7 +5740,7 @@ retried, is on <a href="https://blanketfish.github.io/port49/latest/agents/clien
 before it sends the password. If your ssh config says <code>StrictHostKeyChecking yes</code>, the key must be there already.</p>
 <p>If a key changed, check the new one on the device's console first: another machine may be answering at that address. Then remove the
 old one:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>ssh-keygen<span class="w"> </span>-R<span class="w"> </span>leaf1
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>ssh-keygen<span class="w"> </span>-R<span class="w"> </span>leaf1<span class="w"> </span>-f<span class="w"> </span>~/.ssh/known_hosts
 </code></pre></div>
 <p>The other refusals are on <a href="https://blanketfish.github.io/port49/latest/agents/client/#host-keys">Client and Python library: every case</a>.</p>
 

@@ -5634,7 +5634,7 @@ On <strong>your computer</strong>, look in one person's certificate:</p>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">The wrong choice refuses everyone</p>
-<p>port49 ships set to OCSP. If you see no <code>OCSP - URI:</code> line, which is common with AD CS and step-ca, use the CRL.</p>
+<p>Linux packages ship set to OCSP. Containers ship with the check off, for a trial. If you see no <code>OCSP - URI:</code> line, which is common with AD CS and step-ca, use the CRL.</p>
 </div>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">OCSP</label><label for="__tabbed_1_2">CRL</label></div>
 <div class="tabbed-content">
@@ -5663,9 +5663,8 @@ On <strong>your computer</strong>, look in one person's certificate:</p>
 </div>
 </div>
 <div class="admonition warning">
-<p class="admonition-title">Replace <code>disabled: true</code></p>
-<p>The Compose example has <code>certificate_status: {disabled: true}</code>, for a trial. With it, a stolen certificate keeps working after your CA
-has revoked it.</p>
+<p class="admonition-title">Never use <code>disabled: true</code> outside a trial</p>
+<p>With <code>certificate_status: {disabled: true}</code>, a stolen certificate keeps working after your CA has revoked it.</p>
 </div>
 <p>If you connect a <a href="../groups/">directory</a>, a person's certificate must match exactly one entry there. If none or several match, port49 refuses it and never picks
 one.</p>
@@ -5701,7 +5700,8 @@ you, if you <a href="../../monitoring/">turned on monitoring</a>.</p>
 </div>
 <p>To let people in while the CA is broken, set <a href="../../../reference/config/port49d/#broker-certificate_status-on_unavailable"><code>on_unavailable: allow</code></a>. Revoked certificates
 then get in too, so set it back afterwards.</p>
-<p>When someone leaves your company, revoke their certificate at the CA. port49 reads a list every 10 minutes. To end their access now, run
+<p>When someone leaves your company, revoke their certificate at the CA. port49 reads a list every 10 minutes. With OCSP, open sessions go on,
+and a new token may still be issued for up to an hour. To end their access now, run
 <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a> as well (<a href="../../../operate/people/revoke/">how</a>).</p>
 <h2 id="replace-the-ca">Replace the CA<a class="headerlink" href="#replace-the-ca" title="Permanent link">&para;</a></h2>
 <p>The broker trusts one CA at a time. At the restart, everyone with a certificate from the old CA is signed out and can't come back with it.</p>

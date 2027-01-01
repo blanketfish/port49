@@ -5569,56 +5569,56 @@
 
 
 <h1 id="how-nokia-sr-linux-behaves-and-how-we-tested-it">How Nokia SR Linux behaves, and how we tested it<a class="headerlink" href="#how-nokia-sr-linux-behaves-and-how-we-tested-it" title="Permanent link">&para;</a></h1>
-<p>This page holds the measurements behind the <a href="../../../install/device/nokia-sr-linux/">Nokia SR Linux setup page</a>. The lab ran SR Linux 26.7.2-519 in a container, over TACACS+ on port 49 only: there is no TLS reference file for this platform. SR Linux sends no command authorization to port49, so port49's command policy does not apply on it: a command the policy would deny still runs, and the roles configured on the device decide what a user may run. Accounting start and stop records still reach port49 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell e; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</p>
+<p>This page holds the measurements behind the <a href="../../../install/device/nokia-sr-linux/">Nokia SR Linux setup page</a>. The lab ran SR Linux 26.7.2-519 in a container, over TACACS+ on port 49 only: there is no TLS reference file for this platform. SR Linux sends no command authorization to port49, so port49's command policy does not apply on it: a command the policy would deny still runs, and the roles configured on the device decide what a user may run. Accounting start and stop records still reach port49 (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell e; <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <h3 id="policy-and-privilege">Policy and privilege<a class="headerlink" href="#policy-and-privilege" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Without a <a href="../../../reference/config/policy/#platforms"><code>platforms:</code></a> block in the policy file every login is refused, because platform set 1.4.0 has no settings for <code>nokia_srlinux</code> and the generic settings send no priv-lvl (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md">QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md</a>; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</li>
-<li>With <code>priv-lvl-authorization true</code> the device asks port49 for the session's privilege level and for nothing per command, whatever the user types (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, cell b).</li>
-<li><code>priv-lvl-authorization</code> defaults to false, and then the device sends port49 no authorization at all (0 requests): every user port49 authenticates gets whatever the device grants without it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, section i).</li>
-<li>A command port49's policy denies on other platforms ran and printed output; port49 received no command authorization (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell e).</li>
-<li>The operator level maps to priv-lvl 1, so an operator is read-only here: only levels 1 and 15 were measured (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</li>
-<li>A local role grants no service unless <code>services</code> lists one, and a user whose roles grant none is refused and the session closed (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</li>
+<li>Without a <a href="../../../reference/config/policy/#platforms"><code>platforms:</code></a> block in the policy file every login is refused, because platform set 1.4.0 has no settings for <code>nokia_srlinux</code> and the generic settings send no priv-lvl (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md">QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md</a>; <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</li>
+<li>With <code>priv-lvl-authorization true</code> the device asks port49 for the session's privilege level and for nothing per command, whatever the user types (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, cell b).</li>
+<li><code>priv-lvl-authorization</code> defaults to false, and then the device sends port49 no authorization at all (0 requests): every user port49 authenticates gets whatever the device grants without it (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, section i).</li>
+<li>A command port49's policy denies on other platforms ran and printed output; port49 received no command authorization (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell e).</li>
+<li>The operator level maps to priv-lvl 1, so an operator is read-only here: only levels 1 and 15 were measured (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</li>
+<li>A local role grants no service unless <code>services</code> lists one, and a user whose roles grant none is refused and the session closed (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</li>
 </ul>
 <h3 id="denies">Denies<a class="headerlink" href="#denies" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With <code>exit-on-reject true</code> a port49 deny is final. With the default, false, a person port49 denies still gets in if the device has a local account for them (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, cell d).</li>
-<li><code>exit-on-reject true</code> makes a port49 deny final, and costs one thing: the break-glass account is refused while port49 is up and denies it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, cell l).</li>
+<li>With <code>exit-on-reject true</code> a port49 deny is final. With the default, false, a person port49 denies still gets in if the device has a local account for them (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, cell d).</li>
+<li><code>exit-on-reject true</code> makes a port49 deny final, and costs one thing: the break-glass account is refused while port49 is up and denies it (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, cell l).</li>
 </ul>
 <h3 id="when-port49d-is-stopped-or-closes-its-listeners">When port49d is stopped or closes its listeners<a class="headerlink" href="#when-port49d-is-stopped-or-closes-its-listeners" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Break-glass logs in with port49d stopped (50 ms), with port49d's listeners closed (2.4 s, and a command ran), and during a store hang (first login at once, 2.9 s). All three held with <code>exit-on-reject true</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cells b, c, d; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L87-nokia_srlinux.md">L87-nokia_srlinux.md</a>, cell b).</li>
-<li>With authentication answered ERROR by the lab's fault switch, break-glass logged in and ran a command in 2.4 s while a port49 user's token login was refused (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L87-nokia_srlinux.md">L87-nokia_srlinux.md</a>, cell a). A login port49 authenticated whose session authorization is answered ERROR is refused (cell c).</li>
-<li>With port49d on a real etcd paused until it closed its listeners, break-glass logged in and ran a command in 2.3 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L87-nokia_srlinux.md">L87-nokia_srlinux.md</a>, cell b).</li>
+<li>Break-glass logs in with port49d stopped (50 ms), with port49d's listeners closed (2.4 s, and a command ran), and during a store hang (first login at once, 2.9 s). All three held with <code>exit-on-reject true</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cells b, c, d; <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L87-nokia_srlinux.md">L87-nokia_srlinux.md</a>, cell b).</li>
+<li>With authentication answered ERROR by the lab's fault switch, break-glass logged in and ran a command in 2.4 s while a port49 user's token login was refused (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L87-nokia_srlinux.md">L87-nokia_srlinux.md</a>, cell a). A login port49 authenticated whose session authorization is answered ERROR is refused (cell c).</li>
+<li>With port49d on a real etcd paused until it closed its listeners, break-glass logged in and ran a command in 2.3 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L87-nokia_srlinux.md">L87-nokia_srlinux.md</a>, cell b).</li>
 <li>
-<p>With the first server resetting every connection at accept, a token login reached the second server in 2.3 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell f).</p>
+<p>With the first server resetting every connection at accept, a token login reached the second server in 2.3 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell f).</p>
 </li>
 <li>
-<p>With <code>exit-on-reject true</code>, break-glass logged in in 70 ms with port49d stopped (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, cell l). Under the reference over a pty SSH login it took 50 ms (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell b).</p>
+<p>With <code>exit-on-reject true</code>, break-glass logged in in 70 ms with port49d stopped (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, cell l). Under the reference over a pty SSH login it took 50 ms (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell b).</p>
 </li>
-<li>No single-connection setting exists in the device's schema (<code>tree flat system aaa server-group</code>), so a reload has no shared connection to reset (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell g, observed).</li>
+<li>No single-connection setting exists in the device's schema (<code>tree flat system aaa server-group</code>), so a reload has no shared connection to reset (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>, cell g, observed).</li>
 </ul>
 <h3 id="loading-the-file">Loading the file<a class="headerlink" href="#loading-the-file" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A script fed <code>enter candidate</code>, the file's lines and <code>commit now</code> to <code>sr_cli</code> as the container's root, and <code>sr_cli</code> took them. The device's startup config already had most of those lines (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>).</li>
+<li>A script fed <code>enter candidate</code>, the file's lines and <code>commit now</code> to <code>sr_cli</code> as the container's root, and <code>sr_cli</code> took them. The device's startup config already had most of those lines (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>).</li>
 </ul>
 <h3 id="the-source-address">The source address<a class="headerlink" href="#the-source-address" title="Permanent link">&para;</a></h3>
 <ul>
-<li><code>source-address</code> must be an address configured on an interface of the network instance. The management address is DHCP-learned and the commit refused it. The lab deleted the dhcp-client and set a static address in one commit, and its harness restores the dhcp-client at the end of the run (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>).</li>
+<li><code>source-address</code> must be an address configured on an interface of the network instance. The management address is DHCP-learned and the commit refused it. The lab deleted the dhcp-client and set a static address in one commit, and its harness restores the dhcp-client at the end of the run (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a>).</li>
 </ul>
 <h3 id="tls">TLS<a class="headerlink" href="#tls" title="Permanent link">&para;</a></h3>
 <ul>
-<li>One observation on 26.7.2: with a <code>tls-profile</code> set and port 300, the client sent plain TACACS+ (first byte <code>0xc0</code>, not <code>0x16</code>), and the default control-plane filter accepts a TACACS+ reply only from source port 49, so port 300 needs its own filter entry (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux-tls.md">L88-nokia_srlinux-tls.md</a>).</li>
+<li>One observation on 26.7.2: with a <code>tls-profile</code> set and port 300, the client sent plain TACACS+ (first byte <code>0xc0</code>, not <code>0x16</code>), and the default control-plane filter accepts a TACACS+ reply only from source port 49, so port 300 needs its own filter entry (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux-tls.md">L88-nokia_srlinux-tls.md</a>).</li>
 </ul>
 <h2 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Set <code>priv-lvl-authorization true</code>: the default sends port49 nothing (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, section i).</li>
-<li>List <code>services [ cli ]</code> on every role you map (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</li>
+<li>Set <code>priv-lvl-authorization true</code>: the default sends port49 nothing (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>, section i).</li>
+<li>List <code>services [ cli ]</code> on every role you map (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a>).</li>
 </ul>
 <h2 id="unmeasured">Unmeasured<a class="headerlink" href="#unmeasured" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: TLS on SR Linux</p>
-<p>Whether SR Linux speaks RFC 9887 is unknown (<a href="../../lab-register/#l92">L92</a>, open). The schema has <code>server tls-profile</code>. One observation on 26.7.2: with a profile set and port 300 the client sent plain TACACS+ (first byte <code>0xc0</code>, not <code>0x16</code>) and the device logged no error and no TLS line in its aaa log, while the login failed (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux-tls.md">the TLS observation</a>). That is not a finding that the device cannot do TLS, and it is not a promise that it can. Keep SR Linux on port 49 with the TACACS+ key, and do not count on a profile for confidentiality.</p>
+<p>Whether SR Linux speaks RFC 9887 is unknown (<a href="../../lab-register/#l92">L92</a>, open). The schema has <code>server tls-profile</code>. One observation on 26.7.2: with a profile set and port 300 the client sent plain TACACS+ (first byte <code>0xc0</code>, not <code>0x16</code>) and the device logged no error and no TLS line in its aaa log, while the login failed (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux-tls.md">the TLS observation</a>). That is not a finding that the device cannot do TLS, and it is not a promise that it can. Keep SR Linux on port 49 with the TACACS+ key, and do not count on a profile for confidentiality.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: a port49d whose machine gives no answer</p>
@@ -5642,7 +5642,7 @@
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: the default is full admin</p>
-<p>That <code>priv-lvl-authorization false</code> grants full admin comes from the image's own YANG, not from a run: the lab measured only reads as that user (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">the SR Linux privilege note</a>, section i). Treat it as true and set the option.</p>
+<p>That <code>priv-lvl-authorization false</code> grants full admin comes from the image's own YANG, not from a run: the lab measured only reads as that user (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">the SR Linux privilege note</a>, section i). Treat it as true and set the option.</p>
 </div>
 <h2 id="closing-an-open-session">Closing an open session<a class="headerlink" href="#closing-an-open-session" title="Permanent link">&para;</a></h2>
 <p>Tested on SR Linux 26.7.2-519 (<a href="../../lab-register/#l106">L106</a>), from an admin's port49 session (priv-lvl 15) and from break-glass with port49d stopped:</p>
@@ -5678,36 +5678,36 @@
 <td><a href="../../lab-register/#l76">L76 (closed)</a></td>
 <td>nokia_srlinux</td>
 <td>SR Linux 26.7.2-519</td>
-<td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a></td>
+<td>2026-12-31</td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L76-nokia_srlinux.md">L76-nokia_srlinux.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l87">L87 (closed)</a></td>
 <td>nokia_srlinux</td>
 <td>SR Linux 26.7.2-519</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L87-nokia_srlinux.md">L87-nokia_srlinux.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L87-nokia_srlinux.md">L87-nokia_srlinux.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>nokia_srlinux</td>
 <td>SR Linux 26.7.2-519</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux-tls.md">L88-nokia_srlinux-tls.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux-tls.md">L88-nokia_srlinux-tls.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>nokia_srlinux</td>
 <td>SR Linux 26.7.2-519</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-nokia_srlinux.md">L88-nokia_srlinux.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l106">L106 (closed)</a></td>
 <td>nokia_srlinux</td>
 <td>SR Linux 26.7.2-519</td>
 <td>2026-12-27</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L106-nokia_srlinux.md">L106-nokia_srlinux.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L106-nokia_srlinux.md">L106-nokia_srlinux.md</a></td>
 </tr>
 </tbody>
 </table>

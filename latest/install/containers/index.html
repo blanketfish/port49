@@ -5740,13 +5740,21 @@
 throwaway certificates, use <a href="https://blanketfish.github.io/port49/latest/start/try-it/">Try it on your laptop</a> instead.</p>
 <p>Run every command on the Docker host, in <code>deploy/compose/</code>.</p>
 <h2 id="1-get-the-software">1. Get the software<a class="headerlink" href="#1-get-the-software" title="Permanent link">&para;</a></h2>
-<p>You build the images from the release's source, so there is no download to verify.</p>
+<p>You build the images from the release's source.</p>
 <ol>
 <li>
-<p>On <strong>the port49d server</strong>, get the release and build it:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/blanketfish/port49.git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>port49
-git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
-<span class="nb">cd</span><span class="w"> </span>deploy/compose
+<p>On <strong>the port49d server</strong>, get the release:</p>
+<p><div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/blanketfish/port49.git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>port49
+git<span class="w"> </span>checkout<span class="w"> </span>v0.1.1
+</code></pre></div>
+2. Check that port49's release workflow built the release from the source you have. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.1<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--source-digest<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p><strong>You should see:</strong> <code>Verification succeeded</code>.
+3. Build the images:</p>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>deploy/compose
 docker<span class="w"> </span>compose<span class="w"> </span>build
 </code></pre></div>
 </li>
@@ -5762,7 +5770,8 @@ docker<span class="w"> </span>compose<span class="w"> </span>build
 <h2 id="2-set-up-etcd">2. Set up etcd<a class="headerlink" href="#2-set-up-etcd" title="Permanent link">&para;</a></h2>
 <p>etcd is port49's database. It holds revocations, second factors and open sessions. The stack brings its own three members, and step 6
 starts them, so there is nothing to install.</p>
-<p>etcd needs <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">a fast disk</a>: on a slow one, logins fail in bursts.</p>
+<p>etcd needs <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">a fast disk</a>: on a slow one, logins fail in bursts. The
+stack publishes no port of etcd, and the metrics ports answer on this host only. <a href="https://blanketfish.github.io/port49/latest/reference/threat-model/#your-part">Leave both closed</a>.</p>
 <h2 id="3-make-the-secrets">3. Make the secrets<a class="headerlink" href="#3-make-the-secrets" title="Permanent link">&para;</a></h2>
 <p>Every secret is a file under <code>local/</code>, which git ignores. Step 6 copies each into the containers that need it.</p>
 <p>Ansible, Puppet and other tools can put the same files in <code>local/</code>, and so can a
@@ -5778,7 +5787,16 @@ cp<span class="w"> </span>~/port49-pki/etcd-ca.pem<span class="w"> </span>local/
 <span class="k">done</span>
 cp<span class="w"> </span>~/port49-pki/broker.pem<span class="w"> </span>~/port49-pki/broker-key.pem<span class="w"> </span>local/broker/
 </code></pre></div>
-<p>If people sign in with a certificate, copy <code>client-ca.pem</code> to <code>local/broker/</code> too.
+<p>If people sign in with a certificate, copy <code>client-ca.pem</code> to <code>local/broker/</code> too.</p>
+<div class="admonition warning">
+<p class="admonition-title">First copy the CAs' keys to offline storage</p>
+<p>Did you make the certificates on this host? Then copy <code>etcd-ca-key.pem</code>, <code>broker-ca-key.pem</code> and <code>root-key.pem</code> to storage that is offline, such as an
+encrypted USB stick. You need them to renew certificates.</p>
+</div>
+<p>Then delete the keys you brought here. Those in <code>local/</code> stay: the stack reads them at every start.</p>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code><span class="o">(</span><span class="nb">cd</span><span class="w"> </span>~/port49-pki<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>shred<span class="w"> </span>-u<span class="w"> </span>etcd-<span class="o">[</span><span class="m">123</span><span class="o">]</span>-key.pem<span class="w"> </span>port49d-key.pem<span class="w"> </span>port49-broker-key.pem<span class="w"> </span>root-key.pem<span class="w"> </span>broker-key.pem<span class="o">)</span>
+</code></pre></div>
+<p>Is there an <code>etcd-ca-key.pem</code> or a <code>broker-ca-key.pem</code> in that folder? Delete it in the same way, once you have read your offline copy back.
 2. Make the encryption key with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption"><code>port49d key encryption</code></a>. It encrypts what port49
    keeps in etcd. The command writes one copy for port49d and one for the broker:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/local/secrets:/s"</span><span class="w"> </span>--entrypoint<span class="w"> </span>port49d<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="se">\</span>
@@ -5831,12 +5849,14 @@ chain. We haven't tested this.</p>
 <h3 id="how-people-sign-in">How people sign in<a class="headerlink" href="#how-people-sign-in" title="Permanent link">&para;</a></h3>
 <p>Set up one of these in <code>config/port49-broker.yaml</code> now: the broker doesn't start with a half-made choice. Not sure? See
 <a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/">Which one is yours?</a></p>
-<p><strong>Client certificates.</strong> Keep the <code>certificate</code> entry, and replace the <code>certificate_status</code> line with <code>ocsp: {use_aia: true}</code> under
-<code>certificate_status:</code>. That is right if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
+<p><strong>Client certificates.</strong> Write this in place of <code>{disabled: true}</code> if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
 and step-ca among them. Then use <code>crls:</code>, or every sign-in is refused (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/">how</a>).</p>
+<div class="highlight"><span class="filename">config/port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">certificate_status</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">ocsp</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">use_aia</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">}}</span>
+</code></pre></div>
 <div class="admonition warning">
-<p class="admonition-title">Replace the shipped <code>certificate_status: {disabled: true}</code></p>
-<p>It is there for the trial. With it, a certificate that your CA revoked still signs in.</p>
+<p class="admonition-title">Never set <code>certificate_status</code> to <code>disabled</code> outside a trial</p>
+<p>With it, a certificate that your CA revoked still signs in.</p>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Highly recommended with OIDC or a directory password: require a YubiKey touch</p>
@@ -5872,8 +5892,7 @@ certificate. Everyone needs a YubiKey first (<a href="https://blanketfish.github
 <span class="w">        </span><span class="nt">principal_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
 <span class="w">    </span><span class="nt">issuance</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
-<p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. While the <code>certificate</code> entry stays, keep <code>client-ca.pem</code> and set
-<code>certificate_status</code> as for client certificates.</p>
+<p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. While the <code>certificate</code> entry stays, keep <code>certificate_status</code> and <code>client-ca.pem</code>.</p>
 <h2 id="5-give-port49-its-etcd-roles">5. Give port49 its etcd roles<a class="headerlink" href="#5-give-port49-its-etcd-roles" title="Permanent link">&para;</a></h2>
 <p>etcd's roles limit what each program may do. A stolen port49d certificate, for example, can't undo a revocation. The stack does this for
 you: in step 6 it runs <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a> and turns on etcd's login check.</p>
@@ -5900,6 +5919,7 @@ missing. Step 7 makes it.</p>
 </ol>
 <p>If one doesn't start, see <a href="https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-containers/">port49 won't start</a>.</p>
 <p>A device on another Docker network of this same host can't log in: port49d sees Docker's address instead of the device's.</p>
+<p>port49d, port49-broker and port49-inventory keep at most ten log files of 100 MB each. <code>docker compose up -d</code> applies this to existing containers too: it makes them again. The entry replaces a log driver that you set for them in Docker. To keep yours, change the <code>x-logging</code> block at the top of <code>compose.yaml</code> and the <code>logging</code> entry in <code>compose.inventory.yaml</code>.</p>
 <h2 id="7-make-the-issuing-ca">7. Make the issuing CA<a class="headerlink" href="#7-make-the-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>Only for OIDC and a directory password. The broker signs a short-lived certificate for each person who signs in, with a CA of its own.</p>
 <div class="admonition warning">

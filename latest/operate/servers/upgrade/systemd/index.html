@@ -5642,14 +5642,23 @@
 <p>Read the <a href="https://github.com/blanketfish/port49/releases">release notes</a> of every version you skip. They say whether you must change a role, a setting or a key
 (<a href="https://blanketfish.github.io/port49/latest/reference/versions/">how versions work</a>).</p>
 <h2 id="1-download-the-release">1. Download the release<a class="headerlink" href="#1-download-the-release" title="Permanent link">&para;</a></h2>
-<p>Download the <code>.deb</code> or <code>.rpm</code> named in the release notes to each server. Never install a build from a branch. Keep the old package file: you need it to go
-back.</p>
+<ol>
+<li>On <strong>your computer</strong>, download the <code>.deb</code> or <code>.rpm</code> named in the release notes. Never install a build from a branch.</li>
+<li>
+<p>Check that port49's release workflow built it. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.1_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1
+</code></pre></div>
+<p><strong>You should see:</strong> <code>Verification succeeded</code>.
+3. Copy it to each server. Keep the old package file: you need it to go back.</p>
+</li>
+</ol>
 <h2 id="2-take-a-snapshot">2. Take a snapshot<a class="headerlink" href="#2-take-a-snapshot" title="Permanent link">&para;</a></h2>
 <p>On <strong>an etcd server</strong>, save etcd (<a href="https://blanketfish.github.io/port49/latest/install/backups/">more on backups</a>):</p>
 <div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>port49-etcd-snapshot.service
 </code></pre></div>
 <p>Save the config and keys of each server. Delete the copy when the new version runs, because it holds secrets:</p>
-<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/etc/port49<span class="w"> </span>/root/port49-etc-before-0.1.0
+<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/etc/port49<span class="w"> </span>/root/port49-etc-before-0.1.1
 </code></pre></div>
 <h2 id="3-apply-the-etcd-roles-when-the-release-notes-say-so">3. Apply the etcd roles when the release notes say so<a class="headerlink" href="#3-apply-the-etcd-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p>Do this before any restart: a new port49d can refuse to start for a grant the old roles lack. port49d doesn't apply them for you.</p>
@@ -5660,7 +5669,7 @@ back.</p>
 </ol>
 <h2 id="4-upgrade-one-server">4. Upgrade one server<a class="headerlink" href="#4-upgrade-one-server" title="Permanent link">&para;</a></h2>
 <p>On <strong>every port49d and broker server</strong>, install the package and check your config with the new version. Nothing restarts yet:</p>
-<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_0.1.0_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm</span>
+<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_0.1.1_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm</span>
 sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config
 sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config
 </code></pre></div>
@@ -5679,17 +5688,25 @@ port49d<span class="w"> </span>--version
 sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49-inventory
 port49-inventory<span class="w"> </span>--version
 </code></pre></div>
+<p>We recommend the tighter limits of <a href="https://blanketfish.github.io/port49/latest/install/systemd/#6-start-port49">step 6 of the install</a>, if you don't have them. Restart
+both programs afterwards. For port49-inventory, use its name in the same command.</p>
 <p>When every server is done, <a href="https://blanketfish.github.io/port49/latest/operate/check-health/">check that everything is healthy</a>.</p>
 <h2 id="5-go-back-if-the-new-version-wont-start">5. Go back if the new version won't start<a class="headerlink" href="#5-go-back-if-the-new-version-wont-start" title="Permanent link">&para;</a></h2>
-<p>Install the old package and put your copy of <code>/etc/port49</code> back. Keep the <code>/.</code> in the <code>cp</code> line: without it nothing is replaced, and <code>cp</code> gives no error. If
-the release notes say that the encryption key changed, follow them instead. We haven't tested going back.</p>
+<p>Install the old package. It leaves <code>/etc/port49</code> as it is, so today's policy and keys stay in force. If the release notes say that the encryption key changed,
+follow them instead. We haven't tested going back.</p>
 <p>On <strong>every port49d and broker server</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_&lt;old-version&gt;_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm</span>
-sudo<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/root/port49-etc-before-0.1.0/.<span class="w"> </span>/etc/port49/
+<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_&lt;old-version&gt;_amd64.deb<span class="w">      </span><span class="c1"># or sudo dnf install ./&lt;the old .rpm&gt;</span>
 sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config
 sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config
-sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49d<span class="w"> </span>port49-broker
 </code></pre></div>
+<p>Each check must end with <code>0 refusals</code>. If one refuses a file, copy only that file from <code>/root/port49-etc-before-0.1.1</code>, make the changes in it that you
+have made since, and check again. Then restart:</p>
+<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49d<span class="w"> </span>port49-broker
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Never copy the whole folder back</p>
+<p>That brings back every person and every key you have taken out since.</p>
+</div>
 <h2 id="6-two-groups-of-servers">6. Two groups of servers<a class="headerlink" href="#6-two-groups-of-servers" title="Permanent link">&para;</a></h2>
 <p>If you run two separate groups, for example a lab and production, upgrade one group, check it, then the other.</p>
 

@@ -5585,7 +5585,7 @@
 
 
 <h1 id="oxidized-every-case">Oxidized: every case<a class="headerlink" href="#oxidized-every-case" title="Permanent link">&para;</a></h1>
-<p>The steps are in the <a href="https://github.com/blanketfish/port49/blob/v0.1.0/examples/oxidized/README.md">Oxidized guide</a>. Here is every case, measured with step-ca 0.30.2
+<p>The steps are in the <a href="https://github.com/blanketfish/port49/blob/v0.1.1/examples/oxidized/README.md">Oxidized guide</a>. Here is every case, measured with step-ca 0.30.2
 (<a href="../lab-register/#l48">L48</a>) and with Oxidized 0.37.0 on vEOS, Catalyst 8000V, Nexus 9300v, vJunos-router and vSRX (<a href="../lab-register/#l49">L49</a>).</p>
 <p>Oxidized backs up network devices over SSH with a username and password. port49 gives it a
 short-lived token per device as that password, so no standing credential exists on the Oxidized
@@ -5597,14 +5597,14 @@ host. Three files fit together:</p>
   out so that its schedule tries as few nodes as possible with an expired token. A try with a
   spent token cost one authentication, refused <code>token_spent</code>, on each of the five platforms (<a href="../lab-register/#l49">L49</a>,
   phase B); how often Oxidized's own schedule still tries is not measured.</li>
-<li><code>policy.yaml</code> is the port49 policy: a <code>config_backup</code> role for Arista and Cisco and a
-  <code>config_backup_junos</code> role for Junos. Both confine the Oxidized host to <code>show</code> commands; on Junos
+<li><code>policy.yaml</code> is the port49 policy: a role each for Arista EOS, Cisco IOS XE, Cisco NX-OS
+  and Junos. They confine the Oxidized host to <code>show</code> commands; on Junos
   they reach the device at login (see <a href="#5a-what-port49-policy-test-says-about-this-snippet">5a</a>). A device on another platform gets no grant until
   you add its platform to a scope.</li>
 </ul>
 <h2 id="1-what-runs-where">1. What runs where<a class="headerlink" href="#1-what-runs-where" title="Permanent link">&para;</a></h2>
 <p>Oxidized and <code>port49-oxidized-run</code> run on one host, under one user. The workload certificate and
-its key are that user's files. Cron runs the wrapper once per backup window:</p>
+its key are that user's files. The host has no other users: Oxidized's web interface listens on <code>127.0.0.1:8888</code> without a sign-in, so anyone on the host can read every backup through it. Cron runs the wrapper once per backup window:</p>
 <div class="highlight"><span class="filename">crontab</span><pre><span></span><code>17 2 * * *  PORT49_BROKER=https://broker.example.com:8443 PORT49_BROKER_CA=... \
             PORT49_CERT=... PORT49_KEY=... /usr/local/bin/port49-oxidized-run
 </code></pre></div>
@@ -5679,16 +5679,14 @@ per certificate a day. Alert on its increase.</p>
 <p>Merged as shipped, <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> prints the reports below for this user. None fails the run,
 and all are true.</p>
 <ul>
-<li><strong><code>fallback_exposure</code> on <code>arista_eos</code> and <code>cisco_nxos</code>.</strong> <code>config_backup</code> is at <code>admin</code>, which
-  those platforms render as <code>network-admin</code>. port49's rules confine the session to the permits in
-  <code>policy.yaml</code>. But if port49 stops answering while a session is open, and the device's command
+<li><strong><code>fallback_exposure</code> on <code>arista_eos</code>.</strong> <code>config_backup_eos</code> is at <code>admin</code>, which EOS gets as <code>network-admin</code>. port49's rules
+  confine the session to the permits in <code>policy.yaml</code>. But if port49 stops answering while a session is open, and the device's command
   method list falls back to <code>local</code>, the device authorizes that session by its role alone. <a href="../lab-register/#l22">L22</a>
-  measured that such a session could change the configuration on vEOS and the N9Kv
-  (<code>tests/lab/results/L22-arista_eos.md</code>, <code>L22-cisco_nxos.md</code>). <code>admin</code> is the level spec §2
-  gives a backup account so <code>show running-config</code> is reachable. Whether a lower level serves
-  each Oxidized model is unmeasured: <a href="../lab-register/#l49">L49</a> ran at <code>admin</code>. Until it is, the exposure belongs to
-  whoever holds a session opened with this run's tokens. Keep <code>router.db</code> and the workload key the Oxidized
-  user's alone, and keep <code>PORT49_TTL</code> to one sweep.</li>
+  measured that such a session could change the configuration on vEOS (<code>tests/lab/results/L22-arista_eos.md</code>). Keep <code>router.db</code> and
+  the workload key the Oxidized user's alone, and keep <code>PORT49_TTL</code> to one sweep.</li>
+<li><strong>Why each role has its privilege.</strong> EOS and IOS XE refuse <code>show running-config</code> at <code>readonly</code>, so their roles are at <code>admin</code>. The others are at
+  <code>readonly</code> (<a href="../../operate/policy/roles-scopes-grants/#what-readonly-allows">what it allows</a>). <a href="../lab-register/#l49">L49</a>
+  ran Oxidized itself at <code>admin</code> on the three platforms that ask about each command.</li>
 <li><strong><code>projection</code> and <code>projection_netconf_closed</code> on <code>juniper_junos</code></strong>. port49 sends Junos the rules of <code>config_backup_junos</code> at
   login: every <code>show</code> command, and nothing else. The reply is 94 bytes, well under the 255 that
   <a href="../../install/device/juniper-junos/#junos-reply-size">may lock a user out on Junos hardware</a>.
@@ -5758,7 +5756,7 @@ and all are true.</p>
   <code>/* SECRET-DATA */</code>. So on Junos nothing in the backup shows that the setting took effect.</li>
 <li><strong>Backups made before the setting was on</strong> keep their secrets in the git history.</li>
 <li><strong>To restore a device,</strong> put its secrets back first
-  (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/examples/oxidized/README.md#put-a-device-back-from-a-backup">the steps</a>). A restore isn't measured.</li>
+  (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/examples/oxidized/README.md#put-a-device-back-from-a-backup">the steps</a>). A restore isn't measured.</li>
 </ul>
 <p>What the setting leaves readable for SNMP users on NX-OS. This comes from reading the filter in Oxidized 0.37.0; the lab's
 device has only the first form:</p>
@@ -5834,9 +5832,30 @@ through a jump host or a <code>ProxyCommand</code>, or one saved under a <code>H
 that device's key with your own tooling (<code>ssh-keyscan</code>, or ssh with your config); the wrapper then finds
 it listed and leaves it alone. Only IP literals are visited.</p>
 <ul>
-<li><strong>A listed node is never visited.</strong> A changed key stays refused until you remove its line
-  (<code>ssh-keygen -R &lt;address&gt;</code>) after checking the change. The wrapper stays green for it: the symptom is
-  one node whose backups stop, and Oxidized's log says <code>Net::SSH::HostKeyMismatch</code> for it. Look there.</li>
+<li><strong>A node's key is filed under its name and its address.</strong> An address that known_hosts has keys for
+  is not visited. A node with no key under its name takes the keys of its address. That is how an
+  installation whose entries are by address alone is taken over with no step: the first run files each
+  under the node's name and believes what is saved for the address then, so a device given a false
+  address by then has the false key filed. Compare the addresses with your records before that run.
+  Every name is filed as <code>node+</code> and the name, such as <code>node+core1</code>. No device name can hold the <code>+</code>, so a device named like a real host (<code>git.example.com</code>) never gets that host's entry in the user's <code>known_hosts</code>.</li>
+<li><strong>A node that moves is checked against its own key.</strong> With the same key it is backed up with no step.
+  If the keys of the name and of the address share none, the script asks the device once more, for the
+  key types filed under its name, into a file of its own. That finds a device with a new key type, and a
+  device at an address that another device had. The visit has its own host-key budget, apart from the visits': a run can take twice <code>OXIDIZED_HOSTKEY_BUDGET</code>. A node nobody could ask for want of time is left out with a line that says so, and the next run asks it. A run that asked mints again afterwards, so that no token is old. If the key
+  is still not the name's, the node gets no token and is left out of <code>router.db</code>, the address's entries
+  are removed, and stderr says which node and gives the command for after a real replacement:
+  <code>ssh-keygen -R node+&lt;name&gt; -f &lt;known_hosts&gt;</code>. The run exits 1. An address that does not answer files
+  nothing: the node is named and tried at the next window. A changed key at a listed address is
+  refused by Oxidized, and its log says <code>Net::SSH::HostKeyMismatch</code>; run <code>ssh-keygen -R</code> with <code>-f</code> for <code>node+&lt;name&gt;</code>
+  and for the address after checking the change.</li>
+<li><strong>A file that can't be written</strong> is said, the run exits 1, and the devices whose keys already match are
+  backed up. No first contact is accepted that can't be saved. If the address's key of a refused node
+  can't be removed, that node is left out with the reason from <code>ssh-keygen</code> (a line it can't read, or no
+  permission), the others are backed up, and the run exits 1. If a refused node can't be taken out of
+  <code>router.db</code>, the run exits 75 before any token is given out.</li>
+<li><strong>Names that differ only in case</strong> count as one in <code>known_hosts</code>: the second device gets no token.
+  With <code>PORT49_SCOPE</code>, a device renamed and moved in one step is a new name, so its first key is accepted as
+  a first contact; a list in <code>OXIDIZED_NODES</code> prevents that.</li>
 <li><strong>The sweep is bounded.</strong> The visits run <code>OXIDIZED_HOSTKEY_JOBS</code> at a time (default 32) and none
   starts after <code>OXIDIZED_HOSTKEY_BUDGET</code> seconds (default 600), nor runs past it. A node not reached is
   named on stderr, the run exits 1, and the node is tried again at the next window; this window its
@@ -5906,7 +5925,7 @@ until its settle pass records the bundle.
   because its output line would hold a control character. Its line on stderr says why; the rest
   are queued. A node whose platform has no Oxidized model in the script (add one in <code>OXIDIZED_MODELS</code>,
   section 5b), or whose name is outside <code>A-Z a-z 0-9 . _ -</code>, is skipped with a line and exits 1 the same
-  way; when the run reaches its end, its last line says how many devices were skipped and not backed up, and other
+  way, as is a node whose key is not the one filed for its name (section 7a); when the run reaches its end, its last line says how many devices were skipped and not backed up, and other
   lines may name more. A run that stops before its end (75, 77, a fault) gives no number. A run that has both a
   node of this kind (1) and a failed queue or reload (75) exits 75: 75 takes precedence over 1,
   and the stderr lines name every node either way.

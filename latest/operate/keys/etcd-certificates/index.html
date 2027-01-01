@@ -5625,7 +5625,8 @@
 <li><strong>Close the access that leaked it,</strong> or the new one leaks too.</li>
 <li><strong>Shut the old one out:</strong> <a href="#replace-the-ca">replace the CA</a>, all three steps without a pause, also if only one certificate leaked. A renewal doesn't help: etcd
    accepts the old certificate until it ends.</li>
-<li><strong>Look at the revocations.</strong> Someone may have changed them. Compare <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> with your own records.</li>
+<li><strong>Look at the revocations.</strong> Someone may have changed them. Compare <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> with your own records.
+   <a href="../../people/reset-second-factor/">Reset the second factor</a> of everyone you had reset.</li>
 </ol>
 <h2 id="see-when-they-end">See when they end<a class="headerlink" href="#see-when-they-end" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
@@ -5634,7 +5635,7 @@
 <p>On <strong>an etcd server</strong>:</p>
 <div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code><span class="k">for</span><span class="w"> </span>f<span class="w"> </span><span class="k">in</span><span class="w"> </span>/etc/etcd/pki/*.pem<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="k">case</span><span class="w"> </span><span class="nv">$f</span><span class="w"> </span><span class="k">in</span><span class="w"> </span>*-key.pem<span class="o">)</span><span class="w"> </span><span class="p">;;</span><span class="w"> </span>*<span class="o">)</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"</span><span class="nv">$f</span><span class="s2"> </span><span class="k">$(</span>openssl<span class="w"> </span>x509<span class="w"> </span>-in<span class="w"> </span><span class="s2">"</span><span class="nv">$f</span><span class="s2">"</span><span class="w"> </span>-noout<span class="w"> </span>-enddate<span class="k">)</span><span class="s2">"</span><span class="p">;;</span><span class="w"> </span><span class="k">esac</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
 </code></pre></div>
-<p><code>root</code>'s certificate is where the backup job reads it. Look at <code>/etc/port49/etcd/*.pem</code> on the port49d and broker servers the same way.</p>
+<p><code>root</code>'s certificate is where the backup job reads it. Look at <code>/etc/port49/etcd/*.pem</code> on the port49d and broker servers the same way, as root.</p>
 </div>
 <div class="tabbed-block">
 <p>In <strong>the Compose folder</strong>:</p>

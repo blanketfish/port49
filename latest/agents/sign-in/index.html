@@ -5743,7 +5743,7 @@ authorization code flow with PKCE (<code>S256</code>) and <code>prompt=login</co
 </tr>
 </tbody>
 </table>
-<p>Keycloak's redirect rules are in <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L55-keycloak.md">the L55 note</a>. A client made in Keycloak's
+<p>Keycloak's redirect rules are in <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L55-keycloak.md">the L55 note</a>. A client made in Keycloak's
 admin console starts with <strong>Front channel logout</strong> on, and Keycloak then skips the back-channel logout (read in its source, release 26.4.7).</p>
 <h3 id="how-long-access-lasts">How long access lasts<a class="headerlink" href="#how-long-access-lasts" title="Permanent link">&para;</a></h3>
 <ul>
@@ -5793,8 +5793,8 @@ broker there. With two brokers, <code>&lt;broker&gt;</code> is the name both bro
 </ul>
 </li>
 </ul>
-<p>Measured: cells 6a to 6e of the <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/oidc-e2e-arista_eos.md">Arista EOS end-to-end run</a>,
-and the token forms and the missing retry in <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L45-keycloak.md">the L45 note</a>.</p>
+<p>Measured: cells 6a to 6e of the <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/oidc-e2e-arista_eos.md">Arista EOS end-to-end run</a>,
+and the token forms and the missing retry in <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L45-keycloak.md">the L45 note</a>.</p>
 <h2 id="certificates">Client certificates<a class="headerlink" href="#certificates" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The name is the one <code>rfc822Name</code> in the subject alternative names, in lower case. No address, or two, is refused. A certificate that lists extended key
@@ -5907,9 +5907,9 @@ went missing must not reopen enrollment for everyone. If the store is missing or
 </ol>
 <p>A broker that is running finds a new store within 30 seconds.</p>
 <h2 id="directory">The directory<a class="headerlink" href="#directory" title="Permanent link">&para;</a></h2>
-<p>What each directory accepted from port49 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L43-openldap.md">OpenLDAP</a>,
-<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L43-samba_ad.md">Samba AD</a>,
-<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L44-windows_ad.md">Windows Server 2025</a>):</p>
+<p>What each directory accepted from port49 (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L43-openldap.md">OpenLDAP</a>,
+<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L43-samba_ad.md">Samba AD</a>,
+<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L44-windows_ad.md">Windows Server 2025</a>):</p>
 <table>
 <thead>
 <tr>
@@ -5952,8 +5952,9 @@ went missing must not reopen enrollment for everyone. If the store is missing or
 <li>port49 ties a principal to the entry it first saw, by <code>entryUUID</code> or <code>objectGUID</code>, so a rename is followed.
   <a href="../../reference/commands/port49/#port49-directory-forget"><code>port49 directory forget &lt;principal&gt;</code></a> releases the tie. It needs <a href="../../reference/config/policy/#subjects-api-forget_principal"><code>forget_principal</code></a> and a touch.</li>
 <li>A disabled account still matches the default <a href="../../reference/config/port49d/#broker-directory-user_filter"><code>user_filter</code></a>, <code>(objectClass=person)</code>. With a filter that leaves
-  it out, the next refresh (<a href="../../reference/config/port49d/#broker-refresh_interval"><code>broker.refresh_interval</code></a>, 5m) finds no entry, revokes the person's device sessions, and new requests are refused with <code>identity_unmapped</code>.
+  it out, the next refresh (<a href="../../reference/config/port49d/#broker-refresh_interval"><code>broker.refresh_interval</code></a>, 5m) finds no entry, revokes the person's device sessions, deletes the tokens they hold and have not used, and new requests are refused with <code>identity_unmapped</code>.
   This is read in the code; no lab run disabled an account.</li>
+<li>An account whose <code>accountExpires</code> is in the past still matches the filter, and the broker does not read the attribute: the person keeps their access while their certificate is valid. Disable the account of someone who leaves.</li>
 <li><code>prewarm</code> looks up group members ahead of a person's first login.</li>
 </ul>
 <p>When the directory is unreachable, <code>/readyz</code> stays 200:</p>
@@ -6115,7 +6116,7 @@ Secret <code>port49-issuing-ca</code>.</p>
 </ol>
 <p><code>idp_mfa</code> needs a <code>type: oidc</code> entry under <code>humans</code>, and the ID token's <code>amr</code> must hold one of
 <a href="../../reference/config/port49d/#broker-identity-per_login_mfa-idp_mfa-amr"><code>idp_mfa.amr</code></a> (<code>mfa</code> by default). On Keycloak 26.4.7
-(<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L61-keycloak.md">the L61 note</a>) a sign-in with password and one-time code carried no <code>amr</code>
+(<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L61-keycloak.md">the L61 note</a>) a sign-in with password and one-time code carried no <code>amr</code>
 at all. It carried <code>[pwd otp]</code> with the AMR mapper on the client and reference values on both steps of the sign-in flow, which port49 refuses. It carried
 <code>[pwd mfa]</code>, which port49 accepts, once the reference value of the one-time-code step was <code>mfa</code>. <code>acr_values</code> changed nothing.</p>
 <h2 id="workload-directory">The workload directory<a class="headerlink" href="#workload-directory" title="Permanent link">&para;</a></h2>
@@ -6143,8 +6144,8 @@ group has. A <code>workload_group:</code> subject matches workloads only, takes 
   <code>username_attribute</code> or <code>principal_attribute</code> of <code>broker.directory</code>. Use <code>uid</code> or <code>description</code>.</li>
 <li><code>allow_weak: true</code> accepts that the match is a lookup, so it is only as strong as who can write <code>attribute</code>. <code>issuers</code> are the RFC 4514 names of the CAs.</li>
 <li><strong>Never use <code>wWWHomePage</code> or <code>url</code> on Active Directory.</strong> The entry itself can write those whatever the ACL of its OU says, so a workload could put another
-  workload's name on itself (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L50-windows_ad.md">Windows note</a>,
-  <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L50-samba_ad.md">Samba note</a>). port49d says so at start.</li>
+  workload's name on itself (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L50-windows_ad.md">Windows note</a>,
+  <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L50-samba_ad.md">Samba note</a>). port49d says so at start.</li>
 <li>Only directory administrators may write <code>attribute</code>. Alert on writes: Windows event 5136 or 4662, and on Samba <code>dsdb_json_audit</code> at level 5.</li>
 </ul>
 <p>Every workload this verifier accepts then needs exactly one entry, also those that a subject names in <code>principal:</code>. The username comes from the subject, else from the

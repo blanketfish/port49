@@ -5665,7 +5665,7 @@ consumer QLC drive failed our test. With a slow disk, logins fail with <code>sto
 <p>Each broker needs a folder of its own that survives a restart, with a backup. It holds the CA key that signs people's
 certificates, if port49 issues them, and the broker's copy of all revocations.</p>
 <h2 id="state-files">State files<a class="headerlink" href="#state-files" title="Permanent link">&para;</a></h2>
-<p>These small files tell port49 after a restore of etcd what the restore lost. Keep each on a disk that survives a restart, and
+<p>These small files tell port49 after a restore of etcd what the restore lost, and a restarted port49d which revocations stand while the directory is unreachable. Keep each on a disk that survives a restart, and
 <a href="../../install/backups/#what-to-back-up">back it up</a>.</p>
 <table>
 <thead>
@@ -5680,6 +5680,11 @@ certificates, if port49 issues them, and the broker's copy of all revocations.</
 <td><code>restore.json</code></td>
 <td>port49d, at <a href="../config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a> plus <code>.restore.json</code>.</td>
 <td>After a restore, a used token could work again. Delete the unspent tokens before port49d reaches the restored store (<a href="../../agents/restores/#the-restore-floor">how</a>).</td>
+</tr>
+<tr>
+<td><code>revocations.json</code></td>
+<td>port49d, at <a href="../config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a> plus <code>.revocations.json</code>. It is written only with <a href="../../install/several-regions/">several regions</a>.</td>
+<td>Nothing, unless port49d restarts while the directory etcd is away.</td>
 </tr>
 <tr>
 <td><code>marks.json</code></td>
@@ -5700,6 +5705,8 @@ shortest <a href="../config/policy/#subjects-token_ttl"><code>token_ttl</code></
 <li><strong>A broker that is behind</strong> gives out tokens that expire too early, or at once. Those logins fail with <code>token_not_found</code>, and
   nothing else points at the clock. port49 can't see this.</li>
 <li><strong>A broker that is ahead</strong> gives out tokens that live too long. <a href="../alerts/#port49_token_clock_skew">port49_token_clock_skew</a> tells you.</li>
+<li><strong>A wrong clock</strong> also moves the time from which a person's sign-in counts again after a logout record that could not be read: the broker that
+  replaces the record uses its own clock, so every broker's clock must agree.</li>
 </ul>
 <p>So alert on the servers' own time sync. With node_exporter, that is <code>node_timex_sync_status == 0</code> and
 <code>abs(node_timex_offset_seconds) &gt; 1</code>.</p>

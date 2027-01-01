@@ -5587,15 +5587,22 @@
 <td><a id="port49_connections"></a><code>port49_connections</code></td>
 <td>gauge</td>
 <td><code>state</code></td>
-<td>Connections by state.</td>
+<td>TACACS+ connections from devices in the inventory, by state: the ones that count against limits.max_connections.</td>
 <td><a href="../alerts/#port49_connections_near_cap">port49_connections_near_cap</a></td>
 </tr>
 <tr>
 <td><a id="port49_connections_max"></a><code>port49_connections_max</code></td>
 <td>gauge</td>
 <td></td>
-<td>The most TACACS+ connections port49d keeps open at once, across both listeners (limits.max_connections).</td>
+<td>The most TACACS+ connections from devices in the inventory that port49d keeps open at once, across both listeners (limits.max_connections). Connections from other addresses have a pool of their own beside it.</td>
 <td><a href="../alerts/#port49_connections_near_cap">port49_connections_near_cap</a></td>
+</tr>
+<tr>
+<td><a id="port49_connections_refused_total"></a><code>port49_connections_refused_total</code></td>
+<td>counter</td>
+<td><code>listener</code>, <code>reason</code></td>
+<td>Connections closed because a listener's limits were reached, by listener and reason: per_address (an address held its share: on a metrics port its oldest silent connection was closed for its new one, on the inventory's listeners the new connection was closed), evicted (the busiest address's oldest silent connection, closed for a new address) or full (nothing could be closed for the new connection).</td>
+<td></td>
 </tr>
 <tr>
 <td><a id="port49_connections_shed_total"></a><code>port49_connections_shed_total</code></td>
@@ -5603,6 +5610,13 @@
 <td><code>reason</code></td>
 <td>TACACS+ connections port49d closed as they arrived because it already had limits.max_connections open. The reason is global_cap.</td>
 <td><a href="../alerts/#port49_global_cap_shedding">port49_global_cap_shedding</a></td>
+</tr>
+<tr>
+<td><a id="port49_connections_unlisted"></a><code>port49_connections_unlisted</code></td>
+<td>gauge</td>
+<td></td>
+<td>TACACS+ connections open now from addresses the inventory does not name. They have a pool of their own and are not in port49_connections.</td>
+<td></td>
 </tr>
 <tr>
 <td><a id="port49_request_seconds"></a><code>port49_request_seconds</code></td>
@@ -5888,7 +5902,7 @@
 <td><a id="port49_tokens_superseded_total"></a><code>port49_tokens_superseded_total</code></td>
 <td>counter</td>
 <td></td>
-<td>Unused tokens deleted because a changed policy no longer allows them, counted once per device and username. The person runs port49 token again. No session ends.</td>
+<td>Unused tokens deleted because the policy, or the groups the directory gives the person, no longer allow them, counted once per device and username. The person runs port49 token again. No session ends.</td>
 <td></td>
 </tr>
 <tr>
@@ -5993,7 +6007,7 @@
 <td><a id="port49_inventory_devices_held"></a><code>port49_inventory_devices_held</code></td>
 <td>gauge</td>
 <td></td>
-<td>Devices that wait for approval: removed ones, or ones with a new TACACS+ key, transport or address. They stay as they were.</td>
+<td>Devices that wait for approval: removed ones, ones that lost an attribute or got another platform, or ones with a new TACACS+ key, transport or address, or that lose an address. They stay as they were.</td>
 <td><a href="../alerts/#port49_inventory_changes_held">port49_inventory_changes_held</a></td>
 </tr>
 <tr>
@@ -6497,7 +6511,7 @@
 <td><a id="port49_directory_group_names_ambiguous"></a><code>port49_directory_group_names_ambiguous</code></td>
 <td>gauge</td>
 <td></td>
-<td>Group names that match no one because two groups under groups_base_dn share them, seen in the last hour.</td>
+<td>Group names that give no access because two groups under groups_base_dn share them, seen in the last hour. A subject that only denies or limits still applies through them.</td>
 <td><a href="../alerts/#port49_directory_group_names_ambiguous">port49_directory_group_names_ambiguous</a></td>
 </tr>
 <tr>
@@ -6567,8 +6581,8 @@
 <td><a id="port49_directory_walks_truncated_total"></a><code>port49_directory_walks_truncated_total</code></td>
 <td>counter</td>
 <td></td>
-<td>Nested-group lookups that stopped at a limit (max_depth, or 2000 groups) before checking every group. The groups not checked give no access.</td>
-<td></td>
+<td>Nested-group lookups of a person that stopped at a limit (max_depth, or 2000 groups) before checking every group. The groups not checked give no access, and a deny or limit they carry is missing.</td>
+<td><a href="../alerts/#port49_directory_walks_truncated">port49_directory_walks_truncated</a></td>
 </tr>
 <tr>
 <td><a id="port49_oidc_keys_fetch_failures_total"></a><code>port49_oidc_keys_fetch_failures_total</code></td>

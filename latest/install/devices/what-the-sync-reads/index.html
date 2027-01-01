@@ -5756,8 +5756,7 @@
 
 
 <h1 id="what-the-sync-reads">What the sync reads<a class="headerlink" href="#what-the-sync-reads" title="Permanent link">&para;</a></h1>
-<p>Most networks need no setting here. Add one when your policy needs something port49 doesn't read, when a platform has another name, or when
-you log in to virtual routers and firewalls.</p>
+<p>Most networks need no setting here. Add one when your policy needs something port49 doesn't read, a platform has another name, or you log in to virtual routers and firewalls.</p>
 <h2 id="custom-fields">What your policy can use<a class="headerlink" href="#custom-fields" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -5834,6 +5833,7 @@ its site.</p>
 <a href="../../../reference/config/port49-inventory/#sync-addresses-interfaces"><code>addresses.interfaces</code></a>. For a device behind NAT, see
 <a href="../../../agents/inventory/#nat">every case</a>. Moving devices to TLS has <a href="../../../operate/devices/move-to-tls/#synced-transport">a field of its own</a>. TACACS+ keys are never read:
 set them in the policy's <a href="../../../reference/config/policy/#key_groups-match-name"><code>key_groups</code></a>.</p>
+<p><a href="../../../operate/devices/held-changes/">Another first address is a change.</a></p>
 <h2 id="where">Where the settings are<a class="headerlink" href="#where" title="Permanent link">&para;</a></h2>
 <p>Every setting on this page is in port49's inventory settings, on <strong>the inventory server</strong>. NetBox and Nautobot only get tags and custom fields.</p>
 <table>

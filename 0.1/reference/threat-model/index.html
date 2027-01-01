@@ -6098,10 +6098,12 @@ records in the <a href="../decision-log/">decision log</a> or <a href="../alerts
 <ul>
 <li><strong>They can</strong> change what port49 believes about a device: its address, site and role. The site and role can decide who gets in. If devices share a
   TACACS+ key, another box can pass for one of them. <a href="../commands/port49/#port49-ssh"><code>port49 ssh</code></a> connects to the address in the list, but refuses a device whose host key changed.</li>
-<li><strong>Someone who only edits NetBox or Nautobot</strong> can't make large changes at once: those <a href="../../operate/devices/held-changes/">wait for approval</a> and a
-  touch. A few devices at a time go through.</li>
+<li><strong>Someone who only edits NetBox or Nautobot</strong> can change who gets into a device: a new site or role applies at the next sync, on any number of devices, and you get a
+  ticket. Many removed devices, other platforms, lost fields, lost addresses or new first addresses, and keys <a href="../../operate/devices/held-changes/">wait for approval</a> and a
+  touch. The limit of 3 devices an hour counts devices that stay in the list and lose an address or get another first one. A device that is removed and added again counts under the limit of 10% of a source an hour, with other platforms and lost fields. So give edit rights there only to people you would trust with those devices.</li>
 <li><strong>Someone who has the inventory service itself</strong> gets past that limit, because port49d and the broker trust the lists it signs.</li>
-<li><strong>Neither can</strong> get a token from it, or give a device a TACACS+ key that your policy doesn't have: port49 refuses such a list.</li>
+<li><strong>Neither can</strong> give a device a TACACS+ key that your policy doesn't have: port49 refuses such a list. Up to 3 devices an hour that stay in the list can get a new first address, and <a href="../commands/port49/#port49-ssh"><code>port49 ssh</code></a>
+  sends a token to the address in the list the first time a person connects there, as any SSH client trusts a host key the first time.</li>
 <li><strong>You notice</strong> <a href="../alerts/#port49_inventory_privilege_changes"><code>port49_inventory_privilege_changes</code></a> and
   <a href="../alerts/#port49_inventory_address_moved"><code>port49_inventory_address_moved</code></a>.</li>
 <li><strong>Do:</strong> undo the edit in the source. If the service itself was broken into, <a href="../../troubleshoot/inventory-key/">replace its keys</a>.</li>
@@ -6146,7 +6148,7 @@ records in the <a href="../decision-log/">decision log</a> or <a href="../alerts
 </tr>
 <tr>
 <td>The broker's, for HTTPS</td>
-<td>Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and workloads' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key</td>
+<td>Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and workloads' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key. A computer they fooled keeps the CA they sent in <code>~/.port49/broker_ca/</code> until the real broker answers it or the person deletes that folder: <a href="../../operate/keys/broker-certificate/#leaked-steps">after a leak, have everyone delete it</a></td>
 </tr>
 <tr>
 <td>port49d's, for TLS devices</td>
@@ -6215,12 +6217,20 @@ records in the <a href="../decision-log/">decision log</a> or <a href="../alerts
 <li><strong>Check new host keys.</strong> The first time <a href="../commands/port49/#port49-ssh"><code>port49 ssh</code></a> connects to a device, it accepts and saves the device's SSH key. After that, it refuses a changed one.
   To refuse unknown keys too, set <code>StrictHostKeyChecking yes</code> in your SSH config and hand out the keys yourself.</li>
 <li><strong>Guard write access to etcd like admin access:</strong> it is <a href="#etcd">close to it</a>. Let only your port49 admins read the broker's certificate key for etcd and the
-  key of etcd's <code>root</code>.</li>
+  key of etcd's <code>root</code>. After a <a href="../../operate/servers/restore/">restore</a> or a leaked etcd key, reset again the second factors you had reset.</li>
+<li><strong>Watch the link between your regions.</strong> While a region can't reach the directory etcd, a person revoked elsewhere still gets in there. The alert is
+  <a href="../alerts/#port49_store_directory_unreachable"><code>port49_store_directory_unreachable</code></a>.</li>
 <li><strong>Close etcd's ports.</strong> Let only port49d, the brokers and your backup job reach port 2379, and open port 2380 only between the members. With an etcd of your
   own, also <a href="../../operate/servers/etcd/#members-port">name the members</a>: etcd's user rights don't apply on 2380.</li>
 <li><strong>Give etcd a CA of its own.</strong> etcd and the inventory service know port49d, the broker and <code>root</code> by the common name in their certificate. Whoever can
   get such a name from that CA has their rights. The <a href="../../install/">install guide</a> makes a CA for this alone.</li>
-<li><strong>Close the metrics ports.</strong> They have no login and no TLS. Admit <a href="../../install/monitoring/">only Prometheus</a>.</li>
+<li><strong>Let only your devices reach ports 49 and 300.</strong> Anyone who can connect there can use up the connections port49d keeps for addresses it doesn't know,
+  and fill its log. Allow only the devices' addresses in the firewall.</li>
+<li><strong>Limit who reaches the broker and the inventory service.</strong> Each holds a limited number of connections per address: 16 unfinished sign-ins on the broker's
+  API, 64 on the inventory's API and for webhooks. Many people behind one address (a NAT or a jump host) or many webhook workers behind one proxy share
+  those, and the next connection from that address is closed until one ends. Signed-in people don't count.</li>
+<li><strong>Close the metrics ports.</strong> They have no login and no TLS. Admit <a href="../../install/monitoring/">only Prometheus</a>, and with Helm the kubelet, whose checks use
+  them too. Start from the chart's <code>examples/network-policy.yaml</code>.</li>
 <li><strong>Protect the local accounts on the devices.</strong> They work without port49 when it can't answer
   (<a href="../../install/device/#break-glass-password">where to keep the passwords</a>).</li>
 <li><strong>Store the logs on another server.</strong> They hold names, devices, addresses and commands. port49 blanks what looks like a password in a command, but
@@ -6279,14 +6289,15 @@ records in the <a href="../decision-log/">decision log</a> or <a href="../alerts
 </tbody>
 </table>
 <ul>
-<li><strong>Libraries:</strong> <a href="https://github.com/blanketfish/port49/blob/v0.1.0/go.mod"><code>go.mod</code></a> has every one with its version. The main ones are etcd's client, gRPC, go-ldap,
+<li><strong>Libraries:</strong> <a href="https://github.com/blanketfish/port49/blob/v0.1.1/go.mod"><code>go.mod</code></a> has every one with its version. The main ones are etcd's client, gRPC, go-ldap,
   gokrb5 (Kerberos), go-tpm and the Prometheus client.</li>
 <li><strong>Known vulnerabilities:</strong> <code>make vulncheck</code> runs Go's <code>govulncheck</code> over the code that port49 uses. It runs on every pull request, and every day.</li>
 <li><strong>List of components (SBOM):</strong> each release archive has one beside it, in SPDX 2.3 format, with the archive's name and <code>.spdx.json</code>. The container image carries its own.</li>
 <li>
 <p><strong>Proof of where a release was built:</strong> the release workflow makes a signed build attestation for the archives, the packages, the lists of components, the container image and the Helm chart. Check a
   file with GitHub's CLI:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>&lt;file&gt;<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>&lt;file&gt;<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v&lt;version&gt;
 </code></pre></div>
 </li>
 </ul>
@@ -6298,7 +6309,7 @@ records in the <a href="../decision-log/">decision log</a> or <a href="../alerts
 <li>We tested logins, commands, outages and revocations against virtual images of the platforms we support, not on real network hardware. The
   <a href="../../agents/lab-register/">lab register</a> says what was measured and what is open.</li>
 </ul>
-<p>Found something? <a href="https://github.com/blanketfish/port49/blob/v0.1.0/SECURITY.md">Report it privately</a>.</p>
+<p>Found something? <a href="https://github.com/blanketfish/port49/blob/v0.1.1/SECURITY.md">Report it privately</a>.</p>
 
 
 

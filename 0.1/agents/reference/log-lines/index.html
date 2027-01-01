@@ -5485,6 +5485,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Shedding">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shedding-unlisted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connections from addresses that are not in the inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5619,6 +5636,14 @@ port49 writes it, with <code>&lt;…&gt;</code> for the part that varies.</p>
 <tr>
 <td><code>shedding: all &lt;N&gt; TACACS+ connection slots ...</code></td>
 <td><a href="#shedding">Shedding</a></td>
+</tr>
+<tr>
+<td><code>shedding: all &lt;N&gt; places for connections from addresses that are not in the inventory ...</code></td>
+<td><a href="#shedding-unlisted">Shedding</a></td>
+</tr>
+<tr>
+<td><code>shedding: &lt;N&gt; connection(s) from addresses that are not in the inventory were reset without a record ...</code></td>
+<td><a href="#shedding-unlisted">Shedding</a></td>
 </tr>
 <tr>
 <td><code>directory store: &lt;principal&gt;'s pin does not open</code></td>
@@ -5802,9 +5827,25 @@ login with one fails <code>token_not_found</code> with no other sign. If logins 
 <p><strong>It means:</strong> port49d's connection limit is full. Each new connection is reset as it arrives, so the device
 tries its next server. While it lasts, port49d says once a minute
 <code>still shedding: &lt;N&gt; connections reset at Accept in the last minute; &lt;N&gt; of &lt;N&gt; slots in use</code>.</p>
-<p><strong>Do this:</strong> raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a> or add replicas (<a href="#what-happens-at-the-connection-limit">monitoring</a>). The
-alerts are under <a href="../alerts/#connections">Connections</a>.</p>
+<p><strong>Do this:</strong> if a few addresses or networks hold the connections, block them in the firewall: a bigger limit doesn't help against a flood. If the load
+is your devices, raise <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a> or add replicas (<a href="#what-happens-at-the-connection-limit">monitoring</a>).
+The alerts are under <a href="../alerts/#connections">Connections</a>.</p>
 <p><strong>Don't:</strong> treat it as an outage. Devices are sent to their next server on purpose.</p>
+<h3 id="shedding-unlisted">Connections from addresses that are not in the inventory<a class="headerlink" href="#shedding-unlisted" title="Permanent link">&para;</a></h3>
+<p><strong>You see:</strong> <code>shedding: all &lt;N&gt; places for connections from addresses that are not in the inventory are in use</code></p>
+<p>Then, once a minute: <code>still shedding: &lt;N&gt; connections from addresses that are not in the inventory were reset at Accept in the last minute; the busiest address holds &lt;N&gt; of &lt;N&gt; places: &lt;address&gt;</code>.</p>
+<p><strong>It means:</strong> addresses the inventory does not admit hold every place of a pool of their own, a sixteenth of the cap and at least 32 (<code>server.StrangerSlots</code>; as few as 8 when an explicit cap leaves no room),
+taken in place of the shared pool. A new connection from such an address is reset at Accept. Devices in the inventory are not affected. On port 49 it writes no
+record and is no strike, so a check that only connects stays quiet; on the TLS port such an address gets a record and a strike first. It counts in <code>port49_connection_events_total{event="unadmitted_shed"}</code>.</p>
+<p><strong>Do this:</strong> if a new device is among them, read its address on the device and put it in the inventory. If the addresses are not devices, block
+them in the firewall: only the devices need ports 49 and 300.</p>
+<p><strong>You see:</strong> <code>shedding: &lt;N&gt; connection(s) from addresses that are not in the inventory were reset without a record</code></p>
+<p><strong>It means:</strong> the table of strikes for addresses the inventory does not name is full: 16384 addresses, or 256 in one IPv6 /64, each kept for
+<a href="../../../reference/config/port49d/#limits-malformed_window"><code>limits.malformed_window</code></a>. A new address that does not fit is reset at Accept with no record and no strike, and counts in <code>unadmitted_shed</code>. A full
+table is swept by time when an address does not fit, at most every 10 s. Listed devices, refused ones included, are not affected. The line is said when it
+begins and then once a minute, with the number since.</p>
+<p><strong>Do this:</strong> a new device's address can be read on the device itself and put in the inventory, which takes it out of this group at once. If the
+addresses are not devices, block them in the firewall.</p>
 <h2 id="a-directory-pin-is-not-re-sealed-or-does-not-open">A saved directory entry does not open<a class="headerlink" href="#a-directory-pin-is-not-re-sealed-or-does-not-open" title="Permanent link">&para;</a></h2>
 <p><strong>You see:</strong> <code>directory store: &lt;principal&gt;'s pin does not open</code> and the alert
 <a href="../alerts/#port49_directory_entries_unreadable">port49_directory_entries_unreadable</a>, on the one
@@ -5922,7 +5963,7 @@ gauge has not fallen.</p>
 <p><strong>Do this:</strong> if a newer port49 wrote it, upgrade this one. Otherwise run <a href="../commands/port49/#port49-revoke"><code>port49 revoke</code></a> again for the same person or certificate, then remove the entry: run <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --undo --unknown-kind KIND --unknown-key KEY</code></a> with the kind and key that <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> prints for it (the log line has the command written out). The alert ends when no entry is left. If the log line or <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a> says the entry's name can't be typed (it holds a line break or another control character), remove the entry in etcd by hand, after you ended the access again with <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a>. On a host with etcdctl and the broker's etcd client certificate, list the keys with <code>etcdctl get --prefix /port49/v1/rv/ --keys-only</code>. Use your <a href="../config/port49d/#stores-directory-etcd-prefix"><code>prefix</code></a> in place of <code>/port49/</code> (the directory store's, if you keep two stores). Find the one key whose kind and key match the entry (a line break is <code>%0A</code>, a space <code>%20</code>, a slash <code>%2F</code>; most names stand there as they are), then delete that one key with <code>etcdctl del KEY</code>.</p>
 <h2 id="what-happens-at-the-connection-limit">What happens at the connection limit<a class="headerlink" href="#what-happens-at-the-connection-limit" title="Permanent link">&para;</a></h2>
 <p>This page explains what port49d does when it has no free connection slot. It has no steps. The two alerts that watch it say what to do.</p>
-<p>port49d holds one pool of connection slots across both TACACS+ listeners, <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a>. When it is unset, port49d sizes the pool from the open-file limit at start. When the pool is full:</p>
+<p>port49d holds two pools of connection slots across both TACACS+ listeners: <a href="../config/port49d/#limits-max_connections"><code>limits.max_connections</code></a> for devices in the inventory, and a smaller one of its own for other addresses (a sixteenth of it, at least 32). When the limit is unset, port49d sizes both from the open-file limit at start. When the first pool is full:</p>
 <ol>
 <li>A new connection is reset at once, so the device moves to its next server now instead of waiting out its own timeout. What the log says is in <a href="#shedding">Log lines</a>.</li>
 <li>Each reset adds one to <code>port49_connections_shed_total{reason="global_cap"}</code>.</li>

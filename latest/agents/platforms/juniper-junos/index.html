@@ -5591,58 +5591,58 @@
 
 
 <h1 id="how-juniper-junos-behaves-and-how-we-tested-it">How Juniper Junos behaves, and how we tested it<a class="headerlink" href="#how-juniper-junos-behaves-and-how-we-tested-it" title="Permanent link">&para;</a></h1>
-<p>This page holds the measurements behind the <a href="../../../install/device/juniper-junos/">Juniper Junos setup page</a>. The lab ran vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual. It measured nothing on hardware. Setting <code>authentication-order tacplus</code> alone, as the reference file does, leaves no local password behind port49: listing <code>password</code> after it makes a denied login fall through to the local password (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-juniper_vsrx.md">vSRX</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-juniper_vjunos-router.md">vJunos-router</a>).</p>
+<p>This page holds the measurements behind the <a href="../../../install/device/juniper-junos/">Juniper Junos setup page</a>. The lab ran vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual. It measured nothing on hardware. Setting <code>authentication-order tacplus</code> alone, as the reference file does, leaves no local password behind port49: listing <code>password</code> after it makes a denied login fall through to the local password (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-juniper_vsrx.md">vSRX</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-juniper_vjunos-router.md">vJunos-router</a>).</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <h3 id="denies-and-errors">Denies and errors<a class="headerlink" href="#denies-and-errors" title="Permanent link">&para;</a></h3>
 <ul>
-<li>An ERROR is final. <a href="../../../reference/glossary/">Break-glass</a> waits until port49d closes its listener (about 5.5 s at the defaults, bounded at 10.5 s) and then logs in. On 26.2R1.7 the first break-glass login landed at once (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-juniper_vsrx.md">L4-error-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router-vjunos26.md">L88-juniper_vjunos-router-vjunos26.md</a>, cell c, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>). <a href="../../../troubleshoot/break-glass/">Troubleshooting</a> and the <a href="../../failure-matrix/#when-logins-fail">failure matrix</a> say what to do while you wait.</li>
-<li>In a store hang on vJunos-router 23.4R2-S2.1 and on vSRX3 21.4R3.15, break-glass first logged in 7 s after the hang began. port49d's log line that it closed its listeners came at 5.5 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell c).</li>
+<li>An ERROR is final. <a href="../../../reference/glossary/">Break-glass</a> waits until port49d closes its listener (about 5.5 s at the defaults, bounded at 10.5 s) and then logs in. On 26.2R1.7 the first break-glass login landed at once (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-error-juniper_vsrx.md">L4-error-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router-vjunos26.md">L88-juniper_vjunos-router-vjunos26.md</a>, cell c, <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>). <a href="../../../troubleshoot/break-glass/">Troubleshooting</a> and the <a href="../../failure-matrix/#when-logins-fail">failure matrix</a> say what to do while you wait.</li>
+<li>In a store hang on vJunos-router 23.4R2-S2.1 and on vSRX3 21.4R3.15, break-glass first logged in 7 s after the hang began. port49d's log line that it closed its listeners came at 5.5 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell c).</li>
 </ul>
 <h3 id="when-port49d-is-stopped-or-closes-its-listeners">When port49d is stopped or closes its listeners<a class="headerlink" href="#when-port49d-is-stopped-or-closes-its-listeners" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With port49d stopped, break-glass logs in in 20 to 40 ms. With port49d's listeners closed it logs in and runs a command in 160 to 190 ms. Junos asks port49 for no command authorization either way (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-juniper_vsrx.md">L41-juniper_vsrx.md</a>).</li>
-<li>If no port49d in the list gives any answer (a power cut, a dead link), break-glass logs in after about 6 seconds, and commands do not wait (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-juniper_vsrx.md">L103-both-silent-juniper_vsrx.md</a>, vSRX 21.4). With one silent and one healthy, a user's login takes about 3 seconds and break-glass is refused after about 13 seconds (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-juniper_vsrx.md">L103-first-silent-juniper_vsrx.md</a>). On Junos the first login worked, but the lab does not show that Junos had found port49d dead before. A login may itself keep the device from asking again, which the lab did not exclude. Measured over plain TCP, by SSH, in December 2026, with the timeouts of the file as shipped. The break-glass page's <a href="../../../troubleshoot/break-glass/#no-answer">waits section</a> lists the other platforms.</li>
-<li>A store restore does not add to the wait: port49d refuses a restored token with a <code>FAIL</code>, which is final for that login (the user mints again) and adds no wait to break-glass. Only a port49d that cannot read <code>meta/witness</code> answers <code>ERROR</code> (<code>port49_redemption_restore_unjudged</code>), until port49d closes its listeners: after about 5.5 seconds when the store itself is failing, and after about a minute when the store answers and port49d's role cannot read <code>meta/witness</code> (<a href="../../problems/#writes">when etcd takes no writes</a>; from the code, not measured on Junos). A stopped port49d ends the wait at once (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-juniper_vjunos-router.md">L4-error-juniper_vjunos-router.md</a>).</li>
-<li>Session survives a key retire or reload; the next login is break-glass (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L29-reload-juniper_vjunos-router.md">L29-reload-juniper_vjunos-router.md</a>, 23.4). On 26.2R1.7 the device held no connection open across the reload. On vSRX the in-flight and second command printed, and the next token login was refused for about 5 s with break-glass working (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell g).</li>
-<li>The first server resetting at accept, the second answering: a token login succeeded in 160 to 180 ms (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cell f).</li>
-<li>Junos's CLI offers a <code>timeout</code> of 1 to 90 seconds for each TACACS+ server (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-juniper_vjunos-router.md">L71-juniper_vjunos-router.md</a>). The files set none.</li>
+<li>With port49d stopped, break-glass logs in in 20 to 40 ms. With port49d's listeners closed it logs in and runs a command in 160 to 190 ms. Junos asks port49 for no command authorization either way (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L41-juniper_vsrx.md">L41-juniper_vsrx.md</a>).</li>
+<li>If no port49d in the list gives any answer (a power cut, a dead link), break-glass logs in after about 6 seconds, and commands do not wait (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L103-both-silent-juniper_vsrx.md">L103-both-silent-juniper_vsrx.md</a>, vSRX 21.4). With one silent and one healthy, a user's login takes about 3 seconds and break-glass is refused after about 13 seconds (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L103-first-silent-juniper_vsrx.md">L103-first-silent-juniper_vsrx.md</a>). On Junos the first login worked, but the lab does not show that Junos had found port49d dead before. A login may itself keep the device from asking again, which the lab did not exclude. Measured over plain TCP, by SSH, in December 2026, with the timeouts of the file as shipped. The break-glass page's <a href="../../../troubleshoot/break-glass/#no-answer">waits section</a> lists the other platforms.</li>
+<li>A store restore does not add to the wait: port49d refuses a restored token with a <code>FAIL</code>, which is final for that login (the user mints again) and adds no wait to break-glass. Only a port49d that cannot read <code>meta/witness</code> answers <code>ERROR</code> (<code>port49_redemption_restore_unjudged</code>), until port49d closes its listeners: after about 5.5 seconds when the store itself is failing, and after about a minute when the store answers and port49d's role cannot read <code>meta/witness</code> (<a href="../../problems/#writes">when etcd takes no writes</a>; from the code, not measured on Junos). A stopped port49d ends the wait at once (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-error-juniper_vjunos-router.md">L4-error-juniper_vjunos-router.md</a>).</li>
+<li>Session survives a key retire or reload; the next login is break-glass (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L29-reload-juniper_vjunos-router.md">L29-reload-juniper_vjunos-router.md</a>, 23.4). On 26.2R1.7 the device held no connection open across the reload. On vSRX the in-flight and second command printed, and the next token login was refused for about 5 s with break-glass working (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell g).</li>
+<li>The first server resetting at accept, the second answering: a token login succeeded in 160 to 180 ms (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cell f).</li>
+<li>Junos's CLI offers a <code>timeout</code> of 1 to 90 seconds for each TACACS+ server (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L71-juniper_vjunos-router.md">L71-juniper_vjunos-router.md</a>). The files set none.</li>
 </ul>
 <h3 id="sessions-classes-and-replies">Sessions, classes and replies<a class="headerlink" href="#sessions-classes-and-replies" title="Permanent link">&para;</a></h3>
 <ul>
-<li><code>idle-timeout</code> per login class: the largest value the device accepts is 4294967295 minutes, and the next value fails the commit. <a href="../../../reference/commands/port49/#port49-platform-export"><code>port49 platform export --classes</code></a> stops there (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell i). It is set per login class, so it comes from that command, not from the reference file.</li>
-<li>A live shell keeps its access until logout. Junos asks port49 only at login unless <code>authorization-time-interval</code> is set; with it set, Junos asked again once, a revoked principal was denied there, and the denial did not end the session (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L36-juniper_vjunos-router.md">L36-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L36-juniper_vsrx.md">L36-juniper_vsrx.md</a>). <a href="../../../start/background/revocation/#what-revocation-cannot-do">Revocation</a> has the consequence.</li>
-<li>A permit reply of up to 375 bytes, every attribute at most 255, logged in with no lockout on vJunos-router 23.4R2-S2.1 and 26.2R1.7, and break-glass logged in before and after every step. That is a VM; hardware is below (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a>).</li>
-<li>port49 adds <code>junoscript **</code> and <code>op **</code> denies (<code>rpc_entry_denies</code>) to a reply where a deny is the only guard beneath a sent bit. <code>view-configuration</code> is among the bits a reply may send with its reach denied (<code>deny_reach_bits</code>). Over an SSH exec channel, <code>xml-mode netconf need-trailer</code> was refused with port49's reply and reached NETCONF with a deny of <code>show configuration</code> alone and with no deny (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-entries-juniper_vjunos-router.md">L26c-entries-juniper_vjunos-router.md</a>; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a>). <a href="../../../operate/policy/platform-sets/">Move to a newer platform set</a> says how to pin a set and <a href="../../../reference/commands/port49/#port49-platform-upgrade"><code>port49 platform upgrade</code></a> how to move one.</li>
-<li>A <code>junoscript</code> deny closes the CLI's <code>xml-mode</code> route and that session's NETCONF on the images the lab ran. port49 sends it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a>).</li>
+<li><code>idle-timeout</code> per login class: the largest value the device accepts is 4294967295 minutes, and the next value fails the commit. <a href="../../../reference/commands/port49/#port49-platform-export"><code>port49 platform export --classes</code></a> stops there (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell i). It is set per login class, so it comes from that command, not from the reference file.</li>
+<li>A live shell keeps its access until logout. Junos asks port49 only at login unless <code>authorization-time-interval</code> is set; with it set, Junos asked again once, a revoked principal was denied there, and the denial did not end the session (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L36-juniper_vjunos-router.md">L36-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L36-juniper_vsrx.md">L36-juniper_vsrx.md</a>). <a href="../../../start/background/revocation/#what-revocation-cannot-do">Revocation</a> has the consequence.</li>
+<li>A permit reply of up to 375 bytes, every attribute at most 255, logged in with no lockout on vJunos-router 23.4R2-S2.1 and 26.2R1.7, and break-glass logged in before and after every step. That is a VM; hardware is below (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a>).</li>
+<li>port49 adds <code>junoscript **</code> and <code>op **</code> denies (<code>rpc_entry_denies</code>) to a reply where a deny is the only guard beneath a sent bit. <code>view-configuration</code> is among the bits a reply may send with its reach denied (<code>deny_reach_bits</code>). Over an SSH exec channel, <code>xml-mode netconf need-trailer</code> was refused with port49's reply and reached NETCONF with a deny of <code>show configuration</code> alone and with no deny (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-entries-juniper_vjunos-router.md">L26c-entries-juniper_vjunos-router.md</a>; <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a>). <a href="../../../operate/policy/platform-sets/">Move to a newer platform set</a> says how to pin a set and <a href="../../../reference/commands/port49/#port49-platform-upgrade"><code>port49 platform upgrade</code></a> how to move one.</li>
+<li>A <code>junoscript</code> deny closes the CLI's <code>xml-mode</code> route and that session's NETCONF on the images the lab ran. port49 sends it (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a>).</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Measured: how far the junoscript deny reaches</p>
-<p>Under port49's reply, REST, the XML API (<code>xnm-clear-text</code>, <code>xnm-ssl</code>) and <code>outbound-ssh</code> were closed on both images, and <code>xnm-ssh</code> is not on these releases (<a href="../../lab-register/#l59">L59</a>, closed). On REST and the XML API the denied user logs in and then gets an empty reply: HTTP 200 with an empty multipart body on REST, and on the XML API the line <code>error: unknown command: xml-mode</code> and a closed session with no <code>rpc-reply</code>. A user without the deny gets the configuration (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-juniper_vjunos-router.md">L59-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-juniper_vsrx.md">L59-juniper_vsrx.md</a>).</p>
-<p><a href="../../../reference/commands/port49/#port49-devices-check-config"><code>port49 devices check-config</code></a> passes <code>rest</code>, <code>xnm-clear-text</code>, <code>xnm-ssl</code> and <code>outbound-ssh</code>. It still reports <code>xnm-ssh</code>, <code>web-management</code> and <code>extension-service</code>, which the lab has not measured. On vSRX the REST result comes from one clean run, because <code>web-api</code> restarted during the other REST requests (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-juniper_vsrx.md">L59-juniper_vsrx.md</a>).</p>
-<p>Deleting <code>netconf ssh</code> leaves NETCONF reachable from the CLI. The control user opened it with <code>xml-mode netconf</code> and read the configuration; the entry deny refused it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-cli-juniper_vjunos-router.md">L59-cli-juniper_vjunos-router.md</a>).</p>
-<p>A user with the measured bits (<code>view</code>, <code>view-configuration</code>, <code>clear</code>, <code>network</code>, <code>trace</code>) could not read <code>/config</code> over <code>scp</code>, <code>sftp</code> or <code>ftp</code>, with or without the deny. The class bits refuse the file (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-files-juniper_vjunos-router.md">L59-files-juniper_vjunos-router.md</a>).</p>
-<p>A readonly can write a file: <code>| save</code> and the pager's <code>s</code> both worked for the narrow readonly and for the readonly that denies <code>show configuration</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-cli-juniper_vjunos-router.md">L59-cli-juniper_vjunos-router.md</a>). The lab measured vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 only; other releases and hardware are unmeasured.</p>
+<p>Under port49's reply, REST, the XML API (<code>xnm-clear-text</code>, <code>xnm-ssl</code>) and <code>outbound-ssh</code> were closed on both images, and <code>xnm-ssh</code> is not on these releases (<a href="../../lab-register/#l59">L59</a>, closed). On REST and the XML API the denied user logs in and then gets an empty reply: HTTP 200 with an empty multipart body on REST, and on the XML API the line <code>error: unknown command: xml-mode</code> and a closed session with no <code>rpc-reply</code>. A user without the deny gets the configuration (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-juniper_vjunos-router.md">L59-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-juniper_vsrx.md">L59-juniper_vsrx.md</a>).</p>
+<p><a href="../../../reference/commands/port49/#port49-devices-check-config"><code>port49 devices check-config</code></a> passes <code>rest</code>, <code>xnm-clear-text</code>, <code>xnm-ssl</code> and <code>outbound-ssh</code>. It still reports <code>xnm-ssh</code>, <code>web-management</code> and <code>extension-service</code>, which the lab has not measured. On vSRX the REST result comes from one clean run, because <code>web-api</code> restarted during the other REST requests (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-juniper_vsrx.md">L59-juniper_vsrx.md</a>).</p>
+<p>Deleting <code>netconf ssh</code> leaves NETCONF reachable from the CLI. The control user opened it with <code>xml-mode netconf</code> and read the configuration; the entry deny refused it (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-cli-juniper_vjunos-router.md">L59-cli-juniper_vjunos-router.md</a>).</p>
+<p>A user with the measured bits (<code>view</code>, <code>view-configuration</code>, <code>clear</code>, <code>network</code>, <code>trace</code>) could not read <code>/config</code> over <code>scp</code>, <code>sftp</code> or <code>ftp</code>, with or without the deny. The class bits refuse the file (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-files-juniper_vjunos-router.md">L59-files-juniper_vjunos-router.md</a>).</p>
+<p>A readonly can write a file: <code>| save</code> and the pager's <code>s</code> both worked for the narrow readonly and for the readonly that denies <code>show configuration</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-cli-juniper_vjunos-router.md">L59-cli-juniper_vjunos-router.md</a>). The lab measured vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 only; other releases and hardware are unmeasured.</p>
 </div>
 <h3 id="loading-the-file">Loading the file<a class="headerlink" href="#loading-the-file" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Junos answers <code>unknown command: #</code> to every comment line in the file. That is harmless, and the other lines are loaded. The lab tried it with the file for port 49 on vSRX 21.4R3.15 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-comments-juniper_vsrx.md">L88-comments-juniper_vsrx.md</a>) and vJunos-router 23.4R2-S2.1 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-comments-juniper_vjunos-router.md">L88-comments-juniper_vjunos-router.md</a>).</li>
-<li><code>source-address</code> must be an address the box holds on the routing instance (in the lab, fxp0's own address, because vrnetlab NATs the VM's address); an address it does not hold never leaves it. Accounting destinations need the routing instance too, or the records never leave (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>).</li>
+<li>Junos answers <code>unknown command: #</code> to every comment line in the file. That is harmless, and the other lines are loaded. The lab tried it with the file for port 49 on vSRX 21.4R3.15 (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-comments-juniper_vsrx.md">L88-comments-juniper_vsrx.md</a>) and vJunos-router 23.4R2-S2.1 (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-comments-juniper_vjunos-router.md">L88-comments-juniper_vjunos-router.md</a>).</li>
+<li><code>source-address</code> must be an address the box holds on the routing instance (in the lab, fxp0's own address, because vrnetlab NATs the VM's address); an address it does not hold never leaves it. Accounting destinations need the routing instance too, or the records never leave (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>).</li>
 </ul>
 <h3 id="tls-rfc-9887">TLS (RFC 9887)<a class="headerlink" href="#tls-rfc-9887" title="Permanent link">&para;</a></h3>
 <ul>
-<li>On vJunos-router 26.2R1.7, with no port set the device dials 49, it sends the literal server address as the SNI name, and it sends its leaf and its intermediate certificate (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cells a, c, e).</li>
-<li>Configured with port49d's address, a server certificate that had expired an hour before was refused with a <code>certificate_expired</code> alert, and one from a CA the device was never given with an <code>unknown_ca</code> alert. With a certificate that named only a DNS name, and with one that named only another address, the login failed and the cause is unproven (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell d).</li>
-<li>The device sends the server's IP address as the SNI name. If you set <a href="../../../reference/config/port49d/#tls_listener-server_names"><code>tls_listener.server_names</code></a> in <code>port49d.yaml</code>, list every address the device may dial, or leave it unset: otherwise the device sees an <code>internal_error</code> alert and port49d logs <code>tls_refused</code> with <code>sni_mismatch</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell c). See <a href="../../../install/tls/">TLS</a>.</li>
-<li>Mutual TLS is <code>tls mutual-authentication certificate-id</code> on the server and on the accounting destination. Vendor documentation puts the TLS client at Junos 26.2R1 on routing and switching platforms (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-juniper_vjunos-router.md">L71-juniper_vjunos-router.md</a>).</li>
-<li>The reference over TLS on vJunos-router 26.2R1.7, loaded unchanged, passed cells a, b, d, e and f: break-glass in 40 ms with port49d stopped and 190 ms with its listeners closed, and a token login through the second server in 190 ms (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router-vjunos26-tls.md">L88-juniper_vjunos-router-vjunos26-tls.md</a>).</li>
-<li>With <code>single-connection</code> set, vJunos-router 26.2R1.7 over RFC 9887 still opens a new connection for each login and for its accounting, sends each accounting record only after the reply to the one before, and, with the reference configuration, asks port49 about no command: it decides commands locally from the login's attributes. A failing login never held up another session, and with every accounting reply held 1.5 s no record was lost (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L94-juniper_vjunos-router.md">L94-juniper_vjunos-router.md</a>).</li>
+<li>On vJunos-router 26.2R1.7, with no port set the device dials 49, it sends the literal server address as the SNI name, and it sends its leaf and its intermediate certificate (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cells a, c, e).</li>
+<li>Configured with port49d's address, a server certificate that had expired an hour before was refused with a <code>certificate_expired</code> alert, and one from a CA the device was never given with an <code>unknown_ca</code> alert. With a certificate that named only a DNS name, and with one that named only another address, the login failed and the cause is unproven (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell d).</li>
+<li>The device sends the server's IP address as the SNI name. If you set <a href="../../../reference/config/port49d/#tls_listener-server_names"><code>tls_listener.server_names</code></a> in <code>port49d.yaml</code>, list every address the device may dial, or leave it unset: otherwise the device sees an <code>internal_error</code> alert and port49d logs <code>tls_refused</code> with <code>sni_mismatch</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell c). See <a href="../../../install/tls/">TLS</a>.</li>
+<li>Mutual TLS is <code>tls mutual-authentication certificate-id</code> on the server and on the accounting destination. Vendor documentation puts the TLS client at Junos 26.2R1 on routing and switching platforms (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L71-juniper_vjunos-router.md">L71-juniper_vjunos-router.md</a>).</li>
+<li>The reference over TLS on vJunos-router 26.2R1.7, loaded unchanged, passed cells a, b, d, e and f: break-glass in 40 ms with port49d stopped and 190 ms with its listeners closed, and a token login through the second server in 190 ms (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router-vjunos26-tls.md">L88-juniper_vjunos-router-vjunos26-tls.md</a>).</li>
+<li>With <code>single-connection</code> set, vJunos-router 26.2R1.7 over RFC 9887 still opens a new connection for each login and for its accounting, sends each accounting record only after the reply to the one before, and, with the reference configuration, asks port49 about no command: it decides commands locally from the login's attributes. A failing login never held up another session, and with every accounting reply held 1.5 s no record was lost (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L94-juniper_vjunos-router.md">L94-juniper_vjunos-router.md</a>).</li>
 </ul>
 <h3 id="tls-a-mixed-list-and-an-error-answer">TLS: a mixed list and an ERROR answer<a class="headerlink" href="#tls-a-mixed-list-and-an-error-answer" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With no port set, Junos dials 49 and sends a leaf and an intermediate (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell a).</li>
-<li>With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell j, case j2).</li>
-<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: Junos (vJunos-router) fell to its local login (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell i). The lab's authentication order for that run was <code>tacplus password</code>, so the local password came after port49d. With <code>tacplus</code> alone, as the Junos file ships, an ERROR is final.</li>
-<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on Junos (vJunos-router) (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell i).</li>
+<li>With no port set, Junos dials 49 and sends a leaf and an intermediate (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell a).</li>
+<li>With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell j, case j2).</li>
+<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: Junos (vJunos-router) fell to its local login (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell i). The lab's authentication order for that run was <code>tacplus password</code>, so the local password came after port49d. With <code>tacplus</code> alone, as the Junos file ships, an ERROR is final.</li>
+<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on Junos (vJunos-router) (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>, cell i).</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: a header on the wire</p>
@@ -5650,10 +5650,10 @@
 </div>
 <h2 id="why-the-file">Why the file looks as it does<a class="headerlink" href="#why-the-file" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>authentication-order</code> is <code>tacplus</code> alone. With <code>password</code> in it, someone port49 refuses can use a local password (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-juniper_vsrx.md">L4-juniper_vsrx.md</a>).</li>
-<li><code>set</code> adds to a list. So the file deletes <code>authentication-order</code> first, or a device that had <code>[ tacplus password ]</code> keeps <code>password</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>).</li>
+<li><code>authentication-order</code> is <code>tacplus</code> alone. With <code>password</code> in it, someone port49 refuses can use a local password (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-juniper_vsrx.md">L4-juniper_vsrx.md</a>).</li>
+<li><code>set</code> adds to a list. So the file deletes <code>authentication-order</code> first, or a device that had <code>[ tacplus password ]</code> keeps <code>password</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>).</li>
 <li>The accounting servers need the routing instance too, or the records never leave the device.</li>
-<li>For the TLS runs, the lab put the CA files under <code>/var/db/aaa_certs/tacplus_tls/port49</code>, and the device's key and certificate, through a root shell. The way with the PKI commands isn't tested (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>).</li>
+<li>For the TLS runs, the lab put the CA files under <code>/var/db/aaa_certs/tacplus_tls/port49</code>, and the device's key and certificate, through a root shell. The way with the PKI commands isn't tested (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a>).</li>
 </ul>
 <h2 id="classes-first">Why the login classes go first<a class="headerlink" href="#classes-first" title="Permanent link">&para;</a></h2>
 <p>The order is on <a href="../../../install/device/juniper-junos/#junos-classes-first">the setup page</a>: the classes on every device, then the policy.</p>
@@ -5678,11 +5678,11 @@
 <h2 id="unmeasured">Unmeasured<a class="headerlink" href="#unmeasured" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: a reply over 255 bytes on hardware</p>
-<p>Whether Junos on hardware locks a user out when a permit session reply totals more than 255 bytes is unknown (<a href="../../lab-register/#l78">L78</a>, open). The lab ran two VM images only (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">the 26.2R1.7 run</a>). The only evidence for hardware is a production prior, not a measurement: the operator's experience on hardware Junos is that a reply over 255 bytes locked the user out. port49 keeps its replies inside a budget for that reason; test any long policy on the hardware you run before you rely on it.</p>
+<p>Whether Junos on hardware locks a user out when a permit session reply totals more than 255 bytes is unknown (<a href="../../lab-register/#l78">L78</a>, open). The lab ran two VM images only (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">the 26.2R1.7 run</a>). The only evidence for hardware is a production prior, not a measurement: the operator's experience on hardware Junos is that a reply over 255 bytes locked the user out. port49 keeps its replies inside a budget for that reason; test any long policy on the hardware you run before you rely on it.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: the Junos TLS certificate enrolment and SRX</p>
-<p>The documented enrolment through the PKI store (generate-key-pair, generate-certificate-request, local-certificate load, a trusted-ca-group) is not shown to work: the lab placed the trust files and the client key through a lab-only root shell, and the note does not record which of two issued certificates the device sent. Whether SRX speaks RFC 9887 at all, and on which releases, is unknown: the lab has not run it, and the vendor documentation quoted in <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-juniper_vjunos-router.md">the lab's client check</a> puts the TLS client on routing and switching platforms, not SRX.</p>
+<p>The documented enrolment through the PKI store (generate-key-pair, generate-certificate-request, local-certificate load, a trusted-ca-group) is not shown to work: the lab placed the trust files and the client key through a lab-only root shell, and the note does not record which of two issued certificates the device sent. Whether SRX speaks RFC 9887 at all, and on which releases, is unknown: the lab has not run it, and the vendor documentation quoted in <a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L71-juniper_vjunos-router.md">the lab's client check</a> puts the TLS client on routing and switching platforms, not SRX.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: what <code>set</code> does to a list that is already there</p>
@@ -5690,7 +5690,7 @@
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: SRX hardware command denies</p>
-<p>An operator reported, from SRX hardware running Junos 23.4R2-S8.7, that a deny naming a hierarchy such as <code>show configuration security</code> was not enforced and that regex denies of <code>xml-mode</code> did not stop <code>xml-mode netconf</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-operator-juniper_srx.md">operator-reported note</a>). The lab did not run those commands on hardware.</p>
+<p>An operator reported, from SRX hardware running Junos 23.4R2-S8.7, that a deny naming a hierarchy such as <code>show configuration security</code> was not enforced and that regex denies of <code>xml-mode</code> did not stop <code>xml-mode netconf</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-operator-juniper_srx.md">operator-reported note</a>). The lab did not run those commands on hardware.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: the console</p>
@@ -5743,868 +5743,868 @@
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L1-juniper_vjunos-router.md">L1-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L1-juniper_vjunos-router.md">L1-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l1">L1 (open)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L1-juniper_vsrx.md">L1-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L1-juniper_vsrx.md">L1-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l2">L2 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-10-01</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L2-juniper_vjunos-router.md">L2-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L2-juniper_vjunos-router.md">L2-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l2">L2 (open)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-10-01</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L2-juniper_vsrx.md">L2-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L2-juniper_vsrx.md">L2-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-juniper_vjunos-router.md">L4-error-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-error-juniper_vjunos-router.md">L4-error-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-juniper_vsrx.md">L4-error-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-error-juniper_vsrx.md">L4-error-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-juniper_vjunos-router.md">L4-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-juniper_vjunos-router.md">L4-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-juniper_vsrx.md">L4-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L4-juniper_vsrx.md">L4-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l5">L5 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L5-juniper_vjunos-router.md">L5-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L5-juniper_vjunos-router.md">L5-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l5">L5 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L5-juniper_vsrx.md">L5-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L5-juniper_vsrx.md">L5-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l6">L6 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L6-juniper_vjunos-router.md">L6-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L6-juniper_vjunos-router.md">L6-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l6">L6 (open)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L6-juniper_vsrx.md">L6-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L6-juniper_vsrx.md">L6-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l8">L8 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L8-juniper_vjunos-router.md">L8-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L8-juniper_vjunos-router.md">L8-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l8">L8 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L8-juniper_vsrx.md">L8-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L8-juniper_vsrx.md">L8-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l9">L9 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L9-abbreviations-juniper_vjunos-router.md">L9-abbreviations-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L9-abbreviations-juniper_vjunos-router.md">L9-abbreviations-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l9">L9 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L9-abbreviations-juniper_vsrx.md">L9-abbreviations-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L9-abbreviations-juniper_vsrx.md">L9-abbreviations-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l9">L9 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L9-juniper_vjunos-router.md">L9-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L9-juniper_vjunos-router.md">L9-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l9">L9 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L9-juniper_vsrx.md">L9-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L9-juniper_vsrx.md">L9-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l10">L10 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L10-juniper_vjunos-router.md">L10-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L10-juniper_vjunos-router.md">L10-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l10">L10 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L10-juniper_vsrx.md">L10-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L10-juniper_vsrx.md">L10-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-bits-juniper_vjunos-router.md">L12-bits-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-bits-juniper_vjunos-router.md">L12-bits-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-bits-juniper_vsrx.md">L12-bits-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-bits-juniper_vsrx.md">L12-bits-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-configuration-juniper_vjunos-router.md">L12-configuration-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-configuration-juniper_vjunos-router.md">L12-configuration-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-configuration-juniper_vsrx.md">L12-configuration-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-configuration-juniper_vsrx.md">L12-configuration-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-juniper_vjunos-router.md">L12-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-juniper_vjunos-router.md">L12-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-juniper_vsrx.md">L12-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-juniper_vsrx.md">L12-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-netconf-juniper_vjunos-router.md">L12-netconf-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-netconf-juniper_vjunos-router.md">L12-netconf-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-netconf-juniper_vsrx.md">L12-netconf-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-netconf-juniper_vsrx.md">L12-netconf-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-projection-juniper_vjunos-router.md">L12-projection-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-projection-juniper_vjunos-router.md">L12-projection-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l12">L12 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-29</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L12-projection-juniper_vsrx.md">L12-projection-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L12-projection-juniper_vsrx.md">L12-projection-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l13">L13 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L13-juniper_vjunos-router.md">L13-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L13-juniper_vjunos-router.md">L13-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l13">L13 (open)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L13-juniper_vsrx.md">L13-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L13-juniper_vsrx.md">L13-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l17">L17 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-21</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L17-juniper_vjunos-router.md">L17-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L17-juniper_vjunos-router.md">L17-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l17">L17 (open)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-21</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L17-juniper_vsrx.md">L17-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L17-juniper_vsrx.md">L17-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l18">L18 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-22</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L18-juniper_vjunos-router.md">L18-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L18-juniper_vjunos-router.md">L18-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l18">L18 (open)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-22</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L18-juniper_vsrx.md">L18-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L18-juniper_vsrx.md">L18-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l24">L24 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L24-juniper_vjunos-router.md">L24-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L24-juniper_vjunos-router.md">L24-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l24">L24 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L24-juniper_vsrx.md">L24-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L24-juniper_vsrx.md">L24-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26">L26 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26-juniper_vjunos-router.md">L26-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26-juniper_vjunos-router.md">L26-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26">L26 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-25</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26-juniper_vsrx.md">L26-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26-juniper_vsrx.md">L26-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26b">L26b (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26b-juniper_vjunos-router.md">L26b-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26b-juniper_vjunos-router.md">L26b-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26b">L26b (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-09-25</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26b-juniper_vsrx.md">L26b-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26b-juniper_vsrx.md">L26b-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-entries-juniper_vjunos-router.md">L26c-entries-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-entries-juniper_vjunos-router.md">L26c-entries-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-entries-juniper_vsrx.md">L26c-entries-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-entries-juniper_vsrx.md">L26c-entries-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-juniper_vjunos-router.md">L26c-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-juniper_vjunos-router.md">L26c-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-juniper_vsrx.md">L26c-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-juniper_vsrx.md">L26c-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-junoscript-juniper_vjunos-router.md">L26c-junoscript-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-junoscript-juniper_vsrx.md">L26c-junoscript-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-junoscript-juniper_vsrx.md">L26c-junoscript-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>SRX-series hardware</td>
 <td>Junos 23.4R2-S8.7</td>
 <td>2026-09-25</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-operator-juniper_srx.md">L26c-operator-juniper_srx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-operator-juniper_srx.md">L26c-operator-juniper_srx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-10-12</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-projected-juniper_vjunos-router.md">L26c-projected-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-projected-juniper_vjunos-router.md">L26c-projected-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-10-12</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-projected-juniper_vsrx.md">L26c-projected-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-projected-juniper_vsrx.md">L26c-projected-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-scripts-juniper_vjunos-router.md">L26c-scripts-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-scripts-juniper_vjunos-router.md">L26c-scripts-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l26c">L26c (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L26c-scripts-juniper_vsrx.md">L26c-scripts-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L26c-scripts-juniper_vsrx.md">L26c-scripts-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-held-juniper_vjunos-router.md">L28-held-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L28-held-juniper_vjunos-router.md">L28-held-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-juniper_vjunos-router.md">L28-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L28-juniper_vjunos-router.md">L28-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l29">L29 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L29-reload-juniper_vjunos-router.md">L29-reload-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L29-reload-juniper_vjunos-router.md">L29-reload-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l34">L34 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L34-juniper_vjunos-router.md">L34-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L34-juniper_vjunos-router.md">L34-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l34">L34 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L34-juniper_vsrx.md">L34-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L34-juniper_vsrx.md">L34-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l35">L35 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-juniper_vjunos-router.md">L35-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L35-juniper_vjunos-router.md">L35-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l35">L35 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-juniper_vsrx.md">L35-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L35-juniper_vsrx.md">L35-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l36">L36 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L36-juniper_vjunos-router.md">L36-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L36-juniper_vjunos-router.md">L36-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l36">L36 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L36-juniper_vsrx.md">L36-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L36-juniper_vsrx.md">L36-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l37">L37 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L37-juniper_vjunos-router.md">L37-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L37-juniper_vjunos-router.md">L37-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l37">L37 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L37-juniper_vsrx.md">L37-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L37-juniper_vsrx.md">L37-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l40">L40 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L40-juniper_vjunos-router.md">L40-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L40-juniper_vjunos-router.md">L40-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l40">L40 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L40-juniper_vsrx.md">L40-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L40-juniper_vsrx.md">L40-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l41">L41 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l41">L41 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-juniper_vsrx.md">L41-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L41-juniper_vsrx.md">L41-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l49">L49 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L49-oxidized-juniper_vjunos-router.md">L49-oxidized-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L49-oxidized-juniper_vjunos-router.md">L49-oxidized-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l49">L49 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L49-oxidized-juniper_vsrx.md">L49-oxidized-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L49-oxidized-juniper_vsrx.md">L49-oxidized-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l51">L51 (closed)</a></td>
 <td>juniper_vjunos</td>
 <td><code>Junos: 23.4R2-S2.1</code></td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L51-juniper_vjunos.md">L51-juniper_vjunos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L51-juniper_vjunos.md">L51-juniper_vjunos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l51">L51 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L51-juniper_vsrx.md">L51-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L51-juniper_vsrx.md">L51-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l53">L53 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L53-juniper_vjunos-router.md">L53-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L53-juniper_vjunos-router.md">L53-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l53">L53 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L53-juniper_vsrx.md">L53-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L53-juniper_vsrx.md">L53-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l54">L54 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L54-juniper_vjunos-router.md">L54-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L54-juniper_vjunos-router.md">L54-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l54">L54 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L54-juniper_vsrx.md">L54-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L54-juniper_vsrx.md">L54-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l57">L57 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L57-juniper_vjunos-router.md">L57-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L57-juniper_vjunos-router.md">L57-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l57">L57 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L57-juniper_vsrx.md">L57-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L57-juniper_vsrx.md">L57-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l58">L58 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-10-12</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L58-juniper_vjunos-router.md">L58-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L58-juniper_vjunos-router.md">L58-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l58">L58 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-10-12</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L58-juniper_vsrx.md">L58-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L58-juniper_vsrx.md">L58-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l59">L59 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-17</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-cli-juniper_vjunos-router.md">L59-cli-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-cli-juniper_vjunos-router.md">L59-cli-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l59">L59 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-17</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-cli-juniper_vsrx.md">L59-cli-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-cli-juniper_vsrx.md">L59-cli-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l59">L59 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-17</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-files-juniper_vjunos-router.md">L59-files-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-files-juniper_vjunos-router.md">L59-files-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l59">L59 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-17</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-files-juniper_vsrx.md">L59-files-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-files-juniper_vsrx.md">L59-files-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l59">L59 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-17</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-juniper_vjunos-router.md">L59-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-juniper_vjunos-router.md">L59-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l59">L59 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-17</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L59-juniper_vsrx.md">L59-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L59-juniper_vsrx.md">L59-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l64">L64 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L64-juniper_vjunos-router.md">L64-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L64-juniper_vjunos-router.md">L64-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l64">L64 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L64-juniper_vsrx.md">L64-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L64-juniper_vsrx.md">L64-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l65">L65 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L65-juniper_vjunos-router.md">L65-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L65-juniper_vjunos-router.md">L65-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l65">L65 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L65-juniper_vsrx.md">L65-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L65-juniper_vsrx.md">L65-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l66">L66 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L66-juniper_vjunos-router.md">L66-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L66-juniper_vjunos-router.md">L66-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l66">L66 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L66-juniper_vsrx.md">L66-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L66-juniper_vsrx.md">L66-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l68">L68 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L68-juniper_vjunos-router.md">L68-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L68-juniper_vjunos-router.md">L68-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l68">L68 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L68-juniper_vsrx.md">L68-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L68-juniper_vsrx.md">L68-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l68">L68 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-10-16</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L68-netconf-juniper_vjunos-router.md">L68-netconf-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L68-netconf-juniper_vjunos-router.md">L68-netconf-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l68">L68 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-10-16</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L68-netconf-juniper_vsrx.md">L68-netconf-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L68-netconf-juniper_vsrx.md">L68-netconf-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l68">L68 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-10-16</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L68-netconf-operator-juniper_vjunos-router.md">L68-netconf-operator-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L68-netconf-operator-juniper_vjunos-router.md">L68-netconf-operator-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l68">L68 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-10-16</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L68-netconf-operator-juniper_vsrx.md">L68-netconf-operator-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L68-netconf-operator-juniper_vsrx.md">L68-netconf-operator-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l68">L68 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-10-16</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L68-projected-juniper_vjunos-router.md">L68-projected-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L68-projected-juniper_vjunos-router.md">L68-projected-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l68">L68 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-10-16</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L68-projected-juniper_vsrx.md">L68-projected-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L68-projected-juniper_vsrx.md">L68-projected-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l71">L71 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-juniper_vjunos-router.md">L71-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L71-juniper_vjunos-router.md">L71-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l71">L71 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-juniper_vsrx.md">L71-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L71-juniper_vsrx.md">L71-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l73">L73 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 26.2R1.7</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L73-juniper_vjunos-router.md">L73-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l78">L78 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L78-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md">L78-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L78-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md">L78-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l78">L78 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 26.2R1.7</td>
 <td>2026-10-21</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-comments-juniper_vjunos-router.md">L88-comments-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-comments-juniper_vjunos-router.md">L88-comments-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-comments-juniper_vsrx.md">L88-comments-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-comments-juniper_vsrx.md">L88-comments-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 26.2R1.7</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router-vjunos26-tls.md">L88-juniper_vjunos-router-vjunos26-tls.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router-vjunos26-tls.md">L88-juniper_vjunos-router-vjunos26-tls.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 26.2R1.7</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router-vjunos26.md">L88-juniper_vjunos-router-vjunos26.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router-vjunos26.md">L88-juniper_vjunos-router-vjunos26.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l94">L94 (open)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 26.2R1.7</td>
 <td>2026-11-12</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L94-juniper_vjunos-router.md">L94-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L94-juniper_vjunos-router.md">L94-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l101">L101 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L101-oxidized-juniper_vjunos-router.md">L101-oxidized-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L101-oxidized-juniper_vjunos-router.md">L101-oxidized-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l101">L101 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L101-oxidized-juniper_vsrx.md">L101-oxidized-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L101-oxidized-juniper_vsrx.md">L101-oxidized-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l101">L101 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md">L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md">L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l101">L101 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 26.2R1.7</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l101">L101 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L101-vSRX3-21.4R3.15-juniper_vsrx.md">L101-vSRX3-21.4R3.15-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L101-vSRX3-21.4R3.15-juniper_vsrx.md">L101-vSRX3-21.4R3.15-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l101">L101 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md">L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md">L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-juniper_vsrx.md">L103-both-silent-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L103-both-silent-juniper_vsrx.md">L103-both-silent-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-juniper_vsrx.md">L103-first-silent-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L103-first-silent-juniper_vsrx.md">L103-first-silent-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l106">L106 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-27</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L106-juniper_vjunos-router.md">L106-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L106-juniper_vjunos-router.md">L106-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l106">L106 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-27</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L106-juniper_vsrx.md">L106-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L106-juniper_vsrx.md">L106-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l110">L110 (closed)</a></td>
 <td>juniper_vjunos-router</td>
 <td>vJunos-router 23.4R2-S2.1</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L110-restore-juniper_vjunos-router.md">L110-restore-juniper_vjunos-router.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L110-restore-juniper_vjunos-router.md">L110-restore-juniper_vjunos-router.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l110">L110 (closed)</a></td>
 <td>juniper_vsrx</td>
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L110-restore-juniper_vsrx.md">L110-restore-juniper_vsrx.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L110-restore-juniper_vsrx.md">L110-restore-juniper_vsrx.md</a></td>
 </tr>
 </tbody>
 </table>

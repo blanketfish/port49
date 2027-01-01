@@ -5596,6 +5596,8 @@
 </code></pre></div>
 <div class="highlight"><span class="filename">On the inventory server</span><pre><span></span><code>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49-inventory<span class="w"> </span>-b<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span><span class="w"> </span>--no-pager
 </code></pre></div>
+<p>journald's rate limit is set so high for port49d and the broker that it drops no record. journald deletes the oldest lines when it reaches its
+size limit, <code>SystemMaxUse</code> in <code>/etc/systemd/journald.conf</code>. To keep them longer, send them to a log server.</p>
 </div>
 <div class="tabbed-block">
 <p>In <strong>the Compose folder</strong>:</p>
@@ -5603,6 +5605,8 @@
 docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--tail<span class="w"> </span><span class="m">100</span><span class="w"> </span>port49-broker
 docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--tail<span class="w"> </span><span class="m">100</span><span class="w"> </span>port49-inventory
 </code></pre></div>
+<p>If a Docker log driver sends the logs to another server, set its option <code>mode: non-blocking</code>. port49 then never waits for that server. Docker drops
+new lines while its buffer is full: 1 MB, or your <code>max-buffer-size</code>. Apply it with <code>docker compose up -d</code>.</p>
 </div>
 <div class="tabbed-block">
 <p>Each pod has its own log. The second pod's name ends in <code>-1</code>.</p>

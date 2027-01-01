@@ -5820,11 +5820,12 @@ command here on the Docker host, in the Compose folder.</p>
 <p><div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--tail<span class="w"> </span><span class="m">50</span><span class="w"> </span>port49d
 docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--tail<span class="w"> </span><span class="m">50</span><span class="w"> </span>port49-broker
 </code></pre></div>
-2. To see every mistake in the config at once, run <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config"><code>check-config</code></a>. It changes nothing and needs no etcd:</p>
-<p><div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49d<span class="w"> </span>check-config
+2. To see every mistake in the config at once, run <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config"><code>check-config</code></a>. The first command copies your files in:</p>
+<p><div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup
+docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49d<span class="w"> </span>check-config
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>check-config
 </code></pre></div>
-3. Find the line below and fix the cause. You don't need to restart anything: Docker tries again, at most a minute later.</p>
+3. Find the line below, fix the cause, and run step 2 again. Docker restarts it by itself, at most a minute later.</p>
 </li>
 </ol>
 <h2 id="a-secret-file-is-missing-or-unreadable">A secret file is missing or unreadable<a class="headerlink" href="#a-secret-file-is-missing-or-unreadable" title="Permanent link">&para;</a></h2>
@@ -5847,13 +5848,13 @@ config: keys.k version 1 secret_ref file:/etc/port49/keys/tacacs_v1: ...
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...
 </code></pre></div>
 <p>Someone else could swap the TACACS+ key. Fix the directory the line names, inside its volume:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>&lt;volume&gt;:/v<span class="w"> </span>alpine:3.22<span class="w"> </span>chmod<span class="w"> </span>go-w<span class="w"> </span>/v/&lt;dir&gt;
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>&lt;volume&gt;:/v<span class="w"> </span>--entrypoint<span class="w"> </span>chmod<span class="w"> </span>port49-setup:dev<span class="w"> </span>go-w<span class="w"> </span>/v/&lt;dir&gt;
 </code></pre></div>
 <h2 id="a-key-file-is-readable-by-a-group-the-service-isnt-in">A key file is readable by a group the service isn't in<a class="headerlink" href="#a-key-file-is-readable-by-a-group-the-service-isnt-in" title="Permanent link">&para;</a></h2>
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>...is group-readable by gid N, which this process is not in (gid M); ...
 </code></pre></div>
 <p>The container's group is 65532. Give the file to it, inside its volume:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>&lt;volume&gt;:/v<span class="w"> </span>alpine:3.22<span class="w"> </span>chgrp<span class="w"> </span><span class="m">65532</span><span class="w"> </span>/v/&lt;file&gt;
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>&lt;volume&gt;:/v<span class="w"> </span>--entrypoint<span class="w"> </span>chgrp<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="m">65532</span><span class="w"> </span>/v/&lt;file&gt;
 </code></pre></div>
 <h2 id="a-secret-file-has-an-access-list-entry-for-someone-else">A secret file has an access-list entry for someone else<a class="headerlink" href="#a-secret-file-has-an-access-list-entry-for-someone-else" title="Permanent link">&para;</a></h2>
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; ... remove it with setfacl -x u:N on the file ...
@@ -5888,7 +5889,7 @@ config: keys.k version 1 secret_ref file:/etc/port49/keys/tacacs_v1: ...
 <ol>
 <li>
 <p>Root owns a volume you made by hand. Give it to the broker:</p>
-<p><div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>&lt;volume&gt;:/s<span class="w"> </span>alpine:3.22<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'chown 65532:65532 /s &amp;&amp; chmod 0700 /s'</span>
+<p><div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>&lt;volume&gt;:/s<span class="w"> </span>port49-setup:dev<span class="w"> </span>-c<span class="w"> </span><span class="s1">'chown 65532:65532 /s &amp;&amp; chmod 0700 /s'</span>
 </code></pre></div>
 2. If the line says <code>read-only file system</code>, the volume is mounted with <code>:ro</code>. Take that out of <code>compose.yaml</code>.</p>
 </li>

@@ -5654,8 +5654,10 @@ serving.</p>
 <li><strong>The session store fails.</strong> <a href="../../reference/commands/port49d/#port49d-running"><code>port49d</code></a> closes its listeners after 5
   failed checks in a row, so devices use their local login. It opens them again by itself. The broker never
   closes anything: it answers 503 <code>store_unavailable</code>.</li>
-<li><strong>A region loses the directory store.</strong> Devices notice nothing. port49 serves from the copy it last read,
-  for at most <a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> (4 hours).</li>
+<li><strong>A region loses the directory store.</strong> Devices notice nothing. port49 serves from the copy it last read until
+  the directory is back. Someone revoked in another region keeps their access here, new logins too. Only a
+  process that restarts meanwhile has a limit: it stops when its saved copy is
+  <a href="../../reference/config/port49d/#session-stale_after"><code>session.stale_after</code></a> (4 hours) old.</li>
 <li><strong>etcd answers reads and takes no writes.</strong> A token login fails at its write, so port49d closes its
   listeners as for a store that is down.</li>
 </ul>
@@ -5702,6 +5704,8 @@ it arrives. When the region that receives it cannot reach the directory:</p>
 <li>To end the session in the other regions before then, run <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal &lt;principal&gt;</code></a> from a
    region that reaches the directory.</li>
 </ol>
+<p>A region whose brokers are all down ends the session when one of them starts. <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal</code></a> with another person's name doesn't wait for a
+broker. <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --mine</code></a>, <code>--device</code> and <code>--principal</code> with your own name reach only the region of the broker you are logged in to.</p>
 <details class="info">
 <summary>Retries and a person who signs in again</summary>
 <p>A region that cannot finish reaching a logout says <code>not every step finished (...)</code> and retries after a
@@ -5780,9 +5784,9 @@ are in the <a href="../../reference/config/port49d/">port49d configuration refer
 size <a href="../../reference/config/port49d/#receipt_idle_ttl"><code>receipt_idle_ttl</code></a> on a count you haven't measured for your own client. What we did measure:</p>
 <ul>
 <li>Arista EOS, pyeapi: one authentication per task, 10 <code>authorize_session</code> records for ten tasks
-  (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L15-clients-arista_eos.md">note</a>).</li>
+  (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L15-clients-arista_eos.md">note</a>).</li>
 <li>Cisco NX-OS, NAPALM's <code>nxos</code> driver: 23 for ten tasks, all in one context
-  (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L15-clients-cisco_nxos.md">note</a>).</li>
+  (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L15-clients-cisco_nxos.md">note</a>).</li>
 </ul>
 </div>
 <h3 id="the-login-context">The login context<a class="headerlink" href="#the-login-context" title="Permanent link">&para;</a></h3>
@@ -5861,7 +5865,7 @@ desktop certificate for the same device and username. Alice mints again. port49 
 <p>Each of these marks the live context revoked. Its next authorization is denied <code>credential_revoked</code>. The
 <code>refresh</code> record before the denial says which one it was.</p>
 <ul>
-<li>a certificate appearing on a CRL or OCSP response</li>
+<li>a certificate appearing on a CRL, or an OCSP answer that says revoked when the certificate is used at the broker (the last answer is kept for up to an hour, and an open session does not ask again)</li>
 <li>an OIDC back-channel logout, by <code>sid</code> or <code>sub</code></li>
 <li>the broker's periodic refresh finding that the principal has no grant on the device any more</li>
 <li>the same refresh finding that the directory no longer maps the principal: the entry is gone, ambiguous,

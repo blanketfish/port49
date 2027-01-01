@@ -5667,17 +5667,25 @@
 <h2 id="1-check-out-the-release">1. Check out the release<a class="headerlink" href="#1-check-out-the-release" title="Permanent link">&para;</a></h2>
 <p>The chart comes from your <code>port49</code> folder. Use a release, never a branch, which can hold unreleased code:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags
-git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
+git<span class="w"> </span>checkout<span class="w"> </span>v0.1.1
 </code></pre></div>
+<p>Download <code>port49-server_0.1.1_linux_&lt;arch&gt;.tar.gz</code> into the same folder too, if step 3 applies. Then check that port49's release workflow built both the
+archive and the image, and the image from the source you have. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.1<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--source-digest<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span>
+gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_0.1.1_linux_&lt;arch&gt;.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>blanketfish/port49/.github/workflows/release.yml<span class="w"> </span>--source-ref<span class="w"> </span>refs/tags/v0.1.1
+</code></pre></div>
+<p><strong>You should see:</strong> <code>Verification succeeded</code> for each.</p>
 <h2 id="2-take-a-snapshot">2. Take a snapshot<a class="headerlink" href="#2-take-a-snapshot" title="Permanent link">&para;</a></h2>
-<p><a href="https://blanketfish.github.io/port49/latest/install/backups/">Save etcd</a>. Then compare the values in use with your <code>values.yaml</code>, and note the revision to go back to:</p>
+<p><a href="https://blanketfish.github.io/port49/latest/install/backups/">Save etcd</a>. Then save the values in use, and compare them with your <code>values.yaml</code>:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>values<span class="w"> </span>port49<span class="w"> </span>&gt;<span class="w"> </span>values-before.yaml
-helm<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">history</span><span class="w"> </span>port49
 </code></pre></div>
 <h2 id="3-apply-the-etcd-roles-when-the-release-notes-say-so">3. Apply the etcd roles when the release notes say so<a class="headerlink" href="#3-apply-the-etcd-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p>Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. The chart doesn't apply them for you.</p>
 <ol>
-<li>Install the new <code>port49d</code> where you run <code>kubectl</code>, and make <code>roles.sh</code> with
+<li>Unpack the new <code>port49d</code> from step 1 into your <code>PATH</code>, and make <code>roles.sh</code> with
    <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a>, as in point 1 of
    <a href="https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles">step 5 of the install</a>.</li>
 <li>
@@ -5706,11 +5714,18 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </code></pre></div>
 <p>Then <a href="https://blanketfish.github.io/port49/latest/operate/check-health/">check that everything is healthy</a>.</p>
 <h2 id="5-go-back-if-the-new-version-wont-start">5. Go back if the new version won't start<a class="headerlink" href="#5-go-back-if-the-new-version-wont-start" title="Permanent link">&para;</a></h2>
-<p>Roll back to the revision you noted, and check out the old release. Don't roll back past a
-<a href="https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/">rotation of the encryption key</a>: the old revision names a key that is gone. We haven't tested going back.</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollback<span class="w"> </span>port49<span class="w"> </span>&lt;revision&gt;
-git<span class="w"> </span>checkout<span class="w"> </span>v&lt;old-version&gt;
+<p>Install the old release's chart with the <code>values.yaml</code> you have now, so today's policy and keys stay in force. If the release notes say that the encryption key
+changed, follow them instead. We haven't tested going back.</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>git<span class="w"> </span>checkout<span class="w"> </span>v&lt;old-version&gt;
+helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>-f<span class="w"> </span>values.yaml
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pods
 </code></pre></div>
+<p>If Helm or a pod's log refuses a setting, take that one out of <code>values.yaml</code>, as it was in <code>values-before.yaml</code>, and run <code>helm upgrade</code> again. A pod that keeps failing after that
+still has the new version: delete it, and Kubernetes makes it again with the old one.</p>
+<div class="admonition warning">
+<p class="admonition-title">Don't use <code>helm rollback</code></p>
+<p>It brings back the old values, with every person and every key you have taken out since.</p>
+</div>
 <h2 id="6-keep-a-login-from-dropping-during-a-rollout">6. Keep a login from dropping during a rollout<a class="headerlink" href="#6-keep-a-login-from-dropping-during-a-rollout" title="Permanent link">&para;</a></h2>
 <p>A port49d pod that stops goes on serving for 15 seconds, so that your load balancer or router can stop sending logins to it. If yours takes longer, raise
 <code>port49d.preStopSeconds</code>, and keep <code>port49d.terminationGracePeriodSeconds</code> at least 30 above it. The wait needs Kubernetes 1.30. On an older one, set

@@ -5654,7 +5654,7 @@ directory password. The CA lasts five years, and <a href="../../../reference/ale
 <p>You make the new CA on one broker, let every broker trust it, and then switch. With systemd and containers run
 <a href="../../../reference/commands/port49-broker/#port49-broker-rotate-issuing-ca"><code>port49-broker rotate-issuing-ca</code></a> twice <strong>on the same broker</strong>. <strong>The second run switches.</strong> If you
 aren't sure that the first one worked, look for <code>issuing-ca-next.pem</code> in the state
-directory before you run it again. With containers: <code>docker run --rm -v port49_broker-state:/a alpine:3.22 ls /a</code>. Restart brokers one at a time, with etcd up.</p>
+directory before you run it again. With containers: <code>docker run --rm -v port49_broker-state:/a --entrypoint ls port49-setup:dev /a</code>. Restart brokers one at a time, with etcd up.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -5706,7 +5706,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>restart<span class=
 </li>
 <li>
 <p>A day later, remove the old CA:</p>
-<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_broker-state:/a<span class="w"> </span>alpine:3.22<span class="w"> </span>rm<span class="w"> </span>/a/issuing-ca-previous.pem
+<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_broker-state:/a<span class="w"> </span>--entrypoint<span class="w"> </span>rm<span class="w"> </span>port49-setup:dev<span class="w"> </span>/a/issuing-ca-previous.pem
 docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-broker
 </code></pre></div>
 </li>
@@ -5785,7 +5785,7 @@ halfway, run it again: a step that is done says so, and only restarts. A refused
 </tr>
 <tr>
 <td>Containers</td>
-<td>On the broker server: <code>docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key</code></td>
+<td>On the broker server: <code>docker run --rm -v port49_broker-state:/a --entrypoint rm port49-setup:dev -f /a/issuing-ca-next.pem /a/issuing-ca-next.key</code></td>
 </tr>
 </tbody>
 </table>
@@ -5846,7 +5846,7 @@ ssh<span class="w"> </span>-t<span class="w"> </span>host<span class="w"> </span
 <li>
 <p>Stop the broker, delete what is left of the old CA, and make the new one:</p>
 <div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>stop<span class="w"> </span>port49-broker
-docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_broker-state:/a<span class="w"> </span>alpine:3.22<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>/a/issuing-ca.pem<span class="w"> </span>/a/issuing-ca.key<span class="w"> </span>/a/issuing-ca-previous.pem<span class="w"> </span><span class="se">\</span>
+docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_broker-state:/a<span class="w"> </span>--entrypoint<span class="w"> </span>rm<span class="w"> </span>port49-setup:dev<span class="w"> </span>-f<span class="w"> </span>/a/issuing-ca.pem<span class="w"> </span>/a/issuing-ca.key<span class="w"> </span>/a/issuing-ca-previous.pem<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>/a/issuing-ca-next.pem<span class="w"> </span>/a/issuing-ca-next.key
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>init-issuing-ca
 </code></pre></div>

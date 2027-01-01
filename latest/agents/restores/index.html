@@ -5557,6 +5557,16 @@ re-issued before any broker starts, and port49d starts after the first broker.</
 <td>Run it again.</td>
 </tr>
 <tr>
+<td>A reset of a second factor</td>
+<td>the old second factor works again</td>
+<td>Reset the person again once one broker runs, before port49d starts.</td>
+</tr>
+<tr>
+<td>An enrollment</td>
+<td>gone, so the person has no second factor, and can enroll one if enrolling is open to them</td>
+<td>They enroll again at once.</td>
+</tr>
+<tr>
 <td>The issuing CA record</td>
 <td>as it was at the snapshot. After a rotation since then, a broker refuses to start and names two fingerprints</td>
 <td><a href="../../operate/servers/restore/#issuing-ca-changed"><code>forget-issuing-ca</code></a>, once every broker holds the CA you want. Put back nothing of a CA that leaked.</td>
@@ -5638,7 +5648,7 @@ minutes after the read, and pasting the same token again keeps failing.</p>
 <h2 id="how-we-tested-this">How we tested this<a class="headerlink" href="#how-we-tested-this" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The <code>--bump-revision</code> restore was measured on vEOS with etcd 3.6.15
-  (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-restore-arista_eos.md">L35-restore-arista_eos.md</a>).</li>
+  (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L35-restore-arista_eos.md">L35-restore-arista_eos.md</a>).</li>
 <li>The container steps ran on the Compose stack with port49d and a broker on the restored store. A revocation made after the snapshot was missing from
   the store, and the first broker put it back.</li>
 <li>The systemd tab's etcd steps ran with the shipped <code>etcd-N.yaml</code> settings on three plain etcd 3.6.15 containers, including the switch of the

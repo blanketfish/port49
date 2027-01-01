@@ -5722,7 +5722,7 @@ the example stops that twice:</p>
 <li><strong>The denies name the commands that print the configuration.</strong> They still hold over SSH if someone widens the permit to <code>show **</code>. The
   answer is then <code>deny no_permit_dominates_deny</code>. An interactive SSH session on <code>arista_eos</code> sends a command with its words spelled out,
   so <code>sh run</code> reaches port49 as <code>show running-config</code>
-  (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L21-arista_eos.md">measured</a>).</li>
+  (<a href="https://github.com/blanketfish/port49/blob/v0.1.1/tests/lab/results/L21-arista_eos.md">measured</a>).</li>
 </ul>
 <p>We haven't tested whether EOS spells a command out over eAPI or NETCONF. Over a transport that sends <code>show run</code> as typed, a deny of the
 full words may not match, and a role widened to <code>show **</code> would permit it.</p>
@@ -5798,8 +5798,9 @@ human's setup (<a href="../../install/script-identities/#kubernetes-service-acco
 <a href="../../reference/commands/port49/#port49-workload-token"><code>port49 workload token</code></a> with the agent's certificate. It checks the device's host key under its inventory
 name before the token is sent (<a href="../../use/python/">Python library</a>). It returns a Netmiko connection.</p>
 <p><strong>The token reaches no return value except the connection itself</strong>, and is in no exception or traceback.
-Until <code>disconnect()</code>, the connection holds it as Netmiko's <code>password</code> and <code>secret</code>. Call <code>disconnect()</code>, or
-use the connection as a context manager, when done. Never print, log or pickle the connection's attributes.</p>
+As long as the connection object exists, it holds the token as Netmiko's <code>password</code> and <code>secret</code>, also after
+<code>disconnect()</code>: Netmiko logs in again with it. Call <code>disconnect()</code>, or use the connection as a context manager, when
+done, and don't keep the object. Never print, log or pickle the connection's attributes.</p>
 <div class="highlight"><span class="filename">check_leaf1.py</span><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">port49</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">port49.netmiko</span><span class="w"> </span><span class="kn">import</span> <span class="n">connect</span>
 

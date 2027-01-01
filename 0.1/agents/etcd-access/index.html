@@ -5576,7 +5576,7 @@ Those records are encrypted, and each one opens only in its own place. But they 
 <tr>
 <td>Delete the counts of wrong tries</td>
 <td>A guess at a password or code</td>
-<td>The waits in etcd are gone. Each broker also remembers a person's tries itself, for an hour after the last one or until it restarts, so a guesser gets about five tries an hour at each broker. An older unlock of the person that is put back gives five more tries at a broker that has restarted. The limit for each address is only in etcd</td>
+<td>The waits in etcd are gone. Each broker also remembers a person's tries itself, for an hour after the last one or until it restarts, so a guesser gets about five tries an hour at each broker. An older unlock of the person that is put back gives five more tries at a broker that has restarted. A broker remembers an address that is past its limit until the window ends or it restarts</td>
 <td>Tested for the waits, read for the rest</td>
 </tr>
 <tr>
@@ -5586,10 +5586,10 @@ Those records are encrypted, and each one opens only in its own place. But they 
 <td>Read</td>
 </tr>
 <tr>
-<td>Put back a session, or lower port49's record of the newest one, while every port49 process is stopped</td>
+<td>Put back a session together with port49's record of the newest one</td>
 <td>A login on that device under that username</td>
-<td>An older session counts as the current one: another person's rights under a shared username, or a session that its owner had ended. A revocation of the person or certificate still applies</td>
-<td>Read</td>
+<td>At each port49d that starts afterwards, the older session counts as the current one: another person's rights under a shared username, or a session that its owner had ended. A revocation of the person or certificate still applies</td>
+<td>Tested</td>
 </tr>
 <tr>
 <td>Keep a session from ending because nobody uses it</td>

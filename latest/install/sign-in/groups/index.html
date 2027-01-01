@@ -5683,7 +5683,7 @@ to name groups in the policy, however people sign in, and always with a <a href=
 <p>You need:</p>
 <ul>
 <li><strong>The CA's certificate</strong> that signs your directory servers' certificates.</li>
-<li><strong>An account that port49 can search with.</strong> It only reads.</li>
+<li><strong>An account that port49 can search with.</strong></li>
 <li><strong>The same name in both places.</strong> A person signs in as <code>alice@example.com</code>, and exactly one directory entry must hold that name. port49 looks in
   <code>userPrincipalName</code>, and in another field if you set <a href="../../../reference/config/port49d/#broker-directory-principal_attribute"><code>principal_attribute</code></a>.</li>
 </ul>
@@ -5699,7 +5699,7 @@ to name groups in the policy, however people sign in, and always with a <a href=
 <tbody>
 <tr>
 <td>Windows AD</td>
-<td><code>gssapi</code> (a Kerberos keytab)</td>
+<td><code>gssapi</code> (a keytab)</td>
 <td>Refused if your servers enforce channel binding (<code>LdapEnforceChannelBinding = 2</code>). Then use <code>external</code>, a client certificate, over <code>ldap://</code> with <code>start_tls: true</code>. We tested Windows Server 2025 only.</td>
 </tr>
 <tr>
@@ -5714,9 +5714,9 @@ to name groups in the policy, however people sign in, and always with a <a href=
 </tr>
 </tbody>
 </table>
-<p><code>simple</code>, a name and a password, works too. It is the weakest: the password is in a file on the broker.</p>
+<p><code>simple</code>, a name and a password, works too. It is the weakest; the password is in a file on the broker.</p>
 <h2 id="2-describe-the-directory">2. Describe the directory<a class="headerlink" href="#2-describe-the-directory" title="Permanent link">&para;</a></h2>
-<p>On <strong>every broker server</strong>, add your directory to the config. This is an Active Directory with a Kerberos keytab:</p>
+<p>On <strong>every broker server</strong>, add your directory to the config, here Active Directory with a keytab:</p>
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">directory</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">servers</span><span class="p">:</span>
@@ -5735,8 +5735,7 @@ to name groups in the policy, however people sign in, and always with a <a href=
 <li><a href="../../../reference/config/port49d/#broker-directory-servers-uri"><code>servers</code></a>: list more than one. The broker prefers its own
   <a href="../../../reference/config/port49d/#broker-directory-servers-site"><code>site</code></a>, then the highest <code>priority</code>.</li>
 <li><a href="../../../reference/config/port49d/#broker-directory-user_filter"><code>user_filter</code></a>: this one leaves out accounts disabled in Active Directory, so
-  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps its access. Untested: try it with one
-  account. With OpenLDAP, leave the line out.</li>
+  disabling an account ends its port49 access within about 5 minutes. Without it, a disabled account keeps its access. An expired account keeps its access with or without this line: disable the account of someone who leaves. Untested: try it on one account. With OpenLDAP, leave the line out.</li>
 <li><a href="../../../reference/config/port49d/#broker-directory-nested_groups"><code>nested_groups</code></a>: <code>in_chain</code> for Active Directory, <code>recursive</code>
   elsewhere, <code>direct</code> if no group holds another group.</li>
 </ul>

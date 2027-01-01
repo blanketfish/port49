@@ -3319,6 +3319,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#what-readonly-allows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What readonly allows on each platform
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#writing-a-rule" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5717,6 +5728,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#what-readonly-allows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What readonly allows on each platform
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#writing-a-rule" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5792,7 +5814,7 @@
 
 
 <h1 id="how-to-write-a-policy">How to write a policy<a class="headerlink" href="#how-to-write-a-policy" title="Permanent link">&para;</a></h1>
-<p>Write down who may log in to which device, and what they may run there. To start from a finished policy, copy one of the <a href="../examples/">examples</a>.</p>
+<p>Start from an <a href="../examples/">example</a>, or write your own.</p>
 <p>You edit the policy on <strong>your computer</strong>.</p>
 <h2 id="the-pieces">The parts of a policy<a class="headerlink" href="#the-pieces" title="Permanent link">&para;</a></h2>
 <p>A policy answers three questions, and a grant puts the answers together:</p>
@@ -5858,7 +5880,7 @@
 </tr>
 <tr>
 <td><code>group:</code></td>
-<td>a directory group of people</td>
+<td>a directory group of people, by full DN: two groups with one name make port49 ignore a name</td>
 <td>a <a href="../../../install/sign-in/groups/">directory</a>. No <code>username</code></td>
 </tr>
 <tr>
@@ -5927,7 +5949,7 @@
 </tr>
 </tbody>
 </table>
-<p>You can't match on a tag, a manufacturer, a device type or a rack. Put what you need in a <a href="../../../install/devices/what-the-sync-reads/#own-field">custom field</a>.</p>
+<p>You can't match on a tag, manufacturer, device type or rack; use a <a href="../../../install/devices/what-the-sync-reads/#own-field">custom field</a>.</p>
 <table>
 <thead>
 <tr>
@@ -5962,10 +5984,10 @@
 <p>If the inventory has no <code>site</code> for a device, is it in a scope that matches <code>site</code>? <a href="../../../reference/config/policy/#scopes-on_missing"><code>on_missing</code></a> decides:</p>
 <ul>
 <li><strong>The scope gives access:</strong> <code>on_missing: exclude</code>, the default. port49 refuses a grant on an <code>include</code> scope.</li>
-<li><strong>The scope takes commands away:</strong> <code>on_missing: include</code>, so a gap in the inventory can't lift the block.</li>
+<li><strong>The scope takes something away</strong> (a <code>deny</code>, a second factor, a shorter session): <code>on_missing: include</code>, so a gap in the inventory can't lift the block.</li>
 </ul>
 <p>If a role with a <code>deny</code> is used on a scope with a <code>match</code>, you must write the line yourself: <code>exclude</code> if a grant uses the scope, <code>include</code> if only
-<code>attached_roles</code> does. This blocks a command for everyone on switches with an old version:</p>
+<code>attached_roles</code> does. In a grant on a scope that matches <code>site</code>, a <code>deny</code> never reaches a device with no site. This blocks a command on switches with an old version:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">scopes</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">eos_unpatched</span>
 <span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="nv">arista_eos</span><span class="p p-Indicator">,</span><span class="nt"> os_version</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">lt</span><span class="p">:</span><span class="w"> </span><span class="s">"4.31.2F"</span><span class="p p-Indicator">}}</span><span class="w">   </span><span class="c1"># set os_version in your inventory first</span>
@@ -5974,13 +5996,11 @@
 <span class="nt">roles</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">no_bash</span><span class="p p-Indicator">,</span><span class="nt"> deny</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"bash</span><span class="nv"> </span><span class="s">**"</span><span class="p p-Indicator">]}</span>
 </code></pre></div>
-<p><a href="../../../reference/config/policy/#scopes-attached_roles-humans"><code>attached_roles</code></a> adds the role for every person who already has access there. It gives nobody access. Whoever can edit the version in the
-inventory can lift such a block, so port49 <a href="../../../reference/config/policy/#scopes-security_log">logs</a> each device that joins or leaves the scope.
-Don't turn that off with <code>security_log: false</code>: a lifted block would then leave no trace.</p>
+<p><a href="../../../reference/config/policy/#scopes-attached_roles-humans"><code>attached_roles</code></a> adds the role for every person who already has access there. Whoever can edit the version in the
+inventory can lift such a block. port49 <a href="../../../reference/config/policy/#scopes-security_log">logs</a> each device that joins or leaves the scope.
+Don't turn that off with <code>security_log: false</code>.</p>
 <h3 id="a-value-no-device-has">A value no device has<a class="headerlink" href="#a-value-no-device-has" title="Permanent link">&para;</a></h3>
-<p>A misspelled value matches no device. In a scope that blocks a command or asks for a second factor, nobody notices: the command
-stays allowed, or people get in without the second factor. So look for this line when you
-run <a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a>. It doesn't make the test fail:</p>
+<p>A misspelled value matches no device. In a scope that blocks a command or asks for a second factor, nobody notices. <a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> prints this line and doesn't fail:</p>
 <div class="highlight"><span class="filename">You should see</span><pre><span></span><code>report: scope_value_absent: scope "dc_fabric" matches site "dc2", and no device in this inventory has it. Check the spelling. Values that devices have: dc1.
 </code></pre></div>
 <h2 id="roles">Roles: what<a class="headerlink" href="#roles" title="Permanent link">&para;</a></h2>
@@ -5990,6 +6010,40 @@ run <a href="../../../reference/commands/port49/#port49-policy-test"><code>port4
   <a href="../../../reference/config/port49d/#session-max_session_age_default">default</a> of 12 hours counts.</li>
 <li><a href="../../../install/second-factor-per-login/"><code>per_login_mfa</code></a> asks for a second factor at each login.</li>
 </ul>
+<h3 id="what-readonly-allows">What <code>readonly</code> allows on each platform<a class="headerlink" href="#what-readonly-allows" title="Permanent link">&para;</a></h3>
+<p>Use <code>readonly</code> where it is enough. With <code>permit: ["show **"]</code>, people get:</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th><code>readonly</code></th>
+<th><code>admin</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arista EOS</td>
+<td>no <code>show running-config</code>, no writing files</td>
+<td>all of <code>show</code>, no writing files</td>
+</tr>
+<tr>
+<td>Cisco IOS XE</td>
+<td>the same as on EOS</td>
+<td>all of <code>show</code>, and writes files with <code>redirect</code> after a pipe</td>
+</tr>
+<tr>
+<td>Cisco NX-OS</td>
+<td>the whole configuration, no writing files</td>
+<td>the same, and writes files with <code>&gt;</code></td>
+</tr>
+<tr>
+<td>Junos</td>
+<td>all of <code>show</code>, and writes files with <code>save</code> after a pipe</td>
+<td>the same</td>
+</tr>
+</tbody>
+</table>
+<p>On Arista EOS, port49 refuses <code>| grep</code>. Use <code>| include</code>.</p>
 <h3 id="writing-a-rule">The commands<a class="headerlink" href="#writing-a-rule" title="Permanent link">&para;</a></h3>
 <p><a href="../../../reference/config/policy/#roles-permit"><code>permit</code></a> and <a href="../../../reference/config/policy/#roles-deny"><code>deny</code></a> are lists of commands, written word by
 word. Upper and lower case are the same.</p>
@@ -6020,26 +6074,24 @@ word. Upper and lower case are the same.</p>
 </tbody>
 </table>
 <p>A rule must match the whole command: <code>show bgp summary</code> doesn't match <code>show bgp summary detail</code>, and <code>show bgp **</code> does.</p>
-<p>What follows a <code>|</code> has its own list, <a href="../../../reference/config/policy/#roles-pipe-permit"><code>pipe</code></a>. Without one, <code>include</code>, <code>exclude</code>, <code>begin</code>, <code>section</code>,
-<code>json</code>, <code>count</code> and <code>no-more</code> are allowed.</p>
+<p>Write no <code>|</code> in a rule. What may follow one is <a href="#what-readonly-allows">up to the device</a>.</p>
 <h4 id="when-a-permit-and-a-deny-both-match">When a permit and a deny both match<a class="headerlink" href="#when-a-permit-and-a-deny-both-match" title="Permanent link">&para;</a></h4>
-<p>The permit wins only if it is more exact than the deny. Otherwise the command is denied. The order of the lines doesn't matter.</p>
+<p>The permit wins only if it is more exact than the deny. Otherwise the command is denied. Order doesn't matter.</p>
 <ul>
 <li><code>permit: ["show **"]</code> with <code>deny: ["show running-config **"]</code>: the running configuration is denied, because the deny is more exact.</li>
 <li><code>permit: ["show ip bgp summary"]</code> with <code>deny: ["show ip bgp **"]</code>: the summary is allowed, because the permit is more exact.</li>
 </ul>
-<p>If you can, list what a role needs and write no deny. A list of denies easily misses a command.</p>
+<p>List what a role needs: a list of denies easily misses a command.</p>
 <div class="admonition warning">
 <p class="admonition-title">Denies on Junos</p>
 <p>Junos gets all rules at login, in one reply, and it can't use every deny. <code>deny: ["show running-config **"]</code> makes port49 refuse that person
 every command there. A long list can also make <a href="../../../install/device/juniper-junos/#junos-reply-size">a reply over 255 bytes</a>, which may lock people out.
-<a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> reports both. Read its lines about Junos before you put a policy in place.</p>
+<a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> reports both.</p>
 </div>
 <h2 id="grants">Grants: who gets what, where<a class="headerlink" href="#grants" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../../reference/config/policy/#grants-expires"><code>expires</code></a> ends a grant by itself: <code>expires: "2027-03-01"</code> stops at the start of that day, UTC.</li>
-<li>Someone with several grants on a device gets all the roles together, also through two groups: the highest privilege, the shortest session, and every permit and
-  deny.</li>
+<li>Someone with several grants on a device, also through two groups, gets the highest privilege, the shortest session, and every permit and deny.</li>
 </ul>
 <h2 id="writing-tests">Tests<a class="headerlink" href="#writing-tests" title="Permanent link">&para;</a></h2>
 <p>The <code>tests:</code> in the file say what the policy must decide, so a later change can't take or give access unnoticed.</p>

@@ -6663,7 +6663,7 @@ port49 login [--config FILE] [--broker URL] --delete-key
 <tr>
 <td><code>--json</code></td>
 <td>nothing</td>
-<td>Print the broker's whole answer as JSON: the tokens, the address, your user name and when the token expires.</td>
+<td>Print the broker's whole answer as JSON: the tokens, the address, your user name and when the token expires. The user name may hold an apostrophe inside it and one <code>$</code> at its end, which <a href="./#port49-ssh"><code>port49 ssh</code></a> doesn't take.</td>
 </tr>
 <tr>
 <td><code>--ttl</code></td>
@@ -6865,7 +6865,7 @@ port49 login [--config FILE] [--broker URL] --delete-key
 <tr>
 <td><code>--json</code></td>
 <td>nothing</td>
-<td>Print JSON, which also says why a device got no token. Default: one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time.</td>
+<td>Print JSON, which also says why a device got no token. Default: one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time. In both forms the user name may hold an apostrophe inside it and one <code>$</code> at its end, which <a href="./#port49-ssh"><code>port49 ssh</code></a> doesn't take.</td>
 </tr>
 <tr>
 <td><code>--key</code></td>
@@ -7047,6 +7047,8 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 policy test --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
 </code></pre></div>
 <p>It also fails on problems no test covers, such as a device port49d would refuse, a deny rule that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.</p>
+<p>It also fails when a word of a <code>permit</code> or <code>deny</code> rule, or a value that picks devices or groups, has a letter of another alphabet that looks like an ASCII one (a name written only in such letters prints a notice and passes), and when the file holds a character nobody can see, or one that reverses text or hides a line break.</p>
+<p>Type the word again.</p>
 <table>
 <thead>
 <tr>
@@ -7130,7 +7132,7 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 policy diff --old FILE --new FILE --inventory FILE [--port49d-config PORT49D_YAML]
 </code></pre></div>
 <p>It fails on new access that no test in the new policy expects. Run it in CI on every policy change.</p>
-<p>It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy.</p>
+<p>It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy. It also fails when the new file holds a character that <a href="./#port49-policy-test"><code>port49 policy test</code></a> fails on.</p>
 <table>
 <thead>
 <tr>
@@ -7272,7 +7274,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--approve</code></td>
 <td><code>ID</code></td>
-<td>The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. After a change, change the device right away, because its logins fail until it matches.</td>
+<td>The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. A device that sends from an address it loses, or has another key or transport, can't log in until you change it.</td>
 </tr>
 <tr>
 <td><code>--device</code></td>
@@ -7960,7 +7962,7 @@ port49 revoke --mine [--device NAME --username NAME]
 <tr>
 <td><code>--device</code></td>
 <td><code>NAME</code></td>
-<td>End one session: the device, by its name in the inventory. Needs --username. If the session is still open on the device, its owner's next login there lets it back in.</td>
+<td>End one session: the device, by its name in the inventory. Needs --username. If the session is still open on the device, its owner's next login there lets it back in. With several regions, it reaches only the region of the broker you are logged in to.</td>
 </tr>
 <tr>
 <td><code>--list</code></td>
@@ -7970,7 +7972,7 @@ port49 revoke --mine [--device NAME --username NAME]
 <tr>
 <td><code>--mine</code></td>
 <td>nothing</td>
-<td>End all your own sessions and delete your unused tokens. Add --device and --username to end just one. Your next login to a device also lets back in any session still open there under your user name. If someone else used your token, close their session on the device first.</td>
+<td>End all your own sessions and delete your unused tokens. Add --device and --username to end just one. Your next login to a device also lets back in any session still open there under your user name. If someone else used your token, close their session on the device first.<br><br>With several regions, it reaches only the region of the broker you are logged in to: log in to the others and run it again there.</td>
 </tr>
 <tr>
 <td><code>--principal</code></td>
@@ -7990,7 +7992,7 @@ port49 revoke --mine [--device NAME --username NAME]
 <tr>
 <td><code>--undo</code></td>
 <td>nothing</td>
-<td>Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again.</td>
+<td>Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. With several regions: where no port49-broker ran while the revocation stood, the person's old sessions work again after the undo. End them with --device and --username.</td>
 </tr>
 <tr>
 <td><code>--unknown-key</code></td>
@@ -8041,7 +8043,8 @@ port49<span class="w"> </span>revoke<span class="w"> </span>--undo<span class="w
 <p>Run it on: your computer.</p>
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 directory reset-second-factor (PRINCIPAL | --all)
 </code></pre></div>
-<p>Their old authenticator stops working at once. Until they set up a new one, or the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.</p>
+<p>Their old authenticator stops working at once. Until they set up a new one, or the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is asking first. If they haven't set one up by then, run this again.</p>
+<p>It doesn't end a certificate from an earlier sign-in, which works until it ends, 12 hours after the sign-in by default: if someone else may have the authenticator, run <a href="./#port49-revoke"><code>port49 revoke</code></a> for the person first. Needs the reset_second_factor right and a press of your security key.</p>
 <table>
 <thead>
 <tr>

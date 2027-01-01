@@ -6015,7 +6015,7 @@
 <tr>
 <td><code>request.raw</code></td>
 <td>list of string</td>
-<td>The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with <code>«redacted»</code> first, and <code>request.redacted</code> says so.</td>
+<td>The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with <code>«redacted»</code> first, and <code>request.redacted</code> says so. A site can add its own words with <a href="../config/policy/#platforms-name-redact-match"><code>platforms.&lt;name&gt;.redact</code></a>.</td>
 </tr>
 <tr>
 <td><code>request.vector</code></td>
@@ -6586,6 +6586,11 @@
 <td><code>sign_in.failed</code></td>
 <td>string</td>
 <td>On a refusal, which check failed.</td>
+</tr>
+<tr>
+<td><code>sign_in.repeated</code></td>
+<td>integer</td>
+<td>On a refusal at the source limit: how many refusals of this source were left out since its last record. A source is recorded once a minute.</td>
 </tr>
 <tr>
 <td><code>sign_in.skew_seconds</code></td>

@@ -5542,7 +5542,8 @@ or when you need an option the short page leaves out.</p>
 <h2 id="options">The lookup's options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>field</code> is <code>login</code> (the default), <code>enable</code> (needs <code>enable=true</code>), <code>username</code>, <code>address</code>, <code>platform</code>, or <code>all</code>: a dict of those plus
-  <code>device</code> and <code>expires_at</code>.</li>
+  <code>device</code> and <code>expires_at</code>. With <code>address</code>, <code>username</code>, <code>platform</code> or <code>all</code>, the lookup leaves out a device whose address is not an IP address, whose
+  platform holds more than letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, or whose username holds a character port49 doesn't hand on, and says why.</li>
 <li><code>port49</code> is the path of the client, if it isn't on <code>PATH</code>. <code>ttl</code> asks for a shorter token life, in seconds.</li>
 <li><code>broker</code>, <a href="../../reference/config/client/#broker_ca"><code>broker_ca</code></a>, <code>cert</code> and <code>key</code> together turn on workload mode. One given without the other three, or given empty (an unset
   variable), is an error: the lookup never falls back to a person's agent. <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> (a <code>pkcs11:</code> reference with a <code>pin-source</code>) and
@@ -5694,9 +5695,9 @@ changed, but a first contact is accepted unchecked.</p>
 </ul>
 <h3 id="a-re-keyed-device-has-two-entries">A re-keyed device has two entries<a class="headerlink" href="#a-re-keyed-device-has-two-entries" title="Permanent link">&para;</a></h3>
 <p>The name (<a href="../../reference/commands/port49/#port49-ssh"><code>port49 ssh</code></a>, Python, <code>ansible.builtin.ssh</code> with the alias) and the address (<code>network_cli</code>). Remove
-both with <code>ssh-keygen -R</code>:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>ssh-keygen<span class="w"> </span>-R<span class="w"> </span>leaf1
-ssh-keygen<span class="w"> </span>-R<span class="w"> </span><span class="m">10</span>.0.0.11
+both, in the known_hosts file that the error names:</p>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>ssh-keygen<span class="w"> </span>-R<span class="w"> </span>leaf1<span class="w"> </span>-f<span class="w"> </span>~/.ssh/known_hosts
+ssh-keygen<span class="w"> </span>-R<span class="w"> </span><span class="m">10</span>.0.0.11<span class="w"> </span>-f<span class="w"> </span>~/.ssh/known_hosts
 </code></pre></div>
 <details class="info">
 <summary>How we tested this</summary>

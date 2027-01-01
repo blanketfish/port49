@@ -5833,8 +5833,8 @@ port49d. With the line there and the file gone, port49d doesn't start.</p>
 <div class="tabbed-block">
 <p>Delete the <code>previous:</code> line in both files and restart. Then, in <strong>the Compose folder</strong>, delete the old key, in <code>local/</code> first, or the next <code>up</code> puts it back:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>rm<span class="w"> </span>local/secrets/encryption.key<span class="w"> </span>local/secrets/broker-encryption.key
-docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_port49d-etc:/e<span class="w"> </span>-v<span class="w"> </span>port49_broker-etc:/b<span class="w"> </span>alpine:3.22<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>rm<span class="w"> </span>/e/secrets/encryption.key<span class="w"> </span>/b/secrets/broker-encryption.key
+docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_port49d-etc:/e<span class="w"> </span>-v<span class="w"> </span>port49_broker-etc:/b<span class="w"> </span>--entrypoint<span class="w"> </span>rm<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>/e/secrets/encryption.key<span class="w"> </span>/b/secrets/broker-encryption.key
 </code></pre></div>
 </div>
 <div class="tabbed-block">

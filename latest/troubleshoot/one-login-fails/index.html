@@ -5656,7 +5656,7 @@
 
 
 <h1 id="one-person-or-one-device-cannot-log-in">One person or one device cannot log in<a class="headerlink" href="#one-person-or-one-device-cannot-log-in" title="Permanent link">&para;</a></h1>
-<p>Most logins work, and this one doesn't. Find the reason port49 gives, and its fix.</p>
+<p>Find the reason port49 gives for one refused login.</p>
 <h2 id="check-their-access">Check their access<a class="headerlink" href="#check-their-access" title="Permanent link">&para;</a></h2>
 <p>Have the person run, on <strong>their computer</strong>, <a href="../../reference/commands/port49/#port49-explain"><code>port49 explain</code></a>. It says which rule lets them in, or why
 none does:</p>
@@ -5693,6 +5693,8 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </div>
 <ul>
 <li><strong>Your device is in the third list?</strong> It connects from another address than the inventory has. See <code>unadmitted_source</code> below.</li>
+<li><strong>A new device in none of them?</strong> A flood may hide it. Read its address on it and
+  <a href="../../operate/devices/change/">add it to the inventory</a>.</li>
 <li><strong>Nothing in any of them?</strong> The device didn't reach this port49d. Check its server list and the path.</li>
 <li><strong>The person got no token at all?</strong> Search the broker's log by person: <code>port49-broker</code> instead of <code>port49d</code>, and with Helm <code>component=broker</code>. If that finds nothing, port49 didn't
   know yet who it was: write <code>.verdict == "deny"</code> in place of <code>.principal == ...</code>, and look at the time.</li>

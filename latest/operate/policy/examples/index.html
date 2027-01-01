@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account that can only read.">
+        <meta name="description" content="Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account.">
       
       
       
@@ -3299,7 +3299,7 @@
   <a href="#a-backup-account-that-can-only-read" class="md-nav__link">
     <span class="md-ellipsis">
       
-        A backup account that can only read
+        A backup account
       
     </span>
   </a>
@@ -5585,7 +5585,7 @@
   <a href="#a-backup-account-that-can-only-read" class="md-nav__link">
     <span class="md-ellipsis">
       
-        A backup account that can only read
+        A backup account
       
     </span>
   </a>
@@ -5624,13 +5624,12 @@
 
 
 <h1 id="example-policies">Example policies<a class="headerlink" href="#example-policies" title="Permanent link">&para;</a></h1>
-<p>Copy the closest example, change the names, and <a href="#try-it">try it</a>. Each is a whole policy.</p>
+<p>Copy the closest example, change the names, and <a href="#try-it">try it</a>.</p>
 <p>If you know tac_plus or ISE: a <strong>role</strong> is a command set with a privilege level, a <strong>subject</strong> is a user or a user group, a <strong>scope</strong> is
 a device group, and a <strong>grant</strong> ties the three together (<a href="../roles-scopes-grants/">how to write a policy</a>).</p>
-<p>In every example, keep the <code>key_groups:</code> and <code>keys:</code> of the policy you run now, and use device names from your own inventory in <code>tests:</code>.</p>
-<p>Run the commands on <strong>your computer</strong>.</p>
+<p>Keep the <code>key_groups:</code> and <code>keys:</code> of the policy you run now, and use device names from your own inventory in <code>tests:</code>.</p>
 <h2 id="a-small-team">A small team<a class="headerlink" href="#a-small-team" title="Permanent link">&para;</a></h2>
-<p>Alice and Carol may do everything. Bob, on the helpdesk, may only run <code>show</code> commands. Everyone is listed by name, so you need no directory.</p>
+<p>Alice and Carol may do everything. Bob, on the helpdesk, may only run <code>show</code> commands. You need no directory.</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">platform_set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.4.0</span>
 
 <span class="nt">subjects</span><span class="p">:</span>
@@ -5687,7 +5686,7 @@ configuration, such as <code>show tech-support</code>.</p>
 device in your <a href="../../../install/devices/">inventory</a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Be in one of the groups before you use it</p>
-<p>Only members of the three groups get in. If you aren't in one, you lose your own access.</p>
+<p>Only members of the three groups get in, and that includes you.</p>
 </div>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">platform_set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.4.0</span>
 
@@ -5734,14 +5733,13 @@ device in your <a href="../../../install/devices/">inventory</a>.</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">on_call</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">core1</span><span class="p p-Indicator">,</span><span class="nt"> privilege</span><span class="p">:</span><span class="w"> </span><span class="nv">admin</span><span class="p p-Indicator">,</span><span class="nt"> api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">]}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">on_call</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">leaf2</span><span class="p p-Indicator">,</span><span class="nt"> privilege</span><span class="p">:</span><span class="w"> </span><span class="nv">admin</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<p>Someone in two groups gets both. For access that ends by itself, add <a href="../../../reference/config/policy/#grants-expires"><code>expires</code></a> to a grant, such as
-<code>expires: "2027-03-01"</code>.</p>
-<h2 id="a-backup-account-that-can-only-read">A backup account that can only read<a class="headerlink" href="#a-backup-account-that-can-only-read" title="Permanent link">&para;</a></h2>
-<p>A backup job logs in as itself and may only run Oxidized's commands. It proves who it is with a
-<a href="../../../install/script-identities/">certificate of its own</a>.</p>
+<p>Someone in two groups gets both. For access that ends by itself, add <a href="../../../reference/config/policy/#grants-expires"><code>expires</code></a> to a grant.</p>
+<h2 id="a-backup-account-that-can-only-read">A backup account<a class="headerlink" href="#a-backup-account-that-can-only-read" title="Permanent link">&para;</a></h2>
+<p>A backup job logs in with a <a href="../../../install/script-identities/">certificate of its own</a> and may only run Oxidized's commands, on each
+platform with <a href="../roles-scopes-grants/#what-readonly-allows">the privilege they need</a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Add this to the policy you have</p>
-<p>As your only policy, it lets only the backup job in. Copy its scopes, roles, subject, grants and tests into your own file.</p>
+<p>As your only policy, it lets only the backup job in. Copy its parts for the platforms you have into your own file.</p>
 </div>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">platform_set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.4.0</span>
 
@@ -5753,30 +5751,29 @@ device in your <a href="../../../install/devices/">inventory</a>.</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">alice</span><span class="p p-Indicator">,</span><span class="nt"> principal</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user:alice@example.com"</span><span class="p p-Indicator">],</span><span class="nt"> username</span><span class="p">:</span><span class="w"> </span><span class="nv">alice</span><span class="p p-Indicator">,</span><span class="nt"> token_ttl</span><span class="p">:</span><span class="w"> </span><span class="nv">15m</span><span class="p p-Indicator">,</span><span class="nt"> api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">]}</span>
 
 <span class="nt">scopes</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">backup_cli</span>
-<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">arista_eos</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">cisco_iosxe</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">cisco_nxos</span><span class="p p-Indicator">]}</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">backup_junos</span>
-<span class="w">    </span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="nv">juniper_junos</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_eos</span><span class="p p-Indicator">,</span><span class="nt"> match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="nv">arista_eos</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_iosxe</span><span class="p p-Indicator">,</span><span class="nt"> match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="nv">cisco_iosxe</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_nxos</span><span class="p p-Indicator">,</span><span class="nt"> match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="nv">cisco_nxos</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_junos</span><span class="p p-Indicator">,</span><span class="nt"> match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="nv">juniper_junos</span><span class="p p-Indicator">}}</span>
 
 <span class="nt">roles</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">config_backup</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">config_backup_eos</span>
 <span class="w">    </span><span class="nt">privilege</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin</span><span class="w">             </span><span class="c1"># show running-config needs it</span>
-<span class="w">    </span><span class="nt">permit</span><span class="p">:</span><span class="w">                      </span><span class="c1"># and these are all it may run</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">running-config</span><span class="nv"> </span><span class="s">**"</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">startup-config"</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">inventory"</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">inventory</span><span class="nv"> </span><span class="s">all"</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">version"</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">vtp</span><span class="nv"> </span><span class="s">status"</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"terminal</span><span class="nv"> </span><span class="s">length</span><span class="nv"> </span><span class="s">*"</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"terminal</span><span class="nv"> </span><span class="s">width</span><span class="nv"> </span><span class="s">*"</span>
+<span class="w">    </span><span class="nt">permit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"show</span><span class="nv"> </span><span class="s">running-config</span><span class="nv"> </span><span class="s">**"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">inventory"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">version"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"terminal</span><span class="nv"> </span><span class="s">length</span><span class="nv"> </span><span class="s">*"</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">config_backup_iosxe</span>
+<span class="w">    </span><span class="nt">privilege</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">admin</span><span class="w">             </span><span class="c1"># the same, and it can write files</span>
+<span class="w">    </span><span class="nt">permit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"show</span><span class="nv"> </span><span class="s">running-config</span><span class="nv"> </span><span class="s">**"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">inventory"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">version"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">vtp</span><span class="nv"> </span><span class="s">status"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"terminal</span><span class="nv"> </span><span class="s">length</span><span class="nv"> </span><span class="s">*"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"terminal</span><span class="nv"> </span><span class="s">width</span><span class="nv"> </span><span class="s">*"</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">config_backup_nxos</span>
+<span class="w">    </span><span class="nt">privilege</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">readonly</span>
+<span class="w">    </span><span class="nt">permit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"show</span><span class="nv"> </span><span class="s">running-config</span><span class="nv"> </span><span class="s">**"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">inventory</span><span class="nv"> </span><span class="s">all"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"show</span><span class="nv"> </span><span class="s">version"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"terminal</span><span class="nv"> </span><span class="s">length</span><span class="nv"> </span><span class="s">*"</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">config_backup_junos</span>
 <span class="w">    </span><span class="nt">privilege</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">readonly</span>
 <span class="w">    </span><span class="nt">permit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"show</span><span class="nv"> </span><span class="s">**"</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">pipe</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">permit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"display</span><span class="nv"> </span><span class="s">omit"</span><span class="p p-Indicator">]}</span>
 
 <span class="nt">grants</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">svc_backup</span><span class="p p-Indicator">,</span><span class="nt"> scope</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_cli</span><span class="p p-Indicator">,</span><span class="nt"> roles</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">config_backup</span><span class="p p-Indicator">]}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">svc_backup</span><span class="p p-Indicator">,</span><span class="nt"> scope</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_eos</span><span class="p p-Indicator">,</span><span class="nt"> roles</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">config_backup_eos</span><span class="p p-Indicator">]}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">svc_backup</span><span class="p p-Indicator">,</span><span class="nt"> scope</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_iosxe</span><span class="p p-Indicator">,</span><span class="nt"> roles</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">config_backup_iosxe</span><span class="p p-Indicator">]}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">svc_backup</span><span class="p p-Indicator">,</span><span class="nt"> scope</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_nxos</span><span class="p p-Indicator">,</span><span class="nt"> roles</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">config_backup_nxos</span><span class="p p-Indicator">]}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">subject</span><span class="p">:</span><span class="w"> </span><span class="nv">svc_backup</span><span class="p p-Indicator">,</span><span class="nt"> scope</span><span class="p">:</span><span class="w"> </span><span class="nv">backup_junos</span><span class="p p-Indicator">,</span><span class="nt"> roles</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">config_backup_junos</span><span class="p p-Indicator">]}</span>
 
 <span class="nt">key_groups</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cidr</span><span class="p">:</span><span class="w"> </span><span class="nv">192.0.2.0/24</span><span class="p p-Indicator">},</span><span class="nt"> key_ref</span><span class="p">:</span><span class="w"> </span><span class="nv">example</span><span class="p p-Indicator">}]</span><span class="w">   </span><span class="c1"># keep your own</span>
@@ -5793,19 +5790,20 @@ device in your <a href="../../../install/devices/">inventory</a>.</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">principal</span><span class="p">:</span><span class="w"> </span><span class="s">"user:alice@example.com"</span><span class="p p-Indicator">,</span><span class="nt"> device</span><span class="p">:</span><span class="w"> </span><span class="nv">core1</span><span class="p p-Indicator">,</span><span class="nt"> api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">]}</span>
 </code></pre></div>
 <p><code>policy test</code> prints <code>fallback_exposure</code> for this account: if port49 can't answer, a device may let its session run more.
-We tested the commands with Oxidized 0.37.0 on these four platforms.</p>
+The commands are those of Oxidized 0.37.0.</p>
 <div class="admonition warning">
 <p class="admonition-title">Protect the backups, and know what they lack</p>
 <p>Our example hides the secrets Oxidized knows, but not the TACACS+ key on Arista. Let only the backup user read the folder.
 A restored device needs its secrets again:
-<a href="https://github.com/blanketfish/port49/blob/v0.1.0/examples/oxidized/README.md#put-a-device-back-from-a-backup">what to put back</a>.</p>
+<a href="https://github.com/blanketfish/port49/blob/v0.1.1/examples/oxidized/README.md#put-a-device-back-from-a-backup">what to put back</a>.</p>
 </div>
 <h2 id="try-it">Try it<a class="headerlink" href="#try-it" title="Permanent link">&para;</a></h2>
+<p>On <strong>your computer</strong>:</p>
 <div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
 </code></pre></div>
-<p>You should see a <code>PASS</code> line for each test and <code>0 failed</code>. If it says a key is outside the allowed folder, the path in the policy is
-wrong: the keys of all three installs are in <code>/etc/port49/keys</code>. Most <code>report:</code> and <code>note:</code> lines are information, but <code>no_admin</code> and <code>projection_refused</code> fail the test. Reference:
-<a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a>.</p>
+<p>You should see a <code>PASS</code> line for each test and <code>0 failed</code>. If it says a key is outside the allowed folder, correct the path:
+the keys of all three installs are in <code>/etc/port49/keys</code>. Most <code>report:</code> and <code>note:</code> lines are information, but <code>no_admin</code> and <code>projection_refused</code> fail the test.
+Reference: <a href="../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a>.</p>
 <p>Next: <a href="../put-in-place/">Put a policy in place</a>.</p>
 
 

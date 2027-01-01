@@ -2848,7 +2848,7 @@
   <a href="#not-asked" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Changes port49 can't check
+        Changes port49 doesn't ask about
       
     </span>
   </a>
@@ -5569,7 +5569,7 @@
   <a href="#not-asked" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Changes port49 can't check
+        Changes port49 doesn't ask about
       
     </span>
   </a>
@@ -5616,12 +5616,12 @@
 <td>it's more than 10% of a source's devices in an hour. With fewer than ten devices, that's every removal</td>
 </tr>
 <tr>
-<td>Devices get another address or TACACS+ key, or move between TCP and TLS</td>
+<td>Devices get another TACACS+ key, move between TCP and TLS, lose an address, or get another first address</td>
 <td>it's more than three devices in an hour, for the whole install</td>
 </tr>
 <tr>
-<td>Devices lose an attribute that your policy uses, such as <code>site</code></td>
-<td>it's more than one device, and more than 10% of a source's devices in an hour</td>
+<td>Devices lose an attribute that your policy uses, such as <code>site</code>, or go from a platform port49 knows to another one</td>
+<td>it's more than 10% of a source's devices in an hour. One device of a source of two or more goes through</td>
 </tr>
 <tr>
 <td>A device comes from <a href="../change-source/">another source</a>, and with that gets another address or TACACS+ key, moves between TCP and TLS, loses an attribute that your policy uses, or nobody could log in to it any more</td>
@@ -5629,10 +5629,10 @@
 </tr>
 </tbody>
 </table>
-<p>You see this rarely. New devices never need approval, and the rest of the sync goes through. The limits are
+<p>New devices, sites and roles never need approval. The limits are
 <a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a> and
 <a href="../../../reference/config/port49-inventory/#safety-max_connection_changes"><code>safety.max_connection_changes</code></a>.</p>
-<p><strong>Already changed the devices? Logins on them fail until you approve</strong>, so <a href="#allow-a-held-change">approve</a> right away.</p>
+<p><strong>Already changed a device? <a href="#allow-a-held-change">Approve</a> now.</strong></p>
 <table>
 <thead>
 <tr>
@@ -5675,8 +5675,8 @@ before.</p>
 <td>it's still in port49. Approve it alone, with <code>--device</code></td>
 </tr>
 <tr>
-<td>you have already changed the devices</td>
-<td>their logins fail</td>
+<td>you have already changed a device</td>
+<td>its logins fail</td>
 </tr>
 <tr>
 <td>the change was meant to take access away, such as a move to another site</td>
@@ -5688,7 +5688,6 @@ before.</p>
 </tr>
 </tbody>
 </table>
-<p>Otherwise there's no hurry.</p>
 <p><strong>Nobody planned it?</strong> Undo it in <strong>NetBox</strong> or <strong>Nautobot</strong>. The next sync clears it. The end of the list says which source to edit.</p>
 <h2 id="allow-a-held-change">Approve a planned change<a class="headerlink" href="#allow-a-held-change" title="Permanent link">&para;</a></h2>
 <p>If devices get another address or TACACS+ key, approve the list and change the devices in the same maintenance window.</p>
@@ -5709,13 +5708,13 @@ Right?         port49 inventory sync --approve 3f2a9c01d4e5b678
 Only one?      Add --device leaf-07. A stolen device goes out at once that way.
 Not planned?   Undo it in netbox. The next sync clears it.
 </code></pre></div>
-<p>It ends with exit code 1 while something waits. That's expected.</p>
+<p>It ends with exit code 1 while something waits.</p>
 </li>
 <li>
-<p>Check that the list has your devices and no others (<a href="#rows">what a row says</a>). If it has half of a source or more, check the source first: a token
+<p>Check that the list has your devices only (<a href="#rows">what a row says</a>). If it has half of a source or more, check the source first: a token
    that lost a permission looks the same.</p>
 <div class="admonition warning">
-<p class="admonition-title">After step 3, logins on a changed device fail until you do step 4</p>
+<p class="admonition-title">After step 3, a device that loses the address it sends from can't log in until you do step 4</p>
 <p>Take a few at a time, and have the local account ready. For a move to TLS, add the TLS server to the device before step 3.</p>
 </div>
 </li>
@@ -5724,7 +5723,7 @@ Not planned?   Undo it in netbox. The next sync clears it.
    YubiKey: the touch is for that list, that many devices and those names only. For part of the list, add <code>--device leaf-07</code>, once for
    each device. What is left gets a new ID. port49d and the broker follow within 30 seconds.</p>
 </li>
-<li>Change each device the answer marks with <code>change the device now</code>, and log in to one.</li>
+<li>Change each device that sends from an address it loses, or has another key or transport, and log in to one.</li>
 </ol>
 <p>If a device still waits although you named it, its new address still belongs to another device on the list. The answer names the devices to approve
 together. Reference: <a href="../../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a>.</p>
@@ -5759,6 +5758,10 @@ together. Reference: <a href="../../../reference/commands/port49/#port49-invento
 <td>the device loses an attribute that your policy uses. Its name is below the list</td>
 </tr>
 <tr>
+<td><code>platform</code></td>
+<td>the device gets the platform below the list, with that platform's rules</td>
+</tr>
+<tr>
 <td><code>move</code></td>
 <td>the device comes from the other source from then on</td>
 </tr>
@@ -5768,14 +5771,10 @@ together. Reference: <a href="../../../reference/commands/port49/#port49-invento
 </tr>
 </tbody>
 </table>
-<p>If a row also has <code>approving it also gives it</code>, change the device right after you approve.</p>
-<h3 id="not-asked">Changes port49 can't check<a class="headerlink" href="#not-asked" title="Permanent link">&para;</a></h3>
-<div class="admonition warning">
-<p class="admonition-title">port49 doesn't ask about every change that stops logins</p>
-<p>If a device keeps one address but loses the one it connects from, the change goes straight through, and its logins fail.</p>
-</div>
-<p><strong>To renumber many devices without failed logins,</strong> let port49 know both addresses first, for example with
-<a href="../../../reference/config/port49-inventory/#sync-addresses-interfaces"><code>addresses.interfaces</code></a>. port49 doesn't ask about a device that keeps one of its addresses.</p>
+<p>If a row says <code>approving it also gives it</code>, change the device after you approve.</p>
+<h3 id="not-asked">Changes port49 doesn't ask about<a class="headerlink" href="#not-asked" title="Permanent link">&para;</a></h3>
+<p>A new site or role goes through, on any number of devices, so give edit rights in NetBox or Nautobot only to people you trust (<a href="../../../reference/threat-model/#inventory">threat model</a>).
+To renumber many devices, add the new addresses with higher numbers first: only removing the old ones asks.</p>
 <p><strong>Leave the old <a href="../../../reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> in the policy</strong> until the change is through. Without
 them port49 can't keep the old TACACS+ key, and logins fail.</p>
 <p>More: <a href="../../../agents/inventory/#held-changes">what counts as a change, and what happens after a restore</a>.</p>

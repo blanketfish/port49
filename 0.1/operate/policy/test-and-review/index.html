@@ -5679,7 +5679,7 @@ port49<span class="w"> </span>policy<span class="w"> </span>diff<span class="w">
 <ul>
 <li><a href="../../../reference/commands/port49/#port49-policy-test"><code>policy test</code></a> loads the file as port49d does and runs its tests. You should see <code>0 failed</code>.
   Read the <code>report:</code> lines too. Most don't fail the test, but <code>no_admin</code> and <code>projection_refused</code> do. They may show a <a href="../roles-scopes-grants/#a-value-no-device-has">misspelled scope</a> or a <a href="../../../install/device/juniper-junos/#junos-reply-size">Junos reply that is too
-  long</a>.</li>
+  long</a>. Look-alike or hidden characters fail it, and <code>policy diff</code> too.</li>
 <li><a href="../../../reference/commands/port49/#port49-policy-diff"><code>policy diff</code></a> lists every change in access, for everyone on every device.</li>
 </ul>
 <p>Both exit with code 1 if something needs you.</p>
@@ -5803,13 +5803,14 @@ planned the move, add the entry it prints, in the same change:</p>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1</span><span class="w"> </span><span class="c1"># v7.0.1</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Install port49</span>
 <span class="w">        </span><span class="nt">env</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">PORT49_VERSION</span><span class="p">:</span><span class="w"> </span><span class="s">"0.1.0"</span><span class="w">   </span><span class="c1"># raise it when you upgrade</span>
+<span class="w">          </span><span class="nt">PORT49_VERSION</span><span class="p">:</span><span class="w"> </span><span class="s">"0.1.1"</span><span class="w">   </span><span class="c1"># raise it when you upgrade</span>
+<span class="w">          </span><span class="nt">GH_TOKEN</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ github.token }}</span>
 <span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
 <span class="w">          </span><span class="no">base="https://github.com/blanketfish/port49/releases/download/v${PORT49_VERSION}"</span>
 <span class="w">          </span><span class="no">cd "$RUNNER_TEMP"</span>
 <span class="w">          </span><span class="no">curl -fsSLO "${base}/port49_${PORT49_VERSION}_linux_amd64.tar.gz"</span>
-<span class="w">          </span><span class="no">curl -fsSLO "${base}/SHA256SUMS"</span>
-<span class="w">          </span><span class="no">sha256sum --ignore-missing -c SHA256SUMS</span>
+<span class="w">          </span><span class="no">gh attestation verify "port49_${PORT49_VERSION}_linux_amd64.tar.gz" --repo blanketfish/port49 \</span>
+<span class="w">            </span><span class="no">--signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref "refs/tags/v${PORT49_VERSION}"</span>
 <span class="w">          </span><span class="no">tar -xzf "port49_${PORT49_VERSION}_linux_amd64.tar.gz" port49</span>
 <span class="w">          </span><span class="no">echo "$RUNNER_TEMP" &gt;&gt; "$GITHUB_PATH"</span>
 <span class="w">          </span><span class="no">"$RUNNER_TEMP/port49" --version</span>

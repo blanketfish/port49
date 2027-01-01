@@ -3866,6 +3866,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#a-record-cannot-be-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A record in etcd cannot be read
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5547,6 +5558,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#a-record-cannot-be-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A record in etcd cannot be read
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5632,6 +5654,30 @@ port. So name the members' certificates, or port49d's certificate opens it too.<
   (<a href="../../keys/etcd-certificates/">renew them</a>).</li>
 <li><strong>The backups.</strong> Look now and then whether today's file is there, and copied to another machine (<a href="../../../install/backups/">Turn on backups</a>).</li>
 </ul>
+<h2 id="a-record-cannot-be-read">A record in etcd cannot be read<a class="headerlink" href="#a-record-cannot-be-read" title="Permanent link">&para;</a></h2>
+<p>The broker's <a href="../../../troubleshoot/#read-the-log">log</a> has this line, with a different hash each time:</p>
+<div class="highlight"><span class="filename">You should see</span><pre><span></span><code>etcd: a logout record cannot be read (key_sha256 3214b841a758fd41). The person or session it names must sign in again. Nothing to do unless this repeats.
+</code></pre></div>
+<p>A logout record is damaged or empty. The hash names the record, never the person.</p>
+<ul>
+<li><strong>Who is affected.</strong> Only the person or session the record names. Nobody else is refused.</li>
+<li><strong>What port49 does by itself.</strong> It writes a readable logout in place of the record, dated at that moment and kept for at most 48 hours. Every
+  broker then uses that one time. The person's sign-ins from before it are refused. They sign in again after a minute, and that works.</li>
+<li><strong>What to do.</strong> Nothing. The line is said once for each record.</li>
+<li><strong>If it repeats</strong> for new hashes, something keeps writing bad records into etcd. On <strong>an etcd server</strong>, with
+  <a href="../../../troubleshoot/etcd/#make-room-containers-helm">an etcdctl with root's rights</a>, run <code>etcdctl user list</code> to see who may write there, and look at
+  what <a href="../../../reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a> says each role needs.</li>
+<li><strong>If the person stays refused for longer</strong>, the decision log has <code>store_unavailable</code> with <code>store_call: read_logouts</code> and <code>store_outcome: refused</code>
+  for them. The broker's etcd user may not write that key: add the grant that <a href="../../../reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a> prints.</li>
+</ul>
+<p>An empty record under a mapping value (<code>mk/</code>) is different. port49 does not replace it, and it has no line of its own. Each directory check of a
+person who has that mapping value fails, and only those people are refused. Delete the record as etcd's root. On <strong>an etcd server</strong>, with
+<a href="../../../troubleshoot/etcd/#make-room-containers-helm">an etcdctl with root's rights</a>, list the keys and delete the one whose name holds the
+mapping value (a space is <code>%20</code>, a slash <code>%2F</code>). Use your <a href="../../../reference/config/port49d/#stores-directory-etcd-prefix"><code>prefix</code></a>
+in place of <code>/port49/</code>:</p>
+<div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>etcdctl<span class="w"> </span>get<span class="w"> </span>--prefix<span class="w"> </span>/port49/v1/mk/<span class="w"> </span>--keys-only
+etcdctl<span class="w"> </span>del<span class="w"> </span>/port49/v1/mk/KEY
+</code></pre></div>
 
 
 
