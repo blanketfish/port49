@@ -213,6 +213,18 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "notice: %s\n", n)
 		}
 	}
+	// A letter that only looks like an ASCII one, or one nobody sees, loads and
+	// decides nothing the author meant: the daemons log it and serve, and CI
+	// fails it (spec §12).
+	characterFaults := 0
+	for _, c := range p.Characters() {
+		if c.Note {
+			fmt.Fprintf(stdout, "notice: characters: %s\n", c.Message)
+			continue
+		}
+		characterFaults++
+		fmt.Fprintf(stdout, "characters: %s\n", c.Message)
+	}
 	// A quarantined device fails the gate: the daemon still loads the policy
 	// and serves the rest (decision 20), but CI refuses to ship one. An entry
 	// an expiry will bring on fails it too, so CI sees it before it lands.
@@ -381,10 +393,13 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	if admissionFails+keyFaults > 0 {
 		fmt.Fprintf(stdout, "%d admission refusal(s), %d key fault(s)\n", admissionFails, keyFaults)
 	}
+	if characterFaults > 0 {
+		fmt.Fprintf(stdout, "%d character fault(s): see the characters lines above\n", characterFaults)
+	}
 	if noAdmin {
 		fmt.Fprintln(stdout, "no_admin: nobody can end another person's access; give someone api: [revoke_others], as the report above says")
 	}
-	if failed > 0 || unacknowledged > 0 || quarantined > 0 || refused > 0 || admissionFails > 0 || keyFaults > 0 || noAdmin {
+	if failed > 0 || unacknowledged > 0 || quarantined > 0 || refused > 0 || admissionFails > 0 || keyFaults > 0 || noAdmin || characterFaults > 0 {
 		return 1
 	}
 	return 0
@@ -541,6 +556,17 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	errOut.learn(before, after)
 	stdout = out
 	now := time.Now()
+	// The new file only: a file that holds such a character is the one in
+	// force, and the change that removes it must pass.
+	characterFaults := 0
+	for _, c := range after.Characters() {
+		if c.Note {
+			fmt.Fprintf(stdout, "notice: characters: %s\n", c.Message)
+			continue
+		}
+		characterFaults++
+		fmt.Fprintf(stdout, "REFUSED: characters: %s\n", c.Message)
+	}
 	// First, before the lines about single changes: a change after which
 	// nobody can log in to any device. The exit code is not touched by it.
 	printLostAccess(stdout, before.SubjectsWithAccess(now), after.SubjectsWithAccess(now), len(after.Devices()))
@@ -821,7 +847,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	if d.Unacknowledged() > 0 || d.UnacknowledgedLevels() > 0 || d.UnacknowledgedRegex() > 0 ||
 		d.UnacknowledgedMFA() > 0 || d.UnacknowledgedPrincipals() > 0 || len(d.Quarantined) > 0 || len(d.Refused) > 0 ||
 		len(d.Unresolved) > 0 || d.UnacknowledgedAdapters() > 0 || len(d.ProjectionRefusals) > 0 || len(newlyRefused) > 0 ||
-		len(rekeys) > 0 || tooManyMoves {
+		len(rekeys) > 0 || tooManyMoves || characterFaults > 0 {
 		return 1
 	}
 	return 0

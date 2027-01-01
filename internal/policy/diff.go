@@ -876,6 +876,9 @@ func (c *comparison) group(subject string, devices []string, was, is side, at ti
 		}
 	}
 	for _, e := range engine.Exposures(was.prog, is.prog) {
+		if !e.Added && leftOut(e.Deny.Rule, ir.Blob.Rules) {
+			continue
+		}
 		if c.once("exposure", subject, on, e.Permit.Role, e.Permit.Rule, e.Deny.Role, e.Deny.Rule,
 			strconv.FormatBool(e.Added)) {
 			c.d.Regex = append(c.d.Regex, c.regexAcked(RegexChange{Subject: subject, Devices: devices, At: at,
@@ -909,6 +912,12 @@ func (c *comparison) group(subject string, devices []string, was, is side, at ti
 // change records one command whose verdict moved, and whether it is gated.
 func (c *comparison) change(subject string, devices []string, at time.Time, v []string, from, to engine.Outcome,
 	is side, oldRefused string) {
+	// A command typed with a letter that only looks like an ASCII one is no
+	// command a device sends. A deny with such a letter is left out only when
+	// the new file has it typed right; any other deny that went counts.
+	if from.Deny != nil && leftOut(from.Deny.Rule, is.prog.Blob.Rules) {
+		return
+	}
 	shown := probeShown(v, c.src, c.secrets)
 	ch := Change{Subject: subject, Devices: devices, At: at, Command: display(shown), Shown: shown, Vector: v, Old: from, New: to,
 		OldRefused: oldRefused}
@@ -1308,13 +1317,24 @@ func regexChanges(was, is []engine.Rule) []RegexChange {
 		added       bool
 	}{{is, was, true}, {was, is, false}} {
 		for _, r := range v.have {
-			if !constrained(r.Rule) || slices.Contains(v.other, r) {
+			if !constrained(r.Rule) || slices.Contains(v.other, r) || r.Verdict == engine.Deny && !v.added && leftOut(r.Rule, v.other) {
 				continue
 			}
 			out = append(out, RegexChange{Rule: r, Added: v.added})
 		}
 	}
 	return out
+}
+
+// leftOut is whether a deny of the old file that holds a misleading word adds
+// nothing to an expansion: the new file has it again, typed right. Any other
+// deny that went counts, as it always did.
+func leftOut(rule string, now []engine.Rule) bool {
+	if !misleading(rule) {
+		return false
+	}
+	fixed := engine.CanonicalRule(typedSkeleton(rule))
+	return slices.ContainsFunc(now, func(r engine.Rule) bool { return r.Verdict == engine.Deny && r.Rule == fixed })
 }
 
 func constrained(rule string) bool {

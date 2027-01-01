@@ -384,6 +384,10 @@ port49 policy test --policy FILE --inventory FILE [--port49d-config PORT49D_YAML
 
 It also fails on problems no test covers, such as a device port49d would refuse, a deny rule that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.
 
+It also fails when a word of a `permit` or `deny` rule, or a value that picks devices or groups, has a letter of another alphabet that looks like an ASCII one (a name written only in such letters prints a notice and passes), and when the file holds a character nobody can see, or one that reverses text or hides a line break.
+
+Type the word again.
+
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
@@ -446,7 +450,7 @@ port49 policy diff --old FILE --new FILE --inventory FILE [--port49d-config PORT
 
 It fails on new access that no test in the new policy expects. Run it in CI on every policy change.
 
-It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy.
+It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy. It also fails when the new file holds a character that `port49 policy test` fails on.
 
 | Flag | Takes | Meaning |
 |---|---|---|

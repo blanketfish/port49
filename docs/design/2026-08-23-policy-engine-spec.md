@@ -7160,6 +7160,35 @@ nothing. Neither code fails the test: a site may be written down before its devi
 may be holding devices back, so the line speaks of this inventory and asks for the spelling, never for
 the scope's removal.
 
+**Words that read as another (2026-12-31).** A letter of another alphabet that looks like an ASCII
+one makes a rule that matches no command a device sends: a deny with a Cyrillic `c` in `configure **`
+loads and denies nothing. Two rules judge it. Text typed for a device (a literal word or regex of a
+`permit`, `deny` or `pipe` rule, a test's `command`) is judged word by word and strictly: every character
+nobody can see fails (zero width, the soft hyphen, variation selectors, the grapheme joiner), so does
+anything that reads as an ASCII character and is not one (a full-width hyphen or digit, a Roman numeral,
+a mathematical letter, a Cyrillic, Greek, Armenian, Cherokee, Lisu or Coptic look-alike), and so does a
+word that mixes ASCII letters with letters of those alphabets. An accent in another word does not excuse
+a word (`/^(сору|é)$/` fails). Zürich, São Paulo, 東京DC1 and Москва pass. Names (a value or key of a
+scope's `match` or of `key_groups`, a subject's `group:` and `workload_group:`, the name of a role, scope
+or subject) are judged mildly, because the inventory and the directory spell them in any language: a
+look-alike inside a word with ASCII letters fails (`netоps`), so do invisible characters the script does
+not need (a joiner between two Persian or Hindi letters, a direction mark in Hebrew, a variation selector
+after an emoji are honest), and two role, scope or subject names that read the same fail. A name written
+only in look-alikes (`АТС-5`, `Сура`, `ΧΙΟ`, full-width `ＴＯＫＹＯ`) cannot be told from an ASCII one: it
+prints a `notice: characters:` line and does not fail. `port49 policy test` and `port49 policy diff` (the
+new file only, so the change that removes the letter passes) fail on the rest. The check reads what the
+loader read (a tagged scalar, an alias, a merge key). `*`, `**` and a description or banner they cover
+keep their letters. Anywhere in the file, comments and `reason:` included, only a character that reverses
+the reading direction (U+202A to U+202E, U+2066 to U+2069) and a line break YAML honours and many editors
+do not show (U+0085, U+2028, U+2029, a lone carriage return) fail. The message names the line, the place
+(role, rule number, word number) and the code point, and quotes neither a rule nor a raw character; a
+name that holds the letter is named by its place. A diff leaves out an expansion only when the old deny
+could not have stopped the command: a literal word with the letter never matched, and a regex deny that
+the new file has again with its words typed right stops what it did. A deny that still stopped some
+command counts. port49d and the broker only say it on stderr, at a start and every reload, the first
+three and a count, so an upgrade never stops a running install. The lines carry no code of §5.7 or of
+the findings above: they are `characters:` lines. A look-alike made of ASCII (`c1ock`) is not found.
+
 **Junos under a platform of the policy's own.** A `platforms:` block that starts from nothing accepts the
 `shell` service alone, because the services a session may ask for are built in for the platforms port49
 ships and their `based_on:` variants (§8). Junos asks for `junos-exec`, so a block that copies Junos's keys

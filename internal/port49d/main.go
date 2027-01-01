@@ -695,6 +695,24 @@ func policyLines(pol *policy.Policy, now time.Time) []startLine {
 		add(fault, "admission: device %s (%s) is refused: %s", platform.Name(r.Device.Name), platform.Name(r.Device.Platform),
 			r.Refused)
 	}
+	// A letter that only looks like an ASCII one, or one nobody sees, loads;
+	// `port49 policy test` fails it, and a start or reload only says it, so an
+	// upgrade never stops a running install. No rule is quoted.
+	// The first three, then a count: a policy with a letter in each of
+	// thousands of rules says it once, not thousands of times.
+	var issues []policy.CharacterIssue
+	for _, c := range pol.Characters() {
+		if !c.Note {
+			issues = append(issues, c)
+		}
+	}
+	for i, c := range issues {
+		if i == 3 {
+			add(fault, "policy: characters: and %d more; run `port49 policy test` to see them all", len(issues)-i)
+			break
+		}
+		add(fault, "policy: characters: %s", c.Message)
+	}
 	for _, n := range pol.Notices() {
 		add(notice, "policy: %s", n)
 	}
