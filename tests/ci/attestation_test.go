@@ -39,7 +39,12 @@ func TestEveryAttestationCheckNamesTheWorkflowAndTheTag(t *testing.T) {
 		if f == noLoose || strings.HasPrefix(f, "docs/design/") || strings.HasPrefix(f, "docs/superpowers/") {
 			continue
 		}
-		loose, n := looseVerifies(readRepo(t, f))
+		text := readRepo(t, f)
+		if v, ok := strings.CutPrefix(f, "packaging/release-notes/v"); ok {
+			// A release's own text names its own version, and no other.
+			text = strings.ReplaceAll(text, "refs/tags/v"+strings.TrimSuffix(v, ".md")+"\n", "refs/tags/v<version>\n")
+		}
+		loose, n := looseVerifies(text)
 		seen[f] = n
 		for _, c := range loose {
 			t.Errorf("%s: %q accepts more than port49's release: add %s and --source-ref refs/tags/v<version>", f, c, signerFlag)
