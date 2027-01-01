@@ -152,7 +152,7 @@ func l82Env(t *testing.T) l82.Env {
 	}
 }
 
-const l82Alpine = "alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f"
+const l82Alpine = "alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"
 
 // l82Secured is the chart's pod securityContext and port49d's container securityContext.
 var (

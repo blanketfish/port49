@@ -1015,7 +1015,7 @@ func TestARefusalThatCannotRemoveTheAddressLeavesOutOnlyThatNode(t *testing.T) {
 	two := leaf1At("203.0.113.9") + "leaf2\t10.0.0.12\tarista_eos\tsvc-oxidized\tTOKENLEAF2\t2026-10-08T03:00:00Z\n"
 	for name, c := range map[string]scenario{
 		"folder can't be written": {lockDir: true, seedKeys: []string{"node+leaf1 A", "203.0.113.9 B", "node+leaf2 A", "10.0.0.12 A"}},
-		"one line can't be read":  {seedKeys: []string{"node+leaf1 A", "203.0.113.9 B", "node+leaf2 A", "10.0.0.12 A"}, seedRaw: []string{"bogus ssh-dss AAAAB3NzaC1kc3M"}},
+		"one line can't be read":  {seedKeys: []string{"node+leaf1 A", "203.0.113.9 B", "node+leaf2 A", "10.0.0.12 A"}, seedRaw: []string{"bogus no-such-type AAAA"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			kh := filepath.Join(t.TempDir(), "known_hosts")

@@ -1,6 +1,7 @@
 package kind
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
@@ -8,11 +9,14 @@ import (
 
 // What the smoke changes in shipped files, apart from the cluster, so that examples_static_test.go runs every change on today's files.
 
+// releasedImage is the image of any release, as the examples name it.
+var releasedImage = regexp.MustCompile(`ghcr\.io/blanketfish/port49:[0-9]+\.[0-9]+\.[0-9]+`)
+
 // smokeExample is a shipped example for the smoke's namespace, release and image, with the pairs of old and new text in repl. The names it
 // always looks for are in some examples only; a text of repl has to be there.
 func smokeExample(body string, repl ...string) (string, error) {
 	body = strings.ReplaceAll(body, "port49-etcd.svc", ns+".svc")
-	body = strings.ReplaceAll(body, "ghcr.io/blanketfish/port49:0.1.0", "port49:dev")
+	body = releasedImage.ReplaceAllString(body, "port49:dev")
 	body = strings.ReplaceAll(body, "{name: port49-broker}", "{name: "+release+"-broker}")
 	body, err := shapetest.Replace(body, repl...)
 	if err != nil {
