@@ -54,7 +54,7 @@ types it for you.
 
 [What you need](start/is-it-for-you.md) has the details.
 
-port49 is pre-release: the first beta will be `v0.1.0` ([Versions](reference/versions.md)).
+port49 is in beta until `1.0.0` ([Versions](reference/versions.md)).
 
 ## Already running port49?
 

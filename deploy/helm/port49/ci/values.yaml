@@ -1,5 +1,5 @@
 # The values `helm lint` and the render tests install with: only what has no default. No secret is here.
-image: {repository: ghcr.io/blanketfish/port49, tag: "0.1.0"}
+image: {repository: ghcr.io/blanketfish/port49, tag: "0.1.1"}
 etcd:
   endpoints:
     - https://etcd-0.etcd.port49-etcd.svc:2379

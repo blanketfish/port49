@@ -45,7 +45,7 @@ port49 --version
 Use this on a Mac, or on Linux without a package. On a Mac, write `darwin` for `linux`, and `shasum -a 256` for `sha256sum`:
 
 ```sh title="On your computer"
-PORT49_VERSION=0.1.0
+PORT49_VERSION=0.1.1
 base="https://github.com/blanketfish/port49/releases/download/v${PORT49_VERSION}"
 curl -fsSLO "${base}/port49_${PORT49_VERSION}_linux_amd64.tar.gz"
 curl -fsSLO "${base}/SHA256SUMS"

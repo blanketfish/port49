@@ -68,7 +68,7 @@ The [threat model](../reference/threat-model.md) says what port49 protects, what
 
 ## Versions
 
-port49 is new: `v0.1.0` will be the first beta. Until `1.0.0` a new version may change the configuration, and its release notes say how
+port49 is in beta. Until `1.0.0` a new version may change the configuration, and its release notes say how
 ([Versions](../reference/versions.md)).
 
 **Next:** [How a login works](how-a-login-works.md), or go straight to [Try it on your laptop](try-it.md).

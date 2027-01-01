@@ -126,7 +126,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install port49
         env:
-          PORT49_VERSION: "0.1.0"   # raise it when you upgrade
+          PORT49_VERSION: "0.1.1"   # raise it when you upgrade
           GH_TOKEN: ${{ github.token }}
         run: |
           base="https://github.com/blanketfish/port49/releases/download/v${PORT49_VERSION}"
