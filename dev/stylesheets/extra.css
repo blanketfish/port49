@@ -83,3 +83,9 @@
   font-size: 14px;
   font-weight: 700;
 }
+.p49-diagram .line.back {
+  stroke-dasharray: 6 4;
+}
+.p49-diagram .head {
+  fill: var(--md-default-fg-color--light);
+}

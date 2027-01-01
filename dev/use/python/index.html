@@ -5654,9 +5654,13 @@
 
 
 <h1 id="python">Python<a class="headerlink" href="#python" title="Permanent link">&para;</a></h1>
-<p>Log in to network devices from a Python script with port49, with Netmiko or your own SSH library. No password is stored in the script:
+<p>Log in to network devices from a Python script, with Netmiko or your own SSH library. No password is stored in the script:
 the library runs the <code>port49</code> command, which gets a new password for each login.</p>
-<p>You need Python 3.10 or later and the <a href="https://blanketfish.github.io/port49/latest/use/install-client/"><code>port49</code> client</a> on the computer that runs the script.</p>
+<p>The computer that runs the script needs:</p>
+<ul>
+<li>Python 3.10 or later</li>
+<li><a href="https://blanketfish.github.io/port49/latest/use/install-client/">the <code>port49</code> client</a></li>
+</ul>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <p>The <code>.deb</code> package of the client already installed the library for the system's own Python. In a virtual environment, on macOS and with
 the <code>.rpm</code>, install it with pip, in the version that <code>port49 --version</code> prints:</p>
