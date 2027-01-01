@@ -40,16 +40,19 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		"such as \"CN=Example CA,O=Example\". Needs --cert-serial.")
 	serial := fs.String("cert-serial", "", "With --cert-issuer: the certificate's serial number, in hex.")
 	lift := fs.Bool("undo", false, "Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until "+
-		"the person logs in to the device again.")
+		"the person logs in to the device again. With several regions: where no port49-broker ran while the "+
+		"revocation stood, the person's old sessions work again after the undo. End them with --device and --username.")
 	unknownKind := fs.String("unknown-kind", "", "With --undo and --unknown-key: remove an entry that --list shows as unknown kind, "+
 		"named as --list prints it.")
 	unknownKey := fs.String("unknown-key", "", "With --undo and --unknown-kind: the entry's key, as --list prints it.")
 	list := fs.Bool("list", false, "List the revocations in force. Only --principal and certificate revocations are on it.")
 	mine := fs.Bool("mine", false, "End all your own sessions and delete your unused tokens. Add --device and --username "+
 		"to end just one. Your next login to a device also lets back in any session still open there under your user "+
-		"name. If someone else used your token, close their session on the device first.")
+		"name. If someone else used your token, close their session on the device first. With several regions, it reaches "+
+		"only the region of the broker you are logged in to: log in to the others and run it again there.")
 	device := fs.String("device", "", "End one session: the device, by its name in the inventory. Needs --username. If the "+
-		"session is still open on the device, its owner's next login there lets it back in.")
+		"session is still open on the device, its owner's next login there lets it back in. With several regions, it "+
+		"reaches only the region of the broker you are logged in to.")
 	username := fs.String("username", "", "With --device: the user name on the device.")
 	sid := fs.String("sid", "", "End what one sign-in at the identity provider started: its session ID (sid), from the "+
 		"log. Needs --sid-issuer.")

@@ -32,6 +32,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/cmdhelp"
+	"github.com/blanketfish/port49/internal/daemon/connlimit"
 	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/internal/egress"
 	"github.com/blanketfish/port49/internal/fence"
@@ -41,7 +42,6 @@ import (
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/listenfault"
 	"github.com/blanketfish/port49/internal/livecert"
-	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/synccmd"
 	"github.com/blanketfish/port49/internal/version"
 )
@@ -138,8 +138,13 @@ var onWebhook func(addr string)
 var webhookSettle, webhookGap = 2 * time.Second, 30 * time.Second
 
 // maxWebhookConns caps the webhook listener's connections: its callers are a
-// source of truth's few workers.
-const maxWebhookConns = 64
+// source of truth's workers, or a proxy in front of them.
+const maxWebhookConns = 256
+
+// maxWebhookConnsPerAddr is a quarter of them for one address: a source of
+// truth sends from one or a few addresses, a delivery to a connection, and
+// many workers at once is a bulk change.
+const maxWebhookConnsPerAddr = 64
 
 // newSources builds the configured sources; a test swaps it.
 var newSources = inventory.NewSources
@@ -150,6 +155,17 @@ var restore = (*inventory.Syncer).Restore
 // maxConns caps the API's connections: its callers are a fleet of port49d
 // polling every 30 s and a few operators.
 const maxConns = 512
+
+// maxConnsPerAddr is an eighth of them for one address: port49d replicas
+// seen through one translated address, and the operators behind a jump host,
+// each hold one or two, and no address needs more.
+const maxConnsPerAddr = 64
+
+// perAddrRefusal counts a connection closed for its address's share.
+func perAddrRefusal(m *inventory.Metrics, listener string) func() {
+	count := connlimit.Count(m.ListenerRefusals, listener)
+	return func() { count(connlimit.PerAddress) }
+}
 
 // grace is how long a shutdown waits for the API's requests, a POST /v1/sync
 // among them, before it closes their connections and cancels them.
@@ -323,9 +339,11 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		w.WriteHeader(http.StatusOK)
 	})
 	mlog := stdlog.New(stderr, prefix+"metrics: ", 0)
-	msrv := &http.Server{Handler: panicsafe.Wrap(mux, mlog), ReadHeaderTimeout: 10 * time.Second, ErrorLog: mlog}
+	msrv := connlimit.Server(mux, mlog)
 	metricsErr := make(chan error, 1)
-	go func() { metricsErr <- msrv.Serve(mln) }()
+	go func() {
+		metricsErr <- msrv.Serve(connlimit.New(mln, connlimit.MetricsFor(connlimit.OpenFiles()), connlimit.Count(m.ListenerRefusals, "metrics")))
+	}()
 	fmt.Fprintf(stderr, prefix+"metrics on %s\n", mln.Addr())
 	stopMetrics := func() {
 		msrv.Close()
@@ -352,7 +370,9 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		return listenfault.Refused("port49-inventory", "listen", cfg.Listen, err)
 	}
 	apiErr := make(chan error, 1)
-	go func() { apiErr <- srv.ServeTLS(broker.Limit(ln, maxConns), "", "") }()
+	go func() {
+		apiErr <- srv.ServeTLS(broker.LimitPerAddr(ln, maxConns, maxConnsPerAddr, perAddrRefusal(m, "inventory_api")), "", "")
+	}()
 
 	// The local socket is a convenience: without it the service goes on, and a listed syncer can still ask over the network.
 	var localDone chan struct{}
@@ -410,7 +430,9 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		wsrv = inventory.WebhookServer(cfg.WebhookListen, wcert, hookReqs.wrap(hooks.Handler()), inventory.WebhookErrorLog(m, stderr))
 		wsrv.TLSConfig.Certificates, wsrv.TLSConfig.GetCertificate = nil, cmp.Or(certs["webhook"], certs["api"]).Get
 		webhookErr = make(chan error, 1)
-		go func() { webhookErr <- wsrv.ServeTLS(broker.Limit(wln, maxWebhookConns), "", "") }()
+		go func() {
+			webhookErr <- wsrv.ServeTLS(broker.LimitPerAddr(wln, maxWebhookConns, maxWebhookConnsPerAddr, perAddrRefusal(m, "inventory_webhook")), "", "")
+		}()
 		deb.Run(ctx, &tickers)
 		webhooks = fmt.Sprintf("; webhooks on %s for %s", wln.Addr(), strings.Join(cfg.WebhookSources(), ", "))
 		if onWebhook != nil {

@@ -41,9 +41,10 @@ var startWriters = map[string]struct {
 	"buildBrokerFrom": {14, "shared: the certificate warnings, the CA bundle, the mapped identities, the second factor, " +
 		"the admin touch, the roots file and the x509 notice of require_hardware_key_touch; left out: the directory's and the identity's settings, the issuing CA " +
 		"(a \"not checked\" line) and net/http's log"},
-	"runOnce": {38, "left out: what needs the store (the report of key use and the marks of a kind nobody knows among it), a port, the open-file limit or the last run, and the settings " +
+	"runOnce": {41, "the cap taken down to the open-file limit is said by check-config as capWarning, under the shipped unit's limit, " +
+		"because it cannot read the service's own; left out: what needs the store (the report of key use and the marks of a kind nobody knows among it), a port, the open-file limit or the last run, and the settings " +
 		"said back; coverLines is shared"},
-	"runBroker": {42, "as runOnce"},
+	"runBroker": {44, "as runOnce"},
 }
 
 // saidIn counts the calls in fn that write a line: one given stderr or a writer, or to a say or announce

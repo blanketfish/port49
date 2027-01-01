@@ -14,6 +14,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -53,6 +55,15 @@ const (
 	// retryAfter is how long a failed fetch is remembered, so a CRL server
 	// that is down costs one wait, not one per connection.
 	retryAfter = time.Minute
+	// refreshEvery is how old the last ask for a held list gets before a newer
+	// list is asked for, as port49d and the broker do: a list can be good for a
+	// week after a revocation it does not know. refreshWait bounds that ask,
+	// which nobody needs to wait long for: the held list answers.
+	refreshEvery = 10 * time.Minute
+	refreshWait  = 2 * time.Second
+	// slowLimit bounds a list that goes on loading after refreshWait, in a
+	// process that lives on.
+	slowLimit = 30 * time.Second
 )
 
 // RevokedError is a broker certificate a list names.
@@ -95,6 +106,42 @@ type Checker struct {
 	mu     sync.Mutex
 	sets   map[string]*set
 	warned bool
+
+	// note is where a process that lives on says that a list is slow or could
+	// not be had; nil for a command that ends, where nothing goes on loading.
+	noteMu   sync.Mutex
+	note     func(string)
+	slowSaid bool
+	failSaid bool
+}
+
+// said calls note with msg, once for each flag, and says whether a note is set.
+func (c *Checker) said(flag *bool, msg string) bool {
+	c.noteMu.Lock()
+	defer c.noteMu.Unlock()
+	if c.note == nil {
+		return false
+	}
+	if !*flag {
+		*flag = true
+		c.note(msg)
+	}
+	return true
+}
+
+func (c *Checker) lives() bool {
+	c.noteMu.Lock()
+	defer c.noteMu.Unlock()
+	return c.note != nil
+}
+
+// LoadInBackground is for a process that lives on (the agent): a list that
+// takes longer than the two seconds a sign-in waits for goes on loading, and
+// note says, once, that the held list is still used.
+func (c *Checker) LoadInBackground(note func(string)) {
+	c.noteMu.Lock()
+	c.note = note
+	c.noteMu.Unlock()
 }
 
 // set is one distinct group of lists: a certstatus.Checker over them and when
@@ -105,8 +152,18 @@ type set struct {
 	failedAt  time.Time
 	failure   string            // the last failed load, said with any unknown
 	keptErr   string            // why a kept list was not put in force at start
+	asked     string            // the file whose time is the last ask; "" when nothing is kept
 	urls      map[string]string // source name -> its url, as said
+
+	fm      sync.Mutex // guards askedAt and stamp, which an ask in the background sets
+	askedAt time.Time  // the last ask this process knows of, by the wall clock
+	stamp   string     // what the kept lists were when this process last read them
 }
+
+func (s *set) lastAsked() time.Time { s.fm.Lock(); defer s.fm.Unlock(); return s.askedAt }
+func (s *set) setAsked(t time.Time) { s.fm.Lock(); s.askedAt = t; s.fm.Unlock() }
+func (s *set) seen() string         { s.fm.Lock(); defer s.fm.Unlock(); return s.stamp }
+func (s *set) setSeen(stamp string) { s.fm.Lock(); s.stamp = stamp; s.fm.Unlock() }
 
 // link is one certificate of the chain and the one that issued it.
 type link struct{ cert, issuer *x509.Certificate }
@@ -188,12 +245,37 @@ func (c *Checker) VerifyConnection(cs tls.ConnectionState) error {
 		if errs := s.chk.LoadPersisted(); len(errs) > 0 {
 			s.keptErr = errs[0].Error()
 		}
+		s.setSeen(s.chk.KeptStamp())
+	}
+	// Times are the wall clock's: the elapsed-time reading stops while a
+	// computer sleeps, and a time from another process has none.
+	now := c.now().Round(0)
+	if s.lastAsked().After(now) {
+		s.setAsked(time.Time{}) // the clock was set back: that ask is not believed
+	}
+	at, stamp := s.lastAsk(now), s.chk.KeptStamp()
+	if stamp != s.seen() || at.After(s.lastAsked()) {
+		// Another process kept a list, or asked: read what it kept. Its ask
+		// is this one's only if that can be read here.
+		ok := s.readKept()
+		s.setSeen(stamp)
+		if ok && at.After(s.lastAsked()) {
+			s.setAsked(at)
+		}
 	}
 	rev, unknown := s.check(links)
+	if rev == nil && unknown == "" && now.Sub(s.lastAsked()) >= refreshEvery {
+		// The held list answers, and it may not know a revocation made since. Ask
+		// for a newer one, for a short time; whatever is in force then decides. A
+		// failed or older list leaves the held one in force.
+		s.refresh(c)
+		rev, unknown = s.check(links)
+	}
 	if rev == nil && unknown != "" && (s.failedAt.IsZero() || c.now().Sub(s.failedAt) >= retryAfter) {
 		ctx, cancel := context.WithTimeout(context.Background(), fetchWait)
-		errs := s.chk.LoadAll(ctx)
+		errs := s.chk.LoadEach(ctx)
 		cancel()
+		s.noteAsked(c.now().Round(0))
 		rev, unknown = s.check(links)
 		s.failedAt, s.failure = time.Time{}, ""
 		if len(errs) > 0 {
@@ -247,8 +329,102 @@ func (c *Checker) setFor(srcs []certstatus.CRLSource, urls map[string]string) *s
 	chk := certstatus.New(certstatus.Config{CRLs: srcs, StateDir: c.dir}, c.now,
 		metrics.New(prometheus.NewRegistry()), func(string, ...any) {})
 	s := &set{chk: chk, urls: urls}
+	if c.dir != "" {
+		h := sha256.Sum256([]byte(key))
+		s.asked = filepath.Join(c.dir, "asked-"+hex.EncodeToString(h[:8]))
+	}
 	c.sets[key] = s
 	return s
+}
+
+// lastAsk is when any process of this user last asked for these lists: the
+// time of an empty file kept beside them. Zero for never, and for a file that
+// is not a plain file or is dated in the future: it is not believed, so it
+// can neither stop an ask nor start one on every connection.
+func (s *set) lastAsk(now time.Time) time.Time {
+	if s.asked == "" {
+		return time.Time{}
+	}
+	fi, err := os.Lstat(s.asked)
+	if err != nil || !fi.Mode().IsRegular() || fi.ModTime().After(now) {
+		return time.Time{}
+	}
+	return fi.ModTime()
+}
+
+// readKept puts the lists another process kept in force, and says whether they
+// could be read: an older list than the one in force is no fault, and anything
+// else (nothing readable, a list that does not verify) is.
+func (s *set) readKept() bool {
+	for _, err := range s.chk.LoadPersisted() {
+		if !errors.Is(err, certstatus.ErrOlderList) {
+			return false
+		}
+	}
+	return true
+}
+
+// refresh asks for a newer list. The caller waits refreshWait at most. Where
+// the process lives on, a list that is slower goes on loading and the held one
+// is used meanwhile.
+func (s *set) refresh(c *Checker) {
+	ctx, cancel := context.WithCancel(context.Background())
+	if c.lives() {
+		ctx, cancel = context.WithTimeout(context.Background(), slowLimit)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		errs := s.chk.LoadEach(ctx)
+		cancel()
+		s.finishAsk(c, errs)
+	}()
+	timer := time.NewTimer(refreshWait)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return
+	case <-timer.C:
+	}
+	if !c.lives() {
+		cancel() // a command that ends has no use for a list that comes later
+		<-done
+		return
+	}
+	// The ask goes on. It is dated now, so that the person's other processes do
+	// not each wait for it; the lists it keeps are read when they change.
+	s.noteAsked(c.now().Round(0))
+	c.said(&c.slowSaid, "the broker certificate's list is slow to answer (more than "+refreshWait.String()+"); the held list "+
+		"is still used and the new one goes on loading")
+}
+
+// finishAsk ends an ask: it is dated, and a failure is said once where there is a log.
+func (s *set) finishAsk(c *Checker, errs []error) {
+	s.noteAsked(c.now().Round(0))
+	if len(errs) > 0 {
+		c.said(&c.failSaid, "could not ask for a newer list of the broker certificate ("+
+			printsafe.Line(errs[0].Error(), 200)+"); the held list is still used")
+	}
+}
+
+// noteAsked is the time of this process's last ask and, if what it kept can be
+// read back, of the person's other processes' too. It never fails: a file that
+// cannot be written leaves the ask to this process alone.
+func (s *set) noteAsked(now time.Time) {
+	s.setAsked(now)
+	s.setSeen(s.chk.KeptStamp())
+	if s.asked == "" || !s.chk.KeptCurrent() {
+		return
+	}
+	if fi, err := os.Lstat(s.asked); err == nil && !fi.Mode().IsRegular() {
+		return
+	}
+	f, err := os.OpenFile(s.asked, os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_ = f.Close()
+	_ = os.Chtimes(s.asked, now, now)
 }
 
 // check is the first revoked link, else the first unknown one's reason.

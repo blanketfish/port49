@@ -45,7 +45,7 @@ func (b *Broker) RevokeOwn(ctx context.Context, principal string, only *store.To
 	defer cancel()
 	now := b.Now()
 	rep := RevokeReport{By: ByOwn, Request: RevokeRequest{Principal: principal, Origin: origin},
-		Mark: store.Revocation{At: now}}
+		Mark: store.Revocation{At: now}, regions: b.Regions}
 	note := func(err error) {
 		if err != nil && rep.Err == nil {
 			rep.Err = err
@@ -174,7 +174,7 @@ func (b *Broker) RevokeKey(ctx context.Context, k store.TokenKey, origin string)
 	ctx, cancel := b.detach(ctx)
 	defer cancel()
 	now := b.Now()
-	rep := RevokeReport{By: ByKey, Key: k, Request: RevokeRequest{Origin: origin}, Mark: store.Revocation{At: now}}
+	rep := RevokeReport{By: ByKey, Key: k, Request: RevokeRequest{Origin: origin}, Mark: store.Revocation{At: now}, regions: b.Regions}
 	note := func(err error) {
 		if err != nil && rep.Err == nil {
 			rep.Err = err

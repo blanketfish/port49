@@ -295,9 +295,11 @@ absent(up{job="port49-broker"})
 
 **Severity:** page. **For:** none. **Family:** [Connections](#connections).
 
-port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (`ss -tn` on the port49d host). Then add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections.
+port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (`ss -tn` on the port49d host). If they do, block those networks in the firewall: a bigger limit does not help against a flood.
 
-**Do:** Run `ss -tn` on the server, to see whether a few addresses hold most connections. Then [add a replica](../../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding)).
+If the load is your devices, add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections.
+
+**Do:** Run `ss -tn` on the server, to see whether a few addresses or networks hold most connections. If they do, block those networks in the firewall: a bigger limit doesn't help against a flood. If the load is your devices, [add a replica](../../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding)).
 
 **Don't:** restart port49d to clear it. That closes every connection and leaves the limit as it is.
 
@@ -537,7 +539,7 @@ port49_policy_matches_upkeep_broker == 0
 
 A broker has been refusing to issue tokens for over a minute, so people who reach it cannot get a new one. Either the store is not answering it, no broker has approved the policy it uses, or it is clearing old tokens after a store restore. Run `port49-broker store-status` on that broker, then read its log for the reason.
 
-**Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason.
+**Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason. After a restart or a change of policy or devices, about a minute is normal, and the other brokers go on. If it lasts longer, the log says `mints wait for a takeover` and etcd is healthy, restart the other brokers, one at a time.
 
 **Why this threshold:** A broker issues no tokens for a short time after a start or a policy change. More than a minute is a fault. A ticket, because the other brokers still issue tokens.
 
@@ -1281,14 +1283,30 @@ port49_directory_server_up == 0
 
 **Severity:** ticket. **For:** 5m. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
 
-Two or more directory groups share a name, so port49 ignores that name, and people do not get the access your policy gives it. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.
+Two or more directory groups share a name, so port49 ignores that name: people do not get the access your policy gives it, or keep access that a deny takes away. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.
 
 **Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it lists the names. Use the group's full DN in the policy, or rename one.
 
-**Why this threshold:** Grants that name one of these groups give nobody access, so one is enough. The metric covers the last hour.
+**Why this threshold:** Grants that name one of these groups give nobody access, and a deny that names one may not apply, so one is enough. The metric covers the last hour.
 
 ```promql title="expr in port49.rules.yaml"
 port49_directory_group_names_ambiguous > 0
+```
+
+### port49_directory_walks_truncated {#port49_directory_walks_truncated}
+
+**Severity:** ticket. **For:** none. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
+
+port49 stopped looking up someone's nested groups at a limit (`max_depth` or 2000 groups) before it had checked every group. The groups it did not check give no access, and a deny or limit they carry is missing. The broker's log names the person.
+
+To bring them back, raise `max_depth`; at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached.
+
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it names the person. Raise [`max_depth`](config/port49d.md#broker-directory-max_depth); at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached.
+
+**Why this threshold:** A healthy install never cuts a walk, and a low `max_depth` set on purpose keeps the alert on. Each one is someone whose deeper groups were not checked, so a deny or limit given through them is missing.
+
+```promql title="expr in port49.rules.yaml"
+increase(port49_directory_walks_truncated_total[1h]) > 0
 ```
 
 ### port49_directory_enrollment_store_lost {#port49_directory_enrollment_store_lost}

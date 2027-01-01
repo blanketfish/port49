@@ -27,7 +27,7 @@ With systemd and containers the CA is two files in each broker's [state director
 You make the new CA on one broker, let every broker trust it, and then switch. With systemd and containers run
 [`port49-broker rotate-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-rotate-issuing-ca) twice **on the same broker**. **The second run switches.** If you
 aren't sure that the first one worked, look for `issuing-ca-next.pem` in the state
-directory before you run it again. With containers: `docker run --rm -v port49_broker-state:/a alpine:3.22 ls /a`. Restart brokers one at a time, with etcd up.
+directory before you run it again. With containers: `docker run --rm -v port49_broker-state:/a --entrypoint ls port49-setup:dev /a`. Restart brokers one at a time, with etcd up.
 
 === "systemd"
 
@@ -79,7 +79,7 @@ directory before you run it again. With containers: `docker run --rm -v port49_b
     3. A day later, remove the old CA:
 
         ```sh title="On the broker server, in the Compose folder"
-        docker run --rm -v port49_broker-state:/a alpine:3.22 rm /a/issuing-ca-previous.pem
+        docker run --rm -v port49_broker-state:/a --entrypoint rm port49-setup:dev /a/issuing-ca-previous.pem
         docker compose restart port49-broker
         ```
 
@@ -140,7 +140,7 @@ Every broker logs `issuing as ... (sha256:...)` at its start, with the same new 
    | Helm | `kubectl -n port49 patch secret port49-issuing-ca --type=json -p '[{"op":"remove","path":"/data/issuing-ca-next.pem"},{"op":"remove","path":"/data/issuing-ca-next.key"}]'` |
    | External Secrets | write the secret again without those two fields |
    | systemd | On every broker server: `sudo rm -f /var/lib/port49-broker/issuing-ca-next.pem /var/lib/port49-broker/issuing-ca-next.key` |
-   | Containers | On the broker server: `docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |
+   | Containers | On the broker server: `docker run --rm -v port49_broker-state:/a --entrypoint rm port49-setup:dev -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |
 
 2. **If the last rotation isn't finished,** `issuing-ca-previous.pem` is still there. Finish it now: remove that file, or run `finish` with Helm, and restart every broker. A message may
    tell you to wait. That is for a CA that didn't leak.
@@ -203,7 +203,7 @@ Do this only when no broker and no backup has the CA any more, or when the copy 
 
         ```sh title="On the broker server, in the Compose folder"
         docker compose stop port49-broker
-        docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca.pem /a/issuing-ca.key /a/issuing-ca-previous.pem \
+        docker run --rm -v port49_broker-state:/a --entrypoint rm port49-setup:dev -f /a/issuing-ca.pem /a/issuing-ca.key /a/issuing-ca-previous.pem \
           /a/issuing-ca-next.pem /a/issuing-ca-next.key
         docker compose run --rm --no-deps port49-broker init-issuing-ca
         ```

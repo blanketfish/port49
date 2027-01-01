@@ -130,6 +130,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 				strings.Join(sortedKeys(s.Match), " or "))
 		}
 	}
+	p.lintRestrictions(add)
 	for _, name := range sortedKeys(p.scopes) {
 		if s := p.scopes[name]; s.deliversDeny && s.securityLogOff {
 			add(FindingDenyScopeUnlogged, "scope %q delivers a deny and says security_log: false: an edit of %s "+
@@ -350,7 +351,7 @@ func (p *Policy) JoinedNamePermits() []Finding {
 			platforms[d.Platform] = true
 		}
 	}
-	secrets := p.HiddenValues()
+	secrets, ruleSecrets := p.HiddenValues(), p.ruleHiddenValues()
 	var out []Finding
 	for _, name := range sortedKeys(p.roles) {
 		for _, rule := range p.roles[name].Permit {
@@ -364,16 +365,26 @@ func (p *Policy) JoinedNamePermits() []Finding {
 			// past any writer (spec §5.8).
 			for _, plat := range sortedKeys(platforms) {
 				for _, t := range terms {
-					if hidden(secrets, t.Text) {
+					if hidden(ruleSecrets, t.Text) {
 						continue
 					}
-					if head, index, ok := engine.SplitName(t.Text); ok && t.Kind == engine.Word {
-						out = append(out, Finding{Kind: FindingPermitJoinedName, Message: fmt.Sprintf(
-							"role %q: permit %s on %s: `%s` never matches on %s, which sends it as two arguments "+
-								"(tests/lab/results/L21-cisco_iosxe.md); write `%s %s`", name,
-							platform.QuoteShown(secrets, rule), plat, t.Text, plat,
-							head, index)})
+					head, index, ok := engine.SplitName(t.Text)
+					if !ok || t.Kind != engine.Word {
+						continue
 					}
+					if hidden(secrets, t.Text) {
+						// Only the log's list hides the word: the warning stays, without it.
+						out = append(out, Finding{Kind: FindingPermitJoinedName, Message: fmt.Sprintf(
+							"role %q: permit %s on %s: a word in it is an interface name joined to its index and never "+
+								"matches on %s, which sends it as two arguments (tests/lab/results/L21-cisco_iosxe.md); "+
+								"write the name and the index as two words", name,
+							platform.QuoteShown(secrets, rule), plat, plat)})
+						continue
+					}
+					out = append(out, Finding{Kind: FindingPermitJoinedName, Message: fmt.Sprintf(
+						"role %q: permit %s on %s: `%s` never matches on %s, which sends it as two arguments "+
+							"(tests/lab/results/L21-cisco_iosxe.md); write `%s %s`", name,
+						platform.QuoteShown(secrets, rule), plat, t.Text, plat, head, index)})
 				}
 			}
 		}
@@ -393,18 +404,64 @@ func (p *Policy) Redactions() []platform.Redaction {
 	return all
 }
 
+// ruleRedactions is Redactions with the patterns v0.1.0 shipped alone: what
+// the findings and `policy diff` judge a rule by, so that an upgrade of port49
+// changes none of their results (spec §8). The log and the messages that quote
+// a rule use Redactions.
+func (p *Policy) ruleRedactions() []platform.Redaction {
+	all := platform.AllRuleRedactions()
+	for _, name := range sortedKeys(p.adapters) {
+		all = append(all, platform.RuleSite(p.adapters[name].Redact)...)
+	}
+	return all
+}
+
 // HiddenValues is every value Redactions hides in a role's rule: what a
 // report's writer redacts wherever a line prints it, since a finding may
 // derive text from a rule, a word it names or a fix it suggests, beside the
 // rule's quoted form (platform.RedactValues; spec §5.8).
 func (p *Policy) HiddenValues() []string {
-	p.hiddenOnce.Do(func() { p.hiddenValues = p.hiddenValuesOnce() })
+	p.hiddenOnce.Do(func() { p.hiddenValues = p.readable(p.hiddenValuesOnce(p.Redactions())) })
 	return slices.Clone(p.hiddenValues)
 }
 
+// readable drops from values what cannot be a secret, so that one rule does not
+// blank a count or a name in every message: a number of one or two digits, and
+// a name the policy itself gives to a subject, a group, a role, a scope, a
+// device or a platform. The quoted rule still hides them where it is printed.
+func (p *Policy) readable(values []string) []string {
+	own := map[string]bool{}
+	for name, s := range p.subs {
+		own[name], own[s.Group] = true, true
+	}
+	for name := range p.roles {
+		own[name] = true
+	}
+	for name := range p.scopes {
+		own[name] = true
+	}
+	for _, d := range p.env.Devices {
+		own[d.Name] = true
+	}
+	for _, name := range p.PlatformNames() {
+		own[name] = true
+	}
+	delete(own, "")
+	return slices.DeleteFunc(slices.Clone(values), func(v string) bool {
+		return own[v] || len(v) <= 2 && strings.Trim(v, "0123456789") == ""
+	})
+}
+
+// ruleHiddenValues is HiddenValues by the v0.1.0 patterns alone: what a
+// finding or a diff compares by, so the words added to the log table change
+// no result (spec §8).
+func (p *Policy) ruleHiddenValues() []string {
+	p.hiddenRuleOnce.Do(func() { p.hiddenRule = p.hiddenValuesOnce(p.ruleRedactions()) })
+	return slices.Clone(p.hiddenRule)
+}
+
 // hiddenValuesOnce is HiddenValues worked out: every pattern over every rule.
-func (p *Policy) hiddenValuesOnce() []string {
-	patterns := p.Redactions()
+func (p *Policy) hiddenValuesOnce(patterns []platform.Redaction) []string {
 	var out []string
 	for _, name := range sortedKeys(p.roles) {
 		r := p.roles[name]
@@ -432,8 +489,18 @@ func hidden(values []string, word string) bool {
 // holds those values, `snmp-server community @bad **` bad communities, and
 // what prints its patterns prints them redacted, as the blob event does
 // (spec §5.8).
-func (p *Policy) SecretClasses() map[string]bool {
-	patterns, out := p.Redactions(), map[string]bool{}
+func (p *Policy) SecretClasses() map[string]bool { return p.secretClasses(p.Redactions()) }
+
+// RuleSecretClasses is SecretClasses by the v0.1.0 patterns alone, for what is
+// written to a file that port49 or a device reads back (spec §8).
+func (p *Policy) RuleSecretClasses() map[string]bool { return p.secretClasses(p.ruleRedactions()) }
+
+// RuleRedactions is Redactions with the patterns v0.1.0 shipped alone: the
+// list that decides what a device is sent, and so what an export writes.
+func (p *Policy) RuleRedactions() []platform.Redaction { return p.ruleRedactions() }
+
+func (p *Policy) secretClasses(patterns []platform.Redaction) map[string]bool {
+	out := map[string]bool{}
 	for _, name := range sortedKeys(p.roles) {
 		r := p.roles[name]
 		for _, rule := range slices.Concat(r.Permit, r.Deny, r.Pipe) {
@@ -450,7 +517,9 @@ func (p *Policy) SecretClasses() map[string]bool {
 }
 
 // RuleSecretLiterals names every rule with a value the redaction patterns of
-// a platform in the inventory hide (spec §5.8): the rule loads — a deny on a
+// a platform in the inventory hide (spec §5.8), by the v0.1.0 list and a
+// site's own plain words (the words added to the log table since are no
+// finding), and prints it by the log's: the rule loads — a deny on a
 // known-bad community is legitimate — but wherever it is echoed, a record's
 // matched rules, a denial's server_msg, the blob event, the value reads
 // «redacted». The rule is named in its redacted form, because this report
@@ -479,8 +548,11 @@ func (p *Policy) RuleSecretLiterals() []Finding {
 				var on []string
 				var shown []string
 				for _, plat := range sortedKeys(platforms) {
-					patterns := append(platform.Redactions(p.WirePlatform(plat)), p.dialect(plat).Redact...)
-					if words, ok := platform.RedactRule(patterns, strings.Fields(rule)); ok {
+					decide := append(platform.RuleRedactions(p.WirePlatform(plat)), platform.RuleSite(p.dialect(plat).Redact)...)
+					if _, ok := platform.RedactRule(decide, strings.Fields(rule)); ok {
+						// The finding exists by the v0.1.0 list; the rule is printed by the log's.
+						show := append(platform.Redactions(p.WirePlatform(plat)), p.dialect(plat).Redact...)
+						words, _ := platform.RedactRule(show, strings.Fields(rule))
 						on, shown = append(on, plat), words
 					}
 				}
@@ -507,7 +579,7 @@ func (p *Policy) RuleSecretLiterals() []Finding {
 // block's config check whose match carries such a value is reported the same
 // way.
 func (p *Policy) DeviceConfigSecretLiterals() []Finding {
-	patterns, secrets := p.Redactions(), p.HiddenValues()
+	decide, patterns, secrets := p.ruleRedactions(), p.Redactions(), p.HiddenValues()
 	var out []Finding
 	for _, name := range sortedKeys(p.overrides) {
 		if checks := p.overrides[name].ConfigChecks; checks != nil {
@@ -518,7 +590,8 @@ func (p *Policy) DeviceConfigSecretLiterals() []Finding {
 				if platform.ShippedConfigMatch(c.Match) {
 					continue
 				}
-				if shown := platform.RedactProse(patterns, c.Match); shown != c.Match {
+				if platform.RedactProse(decide, c.Match) != c.Match {
+					shown := platform.RedactProse(patterns, c.Match)
 					out = append(out, Finding{Kind: FindingDeviceConfigSecretLiteral, Message: fmt.Sprintf(
 						"platforms.%s.config_checks[%d].match %s carries a value redaction hides: the value is in the "+
 							"policy file, and platform show and export print the check redacted", name, i,
@@ -531,7 +604,8 @@ func (p *Policy) DeviceConfigSecretLiterals() []Finding {
 			continue
 		}
 		for i, line := range *lines {
-			if shown := platform.RedactConfigLine(patterns, line); strings.Contains(shown, platform.Redacted) {
+			if strings.Contains(platform.RedactConfigLine(decide, line), platform.Redacted) {
+				shown := platform.RedactConfigLine(patterns, line)
 				out = append(out, Finding{Kind: FindingDeviceConfigSecretLiteral, Message: fmt.Sprintf(
 					"platforms.%s.device_config[%d] %s carries a value redaction hides: the value is in the policy "+
 						"file, and platform show and devices check-config print the line redacted", name, i,
@@ -795,7 +869,7 @@ func (p *Policy) projectionGroups(now time.Time) ([]*projectionGroup, map[string
 // tell apart any two devices that resolve differently (signature).
 func (p *Policy) projectionGroupsBy(now time.Time, key func(admission.Device) string) ([]*projectionGroup,
 	map[string]map[string]bool) {
-	patterns, secrets := p.Redactions(), p.HiddenValues()
+	view := reading{decide: p.ruleRedactions(), show: p.Redactions(), ruleSecrets: p.ruleHiddenValues(), secrets: p.HiddenValues()}
 	type group = projectionGroup
 	var groups []*group
 	index := map[string]*group{}
@@ -817,7 +891,7 @@ func (p *Policy) projectionGroupsBy(now time.Time, key func(admission.Device) st
 			sig := keys[i]
 			finds, ok := memo[sig]
 			if !ok {
-				finds = p.deviceFindings(name, d, instants, lapsing, patterns, secrets)
+				finds = p.deviceFindings(name, d, instants, lapsing, view)
 				memo[sig] = finds
 			}
 			for _, f := range finds {
@@ -859,10 +933,54 @@ type deviceFinding struct {
 	later                  bool
 }
 
+// reading is how a report is made: decide and ruleSecrets are the v0.1.0
+// patterns and the values they hide, which settle whether two findings are the
+// same; show and secrets are the log's, which settle what is printed.
+type reading struct {
+	decide, show         []platform.Redaction
+	ruleSecrets, secrets []string
+}
+
+// item is one finding a reply holds. Two items are the same by kind and by
+// same, the message as the v0.1.0 patterns print it; msg is what is shown.
+type item struct{ kind, msg, same string }
+
+func holds(items []item, it item) bool {
+	return slices.ContainsFunc(items, func(o item) bool { return o.kind == it.kind && o.same == it.same })
+}
+
+// replyItems is what one reply reports, printed with patterns and secrets.
+func (p *Policy) replyItems(pr projection.Result, size string, d admission.Device, patterns []platform.Redaction,
+	secrets []string) []item {
+	var out []item
+	if pr.FailClosed == "" {
+		out = append(out, item{kind: FindingProjection, msg: projectionMessage(pr, patterns, secrets) + size})
+	} else {
+		kind, msg := refusedMessage(pr, patterns, secrets)
+		out = append(out, item{kind: kind, msg: msg})
+	}
+	for _, u := range pr.Unsent {
+		out = append(out, item{kind: FindingProjectionArgumentAllow, msg: p.unsentMessage(u, patterns, secrets)})
+	}
+	// Only where the pinned set lets NETCONF stay on (R8): under the no-entry-denies reply
+	// check-config has it off on the whole device.
+	if pr.NetconfClosed() && len(p.dialect(d.Platform).RPCEntryDenies) > 0 {
+		out = append(out, item{kind: FindingProjectionNetconfClosed, msg: netconfClosedMessage(pr)})
+	}
+	if len(pr.ConfigurationBeneath) > 0 {
+		out = append(out, item{kind: FindingProjectionDenyBeneathViewConfiguration,
+			msg: configurationBeneathMessage(pr, patterns, secrets)})
+	}
+	if len(pr.ReachOverflow) > 0 {
+		out = append(out, item{kind: FindingProjectionReachDenyOverflow, msg: reachOverflowMessage(pr, patterns, secrets)})
+	}
+	return out
+}
+
 // deviceFindings is every projection finding of subject name on d, at each
 // of instants, each with the moments it holds from and until.
 func (p *Policy) deviceFindings(name string, d admission.Device, instants []time.Time, lapsing map[time.Time]string,
-	patterns []platform.Redaction, secrets []string) []deviceFinding {
+	view reading) []deviceFinding {
 	// What the device is told at each instant: a quarantine or a refused
 	// mint is none, reported as one.
 	replies, sizes := make([]*projection.Result, len(instants)), make([]string, len(instants))
@@ -875,40 +993,20 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 	// What each reply reports: its composition, and a warning for each allow
 	// it leaves unsent. Each holds from the instant it first appears until
 	// the first it does not.
-	type item struct{ kind, msg string }
 	reports := make([][]item, len(replies))
 	for i, pr := range replies {
 		if pr == nil {
 			continue
 		}
-		if pr.FailClosed == "" {
-			reports[i] = append(reports[i], item{FindingProjection,
-				projectionMessage(*pr, patterns, secrets) + sizes[i]})
-		} else {
-			kind, msg := refusedMessage(*pr, patterns, secrets)
-			reports[i] = append(reports[i], item{kind, msg})
-		}
-		for _, u := range pr.Unsent {
-			reports[i] = append(reports[i], item{FindingProjectionArgumentAllow, unsentMessage(u, patterns, secrets)})
-		}
-		// Only where the pinned set lets NETCONF stay on (R8): under the no-entry-denies reply
-		// check-config has it off on the whole device.
-		if pr.NetconfClosed() && len(p.dialect(d.Platform).RPCEntryDenies) > 0 {
-			reports[i] = append(reports[i], item{FindingProjectionNetconfClosed, netconfClosedMessage(*pr)})
-		}
-		if len(pr.ConfigurationBeneath) > 0 {
-			reports[i] = append(reports[i], item{FindingProjectionDenyBeneathViewConfiguration,
-				configurationBeneathMessage(*pr, patterns, secrets)})
-		}
-		if len(pr.ReachOverflow) > 0 {
-			reports[i] = append(reports[i], item{FindingProjectionReachDenyOverflow,
-				reachOverflowMessage(*pr, patterns, secrets)})
+		shown, same := p.replyItems(*pr, sizes[i], d, view.show, view.secrets), p.replyItems(*pr, sizes[i], d, view.decide, view.ruleSecrets)
+		for k := range shown {
+			reports[i] = append(reports[i], item{kind: shown[k].kind, msg: shown[k].msg, same: same[k].msg})
 		}
 	}
 	var out []deviceFinding
 	for i := range replies {
 		for _, it := range reports[i] {
-			if i > 0 && slices.Contains(reports[i-1], it) {
+			if i > 0 && holds(reports[i-1], it) {
 				continue
 			}
 			var moment []string
@@ -917,7 +1015,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 					lapsing[instants[i]]))
 			}
 			for j := i + 1; j < len(replies); j++ {
-				if slices.Contains(reports[j], it) {
+				if holds(reports[j], it) {
 					continue
 				}
 				moment = append(moment, fmt.Sprintf("until %s, when %s expires", decision.FormatTime(instants[j]),
@@ -925,7 +1023,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 				break
 			}
 			m := strings.Join(moment, ", ")
-			out = append(out, deviceFinding{key: strings.Join([]string{name, d.Platform, it.kind, m, it.msg}, "\x00"),
+			out = append(out, deviceFinding{key: strings.Join([]string{name, d.Platform, it.kind, m, it.same}, "\x00"),
 				kind: it.kind, msg: it.msg, moment: m, later: i > 0})
 		}
 	}
@@ -1144,7 +1242,7 @@ func ProjectionRefusals(findings []Finding) int {
 // redacted (spec §5.8; plan 5b pre-flight M9). The refusal's own text quotes
 // only rules the secret check passed: a composition with a rule redaction
 // would hide is refused as secret_rule, whose text names the role and a
-// keyword of port49's own list, never the rule, and
+// keyword of the list that decided, never the rule, and
 // it quotes each value another rule hides redacted (projection.Input.Hidden).
 // The class line's regex writes a word re-cased or escaped, which no writer
 // recognizes, so one that carries such a value prints redacted whole
@@ -1188,10 +1286,19 @@ func refusedMessage(pr projection.Result, patterns []platform.Redaction, secrets
 // rule's words the same way (projection.Input.Hidden). A rule redaction
 // would hide is never among Unsent: its composition is refused as
 // secret_rule first, and a fail-closed reply puts it beyond the allows.
-func unsentMessage(u projection.Unsent, patterns []platform.Redaction, secrets []string) string {
-	return fmt.Sprintf(" allow %s (role %q) is not sent: %s; the device refuses what port49 permits there. "+
-		"Permit the whole command with `**` after its keywords, or drop the rule",
-		platform.QuoteShown(secrets, strings.Join(redacted(patterns, []string{u.Rule.Rule}), "")), u.Rule.Role, u.Why)
+//
+// Where the rule prints with a value hidden, two rules of one role can print
+// alike, so the message adds the rule's place in the role: `permit 5`.
+func (p *Policy) unsentMessage(u projection.Unsent, patterns []platform.Redaction, secrets []string) string {
+	shown := platform.QuoteShown(secrets, strings.Join(redacted(patterns, []string{u.Rule.Rule}), ""))
+	role := fmt.Sprintf("role %q", u.Rule.Role)
+	if strings.Contains(shown, platform.Redacted) {
+		if place := p.RulePlace(u.Rule.Role, u.Rule.Verdict, u.Rule.Rule); place != "" {
+			role += ", " + place
+		}
+	}
+	return fmt.Sprintf(" allow %s (%s) is not sent: %s; the device refuses what port49 permits there. "+
+		"Permit the whole command with `**` after its keywords, or drop the rule", shown, role, u.Why)
 }
 
 // netconfClosedMessage is a projection_netconf_closed warning after its

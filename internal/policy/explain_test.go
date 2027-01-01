@@ -77,7 +77,7 @@ func TestExplainNamesOneReasonAndWhoWouldPermit(t *testing.T) {
 func TestExplainSaysWhatTheDeviceWillNotHonor(t *testing.T) {
 	p := spec11(t, spec11Raw(t))
 	_, out := explained(t, p, "netops_admins", "", "leaf-01", "show run | redirect ftp://x", false)
-	mustContain(t, out, "permit permit_dominates", "note: arista_eos applies output modifiers itself",
+	mustContain(t, out, "permit permit_dominates", "note: arista_eos never sends port49 a command with its |", "port49 refuses it for every role; use | include",
 		"note: we haven't tested whether arista_eos asks port49 about commands typed in configuration mode")
 	_, out = explained(t, p, "svc_oxidized", "", "srx-fw-04", "show chassis hardware", false)
 	mustContain(t, out, "note: juniper_junos does not send per-command authorization",

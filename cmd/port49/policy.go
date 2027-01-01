@@ -213,6 +213,18 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "notice: %s\n", n)
 		}
 	}
+	// A letter that only looks like an ASCII one, or one nobody sees, loads and
+	// decides nothing the author meant: the daemons log it and serve, and CI
+	// fails it (spec §12).
+	characterFaults := 0
+	for _, c := range p.Characters() {
+		if c.Note {
+			fmt.Fprintf(stdout, "notice: characters: %s\n", c.Message)
+			continue
+		}
+		characterFaults++
+		fmt.Fprintf(stdout, "characters: %s\n", c.Message)
+	}
 	// A quarantined device fails the gate: the daemon still loads the policy
 	// and serves the rest (decision 20), but CI refuses to ship one. An entry
 	// an expiry will bring on fails it too, so CI sees it before it lands.
@@ -375,15 +387,19 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "     note: %s\n", c)
 		}
 	}
+	enableLimitNotes(stdout, p, now)
 	fmt.Fprintf(stdout, "%d tests, %d failed; %d shadowed denies, %d unacknowledged; %d quarantined, %d "+
 		"projection refusals\n", len(results), failed, len(shadows), unacknowledged, quarantined, refused)
 	if admissionFails+keyFaults > 0 {
 		fmt.Fprintf(stdout, "%d admission refusal(s), %d key fault(s)\n", admissionFails, keyFaults)
 	}
+	if characterFaults > 0 {
+		fmt.Fprintf(stdout, "%d character fault(s): see the characters lines above\n", characterFaults)
+	}
 	if noAdmin {
 		fmt.Fprintln(stdout, "no_admin: nobody can end another person's access; give someone api: [revoke_others], as the report above says")
 	}
-	if failed > 0 || unacknowledged > 0 || quarantined > 0 || refused > 0 || admissionFails > 0 || keyFaults > 0 || noAdmin {
+	if failed > 0 || unacknowledged > 0 || quarantined > 0 || refused > 0 || admissionFails > 0 || keyFaults > 0 || noAdmin || characterFaults > 0 {
 		return 1
 	}
 	return 0
@@ -540,6 +556,17 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	errOut.learn(before, after)
 	stdout = out
 	now := time.Now()
+	// The new file only: a file that holds such a character is the one in
+	// force, and the change that removes it must pass.
+	characterFaults := 0
+	for _, c := range after.Characters() {
+		if c.Note {
+			fmt.Fprintf(stdout, "notice: characters: %s\n", c.Message)
+			continue
+		}
+		characterFaults++
+		fmt.Fprintf(stdout, "REFUSED: characters: %s\n", c.Message)
+	}
 	// First, before the lines about single changes: a change after which
 	// nobody can log in to any device. The exit code is not touched by it.
 	printLostAccess(stdout, before.SubjectsWithAccess(now), after.SubjectsWithAccess(now), len(after.Devices()))
@@ -743,11 +770,11 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		if !c.New.Permit {
 			narrow++
 			fmt.Fprintf(stdout, "narrows: %s: %s was permitted by %s (%s), now %s\n", on, out.command(c),
-				out.quote(c.Old.Decided.Rule), c.Old.Decided.Role, c.New.Reason)
+				out.quote(c.Old.Decided.Rule), roleAt(before, out, "permit", c.Old.Decided), c.New.Reason)
 			continue
 		}
 		widen++
-		permitted := fmt.Sprintf("now permitted by %s (%s)", out.quote(c.New.Decided.Rule), c.New.Decided.Role)
+		permitted := fmt.Sprintf("now permitted by %s (%s)", out.quote(c.New.Decided.Rule), roleAt(after, out, "permit", c.New.Decided))
 		if !c.Gated {
 			fmt.Fprintf(stdout, "widens: %s: %s was %s, %s\n", on, out.command(c), c.Old.Reason, permitted)
 			continue
@@ -764,11 +791,18 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			was = "refused (device_quarantined)"
 		case c.Old.Reason == decision.PipeStageDenied:
 			was = fmt.Sprintf("refused at pipeline stage %d (pipe_stage_denied)", c.Old.Stage)
-			permitted = "now permitted by the pipe allowlist entry " + out.quote(c.PipeEntry)
+			permitted = "now permitted by the role's pipe entry " + out.quote(c.PipeEntry)
 		default:
-			was = fmt.Sprintf("denied by %s (%s)", out.quote(c.Old.Deny.Rule), c.Old.Deny.Role)
+			was = fmt.Sprintf("denied by %s (%s)", out.quote(c.Old.Deny.Rule), roleAt(before, out, "deny", c.Old.Deny))
 		}
 		fmt.Fprintf(stdout, "%s: %s: %s was %s, %s\n", label, on, out.command(c), was, permitted)
+	}
+	if slices.ContainsFunc(d.Changes, func(c policy.Change) bool {
+		return c.Old.Reason == decision.PipeStageDenied || c.New.Reason == decision.PipeStageDenied
+	}) {
+		fmt.Fprintln(stdout, "note: a role's pipe list changed. Where a platform has pipe_authorized: false, as every platform "+
+			"port49 ships does, the device never sends port49 what follows the |, so this changes nothing there: the role's "+
+			"privilege and the device decide which filters work")
 	}
 	for _, r := range d.Regex {
 		on := r.Subject + " on " + strings.Join(r.Devices, ", ") + from(r.At)
@@ -813,7 +847,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	if d.Unacknowledged() > 0 || d.UnacknowledgedLevels() > 0 || d.UnacknowledgedRegex() > 0 ||
 		d.UnacknowledgedMFA() > 0 || d.UnacknowledgedPrincipals() > 0 || len(d.Quarantined) > 0 || len(d.Refused) > 0 ||
 		len(d.Unresolved) > 0 || d.UnacknowledgedAdapters() > 0 || len(d.ProjectionRefusals) > 0 || len(newlyRefused) > 0 ||
-		len(rekeys) > 0 || tooManyMoves {
+		len(rekeys) > 0 || tooManyMoves || characterFaults > 0 {
 		return 1
 	}
 	return 0

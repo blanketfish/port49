@@ -126,6 +126,15 @@ def _fail(message):
 
 
 def _value(tok, field):
+    # The name, the address and the username go on to a playbook, which may put them in a shell, a path or an ssh
+    # command line: the same rule as `port49 ssh`.
+    from port49 import hostkeys
+    if field in ("address", "username", "platform", "all"):
+        said = hostkeys.hand_on_refusal(tok.device, tok.address if field in ("address", "all") else None,
+                                        tok.username if field in ("username", "all") else None, handed_on=True,
+                                        platform=tok.platform if field in ("platform", "all") else None)
+        if said:
+            _fail(f"port49: {said} The lookup gave nothing.")
     if field == "all":
         return {"device": tok.device, "address": tok.address, "platform": tok.platform, "username": tok.username,
                 "login": tok.login, "enable": tok.enable, "expires_at": tok.expires_at}

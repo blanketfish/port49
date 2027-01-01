@@ -405,8 +405,17 @@ func (m minted) keeps(o minted) bool {
 // minted with less than that left on reuse_for is deleted, which fails
 // closed and costs a re-mint.
 func (m minted) mints(k store.TokenKey, t store.Token) bool {
-	return m.username == k.Username && t.BlobHash == m.hash && t.MaxPrivilege == m.ceiling &&
-		t.Enable == m.enable && !longerAge(t.MaxSessionAge, m.age) && t.ExpiresAt.Sub(t.MintedAt) <= m.ttl &&
+	return t.BlobHash == m.hash && m.allows(k, t)
+}
+
+// allows is mints with the blob aside.
+func (m minted) allows(k store.TokenKey, t store.Token) bool {
+	return t.MaxPrivilege == m.ceiling && t.Enable == m.enable && m.fits(k, t)
+}
+
+// fits is allows with the ceiling and the enable mechanism aside.
+func (m minted) fits(k store.TokenKey, t store.Token) bool {
+	return m.username == k.Username && !longerAge(t.MaxSessionAge, m.age) && t.ExpiresAt.Sub(t.MintedAt) <= m.ttl &&
 		(!m.mfa.Required() || proofMeets(m.mfa, policy.MFAMethod(t.Credential.MFAMethod), t.Credential.MFAFresh,
 			t.Credential.MFAAt, t.MintedAt))
 }
@@ -719,6 +728,19 @@ func (b *Broker) refreshContexts(ctx context.Context, cur *policy.Policy, priors
 	if err != nil {
 		return err
 	}
+	var tokensErr error // tokens that could not be read or deleted: sessions are judged all the same
+	if judge.tokens != nil {
+		// Who holds a token and no session is visited too.
+		var holders []string
+		holders, tokensErr = b.Store.TokenPrincipals(ctx)
+		for _, p := range holders {
+			if directory.IsUser(p) || b.workloadMapped(p) {
+				principals = append(principals, p)
+			}
+		}
+		slices.Sort(principals)
+		principals = slices.Compact(principals)
+	}
 	quarantined := map[string]bool{} // the ctx_ids this pass left for a quarantine
 	unvisited := false               // a principal whose contexts this pass could not look up
 	var busy, unheld error
@@ -779,6 +801,20 @@ func (b *Broker) refreshContexts(ctx context.Context, cur *policy.Policy, priors
 		if judge.hold != nil {
 			pol, release = judge.hold()
 		}
+		if judge.tokens != nil {
+			// The tokens before the contexts, whose list is read again: a login
+			// that spent one meanwhile is judged below.
+			n, err := judge.tokens(ctx, pol, m, stamp)
+			if err != nil && tokensErr == nil {
+				tokensErr = fmt.Errorf("the unused tokens of %s: %w", principal, err)
+			}
+			if n > 0 {
+				if refs, err = b.Store.ContextsByPrincipal(ctx, principal); err != nil {
+					release()
+					return err
+				}
+			}
+		}
 		for _, ref := range refs {
 			_, err := b.refreshContext(ctx, pol, priors, now, m, ref, rep, quarantined, sameSource, stamp)
 			switch {
@@ -808,6 +844,9 @@ func (b *Broker) refreshContexts(ctx context.Context, cur *policy.Policy, priors
 		}
 	}
 	b.mu.Unlock()
+	if tokensErr != nil {
+		return tokensErr
+	}
 	if busy != nil {
 		return busy
 	}
@@ -1013,6 +1052,9 @@ type passJudge struct {
 	// after member answers, released once that principal's contexts are
 	// written (pre-flight I-11). Unset, cur judges every principal.
 	hold func() (*policy.Policy, func())
+	// tokens, when set, judges the unspent tokens of a member the directory
+	// answered for, and says how many keys the token index names for it.
+	tokens func(ctx context.Context, pol *policy.Policy, m policy.Member, verified time.Time) (int, error)
 }
 
 // storedJudge is a policy pass's member: the stored membership, no stamp.
@@ -1050,12 +1092,16 @@ func (b *Broker) storedWorkload(ctx context.Context, principal string) (policy.M
 	case sm.Refused:
 		return none, nil
 	}
-	if b.Now().Sub(sm.VerifiedAt) > b.Directory.Cfg.Grace {
+	held, past := sm, b.Now().Sub(sm.VerifiedAt) > b.Directory.Cfg.Grace
+	if past {
 		sm.GroupDNs, sm.GroupNames = nil, nil
 	}
 	m, err := workloadMember(b.Policy.Load(), directory.Answer{Membership: sm})
 	if err != nil {
 		return none, err
+	}
+	if past { // as storedMember: they give nothing, and what only takes away stays
+		m.DroppedDNs, m.DroppedNames = held.GroupDNs, slices.Concat(held.GroupNames, held.DroppedNames)
 	}
 	return m, nil
 }
@@ -1096,7 +1142,8 @@ func (b *Broker) storedMember(ctx context.Context, principal string) (policy.Mem
 		// verified for longer than grace (pre-flight I-14), but the username
 		// it last verified still keys the principal's contexts, so an
 		// outage revokes none (spec §5.1.3; context_stale takes over).
-		return policy.Member{Principal: principal, Directory: true, Username: sm.Username}, nil
+		return policy.Member{Principal: principal, Directory: true, Username: sm.Username, DroppedDNs: sm.GroupDNs,
+			DroppedNames: slices.Concat(sm.GroupNames, sm.DroppedNames)}, nil
 	}
 	return member(directory.Answer{Membership: sm}), nil
 }
@@ -1373,8 +1420,10 @@ func (b *Broker) decideRefresh(cur *policy.Policy, now time.Time, m policy.Membe
 	}
 	rec.Device.Platform = dev.Platform
 	res, err := resolveFor(cur, m, dev, now)
+	b.saidLeftOut(m.Principal, res)
 	if err == nil {
 		rec.Policy.Grants = res.Grants
+		rec.Policy.Subject, rec.Policy.Subjects = res.Subject, res.Subjects
 	}
 	switch {
 	case errors.Is(err, policy.ErrNoUsername),

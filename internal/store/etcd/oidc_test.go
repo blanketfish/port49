@@ -25,11 +25,9 @@ func TestAnUndecodableOIDCRecordNamesNoKey(t *testing.T) {
 	_, putErr := s.PutOnce(ctx, jti, []byte("v"), time.Hour)
 	_, takeErr := s.TakeOnce(ctx, jti)
 	_, ownerErr := s.OIDCOwner(ctx, owner)
-	_, logoutErr := s.GetLogout(ctx, owner)
 	for name, err := range map[string]error{
 		"PutOnce": putErr, "TakeOnce": takeErr, "PutOIDCOwner": s.PutOIDCOwner(ctx, owner, "user:a@example.com", time.Hour),
-		"OIDCOwner": ownerErr, "PutLogout": s.PutLogout(ctx, store.Logout{Key: owner, At: time.Now()}, time.Hour),
-		"GetLogout": logoutErr,
+		"OIDCOwner": ownerErr,
 	} {
 		if err == nil {
 			t.Fatalf("%s read an undecodable record", name)

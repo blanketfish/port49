@@ -133,7 +133,7 @@ func dockerKindNetwork(t *testing.T) (subnet, gateway string) {
 func (s *smoke) debugPod(name, pvc, script string, readOnly bool) string {
 	s.t.Helper()
 	spec := fmt.Sprintf(`{"apiVersion":"v1","kind":"Pod","metadata":{"name":%q},"spec":{"restartPolicy":"Never",
-"containers":[{"name":"x","image":"alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f",
+"containers":[{"name":"x","image":"alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f",
 "command":["sh","-c",%q],"volumeMounts":[{"name":"v","mountPath":"/v","readOnly":%t}]}],
 "volumes":[{"name":"v","persistentVolumeClaim":{"claimName":%q}}]}}`, name, script, readOnly, pvc)
 	s.t.Cleanup(func() { s.c.KubectlTry("", "-n", ns, "delete", "pod", name, "--ignore-not-found", "--wait=false") })

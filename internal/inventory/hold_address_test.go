@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
@@ -51,22 +52,37 @@ func TestManyNewAddressesAreHeldAndTheRestIsPublished(t *testing.T) {
 	}
 }
 
-// What an ordinary day brings isn't held: two devices swap, a device gets one address more, or loses one of two.
-func TestAnOrdinarySwapGoesStraightThrough(t *testing.T) {
+// Two devices that swap count, and so does one that loses an address it had. A device that gets an address that sorts after its own
+// does not.
+func TestASwapAndALostAddressCountAndAnAddressAddedAtTheEndDoesNot(t *testing.T) {
 	rig := newHoldRig(t, 10)
 	rig.give("leaf-01", "10.0.0.2")
 	rig.give("leaf-02", "10.0.0.1")
 	for _, n := range []string{"3", "4", "5", "6"} {
-		rig.give("leaf-0"+n, "10.9.0."+n, "10.0.0."+n)
+		rig.give("leaf-0"+n, "10.0.0."+n, "10.9.0."+n)
 	}
-	if res := rig.sync(t); len(res.Held)+len(res.Claims) != 0 || !strings.HasPrefix(rig.addresses(), "leaf-01=10.0.0.2 leaf-02=10.0.0.1 leaf-03=10.9.0.3") {
+	if res := rig.sync(t); len(res.Held)+len(res.Claims) != 0 || !strings.HasPrefix(rig.addresses(), "leaf-01=10.0.0.2 leaf-02=10.0.0.1 leaf-03=10.0.0.3") {
 		t.Fatalf("%+v %s", res, rig.addresses())
 	}
 	for _, n := range []string{"3", "4", "5", "6"} {
 		rig.give("leaf-0"+n, "10.9.0."+n)
 	}
-	if res := rig.sync(t); len(res.Held) != 0 {
-		t.Fatalf("%+v", res)
+	res := rig.sync(t)
+	if len(res.Held) != 4 || res.Held[0].Text() != "address 10.0.0.3, 10.9.0.3 → 10.9.0.3" || !strings.HasPrefix(rig.addresses(), "leaf-01=10.0.0.2 leaf-02=10.0.0.1 leaf-03=10.0.0.3") {
+		t.Fatalf("%+v %s", res, rig.addresses())
+	}
+}
+
+// Devices that change one by one count together within the hour, as the other changes do.
+func TestAddressesChangedOverSeveralSyncsCountTogether(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	for i, n := range []string{"1", "2", "3", "4"} {
+		rig.give("leaf-0"+n, "10.9.0."+n)
+		res := rig.sync(t)
+		if want := i == 3; (len(res.Held) > 0) != want {
+			t.Fatalf("sync %d: %+v", i+1, res)
+		}
+		rig.later(10 * time.Minute)
 	}
 }
 
@@ -139,8 +155,8 @@ func TestANewDeviceWithAHeldAddressIsLeftOutAndNamed(t *testing.T) {
 	}
 }
 
-// leaf-05 keeps its own address and gets leaf-01's old one too. It has no change of its own, but the list and the ID have it, and it
-// goes through as soon as leaf-01 does.
+// leaf-05 keeps its own address and gets leaf-01's old one too, which sorts first. It is on the list with its own change, and goes
+// through when it is allowed after leaf-01.
 func TestADeviceHeldForAnothersAddressIsOnTheList(t *testing.T) {
 	rig := newHoldRig(t, 5)
 	rig.fourAway()
@@ -160,7 +176,10 @@ func TestADeviceHeldForAnothersAddressIsOnTheList(t *testing.T) {
 	if wt, _ := rig.s.Waiting(id); !slices.Contains(wt.Devices(), "leaf-05") {
 		t.Errorf("leaf-05 stays held, and is spent on the list: %v", wt.Devices())
 	}
-	if res = rig.allow(t, id, "leaf-01"); len(res.Allowed) != 1 || len(res.Held) != 3 || !strings.Contains(rig.addresses(), "leaf-05=10.0.0.1") {
+	if res = rig.allow(t, id, "leaf-01"); len(res.Allowed) != 1 || len(res.Held) != 4 || !strings.Contains(rig.addresses(), "leaf-05=10.0.0.5") {
+		t.Fatalf("%+v %s", res, rig.addresses())
+	}
+	if res = rig.allow(t, id, "leaf-05"); len(res.Allowed) != 1 || len(res.Held) != 3 || !strings.Contains(rig.addresses(), "leaf-05=10.0.0.1") {
 		t.Fatalf("%+v %s", res, rig.addresses())
 	}
 }

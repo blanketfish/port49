@@ -536,7 +536,7 @@ func TestWorkloadE2EFilesLoadForBothRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	exName := exNames[0]
-	if exName != "config_backup" || !strings.Contains(exBlock, "show running-config **") || strings.Contains(exBlock, "#") {
+	if exName != "config_backup_eos" || !strings.Contains(exBlock, "show running-config **") || strings.Contains(exBlock, "#") {
 		t.Errorf("exampleRole = %q, %q", exName, exBlock)
 	}
 	for _, tc := range []struct{ block, name string }{{allRole, "oxidized_all"}, {exBlock, exName}} {
@@ -681,9 +681,9 @@ func TestStepOutputWithKeyMaterialIsNotKept(t *testing.T) {
 }
 
 // L49's phases B and C grant a Junos device config_backup_junos, as examples/oxidized/policy.yaml does, not the
-// CLI role: Junos is sent its rules at login, and the CLI role's reply refuses `show configuration`, so the backup
+// EOS role: Junos is sent its rules at login, and that role's reply refuses `show configuration`, so the backup
 // would end `success` without a configuration. The reply Junos gets allows `show configuration` and refuses a
-// configure command; the CLI role is granted to the other platforms.
+// configure command; the other roles are granted to the other platforms.
 func TestTheExampleRoleForJunosAllowsShowConfigurationAndNothingToChangeIt(t *testing.T) {
 	read := func(name string) string {
 		b, err := os.ReadFile(name)

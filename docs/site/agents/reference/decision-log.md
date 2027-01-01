@@ -135,7 +135,7 @@ A report event is not a decision, so it has no verdict.
 | `session.priv_lvl` | integer | On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at. |
 | `session.held_priv_lvl` | integer | The privilege level the session had when the request arrived. On `authorize_session` and `authorize_command` records where port49 found the session, denials included. Compare it with `session.priv_lvl`, the level the device asked at. |
 | `request.service` | string | The `service` attribute of the request. Recorded on every `authorize_session` and `authorize_command` record, denials included. port49 only checks that the platform uses this service. |
-| `request.raw` | list of string | The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` first, and `request.redacted` says so. |
+| `request.raw` | list of string | The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` first, and `request.redacted` says so. A site can add its own words with [`platforms.<name>.redact`](config/policy.md#platforms-name-redact-match). |
 | `request.vector` | list of string | The request's command as a list of words. |
 | `request.redacted` | boolean | `true` when words were replaced with `«redacted»` before the record was written. A secret is never logged. |
 | `packet_fields.action` | string | The authentication action, as a name. Authentication requests only. |
@@ -250,6 +250,7 @@ A report event is not a decision, so it has no verdict.
 | `admin.why` | string | For a refusal or an unavailable answer, a fixed cause. |
 | `sign_in.source` | string | The source network a directory-password sign-in came from. |
 | `sign_in.failed` | string | On a refusal, which check failed. |
+| `sign_in.repeated` | integer | On a refusal at the source limit: how many refusals of this source were left out since its last record. A source is recorded once a minute. |
 | `sign_in.skew_seconds` | integer | For a clock too far off, by how many seconds. |
 | `sign_in.directory_result` | integer | The directory's result code, on a refusal that has one. |
 | `sign_in.directory_data` | string | The directory's diagnostic data, on a refusal that has one. Never the name typed, the password or the code. |

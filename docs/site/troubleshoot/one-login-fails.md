@@ -5,7 +5,7 @@ description: Read the decision log to find why one person or one device is refus
 
 # One person or one device cannot log in
 
-Most logins work, and this one doesn't. Find the reason port49 gives, and its fix.
+Find the reason port49 gives for one refused login.
 
 ## Check their access
 
@@ -54,6 +54,8 @@ by the person. The third lists the addresses port49 doesn't know, and how often 
     ```
 
 - **Your device is in the third list?** It connects from another address than the inventory has. See `unadmitted_source` below.
+- **A new device in none of them?** A flood may hide it. Read its address on it and
+  [add it to the inventory](../operate/devices/change.md).
 - **Nothing in any of them?** The device didn't reach this port49d. Check its server list and the path.
 - **The person got no token at all?** Search the broker's log by person: `port49-broker` instead of `port49d`, and with Helm `component=broker`. If that finds nothing, port49 didn't
   know yet who it was: write `.verdict == "deny"` in place of `.principal == ...`, and look at the time.

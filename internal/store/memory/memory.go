@@ -1380,6 +1380,19 @@ func (s *Store) TokensByPrincipal(_ context.Context, principal string) ([]store.
 	return liveTokenKeys(s.tokensByPrincipal[principal], s.now()), nil
 }
 
+func (s *Store) TokenPrincipals(_ context.Context) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for p, set := range s.tokensByPrincipal {
+		if len(liveTokenKeys(set, s.now())) > 0 {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
 func (s *Store) TokensByCert(_ context.Context, certKey string) ([]store.TokenKey, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1633,6 +1646,7 @@ type memberKeyEntry struct {
 
 func cloneMembership(m store.Membership) store.Membership {
 	m.GroupDNs, m.GroupNames, m.MapKeys = slices.Clone(m.GroupDNs), slices.Clone(m.GroupNames), slices.Clone(m.MapKeys)
+	m.DroppedNames = slices.Clone(m.DroppedNames)
 	m.Sealed = bytes.Clone(m.Sealed)
 	return m
 }

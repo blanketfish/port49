@@ -273,7 +273,8 @@ func TestOneTouchAtATimeOverTheSocket(t *testing.T) {
 		t.Fatalf("the prompt did not reach the command before the touch: %q", seen)
 	}
 	_, err := c.Admin(context.Background(), revokeCall(carolBody), nil)
-	if !errors.Is(err, ErrTouchBusy) || !strings.Contains(err.Error(), "another touch is waiting on your key") {
+	if !errors.Is(err, ErrTouchWaiting) || errors.Is(err, ErrTouchBusy) || !strings.Contains(err.Error(), "your key is waiting for a touch for another request") ||
+		!strings.Contains(err.Error(), "If you didn't start it, don't touch the key and let it time out") || !strings.Contains(err.Error(), "15 seconds") {
 		t.Fatalf("the second call: %v", err)
 	}
 	close(release)

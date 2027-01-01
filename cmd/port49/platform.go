@@ -194,8 +194,16 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	// requests: each is redacted by every pattern that applies, and policy
 	// test reports the lines (spec §5.8). A set's own print as written.
 	patterns, secret := platform.AllRedactions(), map[string]bool{}
+	if export {
+		// What export writes is read back by port49 and loaded on a device, so
+		// it is redacted by the list that decides what a device is sent (spec §8).
+		patterns = platform.AllRuleRedactions()
+	}
 	if p != nil {
 		patterns, secret = p.Redactions(), p.SecretClasses()
+		if export {
+			patterns, secret = p.RuleRedactions(), p.RuleSecretClasses()
+		}
 	}
 	for platformName, d := range set {
 		set[platformName] = platform.RedactAdapter(patterns, secret, d)

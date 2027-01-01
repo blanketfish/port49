@@ -62,11 +62,22 @@ func (p *Policy) splitNotes(line, platformName string) []string {
 		return nil
 	}
 	words := strings.Fields(line)
-	secrets := append(platform.HiddenValues(p.Redactions(), words), p.HiddenValues()...)
+	ruleSecrets := append(platform.HiddenValues(p.ruleRedactions(), words), p.ruleHiddenValues()...)
+	logSecrets := append(platform.HiddenValues(p.Redactions(), words), p.HiddenValues()...)
+	withheld := false
 	for _, w := range words {
-		if _, _, ok := engine.SplitName(w); ok && hidden(secrets, w) {
-			return nil
+		if _, _, ok := engine.SplitName(w); ok {
+			if hidden(ruleSecrets, w) {
+				return nil
+			}
+			withheld = withheld || hidden(logSecrets, w)
 		}
+	}
+	if withheld {
+		// Only the log's list hides the word: the note stays, without the words.
+		return []string{fmt.Sprintf("%s splits an interface name from its index, so this was evaluated as IOS-XE sends "+
+			"an interface name (tests/lab/results/L21-cisco_iosxe.md); a word here that is not an interface name "+
+			"reaches the device whole, and may be decided otherwise", platformName)}
 	}
 	return []string{fmt.Sprintf("%s splits an interface name from its index, so this was evaluated as IOS-XE sends "+
 		"an interface name (tests/lab/results/L21-cisco_iosxe.md): %s; a word here that is not an interface name "+
@@ -150,9 +161,13 @@ func Caveats(platformName string, dialect platform.Dialect, o engine.Outcome) []
 			sessionOnlyLimit(platformName, dialect)))
 	}
 	if len(o.Pipeline) > 0 && !dialect.PipeAuthorized {
-		out = append(out, fmt.Sprintf("%s applies output modifiers itself after port49 authorizes the bare "+
-			"command (pipe_authorized: false; tests/lab/results/L2-*.md), so the device never sends this "+
-			"pipeline and no pipe rule protects it; the control is on the device", platformName))
+		note := fmt.Sprintf("%s never sends port49 a command with its | (pipe_authorized: false). The rules cover the command "+
+			"before the |, and the role's pipe list has no effect. The role's privilege and the device decide what may follow", platformName)
+		if platformName == "arista_eos" {
+			note += ". EOS asks about a filter that runs a program or writes a file, such as grep or redirect, on its own, and " +
+				"port49 refuses it for every role; use | include"
+		}
+		out = append(out, note)
 	}
 	return out
 }

@@ -876,7 +876,8 @@ counted `failed` in `port49_context_refreshes_total`, which is its alarm.
 
 **The scheduled refresh** (plan 7g; §13 decision 38) runs every `broker.refresh_interval` (default
 5m; approved by Ryan, OR-1, §13 decision 38) on the broker holding the keyspace. For
-each `user:` principal in `active_principals` it reads the principal's directory entry and groups
+each `user:` principal in `active_principals`, and each one the token index names that has no session
+(amended 2027-01-01), it reads the principal's directory entry and groups
 again, from a server, never from grace; judges each live context against the policy in force with
 that membership, writing as a policy refresh does; and stamps `refreshed_at` with the membership's
 verification time on every context it judged, changed or not. A principal the directory did not
@@ -1428,8 +1429,9 @@ and at every reload.
 meant: the CLI's prompt carries the intent, so the agent builds the prompt from its own request,
 never from the broker's answer. It derives the operation and target from the request it is
 sending, refuses a challenge whose `operation` or `target` differs from them, and computes
-`request_sha256` itself. It holds one touch at a time: a second admin call while one waits on the
-key is refused, `another touch is waiting on your key`.
+`request_sha256` itself. It holds one touch at a time. A login's touch (`port49 token` under a second-factor rule) waits behind another login's, one after the other, and is refused only while an admin command holds the key; an admin command is refused whenever anything holds the key. A login that waits and is stopped leaves the queue free, and a touch that times out does not block the next (2027-01-01). The agent looks at that before it asks the key for its state, which a key waiting for a touch cannot answer, and writes a `touch_request` line to agent.log when a request takes the key. While the key is waited on the words are `your key is waiting for a touch for another request. If you didn't start it, don't touch the key and let it time out (15 seconds). The last touch_request line in <folder>/agent.log names it.` Before the touch is asked for and after it, the agent says it is busy with another request and that running the command again later is enough; it never says a key waits then. The words never ask for a touch, since a program running as the person can start the call that waits (2026-12-31, 2027-01-01).
+
+**An inventory zone.** An address in the inventory file may name a zone (`fe80::1%eth0`). A zone that is not an interface name (letters, digits, `.`, `_`, `-`) does not stop the file from loading, at a start or a reload: the device is served as before. The broker leaves such an address out of every answer to a client, as if the device had none, and the client's own check stays. The start, the reload and `check-config` (as a warning) name the device's place in the file, such as `devices[3]: addresses[0]`, and say what to write; they never print the zone (2027-01-01).
 
 **The agent.** `port49 revoke` and `port49 directory` send admin calls through the operator's
 agent (`POST /admin` on the agent's socket). The agent sends the request, takes the challenge,
@@ -2549,7 +2551,7 @@ events (`account`, `account_gap`, `blob`, `inventory_change`, `forget_principal`
 | `revoke` | broker | a revocation by principal or by certificate (§5.1.4): what it reached, and the live contexts it could not; a revocation lifted; or, over HTTP, a principal ending its own sessions (`by: self`) or a `(device, username)` key ended (`by: key`), neither leaving a mark |
 | `identity` | broker | what `GET /v1/identity` resolved the caller to: `permit grants_matched` when its subject holds a grant unexpired now, else `deny no_grants_matched` (design document §17) |
 | `explain` | broker | a hypothetical decision `POST /v1/explain` answered, about the caller or, under `explain_others`, another principal: its verdict and reason are the answer given, or `deny api_right_missing`. It authorizes nothing, and replay passes over it |
-| `issue` | broker | whether a person's sign-in is exchanged for a port49-issued certificate: an OIDC sign-in at `POST /v1/certificate` (§13 decision 43 ruling 8), or a directory-password sign-in at `POST /v1/sign-in` or `/v1/sign-in/confirm` (§13 decision 47): `permit certificate_issued`, carrying `certificate: {serial, issuer, fingerprint, not_after}` (and `touch_proved: true` when the certificate was issued on a security key's touch, §13 decision 77) and `auth.oidc` or `auth.directory_password: {amr, auth_time, entry_sha256}`, or a deny with the refusal's reason. A refusal for `issue_touch_refused` carries `issue_touch: {why}`, where `why` is one of a closed set of fixed words and never text from the request: `malformed_proof`, `no_exporter`, `touch_slot_chain`, `sign_in_slot_chain`, `device_mismatch`, `touch_policy`, `sign_in_key`, `bad_signature` (the cause text is in the API answer alone). With the setting on, a request whose body never arrives (a missed touch, a cancelled login, a dropped connection) judged no touch and is counted as outcome `abandoned`. With an OIDC sign-in, whose bearer verified, it is recorded as `issue_touch_required`, so nobody tries a stolen one unseen; with a directory password nobody is named yet, and there is no record. A directory sign-in's record carries `sign_in: {source}`, and on a deny `failed` (`name`, `second_factor`, `second_factor_skew`, `password`, `directory_state`, `enrollment`, `principal_limit`, `source_limit`) with `skew_seconds`, `directory_result` and `directory_data` where they apply. It never carries the name typed, the password, the code or the secret. A broker that cannot issue (`issuance_unavailable`) records nothing |
+| `issue` | broker | whether a person's sign-in is exchanged for a port49-issued certificate: an OIDC sign-in at `POST /v1/certificate` (§13 decision 43 ruling 8), or a directory-password sign-in at `POST /v1/sign-in` or `/v1/sign-in/confirm` (§13 decision 47): `permit certificate_issued`, carrying `certificate: {serial, issuer, fingerprint, not_after}` (and `touch_proved: true` when the certificate was issued on a security key's touch, §13 decision 77) and `auth.oidc` or `auth.directory_password: {amr, auth_time, entry_sha256}`, or a deny with the refusal's reason. A refusal for `issue_touch_refused` carries `issue_touch: {why}`, where `why` is one of a closed set of fixed words and never text from the request: `malformed_proof`, `no_exporter`, `touch_slot_chain`, `sign_in_slot_chain`, `device_mismatch`, `touch_policy`, `sign_in_key`, `bad_signature` (the cause text is in the API answer alone). With the setting on, a request whose body never arrives (a missed touch, a cancelled login, a dropped connection) judged no touch and is counted as outcome `abandoned`. With an OIDC sign-in, whose bearer verified, it is recorded as `issue_touch_required`, so nobody tries a stolen one unseen; with a directory password nobody is named yet, and there is no record. A directory sign-in's record carries `sign_in: {source}`, and on a deny `failed` (`name`, `second_factor`, `second_factor_skew`, `password`, `directory_state`, `enrollment`, `principal_limit`, `source_limit`) with `skew_seconds`, `directory_result` and `directory_data` where they apply, and `repeated` on a `source_limit` refusal. It never carries the name typed, the password, the code or the secret. A broker that cannot issue (`issuance_unavailable`) records nothing |
 | `per_login_mfa` | broker | whether a per-login proof posted to `POST /v1/mfa` is accepted (§5.1.5; §13 decision 45): `permit per_login_mfa_proved` or `deny per_login_mfa_refused`, carrying `per_login_mfa: {method, challenge_sha256}`. A proof the broker cannot judge (`store_unavailable`) records that |
 | `admin_touch` | broker | an admin-level call's proof outcome (§5.1.6; §13 decision 54 ruling 15): `deny admin_touch_required` (a challenge was issued, nothing done), `permit admin_touch_proved` (the operation's own record follows), `deny admin_touch_refused` or `deny admin_touch_unavailable`, carrying `admin: {operation, target, challenge_sha256, why}`, where `why` is on a refusal or an unavailable answer one of a closed set of fixed words and never text from the request: `no_roots`, `bearer`, `no_client_certificate`, `no_exporter`, `malformed_proof`, `unknown_challenge`, `touch_slot_chain`, `sign_in_slot_chain`, `device_mismatch`, `touch_policy`, `sign_in_key`, `bad_signature`. A record never carries the challenge, the signature, the attestations or the exporter value; the cause text is in the API answer alone |
 | `sync_inventory` | broker | whether a person may start a sync, a dry run, or approve the changes and removals that wait (`POST /v1/inventory/...`, §5.1.6; §13 decision 85): a record with no verdict, once for each start, carrying `inventory_sync: {operation: sync, dry_run or approve_inventory, list_id, count, devices (at most 100 names), run}` and the person as `principal`; and `deny api_right_missing` for a caller whose subject lacks `sync_inventory`, whatever it asked, with `operation` `status` for a question about a run or the list. A question that the right allows writes no record. A refused proof is an `admin_touch` record |
@@ -2795,7 +2797,7 @@ refused request named; any other path is recorded `mint`.
 | `issue_touch_required` | `issue`, `enroll`: the broker has `require_hardware_key_touch` on (§13 decision 77) and the request, at `POST /v1/certificate`, `/v1/sign-in` or `/v1/sign-in/confirm`, carried no touch proof, or, with an OIDC sign-in, its body never arrived (a missed touch or a cancelled login). Nothing is spent, counted or asked of the directory. The API answers 401, naming what to do. A person with no security key sees this, and the setting is the operator's |
 | `issue_touch_refused` | `issue`, `enroll`: a touch proof came with the request and did not verify (§13 decision 77): a signature not over this request's CSR and this connection's exporter value under the issue label, one made for another purpose (a per-login or admin proof), an attestation that does not chain to the configured roots, is not always-touch, is not the sign-in slot's key's token's, or whose sign-in slot's key is not the CSR's key. The record carries `issue_touch: {why}`, a fixed word (§5.7's `issue` row). Nothing is spent, counted or asked of the directory. The API answers 401 with the cause. **Alertable on its own**, as `per_login_mfa_refused` is. What a run of them means depends on the route: at `POST /v1/certificate` the record names the person, whose OIDC sign-in is real, and who has no usable key. At `POST /v1/sign-in` and `/v1/sign-in/confirm` the proof is judged before the name or password, so anyone who can reach the broker can cause the record; it says nothing about the password, names nobody and carries only `sign_in.source`. A run of `touch_slot_chain` or `sign_in_slot_chain` is most likely something other than `port49 login` sending requests, or a key that is not a YubiKey: `port49 login` checks the key against the served roots first and stops a person whose key is newer, before sending anything |
 | `sign_in_refused` | `issue`, `enroll`: a directory-password sign-in whose name maps to no entry under the verifier's filters or outside its `principal_domains`, whose code is wrong, replayed or from a clock too far off, whose password the directory refused, whose entry's state the directory refuses (expired, disabled, locked, must change), or whose second factor is another entry's (§13 decision 47). One reason to the caller on purpose, so the API never says whether the name, the password or the code was wrong; the directory's state is said past the code, or before it only when the directory gives that state to the right password alone (§13 decision 47 ruling 7; a locked account's state is never said from a password alone, L67). The record's `sign_in.failed` says which. The API answers 401. Counted against the source, and against the principal once one is known |
-| `sign_in_throttled` | `issue`, `enroll`: the sign-in's principal is inside a wait after `failures_per_principal` wrong tries (1 minute, 5, 15, then 1 hour), or its source has had `failures_per_source` failed attempts in the window; nothing was checked (§13 decision 47 D5). The API answers 429 with `Retry-After`. Alert on a rise: someone is spraying |
+| `sign_in_throttled` | `issue`, `enroll`: the sign-in's principal is inside a wait after `failures_per_principal` wrong tries (1 minute, 5, 15, then 1 hour), or its source has had `failures_per_source` failed attempts in the window; nothing was checked (§13 decision 47 D5). The API answers 429 with `Retry-After`. A refusal at the source's limit is one record for each source and broker per minute, the first at once, and carries `sign_in.repeated`, how many refusals of that source were left out since its last record; `port49_sign_ins_total{outcome="throttled"}` counts every refusal. Alert on a rise: someone is spraying |
 | `enrollment_closed` | `issue`: a person with no second factor, and no enrollment window open for them; the password is not checked (§13 decision 47 D2, ruling 4). It says a name exists and has no second factor, without a bind, which is accepted (ruling 7). An operator's `port49 directory reset-second-factor` opens one. The API answers 403 |
 | `enrollment_store_lost` | `issue`, `enroll`: the broker's enrollment store is lost — it has no creation mark (its file or key is missing, a new install not yet initialised by `port49-broker init-enrollments` included), or its file will not unseal (a lost or rotated seal key, tampering) (§13 decision 47 D7). Password sign-in is refused for everyone, before anything is counted or read; certificates already issued, tokens and IdP sign-in serve. The API answers 503. On a new install the operator runs `port49-broker init-enrollments`; otherwise restores the file or the etcd snapshot (`port49 directory import`), or runs `port49 directory reset-second-factor --all`. Alertable: `port49_directory_enrollment_store_ok` reads 0 |
 | `second_factor_enrolled` | `enroll`: a person's TOTP second factor was confirmed with its first code (§13 decision 47 ruling 4). A permit; alertable |
@@ -3165,6 +3167,21 @@ Redaction therefore errs toward hiding: some non-secret arguments — `aaa authe
 keyword (`authentication-key`, `area-password`, `domain-password`) counts as its
 abbreviation. The record still carries the command word, so an auditor sees that an `aaa
 authentication` change happened and can read the rest from the device.
+An `after` that begins with `*` is read the other way: by its ending, and whole, with no
+abbreviation taken for it. `after: '*-password'` is every word that ends in `-password`, and
+`after: '*server-key'` is `server-key` and any word that ends in it, so `server` in `ntp server
+10.0.0.1` and `default` in `aaa authorization exec default group port49 local` hide nothing.
+At least three characters follow the `*`. A built-in entry with `*` alone, `*e` or a `*` anywhere else in `after`
+is refused. A policy's `platforms.<name>.redact` may use the form too, and a site's own `*` word hides in the log only: it decides nothing about what a device is sent, as in v0.1.0, where such a word hid nothing. A site's `*` or `a*`, which v0.1.0 loaded, still loads and hides nothing; check-config and port49d's start say so once, by the entry's place in the file.
+**Two lists.** The built-in table has the patterns v0.1.0 shipped, and a `log_only` block with every
+word added since, among them `secret-key`, `key-octet-string`, the endings `*-password`, `*-passphrase`,
+`*-secret`, `*server-key`, `*pem` and `*pkcs12`, and on Junos `privacy-key`, `*community-name`,
+`*trap-group`, `*cak` and the bracketed `[snmp community` of a committed change. The log, the records and
+every message that quotes a rule read both. What decides whether a Junos rule holds a secret and is
+withheld from the device (§8), and what `policy test`, `policy diff` and the projection judge by, is the
+v0.1.0 list and a site's own patterns, so an upgrade of port49 alone changes no one's access: only the
+printed text differs, and a `policy diff` line that prints a rule with a value hidden adds the rule's place
+in its role (`extra, permit 2`). A site's plain words count for both.
 **Three Junos commands are kept whole** (§13, decision 72). `cli` begins `client-secret`, so
 everything after `set cli` and `show cli` is hidden. On `juniper_junos` alone the built-in patterns
 read three commands by whole words, so no abbreviation hides anything in them: `set cli
@@ -4464,7 +4481,9 @@ told apart as its witness:
 - **The narrow shape's bits are the smallest set that reaches its allows**, preferring bits
   that do not enter configuration mode, so a narrow admin grant is not refused for `all`.
 - **A rule whose text carries a value redaction hides is never projected**: the reply is written
-  whole to the `authorize_session` record and the blob event (§5.7, §5.8).
+  whole to the `authorize_session` record and the blob event (§5.7, §5.8). Redaction here means the v0.1.0
+  patterns and the site's own plain `platforms.<name>.redact` words; the `log_only` words (§5.8) hide values in the
+  log and never withhold a rule.
 
 **Junos matches keywords only** (decision 27; `tests/lab/results/L12-juniper_*.md`,
 `L9-juniper_*.md`, both images). A `deny-commands` or `allow-commands` regex is matched against
@@ -5908,7 +5927,18 @@ earns the source a backoff, by default 100 ms doubling to 5 s (`limits.malformed
 `limits.malformed_backoff_max`); a new connection from it inside that backoff is refused at Accept
 with a reset, and leaves no record, only `port49_connection_events_total{event="held_refused"}`,
 which carries no device label. So the log holds one record per strike, and attempts refused inside a
-backoff are counted, not recorded. The refusal follows any strike, not a key miss alone: a
+backoff are counted, not recorded. **Addresses the inventory does not name have a table of strikes of
+their own** (2026-12-31): 16,384 addresses, and at most 256 in one IPv6 /64 (the /64 is never the key,
+only a share, so one noisy new device does not hide the others of its network), each kept for
+`limits.malformed_window`. An address that does not fit is reset at Accept and counted in
+`port49_connection_events_total{event="unadmitted_shed"}`, with no record and no strike; one line, when it
+begins and then once a minute, says how many were reset and that a new device's address can be read on
+the device and put in the inventory. A full table is swept by time when an address does not fit, at most
+every 10 s, because it gets no strike to sweep it. A connection that was already open when its address was
+struck is reset with no second record: one record per back-off. On port 49 silence is no strike and no record, so a
+health check from an unlisted address leaves nothing; on the TLS port an unlisted address gets a record and a strike before it sends a byte. A device that is listed but refused (no key) is
+not in this group: it keeps the shared pool and its strikes, so its record is not lost in a flood. The
+refusal follows any strike, not a key miss alone: a
 `malformed_after_validation`, `not_tacacs` or unadmitted source's strike refuses it the same way.
 **A strike from a device's address resets every connection from that address for up to 5 s** (the
 default ceiling): a second AAA client on the same address still on the old key mid-rotation, or a
@@ -6128,10 +6158,12 @@ published. A device is taken out of service when it is removed, kept and newly r
 address in the bundle in force and none now (port49d admits by source address, so under an attribute key group such a device stays
 "admitted" and is unreachable), or kept with no scope that a grant uses selecting it any more though one selected its record in the
 bundle in force (both records read under the service's policy, decision 75). A device that lost an attribute that a scope or a key group
-names is held the same way, under the service's own word `attribute_lost`, when the source is over its limit. One limit holds for every
+names is held the same way, under the service's own word `attribute_lost`, when the source is over its limit. A device that goes from a platform that port49 knows to any other name, known or not, is held the same way, under `platform_changed`, and counts with the
+devices that lost an attribute (2026-12-31, the owner approved it); one that goes from a platform that port49 does not know to another does not count, and neither do a new
+site or role. With a device's other changes that wait, such a device is on the same list, which one approval lets through. One limit holds for every
 source, and for one that left the configuration. The share is of the source's devices in the bundle in force, held ones included, and the
 sync allows no free device: it runs unattended against the bundle it last published, so one device per sync would drain a fleet. A
-device that waited once keeps waiting until it is approved or undone, whatever the share is later. A removal that nobody was shown waits
+device that waited once keeps waiting until it is approved or undone, whatever the share is later. A device that waits for another reason and is then removed in the source is a removal like any other: the limit decides, and it leaves the list. A removal that nobody was shown waits
 during an approval, however small. An empty result, and one the service's policy admits none of, are refused whatever the limit, and a
 source that suddenly gives no device while the bundle in force has some from it is a failed read. A partially-available source of truth or
 a mistyped filter would otherwise silently deauthorize the fleet. Each port49d bounds the document again by its own
@@ -6151,8 +6183,8 @@ may change so in one hour.
   effective transport or another `key_ref`. Another `key_ref` is not counted if every version that the old set admits
   (`current`, and `accept` before its `retire_after`) is admitted by the new set under the same `secret_ref`. A device
   counts once an hour. One that an operator allowed does not count.
-- **Another address counts per family:** a device that had IPv4 addresses and keeps none of them, or the same for IPv6. An address
-  added, or one of two removed, does not count, though a device may have connected from that one: the service can't know. A device left with no
+- **Another address counts (decision 66, ruling 2):** a device that loses an address it had, or whose first address, the one the broker
+  sends with a token, is another. An address added after the first one does not count. A device left with no
   address at all is in `max_removed_percent`.
 - **Over the limit, every such change of the sync is held.** If the key or the transport changes, the device is published with the
   attributes, the platform and the transport the bundle in force has for it, and if the address changes, with the addresses. So a device held only for its
@@ -6854,7 +6886,10 @@ Mitigations, designed in rather than documented afterward:
 - An attribute scope that delivers a deny defaults to `security_log: true`, so membership
   changes are logged and alerted as security events rather than routine inventory churn, and
   `platform_changed` is a security change (decision 56 ruling 6). An explicit `security_log:
-  false` loads, and `Lint` reports it as `deny_scope_unlogged`.
+  false` loads, and `Lint` reports it as `deny_scope_unlogged`. *Amended 2027-01-01:* `Lint` also
+  reports `group_name_restriction` (a group subject that takes something away and names its group by
+  its name) and `attached_restriction_on_missing_exclude` (an attached role with `per_login_mfa` or
+  `max_session_age` on an attribute scope not written `on_missing: include`). Warnings, never refusals.
 - Attributes used for security scoping SHOULD come from an attested path rather than a
   hand-editable field.
 - A connector's token MUST be able to read devices and nothing more. The service never writes
@@ -7143,6 +7178,35 @@ nothing. Neither code fails the test: a site may be written down before its devi
 may be holding devices back, so the line speaks of this inventory and asks for the spelling, never for
 the scope's removal.
 
+**Words that read as another (2026-12-31).** A letter of another alphabet that looks like an ASCII
+one makes a rule that matches no command a device sends: a deny with a Cyrillic `c` in `configure **`
+loads and denies nothing. Two rules judge it. Text typed for a device (a literal word or regex of a
+`permit`, `deny` or `pipe` rule, a test's `command`) is judged word by word and strictly: every character
+nobody can see fails (zero width, the soft hyphen, variation selectors, the grapheme joiner), so does
+anything that reads as an ASCII character and is not one (a full-width hyphen or digit, a Roman numeral,
+a mathematical letter, a Cyrillic, Greek, Armenian, Cherokee, Lisu or Coptic look-alike), and so does a
+word that mixes ASCII letters with letters of those alphabets. An accent in another word does not excuse
+a word (`/^(сору|é)$/` fails). Zürich, São Paulo, 東京DC1 and Москва pass. Names (a value or key of a
+scope's `match` or of `key_groups`, a subject's `group:` and `workload_group:`, the name of a role, scope
+or subject) are judged mildly, because the inventory and the directory spell them in any language: a
+look-alike inside a word with ASCII letters fails (`netоps`), so do invisible characters the script does
+not need (a joiner between two Persian or Hindi letters, a direction mark in Hebrew, a variation selector
+after an emoji are honest), and two role, scope or subject names that read the same fail. A name written
+only in look-alikes (`АТС-5`, `Сура`, `ΧΙΟ`, full-width `ＴＯＫＹＯ`) cannot be told from an ASCII one: it
+prints a `notice: characters:` line and does not fail. `port49 policy test` and `port49 policy diff` (the
+new file only, so the change that removes the letter passes) fail on the rest. The check reads what the
+loader read (a tagged scalar, an alias, a merge key). `*`, `**` and a description or banner they cover
+keep their letters. Anywhere in the file, comments and `reason:` included, only a character that reverses
+the reading direction (U+202A to U+202E, U+2066 to U+2069) and a line break YAML honours and many editors
+do not show (U+0085, U+2028, U+2029, a lone carriage return) fail. The message names the line, the place
+(role, rule number, word number) and the code point, and quotes neither a rule nor a raw character; a
+name that holds the letter is named by its place. A diff leaves out an expansion only when the old deny
+could not have stopped the command: a literal word with the letter never matched, and a regex deny that
+the new file has again with its words typed right stops what it did. A deny that still stopped some
+command counts. port49d and the broker only say it on stderr, at a start and every reload, the first
+three and a count, so an upgrade never stops a running install. The lines carry no code of §5.7 or of
+the findings above: they are `characters:` lines. A look-alike made of ASCII (`c1ock`) is not found.
+
 **Junos under a platform of the policy's own.** A `platforms:` block that starts from nothing accepts the
 `shell` service alone, because the services a session may ask for are built in for the platforms port49
 ships and their `based_on:` variants (§8). Junos asks for `junos-exec`, so a block that copies Junos's keys
@@ -7188,6 +7252,17 @@ It says, when shedding begins (the first shed after a minute with none): `port49
 TACACS+ connection slots (limits.max_connections) are in use; each new connection is reset at
 Accept and the device tries its next server`, and while it lasts, at most once a minute:
 `port49d: still shedding: M connections reset at Accept in the last minute; K of N slots in use`, K being the slots held when it is said.
+
+Two more lines, one family, for addresses the inventory does not name (2026-12-31), both ending in
+the same advice (devices in the inventory are not affected; put a new device in the inventory; block
+addresses that are not yours in the firewall): `port49d: shedding: all N places for connections from
+addresses that are not in the inventory are in use[, K of them by <address>]. Each new one is reset at Accept. …` when
+their pool is full, then at most once a minute `port49d: still shedding: M connections … were reset at
+Accept in the last minute; the busiest address holds K of N places: <address>`; and `port49d: shedding: M
+connection(s) from addresses that are not in the inventory were reset without a record, because port49d keeps
+a record and a back-off for at most 16384 of them, and 256 in one IPv6 /64, for <limits.malformed_window>
+(limits.malformed_window). …` when the table of their strikes is full. The address is left out when nothing holds
+a place by then.
 
 **A token minted ahead of port49d's clock.** When a token lookup finds a token whose `minted_at` is more than a second ahead of port49d's clock (a broker clock running ahead; design §8), port49d counts it in `port49_token_minted_ahead_total` and says, at most once every 10 minutes: `port49d: clock: a token was minted <N> ahead of this host's clock: the broker's clock runs ahead of this host's, ...`. The line is a process log line, not a decision record, and carries no reason code. A broker clock behind is not seen: its tokens are dead on arrival and never reach a lookup.
 
@@ -8595,7 +8670,7 @@ silent, each the option that denies more.* A batch reserves its `Idempotency-Key
 device, put-if-absent, before its first mint; a duplicate still minting is answered `409
 idempotency_in_progress` and never minted for; a reservation lives a minute and is completed or
 released by its holder alone. The broker's listener completes each TLS handshake itself, within
-10 s, and counts every failure by reason (`untrusted_chain`, `identity_refused`,
+5 s, and counts every failure by reason (`untrusted_chain`, `identity_refused`,
 `server_cert_refused`, `timeout`, `client_closed`, `protocol`). A source holds at most
 `broker.max_pending_conns_per_source` (16) connections not yet bound to a principal, and the next
 is reset at accept; a principal holds at most `broker.max_conns_per_principal` (4) held
@@ -8603,7 +8678,7 @@ connections, and a new one past that closes the oldest **idle** connection of it
 else the principal's oldest idle one; if every held connection has a request in flight, the new
 one is refused `503 too_many_connections` with `Retry-After` and nothing is closed (the
 `principal_cap_refused` connection event). A dead connection is idle, so dead connections still
-never lock their owner out, and a request in flight is bounded by the server's 30 s read timeout for its request, the 10 s hold of a mint, and `etcd.call_timeout` (500 ms by default, up to 5 s) for each store call, and a response write by 15 s from each write (every broker response is a single write; the deadline is set on every write, not the server's `WriteTimeout`, which would have to outlast a mint's hold and the admin import's long body read), plus up to 5 s for TLS's close_notify. A peer that vanishes mid-answer therefore stops counting as busy within about 20 s, not at TCP's 15-minute retransmission limit, and no in-flight request is unbounded. A connection just bound counts as busy until its first request is answered, and `ReadHeaderTimeout` (10 s) closes one that never sends. The refusal is a log line and the `principal_cap_refused` count, not a decision record, as a handshake's `identity_refused` is not (§5.7). One
+never lock their owner out, and a request in flight is bounded by the server's 30 s read timeout for its request, the 10 s hold of a mint, and `etcd.call_timeout` (500 ms by default, up to 5 s) for each store call, and a response write by 15 s from each write (every broker response is a single write; the deadline is set on every write, not the server's `WriteTimeout`, which would have to outlast a mint's hold and the admin import's long body read), plus up to 5 s for TLS's close_notify. A peer that vanishes mid-answer therefore stops counting as busy within about 20 s, not at TCP's 15-minute retransmission limit, and no in-flight request is unbounded. A connection just bound counts as busy until its first request is answered, and `ReadHeaderTimeout` (5 s) closes one that never sends. The refusal is a log line and the `principal_cap_refused` count, not a decision record, as a handshake's `identity_refused` is not (§5.7). One
 certificate cannot fill the listener, and a flood from one certificate churns only its own idle
 slots. The first wording closed the oldest connection even with a request in flight on it; the
 load run measured that (`tests/lab/results/load-beehive.md` cell e2: 926 evictions and 19 workloads
@@ -8611,7 +8686,15 @@ exit 75, 20 live hosts under one principal churning each other's requests until 
 passed), and a connection mid-request is provably alive. A busy-refused workload retries the 503
 within its deadline. A source is one address (an IPv6 /64 is not
 one source), and the global cap is taken before the per-source check, so at global saturation
-connections wait in the backlog; plan 12a owns the global cap (decision 53 ruling 8). A revocation
+connections wait in the backlog; the broker holds 1024 connections in all (2026-12-31), and
+plan 12a owns the global cap (decision 53 ruling 8). The 16 per address count only connections
+not yet bound to a principal: a handshake takes at most 10 s (a sign-in key can wait for a touch), and an agent's connection is bound
+when its handshake ends and is then held without counting, so many people behind one address (a
+NAT, a jump host) are held to 16 only while they sign in at the same moment, and the next
+connection from the address is reset at accept until one ends. The agent keeps its one
+connection for the session. 64 addresses holding 16 silent connections each fill the 1024 for
+at most 20 s per connection (10 s handshake, 10 s header); the backlog serves new connections in
+the order they arrived. A revocation
 by principal or by certificate is a mark that stands until an operator lifts it, because the agent
 reconnects on its own. A principal is compared as the broker spells it (`user:` and the lower-cased
 email), one without a known prefix is refused, and a mark no subject names is written with a
@@ -9568,6 +9651,21 @@ every matching subject composes, and a scheduled refresh stamps refreshed_at.** 
   by `EqualFold`; a name matches only while exactly one group under `groups_base_dn` has it, and
   a name two groups share matches no one, said and counted. `groups_base_dn` defaults to
   `base_dn`. Ambiguity fails closed. Tasks 9 and 11.
+  *Amended 2027-01-01:* a name that is left out (two groups share it, or no group answers to it)
+  gives nothing, and it is kept in the sealed membership (`dropped_names`). A subject that does
+  nothing but deny or limit (no `api`, no `max_privilege`, `enable: none`, roles holding no
+  permit, level, attribute or pipe) still applies through it, on top of what the person's other
+  subjects grant on the device, and never grants. A membership verified longer ago than
+  `broker.directory.grace`, as a policy refresh judges it, keeps all its names this way, for
+  people and for workloads. Nobody is logged out by it. Not covered: a subject that both gives and
+  takes away, or has `enable: token`, a walk cut at `max_depth` or 2000 groups, and a group the
+  broker cannot read: the log lines and the alert say that a restriction may be missing. For a
+  shared or unfound name the policy names the group by its full DN; for a cut walk that does not
+  help, and the advice is to raise `max_depth`, narrow `groups_base_dn` or `group_filter` at the
+  2000-group limit, or make the person a direct member. Pre-warm's walk is said and not counted. A restriction that cannot be combined with the person's
+  other subjects (two different second factors) is left out for them and the log says so, so a
+  dropped name never closes a device. The `refresh` record names the subjects that applied, as the
+  `mint` record does.
 - **8. Binding is one of three mechanisms, always over TLS.** `external` (the broker's own
   client certificate), `gssapi` (a keytab read under the secret-file rule, decision 54 ruling 16, no SASL security
   layer, pure Go: OR-2; the AP-REQ asks `mutual-required`, as MIT's client does when it asks
@@ -9650,6 +9748,17 @@ every matching subject composes, and a scheduled refresh stamps refreshed_at.** 
   or by no groups where none is held, it is refused or it is older than grace. Tasks 14 and 15.
   *Amended by decision 41 ruling 6 (plan 8b, 2026-10-09):* a workload whose verifier maps it is
   verified and stamped as a `user:` principal is.
+  *Amended 2027-01-01:* the pass also visits each principal the token index names that has no
+  session (`TokenPrincipals`), and deletes exactly the unused tokens that the policy in force, with
+  the membership just verified, would not mint; the bundle a token's policy is named by does not
+  count. A token still right is kept, and so is one minted on a later verification than the pass's,
+  one the pass cannot judge (the directory or the store did not answer), and another principal's.
+  A token is deleted only when it gives something the policy and groups now refuse: a command it
+  permits that they do not, a deny they carry that it lacks, a higher level, ceiling or life, or
+  other session attributes. One that gives less stays. A token read that fails, the index or one
+  person's tokens, leaves the sessions judged and stamped all the same; the pass returns the error
+  at the end. The answer's time is taken before the directory is asked, and a token verified since
+  is newer than the answer and stays.
 - **13. Rights and identity through groups.** `HasRightOf` is the union over every matching
   subject; `revoke_others` and `explain_others` work through a group from the membership
   verified at that request. A caller revoking only their own principal never asks the
@@ -10449,8 +10558,8 @@ certificate while the certificate is valid.
     P-256/P-384, Ed25519 or RSA 2048–8192 (400);
   - a `nonce` that is not `api.IssuanceNonce` of the CSR's key: `401 sign_in_not_bound` (measured
     on Keycloak, L55 closed: the provider echoed the 43-character nonce byte for byte);
-  - a token exchanged already (the store keeps its SHA-256 for `max_token_age`): `401
-    sign_in_spent`;
+  - a token exchanged already (the store keeps the SHA-256 of what the token signed, and of the
+    whole token, for `max_token_age`; amended 2027-01-01): `401 sign_in_spent`;
   - a sign-in that cannot be carried in a certificate (its principal or claims fail the issuer's
     rules). The human verifier's own checks keep every person's claim within them, so today the
     branch is reached only by an operator-configured issuer URL the certificate cannot carry (a
@@ -10601,7 +10710,9 @@ certificate while the certificate is valid.
   the browser: it carries `state`, the `nonce` (a public key's hash) and the `code_challenge`. It is
   not a credential, but its `state` must not leave this user, since whoever holds it can complete
   this sign-in with their own account (a login CSRF; RFC 6749 §10.12). So the login prints the
-  principal it was issued for.
+  principal it was issued for. The launchers (`$BROWSER`, `xdg-open`, `open`) take the whole address
+  as an argument, so on a computer other people use too, the `state` is in the browser's command
+  line, which they can read; there the sign-in uses `--no-browser` (2026-12-31, client review L1).
 - **21. The agent.** Unchanged but in two points. Its process exits at the certificate's end when
   that comes before `max_session_age`, saying so; a request past it meets the broker's refusal of
   an expired certificate, as on every certificate path. It makes itself non-dumpable on Linux and
@@ -11346,7 +11457,7 @@ inventory host keys).* Rulings rest on reasoning unless they say data. Amends de
   For the current host, an `ansible_connection` naming `network_cli` in either its inventory hostvars or
   the lookup's own variables (where a play's `vars:` override host_vars, as in Ansible) counts, so an
   inventory `ssh` under a play's `network_cli` is checked (review fix round 1, 2026-10-20).
-- **16. The Netmiko example** is `port49.netmiko.connect`. *As built (#56, 2026-11-09):* `connect(device, workload=Workload(...))` mints through one `port49 workload token` run for the device, and a refusal raises the Agent path's class. `agent=` and `workload=` together, or crossed, are refused before any mint, and with neither it is `Agent()`. The token reaches Netmiko only (as its `password` and `secret`, and in its own log filter, which holds it to mask it until `disconnect()`, and which `connect` takes off Netmiko's logger when the construction fails): `connect` clears the locals of the frames its error passes through, up to the caller's own exception, except a generator's or coroutine's frame or one still running, neither of which holds a token on this path.
+- **16. The Netmiko example** is `port49.netmiko.connect`. *As built (#56, 2026-11-09):* `connect(device, workload=Workload(...))` mints through one `port49 workload token` run for the device, and a refusal raises the Agent path's class. `agent=` and `workload=` together, or crossed, are refused before any mint, and with neither it is `Agent()`. The token reaches Netmiko only (as its `password` and `secret`, and in its own log filter, which holds it to mask it as long as the object exists, also after `disconnect()`, which takes the filter off Netmiko's logger and empties nothing (2026-12-31), and which `connect` takes off Netmiko's logger when the construction fails): `connect` clears the locals of the frames its error passes through, up to the caller's own exception, except a generator's or coroutine's frame or one still running, neither of which holds a token on this path.
 - **17. The lab.** L53 and L54 stay closed, their claims amended; L64, L65 and L66 are this plan's
   rows (§15).
 
@@ -12456,9 +12567,30 @@ checks (plan 12a; Ryan and the team lead, 2026-10-24 and 2026-10-25).**
   the device takes its next server, since "accept-queue pressure sheds load rather than queueing
   it" (design §11). Each shed counts in `port49_connections_shed_total{reason="global_cap"}`, and
   §12's shedding lines are said when shedding begins and then at most once a minute. Default: the
-  open-file limit less 1024, or half of it where that is less; an explicit value must leave 256.
+  open-file limit less what the other listeners and the spool, store and logs keep (half of it up to 4608), with 59512 at the shipped 65536. An explicit value that leaves 256 of the limit is
+  kept, as it always was; the pool for other addresses, the broker's API (at least 256) and the metrics
+  port (at least 64) take what is left, and a start line says what each got. A larger value is taken
+  down to what fits, with one line naming the number used and what to change (`LimitNOFILE=` or the
+  setting), and check-config warns: no value that started before stops a start (2026-12-31).
   The cap is exported in `port49_connections_max`. Decision 32's backlog wait is the broker
-  listener's and stays.
+  listener's and stays, with 1024 connections in all (2026-12-31). Sources the inventory does not
+  admit take a slot from a pool of their own, a sixteenth of the cap and at least 32, or what an explicit cap near the open-file limit leaves, at least 8 (2026-12-31;
+  `server.StrangerSlots`), in addition to the cap, and the default cap leaves the open-file limit
+  room for it and for the two listeners. Connections from such addresses are counted in
+  `port49_connections_unlisted`, not in `port49_connections`, which the near-limit alert and the
+  autoscaler divide by the cap. When that pool is full the
+  connection is reset at Accept, counted in `port49_connection_events_total{event="unadmitted_shed"}`,
+  with no record and no strike (on port 49 a load balancer that only connects stays quiet); one line says it at
+  the start and once a minute after, with the number and the address holding most of the pool. The
+  metrics ports hold 16 connections per address and 256 in all, close a silent client after 10 s
+  and an idle connection after 60 s, and give way to a new address by closing the oldest silent
+  connection of the busiest one; an address at its share, or holding as many as the busiest, gives
+  up its own oldest silent connection for its new one and nobody else's, so a probe is answered; a
+  connection that is answering a request is closed last. port49-inventory's API (512, 64 per address) and
+  webhook listener (256, 64 per address) close the new connection of an address at its share
+  (`port49_connections_refused_total{listener,reason}`: `per_address`, `evicted`, `full`). The tables of strikes,
+  declines and failed logins keep at most 131,072 entries each; one write looks at no more than
+  64 entries for an expired one.
 - **9. The etcd floor.** At each server start, after the roles check, every configured endpoint is
   asked its version at once, each within `call_timeout`. A member below 3.4.24, 3.5.8 or 3.6
   refuses the start; one that does not answer is said and left unchecked until the next start. At
@@ -12845,6 +12977,13 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   UserKnownHostsFile=<file> -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o
   PreferredAuthentications=none -o PubkeyAuthentication=no -o IdentityAgent=none -o IdentitiesOnly=yes
   -o ConnectTimeout=15 -- <address> exit`, so it ignores the operator's ssh configuration.*
+  Each node's keys are also filed under its name (2026-12-31, client review M1): every name is filed as
+  `node+<name>` (lower case), a prefix no device name can hold, so that the entry never speaks for a host or
+  an address that the user's own ssh knows. A node whose name's keys and address's keys share none is asked once
+  more for a key of the name's types, into a file of its own; if that is not the name's key too, it
+  gets no token and is named with the command to run after a real replacement. An address that does
+  not answer files nothing. A node with no key under its name takes the address's, which is the same
+  trust as a first contact.
 - **10. Velero** is named in the chart README only if L89 passes. The example uses file-system backup
   (the node agent), because kind has no snapshot-capable CSI driver; CSI snapshots stay unmeasured
   and unnamed. The backup holds the broker's
@@ -13627,8 +13766,12 @@ inventory where the file on disk is exactly one that port49d refused. Otherwise 
 restart, far from the edit.
 
 **66. Another address counts as another key does** (#164, 2026-12-18). port49d knows a device by its address, so a wrong one fails every
-login. Ruling 1: the same limit, hold, ID and way back, and no setting of its own. Ruling 2: each address family counts by itself. In a fleet with both,
-wrong IPv4 addresses would otherwise count for nothing. Ruling 3: a device held only for its address gets its new attributes at once. Its key is the
+login. Ruling 1: the same limit, hold, ID and way back, and no setting of its own. Ruling 2 (2026-12-31, the owner approved it): a device counts when it loses an address it had, or when its first address, the one the broker sends
+with a token, is another. The first address is the lowest one, for every source, because the signed list has each device's addresses sorted. That includes an address added in
+front of the others, and an exchange of addresses between devices. An address added after the first one does not count, and neither does one of another family added after it. The same addresses in another order are no change. The limit is the one above, 3 devices an hour, and several syncs
+within the hour count together. A device left with no address at all is in `max_removed_percent`. In `port49d inventory compare`, `port49 inventory diff` and a
+reload of `inventory_file`, only a change that leaves a device with none of its addresses of a family, or another key or transport, counts toward a refusal: a device that loses one of two addresses, or gets another first one, is said as a change to check.
+Ruling 3: a device held only for its address gets its new attributes at once. Its key is the
 same, so ruling 7 of decision 64 holds, and an edit that takes access away isn't delayed. Ruling 4: while a change is held, the address stays with the
 old device, also when the same edit gives it to another one. Giving it away would be a way around the limit, and lock out many devices at once. The price:
 if both have the same shared key, whoever may log in to the old device gets into the one that has the address now, with the old one's rights, as before the edit. So
@@ -13813,7 +13956,7 @@ brokers take an approved removal and nothing more): the signed list names `appro
 a limit of port49d or a broker excuses a device only when the list names it with the same `how` and an `at` later than the `published_at` of the list in force, and an approved
 device stays in the total. Entries are kept 30 days and at most 20 000, one for a device, and go when the device is in service again. A `held_removals` that a restored list would
 bring back is refused whole, in port49d and in the broker, which after a restore counts changes by the same rule and limit. Ruling 6: `sync[].safety` is gone, and
-`safety.max_removed_percent` is the one limit. Ruling 7: `attribute_lost`, `moved`, `address`, `transport` and `key` are the service's own words, never in the signed list; at an approval the service writes for an entry the first of the reasons that port49d counts
+`safety.max_removed_percent` is the one limit. Ruling 7: `attribute_lost`, `platform_changed`, `moved`, `address`, `transport` and `key` are the service's own words, never in the signed list; at an approval the service writes for an entry the first of the reasons that port49d counts
 (`removed`, `refused`, `no_address`, `no_login`, in that order), or none, and the limits of port49d and the brokers compare the device, the source and that reason.
 
 **82. A changed password, keytab or certificate file is used without a restart, and one that isn't used is said** (the owner, 2026-12-27: someone, or
@@ -14048,7 +14191,7 @@ Renamed names:
 | `policy.fileMFA` | `applies_to_machines` | `applies_to_workloads` |
 | `policy finding` | `per_login_mfa_machines` | `per_login_mfa_workloads` |
 
-**92. The last records that let someone in are sealed to the key they are stored at** (a ruling from the security review before v0.1.0, 2026-12-31). Decision 15 and plan 7d bind every record that carries a credential or a grant to the key it is stored at, so that someone who can read and write etcd and holds no encryption key can delete a record or put back an earlier one, and nothing else. Two kinds were left out: the kept answer to a token request, sealed but tied to nothing, and the proof of a second factor, in clear text. Ruling 1: the answer is sealed to the principal and the request key, each length-prefixed, under a label of its own. Copied to another person's key, it does not open there. Ruling 2: an answer that does not open is counted and logged as any record that will not open is, and is read as no answer to replay: the request is minted afresh, and the record is taken over by its holder as an abandoned replay is. Refusing was the other choice, and it locks the person out for as long as the record lives. A replay whose user name is not the request's is never handed out either. Ruling 3: the kept proof (`PutMFAProof`) is sealed to its key, the method and the time inside. It keeps its time in the clear as well, only for the backend to order two writes by; a read uses the sealed one. A proof that does not open is no proof: it is counted and logged, it reads as none, and the person is asked for a touch. Ruling 4 (the rule for once-only records): `PutOnce` seals every value that is not empty to its key and `TakeOnce` opens it, whatever the key is; a value that does not open reads as no record, counted and logged. This covers a challenge and its binding, a proved challenge and an enrollment's handle, each of which names someone. A record with no value (a logout token's jti, a spent sign-in) has nothing to seal, so a logout still needs no encryption key. A record that should hold a value and comes back empty is refused by each caller. Ruling 5 (a real record written back): a challenge carries its issue time, sealed, and a proof is refused for a challenge older than five minutes (`mfaChallengeTTL`); the proved record carries the challenge's issue time, not the proof's, so the time from a challenge's issue to the last mint it covers is at most five minutes, whatever is written back, and a kept proof for reuse is made no later than that. Each broker also remembers in its own memory the challenge and proved keys it has taken, for five minutes, so a record written back inside its life is taken once on that broker; a second broker, or a restart, does not know, and a touch written back inside the five minutes may count once more there. An enrollment's handle holds its end, which `confirm` checks, and confirms only an enrollment that is still open, so a real handle written back after its use finds the enrollment active and is refused. Ruling 6 (the try counts): a person's try count in the store (`NoteSignInTry`) can be deleted by a writer of etcd between tries, so each broker keeps a second count per person in its memory, with the same schedule and free tries, bounded, and forgotten an hour after the last try when no wait is running; the higher of the two waits applies at sign-in and at confirm. An hour, not the store's day, so that a mistake at one broker does not count against the person at another half a day later. A guesser gets the free tries and the waits at each broker, about five tries an hour. The unlock record is sealed to its person (`PutUnlock`, `GetUnlock`), with its time inside; an unlock that has no sealed part or does not open counts as none, and is counted and logged. A broker restarts its memory count for a person when it reads a sealed unlock newer than the last it saw for that person, so `port49 directory unlock` and a reset reach every broker, and a made-up or an old unlock put back restarts nothing. A restart empties the memory, so an old unlock put back after it gives the free tries once more. Each broker counts for itself. Ruling 7 (records that cannot be read): a kept proof or an unlock that is not JSON reads as none and is written over by the next write. A once-only record that is not JSON is never written over, because it may be the mark of a sign-in that was used already: the request is refused, and taking the record deletes it and gives nothing. A second factor that is not JSON comes back with its revision, so that `port49 directory reset-second-factor` replaces it, as it does one that does not open. Ruling 8 (limits that stay in v0.1.0): a proof for a challenge counts once at each broker and again after a restart, inside the challenge's five minutes. A second factor record put back or deleted is not closed. Someone with a person's directory password and write access to etcd can put back a record from before a reset and make the old authenticator work again with no time limit; put back a "reopened" record, or delete the record while an enrollment window is open, and enroll an authenticator of their own; or put back the record from before a sign-in and use one code twice while it is valid. Each needs the person's directory password as well as etcd; real protection needs a place outside etcd, and it is on the list after the release. Ruling 9: no other record is sealed by this decision. The logout record, the revocation marks and the indexes must work without the encryption key (the comment above `PutOnce`), and a writer can delete them whether they are sealed or not.
+**92. The last records that let someone in are sealed to the key they are stored at** (a ruling from the security review before v0.1.0, 2026-12-31). Decision 15 and plan 7d bind every record that carries a credential or a grant to the key it is stored at, so that someone who can read and write etcd and holds no encryption key can delete a record or put back an earlier one, and nothing else. Two kinds were left out: the kept answer to a token request, sealed but tied to nothing, and the proof of a second factor, in clear text. Ruling 1: the answer is sealed to the principal and the request key, each length-prefixed, under a label of its own. Copied to another person's key, it does not open there. Ruling 2: an answer that does not open is counted and logged as any record that will not open is, and is read as no answer to replay: the request is minted afresh, and the record is taken over by its holder as an abandoned replay is. Refusing was the other choice, and it locks the person out for as long as the record lives. A replay whose user name is not the request's is never handed out either. Ruling 3: the kept proof (`PutMFAProof`) is sealed to its key, the method and the time inside. It keeps its time in the clear as well, only for the backend to order two writes by; a read uses the sealed one. A proof that does not open is no proof: it is counted and logged, it reads as none, and the person is asked for a touch. Ruling 4 (the rule for once-only records): `PutOnce` seals every value that is not empty to its key and `TakeOnce` opens it, whatever the key is; a value that does not open reads as no record, counted and logged. This covers a challenge and its binding, a proved challenge and an enrollment's handle, each of which names someone. A record with no value (a logout token's jti, a spent sign-in) has nothing to seal, so a logout still needs no encryption key. A record that should hold a value and comes back empty is refused by each caller. Ruling 5 (a real record written back): a challenge carries its issue time, sealed, and a proof is refused for a challenge older than five minutes (`mfaChallengeTTL`); the proved record carries the challenge's issue time, not the proof's, so the time from a challenge's issue to the last mint it covers is at most five minutes, whatever is written back, and a kept proof for reuse is made no later than that. Each broker also remembers in its own memory the challenge and proved keys it has taken, for five minutes, so a record written back inside its life is taken once on that broker; a second broker, or a restart, does not know, and a touch written back inside the five minutes may count once more there. An enrollment's handle holds its end, which `confirm` checks, and confirms only an enrollment that is still open, so a real handle written back after its use finds the enrollment active and is refused. Ruling 6 (the try counts): a person's try count in the store (`NoteSignInTry`) can be deleted by a writer of etcd between tries, so each broker keeps a second count per person in its memory, with the same schedule and free tries, bounded, and forgotten an hour after the last try when no wait is running; the higher of the two waits applies at sign-in and at confirm. An hour, not the store's day, so that a mistake at one broker does not count against the person at another half a day later. A guesser gets the free tries and the waits at each broker, about five tries an hour. The unlock record is sealed to its person (`PutUnlock`, `GetUnlock`), with its time inside; an unlock that has no sealed part or does not open counts as none, and is counted and logged. A broker restarts its memory count for a person when it reads a sealed unlock newer than the last it saw for that person, so `port49 directory unlock` and a reset reach every broker, and a made-up or an old unlock put back restarts nothing. A restart empties the memory, so an old unlock put back after it gives the free tries once more. Each broker counts for itself. Ruling 7 (records that cannot be read): a kept proof or an unlock that is not JSON reads as none and is written over by the next write. A once-only record that is not JSON is never written over, because it may be the mark of a sign-in that was used already: the request is refused, and taking the record deletes it and gives nothing. A record that is valid JSON with no end time (`{}` or `null`) is read the same way as one that is not JSON, for every record whose presence refuses someone until its end: a once-only mark, a logout, a "tokens withdrawn" record, a try count, a sign-in attempt count and a receipt. A revocation mark that names no subject or time is read alone as an error, which refuses the person it is read for; in the marks feed it stands for the kind and key its etcd key names, as of now, as a mark that is not JSON does. Whoever reads a logout that does not read (a read of one key, the logouts load, the logouts watch) writes a readable one in its place, by a compare on the revision it read: the time is now, the lease is 48 hours (longer than any logout record's life), and the origin says it stands in for a record that could not be read. Every broker then holds one time, a restart does not move it, and the person or session it names is out for exactly one new sign-in, in one shared store as in a separate directory store. A write that loses the compare reads again; a store that does not take the write refuses that read (the error names the key's hash, never the key), and the logouts feed stands the key as of now meanwhile, so nobody else is refused. A load whose write loses the compare holds the logout as of now too, so its set has it before the watch runs. The write of the feed has a deadline of its own (five seconds), so a member that does not answer does not hold the watch. The replacing broker's clock sets the time, so the brokers' clocks must agree. An empty record at a map key (`mk/`) reads as one that does not decode, so a value that two people claim still answers nobody; an empty ledger record is refused by the load and replaced by the next write of its key. The line says once for each record: "a logout record cannot be read (key_sha256 ...). The person or session it names must sign in again. Nothing to do unless this repeats." A logout that arrives over an unreadable record stores the later of its own time and now. Only the broker's etcd role writes logout records, in a shared store and in a directory store; the daemon's role has no grant on them. An empty record at an owner, token-index, context-index, ledger or membership key reads as one that does not decode; a mint's own write of an owner record or a token-index entry replaces an empty one, so a mint is not refused. A source address's attempt count that cannot be read stands as full for one window, is written back on a lease, and then ends, so nobody behind that address is refused longer than one window; a person's try count stays until `port49 directory unlock` clears it. The unlock and its seal are written in one swap on the revision read, ordered by the newest sealed time (2026-12-31): the clear time at its key is not consulted, so an unlock works when that time is the last the format holds, two unlocks at once leave the later one, and one older than the newest sealed unlock is never taken for newer. When eight tries find the record changed each time, the unlock says so in plain words and records nothing. A second factor that is not JSON comes back with its revision, so that `port49 directory reset-second-factor` replaces it, as it does one that does not open. Ruling 8 (limits that stay in v0.1.0): a proof for a challenge counts once at each broker and again after a restart, inside the challenge's five minutes. A second factor record put back or deleted is not closed. Someone with a person's directory password and write access to etcd can put back a record from before a reset and make the old authenticator work again with no time limit; put back a "reopened" record, or delete the record while an enrollment window is open, and enroll an authenticator of their own; or put back the record from before a sign-in and use one code twice while it is valid. Each needs the person's directory password as well as etcd; real protection needs a place outside etcd, and it is on the list after the release. Ruling 9: no other record is sealed by this decision. The logout record, the revocation marks and the indexes must work without the encryption key (the comment above `PutOnce`), and a writer can delete them whether they are sealed or not.
 
 ## 14. Required test assertions
 

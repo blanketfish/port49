@@ -60,6 +60,9 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
     sudo journalctl -u port49-inventory -b -n 100 --no-pager
     ```
 
+    journald's rate limit is set so high for port49d and the broker that it drops no record. journald deletes the oldest lines when it reaches its
+    size limit, `SystemMaxUse` in `/etc/systemd/journald.conf`. To keep them longer, send them to a log server.
+
 === "Containers"
 
     In **the Compose folder**:
@@ -69,6 +72,9 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
     docker compose logs --tail 100 port49-broker
     docker compose logs --tail 100 port49-inventory
     ```
+
+    If a Docker log driver sends the logs to another server, set its option `mode: non-blocking`. port49 then never waits for that server. Docker drops
+    new lines while its buffer is full: 1 MB, or your `max-buffer-size`. Apply it with `docker compose up -d`.
 
 === "Helm"
 

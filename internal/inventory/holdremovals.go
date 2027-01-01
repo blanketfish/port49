@@ -80,10 +80,13 @@ func (s *Syncer) judge(ents []HeldRemoval, prev *Published, st changeState, allo
 			if e.FirstRemoval() != "" {
 				inRemovals[e.Device] = true
 			}
-			if e.Has(AttributeLost) {
+			if e.lostSomething() {
 				inLosses[e.Device] = true
 			}
-			_, waited := before[e.Device]
+			// A device that waited for another reason and is removed now is a removal like any other: the limit decides, so a removed
+			// device is never served only because it was on a list.
+			prior, waited := before[e.Device]
+			waited = waited && (prior.FirstRemoval() != "" || e.FirstRemoval() == "")
 			switch {
 			case allow.approves(*e):
 				j.approved[e.Device] = true
@@ -98,7 +101,7 @@ func (s *Syncer) judge(ents []HeldRemoval, prev *Published, st changeState, allo
 				if e.FirstRemoval() != "" {
 					removal = append(removal, i)
 				}
-				if e.Has(AttributeLost) {
+				if e.lostSomething() {
 					loss = append(loss, i)
 				}
 			}
@@ -163,8 +166,8 @@ func (s *Syncer) judge(ents []HeldRemoval, prev *Published, st changeState, allo
 				for _, i := range counted {
 					wait(i, NoteOver)
 					if hourLost > 0 {
-						k := slices.Index(ents[i].Reasons, AttributeLost)
-						ents[i].Why[k] += fmt.Sprintf("; %d lost one already within the hour", hourLost)
+						k := slices.IndexFunc(ents[i].Reasons, func(r string) bool { return r == AttributeLost || r == PlatformChanged })
+						ents[i].Why[k] += fmt.Sprintf("; %d lost an attribute or changed platform already within the hour", hourLost)
 					}
 				}
 			}
@@ -312,7 +315,7 @@ func DeviceFlags(names []string) string {
 // to do if it was not planned. Each device is named once, with its reasons; then come the changes.
 func waitingLine(r Result) string {
 	changes, removals, id := r.Held, r.HeldRemovals, r.HeldID
-	var parts, removes, moves, names, gets []string
+	var parts, removes, moves, plats, names, gets []string
 	for _, r := range removals {
 		name := r.Device
 		if !slices.Equal(r.Reasons, []string{bundle.Removed}) {
@@ -320,6 +323,8 @@ func waitingLine(r Result) string {
 		}
 		if r.Has(ReasonMoved) {
 			moves = append(moves, name)
+		} else if r.FirstRemoval() == "" && r.Has(PlatformChanged) {
+			plats = append(plats, r.Device)
 		} else {
 			removes = append(removes, name)
 		}
@@ -333,8 +338,14 @@ func waitingLine(r Result) string {
 	if len(moves) > 0 {
 		parts = append(parts, "move "+upTo(moves, maxLostNamed))
 	}
+	if len(plats) > 0 {
+		parts = append(parts, "give another platform to "+upTo(plats, 3))
+	}
 	for _, c := range changes {
 		names = append(names, c.Device)
+		if len(gets) < 3 {
+			gets = append(gets, c.Device+" would get "+c.Text())
+		}
 	}
 	if len(names) > 0 {
 		parts = append(parts, "change "+upTo(names, maxLostNamed))
@@ -355,19 +366,60 @@ func waitingLine(r Result) string {
 	}
 	var said []string
 	for _, r := range removals {
-		if w := r.WhyOf(AttributeLost); w != "" && !slices.Contains(said, w) && len(said) < 3 {
+		for _, reason := range []string{AttributeLost, PlatformChanged} {
+			w := r.WhyOf(reason)
+			if w == "" || slices.Contains(said, w) || len(said) >= 3 {
+				continue
+			}
 			said = append(said, w)
 			cause += " " + strings.ToUpper(w[:1]) + w[1:] + "."
 		}
 	}
+	if len(plats) > 0 {
+		cause += " After an approval port49 answers each by its new platform: other privilege levels and commands, and logins may be refused."
+	}
+	if key, address := ApprovalAsks(changes, removals); key || address {
+		cause += " " + AfterApproval(key, address)
+	}
 	undo, where := "", r.WhereToUndo()
 	if len(where.In) > 0 {
 		undo = "Undo it in " + strings.Join(where.In, " and ")
+		if len(plats) > 0 {
+			undo += ", or in platform_aliases in port49-inventory.yaml"
+		}
 	}
 	if line := where.GoneLine(); line != "" {
 		undo = strings.TrimPrefix(undo+". "+line, ". ")
 	}
-	return fmt.Sprintf("%s for approval (list %s), and %s: %s.%s Right? An admin runs `port49 inventory sync --approve %s`, or root runs "+
-		"`port49-inventory sync --approve %s` here. Is one of them stolen? Approve it alone with --device. Not planned? %s",
+	return fmt.Sprintf("%s for approval (list %s), and %s: %s.%s An admin runs `port49 inventory sync --approve %s`, or root runs "+
+		"`port49-inventory sync --approve %s` here; add --device NAME to approve one device alone. Not planned? %s",
 		n, id, its, strings.Join(parts, "; "), cause, id, id, undo)
+}
+
+// AfterApproval is the one sentence about what an approval asks of the person who approves: key says that a device gets another TACACS+ key
+// or transport, address that it loses an address or gets another first one.
+func AfterApproval(key, address bool) string {
+	var out []string
+	if key {
+		out = append(out, "A device with another TACACS+ key or transport can't log in after you approve, until you change it.")
+	}
+	if address {
+		out = append(out, "A device that sends from an address it keeps goes on working. One that sends from an address it loses can't log in after you approve, until you change it.")
+	}
+	return strings.Join(out, " ")
+}
+
+// ApprovalAsks is whether an approval of changes and removals gives a device another key or transport, and whether it changes an address.
+func ApprovalAsks(changes []HeldChange, removals []HeldRemoval) (key, address bool) {
+	for _, c := range changes {
+		key, address = key || c.MovesKey(), address || c.MovesAddress()
+	}
+	for _, r := range removals {
+		if r.Change == "" {
+			continue
+		}
+		address = address || strings.Contains(r.Change, "address")
+		key = key || r.Has(ReasonKey) || r.Has(ReasonTransport) || strings.Contains(r.Change, "key ") || strings.Contains(r.Change, "tls")
+	}
+	return key, address
 }

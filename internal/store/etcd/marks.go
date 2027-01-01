@@ -70,6 +70,9 @@ func (s *Store) GetRevocation(ctx context.Context, kind, key string) (store.Revo
 	if !ok {
 		return store.Revocation{}, store.ErrNotFound
 	}
+	if !r.complete() {
+		return store.Revocation{}, notDecoded("revocation mark")
+	}
 	return r.revocation(), nil
 }
 

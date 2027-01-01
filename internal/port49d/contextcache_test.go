@@ -34,6 +34,9 @@ func cachedFleet(t *testing.T, out *syncBuffer, ttl, health string) (*fleet, tac
 	t.Helper()
 	f := splitFleet(t)
 	f.judged(t)
+	if health != "" {
+		shortCalls(t, f.daemon) // these checks run more often than the fleet's call_timeout
+	}
 	addUnderEtcd(t, f.daemon, "    context_cache: {ttl: "+ttl+"}\n"+health)
 	api, _ := startBroker(t, f.broker, out, 1)
 	tacacs := startSplitDaemon(t, f.daemon, out, 1)

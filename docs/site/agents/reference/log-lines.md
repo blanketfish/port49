@@ -20,6 +20,8 @@ port49 writes it, with `<…>` for the part that varies.
 | `the session store was restored from a snapshot` | [The session store was restored](#the-session-store-was-restored-from-a-snapshot) |
 | `clock: a token was minted <N> ahead ...` | [A token was minted ahead of this host's clock](#a-token-was-minted-ahead-of-this-hosts-clock) |
 | `shedding: all <N> TACACS+ connection slots ...` | [Shedding](#shedding) |
+| `shedding: all <N> places for connections from addresses that are not in the inventory ...` | [Shedding](#shedding-unlisted) |
+| `shedding: <N> connection(s) from addresses that are not in the inventory were reset without a record ...` | [Shedding](#shedding-unlisted) |
 | `directory store: <principal>'s pin does not open` | [A saved directory entry does not open](#a-directory-pin-is-not-re-sealed-or-does-not-open) |
 | `this token matches two of the configured identity sources for <iss>, so port49 can't tell which one issued it and accepts neither. Check that no two sources share an issuer and audience` | [Two identity entries accept one token](#two-identity-entries-accept-one-token) |
 | `<path> is mode <mode>, writable by others than its owner` | [A secret's directory is writable](#a-secrets-directory-is-writable) |
@@ -153,10 +155,34 @@ the clocks wrong for everything else.
 tries its next server. While it lasts, port49d says once a minute
 `still shedding: <N> connections reset at Accept in the last minute; <N> of <N> slots in use`.
 
-**Do this:** raise [`limits.max_connections`](config/port49d.md#limits-max_connections) or add replicas ([monitoring](#what-happens-at-the-connection-limit)). The
-alerts are under [Connections](alerts.md#connections).
+**Do this:** if a few addresses or networks hold the connections, block them in the firewall: a bigger limit doesn't help against a flood. If the load
+is your devices, raise [`limits.max_connections`](config/port49d.md#limits-max_connections) or add replicas ([monitoring](#what-happens-at-the-connection-limit)).
+The alerts are under [Connections](alerts.md#connections).
 
 **Don't:** treat it as an outage. Devices are sent to their next server on purpose.
+
+### Connections from addresses that are not in the inventory {#shedding-unlisted}
+
+**You see:** `shedding: all <N> places for connections from addresses that are not in the inventory are in use`
+
+Then, once a minute: `still shedding: <N> connections from addresses that are not in the inventory were reset at Accept in the last minute; the busiest address holds <N> of <N> places: <address>`.
+
+**It means:** addresses the inventory does not admit hold every place of a pool of their own, a sixteenth of the cap and at least 32 (`server.StrangerSlots`; as few as 8 when an explicit cap leaves no room),
+taken in place of the shared pool. A new connection from such an address is reset at Accept. Devices in the inventory are not affected. On port 49 it writes no
+record and is no strike, so a check that only connects stays quiet; on the TLS port such an address gets a record and a strike first. It counts in `port49_connection_events_total{event="unadmitted_shed"}`.
+
+**Do this:** if a new device is among them, read its address on the device and put it in the inventory. If the addresses are not devices, block
+them in the firewall: only the devices need ports 49 and 300.
+
+**You see:** `shedding: <N> connection(s) from addresses that are not in the inventory were reset without a record`
+
+**It means:** the table of strikes for addresses the inventory does not name is full: 16384 addresses, or 256 in one IPv6 /64, each kept for
+`limits.malformed_window`. A new address that does not fit is reset at Accept with no record and no strike, and counts in `unadmitted_shed`. A full
+table is swept by time when an address does not fit, at most every 10 s. Listed devices, refused ones included, are not affected. The line is said when it
+begins and then once a minute, with the number since.
+
+**Do this:** a new device's address can be read on the device itself and put in the inventory, which takes it out of this group at once. If the
+addresses are not devices, block them in the firewall.
 
 ## A saved directory entry does not open {#a-directory-pin-is-not-re-sealed-or-does-not-open}
 
@@ -287,7 +313,7 @@ gauge has not fallen.
 
 This page explains what port49d does when it has no free connection slot. It has no steps. The two alerts that watch it say what to do.
 
-port49d holds one pool of connection slots across both TACACS+ listeners, [`limits.max_connections`](config/port49d.md#limits-max_connections). When it is unset, port49d sizes the pool from the open-file limit at start. When the pool is full:
+port49d holds two pools of connection slots across both TACACS+ listeners: [`limits.max_connections`](config/port49d.md#limits-max_connections) for devices in the inventory, and a smaller one of its own for other addresses (a sixteenth of it, at least 32). When the limit is unset, port49d sizes both from the open-file limit at start. When the first pool is full:
 
 1. A new connection is reset at once, so the device moves to its next server now instead of waiting out its own timeout. What the log says is in [Log lines](#shedding).
 2. Each reset adds one to `port49_connections_shed_total{reason="global_cap"}`.

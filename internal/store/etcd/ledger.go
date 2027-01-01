@@ -76,7 +76,7 @@ func (s *Store) LedgerMarks(ctx context.Context) (uint64, []store.LedgerMark, er
 		for _, kv := range resp.Kvs {
 			nas, user, ok := lastTwo(string(kv.Key))
 			var r ledgerRec
-			if !ok || json.Unmarshal(kv.Value, &r) != nil {
+			if !ok || json.Unmarshal(kv.Value, &r) != nil || r.undated() {
 				return 0, nil, fmt.Errorf("%w; delete that key as etcd's root to start without its mark, "+
 					"accepting a context put back at that one key", notDecoded(fmt.Sprintf("ledger record %q", kv.Key)))
 			}

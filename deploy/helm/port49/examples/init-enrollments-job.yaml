@@ -27,7 +27,7 @@ spec:
       securityContext: {runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, fsGroupChangePolicy: OnRootMismatch}
       initContainers:
         - name: state-dir
-          image: alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f
+          image: alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
           command: [sh, -c, "install -d -m 0700 -o 65532 -g 65532 /var/lib/port49-broker/state && chmod 0755 /var/lib/port49-broker"]
           securityContext:
             runAsNonRoot: false
@@ -42,7 +42,7 @@ spec:
             - {name: state, mountPath: /var/lib/port49-broker}
       containers:
         - name: init
-          image: ghcr.io/blanketfish/port49:0.1.0
+          image: ghcr.io/blanketfish/port49:0.1.1
           command: [/usr/local/bin/port49-broker]
           args: [init-enrollments, --config, /etc/port49/config/port49-broker.yaml]
           securityContext:

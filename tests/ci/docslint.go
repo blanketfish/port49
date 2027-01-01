@@ -158,8 +158,9 @@ var lintRules = []lintRule{
 	{"pem_block", regexp.MustCompile(`-----BEGIN [A-Z0-9 ]+-----`), nil},
 	{"totp_seed", regexp.MustCompile(`otpauth://|secret=[A-Z2-7]{16,}`), nil},
 	{"long_hex", regexp.MustCompile(`[0-9A-Fa-f]{32,}`), func(m string) bool {
-		// A git SHA is 40 characters; a run of one character is a placeholder.
-		return len(m) == 40 || strings.Trim(m, string(m[0])) == ""
+		// A git SHA is 40 characters; a run of one character is a placeholder. The third is the published SHA-256 of
+		// the etcd download that the install guide checks.
+		return m == "b51d86e6bff2168de5ba8cd631c0fe6c785c7a1b32b083079f5677d6b7e2772c" || len(m) == 40 || strings.Trim(m, string(m[0])) == ""
 	}},
 	{"home_path", regexp.MustCompile(`/home/[A-Za-z0-9._-]+|/Users/[A-Za-z0-9._-]+|C:\\Users\\|~[A-Za-z_][A-Za-z0-9._-]*/`), nil},
 	{"lab_host", regexp.MustCompile(`(?i)beehive|\bser8\b|\.internal\b`), nil},

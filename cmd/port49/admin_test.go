@@ -192,7 +192,9 @@ func TestOneTouchAtATime(t *testing.T) {
 		t.Fatal("the first call never reached the key")
 	}
 	code, _, se := cli("revoke", "--principal", "user:carol@example.com", "--yes")
-	if code != 1 || !strings.Contains(se, "another touch is waiting on your key") {
+	if code != 1 || !strings.Contains(se, "your key is waiting for a touch for another request") ||
+		!strings.Contains(se, "More logins may be queued behind it") ||
+		!strings.Contains(se, "If you didn't start it, don't touch the key and let it time out") || !strings.Contains(se, "The last touch_request line in "+filepath.Join(filepath.Dir(agent.SocketPath()), "agent.log")+" names it") {
 		t.Fatalf("the second call: exit %d %q", code, se)
 	}
 	close(release)

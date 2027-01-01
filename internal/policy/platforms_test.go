@@ -662,7 +662,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, hidden := platform.Redact(platform.Redactions("srx_variant"), []string{rule}); hidden {
+	if _, hidden := platform.Redact(platform.RuleRedactions("srx_variant"), []string{rule}); hidden {
 		t.Fatal("the default list hides the hash, so this test proves nothing")
 	}
 	var found []string

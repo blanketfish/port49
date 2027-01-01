@@ -519,7 +519,7 @@ func TestReReadFindsEveryReloadLine(t *testing.T) {
 // The smoke does not make the directories it puts files in: tmpfiles.d does, and the README says so.
 func TestTmpfilesMakesTheConfigDirectories(t *testing.T) {
 	port49 := withoutComments(shipped(t, "tmpfiles.d", "port49.conf"))
-	for _, want := range []string{`^d /etc/port49/etcd 0755 root root -$`, `^d /etc/port49/broker 0755 root root -$`} {
+	for _, want := range []string{`^d /etc/port49/etcd 0711 root root -$`, `^d /etc/port49/broker 0711 root root -$`} {
 		if !regexp.MustCompile(`(?m)` + want).MatchString(port49) {
 			t.Errorf("tmpfiles.d/port49.conf lacks %s", want)
 		}
@@ -734,6 +734,26 @@ func TestPutScriptCreatesTheParentDirectory(t *testing.T) {
 	}
 	if ents, _ := os.ReadDir(filepath.Dir(target)); len(ents) != 1 {
 		t.Errorf("the directory holds %d entries, want only the file (no temp left behind)", len(ents))
+	}
+}
+
+// The package makes /etc/port49/etcd 0711, and the smoke has to run with that.
+func TestPutScriptKeepsTheModeOfADirectory(t *testing.T) {
+	u, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "etcd")
+	if err := os.Mkdir(dir, 0o711); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", PutScript, "sh", filepath.Join(dir, "ca.pem"), u.Uid, "0644")
+	cmd.Stdin = strings.NewReader("x\n")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o711 {
+		t.Errorf("the directory is %v, %v, want 0711", fi, err)
 	}
 }
 

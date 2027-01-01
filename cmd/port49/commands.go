@@ -70,7 +70,9 @@ var commandNotes = map[string]string{
 		"broker about the policy in use, which needs `port49 login` first. Asking about someone else there needs the " +
 		"explain_others right.",
 	"policy test": "It also fails on problems no test covers, such as a device port49d would refuse, a deny rule " +
-		"that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.",
+		"that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change. " +
+		"It also fails when a word of a `permit` or `deny` rule, or a value that picks devices or groups, has a letter of another alphabet that looks like an " +
+		"ASCII one (a name written only in such letters prints a notice and passes), and when the file holds a character nobody can see, or one that reverses text or hides a line break. Type the word again.",
 	"policy replay": "Each command is decided by the rules the log recorded with it, so this finds a changed or " +
 		"damaged log, or a port49 version that decides differently. To see what a policy edit changes, use " +
 		"`port49 policy diff`.\n\n" +
@@ -78,7 +80,8 @@ var commandNotes = map[string]string{
 		"be the files that were in use then.",
 	"policy diff": "It fails on new access that no test in the new policy expects. Run it in CI on every policy change.\n\n" +
 		"It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If " +
-		"that is planned, it prints the line to add to the policy.",
+		"that is planned, it prints the line to add to the policy. " +
+		"It also fails when the new file holds a character that `port49 policy test` fails on.",
 	"inventory diff": "Give two files with --old and --new, or use --service to compare an older published inventory with the current " +
 		"one. With --service it waits up to 1 minute for an answer.",
 	"inventory sync": "It goes through your agent and a broker, so run `port49 login` first. It needs the right sync_inventory in your policy, " +
@@ -115,7 +118,9 @@ var commandNotes = map[string]string{
 		"the directory returns. Needs the forget_principal right and a press of your security key.",
 	"directory reset-second-factor": "Their old authenticator stops working at once. Until they set up a new one, or " +
 		"the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is " +
-		"asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.",
+		"asking first. If they haven't set one up by then, run this again. It doesn't end a certificate from an earlier " +
+		"sign-in, which works until it ends, 12 hours after the sign-in by default: if someone else may have the authenticator, run `port49 revoke` for " +
+		"the person first. Needs the reset_second_factor right and a press of your security key.",
 	"directory unlock": "Needs the unlock_sign_in right and a press of your security key.",
 	"directory import-enrollments": "It replaces every second factor the broker holds with those in the export. Make an export on " +
 		"the broker's host with `port49-broker export-enrollments` (or `port49d export-enrollments`, if port49d runs " +

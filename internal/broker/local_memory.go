@@ -40,6 +40,57 @@ func (s *spentSet) spend(key string, now time.Time) bool {
 	return true
 }
 
+// overAsksEvery is how long an address past its limit is refused without
+// asking the store: another broker may have taken counts back meanwhile.
+const overAsksEvery = 5 * time.Second
+
+// overLimit remembers, for overAsksEvery, a key that is past its limit in
+// the store: the next attempt under it is refused from here and the store is
+// not asked. The store's count stays the authority: a restart empties this,
+// and the next attempt is counted there again.
+type overLimit struct {
+	mu sync.Mutex
+	m  map[string]overEntry
+}
+
+type overEntry struct {
+	end   time.Time // the window's end, from the store
+	until time.Time // refused from here until then, and then the store is asked again
+	limit int       // the limit it was judged against
+}
+
+// held reports the end of key's window when key is remembered as over limit.
+// A limit that was raised since is not held against the key.
+func (o *overLimit) held(key string, limit int, now time.Time) (time.Time, bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	e, ok := o.m[key]
+	return e.end, ok && now.Before(e.until) && limit <= e.limit
+}
+
+func (o *overLimit) remember(key string, end time.Time, limit int, now time.Time) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.m == nil {
+		o.m = map[string]overEntry{}
+	}
+	if _, ok := o.m[key]; !ok && len(o.m) >= localMax {
+		dropOldest(o.m, func(e overEntry) time.Time { return e.end }, now)
+	}
+	until := now.Add(overAsksEvery)
+	if end.Before(until) {
+		until = end
+	}
+	o.m[key] = overEntry{end: end, until: until, limit: limit}
+}
+
+// forget drops key: its count in the store fell.
+func (o *overLimit) forget(key string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.m, key)
+}
+
 // dropOldest forgets what has ended, and if the map is still full the one
 // entry that ends first.
 func dropOldest[V any](m map[string]V, end func(V) time.Time, now time.Time) {
@@ -150,4 +201,40 @@ func (l *localTries) clear(key string) {
 		return
 	}
 	delete(l.m, key)
+}
+
+// throttledEvery is how often a refused address is recorded.
+const throttledEvery = time.Minute
+
+// saidSet spaces the records of addresses past their limit: one each
+// throttledEvery, with how many refusals went unrecorded since the last.
+type saidSet struct {
+	mu sync.Mutex
+	m  map[string]saidEntry
+}
+
+type saidEntry struct {
+	at   time.Time
+	left int
+}
+
+// say reports whether a refusal of key is recorded now, and how many were left
+// out since the last record. The first refusal of a key is always recorded.
+func (s *saidSet) say(key string, now time.Time) (left int, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.m == nil {
+		s.m = map[string]saidEntry{}
+	}
+	e, known := s.m[key]
+	if known && now.Before(e.at.Add(throttledEvery)) {
+		e.left++
+		s.m[key] = e
+		return 0, false
+	}
+	if !known && len(s.m) >= localMax {
+		dropOldest(s.m, func(e saidEntry) time.Time { return e.at.Add(throttledEvery) }, now)
+	}
+	s.m[key] = saidEntry{at: now}
+	return e.left, true
 }

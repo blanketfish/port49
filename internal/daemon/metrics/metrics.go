@@ -12,6 +12,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/daemon/connlimit"
 	"github.com/blanketfish/port49/internal/devicecert"
 	"github.com/blanketfish/port49/internal/store/guard"
 )
@@ -40,6 +41,10 @@ type Metrics struct {
 	// the inventory does not name, a removed device's retries included, so
 	// the event that opened it says which: "key_miss_closed",
 	// "malformed_backoff" or "unadmitted_source"),
+	// "unadmitted_shed" (a source the inventory does not name, reset at
+	// Accept because the pool for such sources, or the table of their
+	// strikes, was full; no record and no strike, so on port 49 a health check
+	// that only connects stays quiet),
 	// "declined_refused" (a source inside the decline window a refused or
 	// quarantined device, or a reload's refusal or removal, opened: reset at
 	// Accept while still declined, no strike, L31),
@@ -70,10 +75,20 @@ type Metrics struct {
 	// port49_connections_max: the global TACACS+ connection cap
 	// (limits.max_connections), across both listeners. Set at start.
 	ConnectionsMax prometheus.Gauge
+	// ConnectionsUnlisted is port49_connections_unlisted: connections from
+	// addresses the inventory does not name, held in their own pool. They are
+	// not in port49_connections, which the near-limit alert and the autoscaler
+	// divide by the cap they do not use.
+	ConnectionsUnlisted prometheus.Gauge
 	// port49_connections_shed_total{reason}: connections reset at Accept
 	// because a cap was full (reason global_cap). No device label: a shed
 	// is the fleet's; the shedding lines say it, by count (design §11).
 	ConnectionsShed *prometheus.CounterVec
+	// port49_connections_refused_total{listener,reason}: connections
+	// the limits of a metrics port and of port49-inventory's listeners closed
+	// (package connlimit; the listener label says which). The broker's API is not
+	// counted here. No address and no device label.
+	ListenerRefusals *prometheus.CounterVec
 	// port49_tls_handshakes_total{outcome}: the RFC 9887 listener's
 	// handshakes by devicecert.Outcome, ok and resumed included (spec §13
 	// decision 50 ruling 16). No device label.
@@ -845,11 +860,14 @@ func New(reg prometheus.Registerer) *Metrics {
 		KeyValidations: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_key_validations_total",
 			Help: "Results of checking a connection against a TACACS+ key, by key_ref, version and outcome."}, []string{"key_ref", "version", "outcome"}),
 		Connections: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_connections",
-			Help: "Connections by state."}, []string{"state"}),
+			Help: "TACACS+ connections from devices in the inventory, by state: the ones that count against limits.max_connections."}, []string{"state"}),
+		ConnectionsUnlisted: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_connections_unlisted",
+			Help: "TACACS+ connections open now from addresses the inventory does not name. They have a pool of their own and are not in port49_connections."}),
 		ConnectionEvents: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_connection_events_total",
 			Help: "Connection lifecycle events by kind."}, []string{"event"}),
 		ConnectionsMax: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_connections_max",
-			Help: "The most TACACS+ connections port49d keeps open at once, across both listeners (limits.max_connections)."}),
+			Help: "The most TACACS+ connections from devices in the inventory that port49d keeps open at once, across both listeners (limits.max_connections). Connections from other addresses have a pool of their own beside it."}),
+		ListenerRefusals: connlimit.NewRefusals(),
 		ConnectionsShed: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_connections_shed_total",
 			Help: "TACACS+ connections port49d closed as they arrived because it already had limits.max_connections open. The reason is global_cap."}, []string{"reason"}),
 		TLSHandshakes: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_tls_handshakes_total",
@@ -979,7 +997,7 @@ func New(reg prometheus.Registerer) *Metrics {
 				"past_grace, not_judged, per_login_mfa_required or per_login_mfa_unavailable. One count for the whole " +
 				"refresh: refused, store_error or too_soon."}, []string{"outcome"}),
 		TokensSuperseded: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_tokens_superseded_total",
-			Help: "Unused tokens deleted because a changed policy no longer allows them, counted once per device and username. The person runs port49 token again. No session ends."}),
+			Help: "Unused tokens deleted because the policy, or the groups the directory gives the person, no longer allow them, counted once per device and username. The person runs port49 token again. No session ends."}),
 		EndWarnings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_end_warnings_total",
 			Help: "Permitted replies that carried the warning that the session is about to end (session.end_warning)."}),
 		Revocations: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_revocations_total",
@@ -1043,7 +1061,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		DirectorySiteCrossings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_directory_site_crossings_total",
 			Help: "Times the broker switched to a directory server at another site. Group membership read there may be out of date until the directory replicates."}),
 		DirectoryWalksTruncated: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_directory_walks_truncated_total",
-			Help: "Nested-group lookups that stopped at a limit (max_depth, or 2000 groups) before checking every group. The groups not checked give no access."}),
+			Help: "Nested-group lookups of a person that stopped at a limit (max_depth, or 2000 groups) before checking every group. The groups not checked give no access, and a deny or limit they carry is missing."}),
 		DirectoryLookups: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_directory_lookups_total",
 			Help: "Lookups of a person or workload in the directory, by outcome: fresh (a server answered), grace (saved " +
 				"membership was used, within broker.directory.grace), unavailable, unmapped, ambiguous or collision."},
@@ -1185,7 +1203,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		return 0
 	})
 	m.DirectoryGroupNamesAmbiguous = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_directory_group_names_ambiguous",
-		Help: "Group names that match no one because two groups under groups_base_dn share them, seen in the last hour."}, func() float64 {
+		Help: "Group names that give no access because two groups under groups_base_dn share them, seen in the last hour. A subject that only denies or limits still applies through them."}, func() float64 {
 		if count := m.directoryGroupNamesAmbiguous.Load(); count != nil {
 			return (*count)()
 		}
@@ -1238,7 +1256,7 @@ func New(reg prometheus.Registerer) *Metrics {
 	m.Unvalidated.WithLabelValues("unadmitted_source")
 	m.ConnectionsShed.WithLabelValues("global_cap") // the alarm's series exists before the first shed
 	m.registerUnknownUsernames(reg)
-	reg.MustRegister(m.ConnectionsMax, m.ConnectionsShed)
+	reg.MustRegister(m.ConnectionsMax, m.ConnectionsUnlisted, m.ConnectionsShed, m.ListenerRefusals)
 	reg.MustRegister(m.Requests, m.Latency, m.Decisions, m.Unvalidated, m.KeyValidations,
 		m.Connections, m.ConnectionEvents, m.TLSHandshakes, m.TLSDeviceCertLifetime, m.TLSServerCertLifetime, m.AuthFailures, m.SpoolDepth, m.SpoolDrops, m.SpoolQuarantines, m.SpoolSyncSeconds,
 		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.StoreWritable, m.StoreGrantsMissing, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreMemberCertExpiry, m.StoreCACertExpiry, m.BrokerTLSCertExpiry, m.ChangedFileNotInUse, m.TrustedCAExpiry, m.DirectoryClientCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,

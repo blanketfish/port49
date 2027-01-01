@@ -34,6 +34,7 @@ const (
 	codeAdminRefused      = "admin_refused"
 	codeTouchUnusable     = "touch_unusable"
 	codeTouchBusy         = "touch_busy"
+	touchWaitingDetail    = "waiting" // the touch_busy body of a second call made while the key is waited on
 	codeChallengeMismatch = "challenge_mismatch"
 	codeAdminUnanswered   = "admin_unanswered"
 )

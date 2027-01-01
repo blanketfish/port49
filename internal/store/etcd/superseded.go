@@ -63,7 +63,7 @@ func (s *Store) SupersededAt(ctx context.Context, k store.TokenKey) (time.Time, 
 			continue
 		}
 		var rec supersededRec
-		if json.Unmarshal(kvs[0].Value, &rec) != nil {
+		if json.Unmarshal(kvs[0].Value, &rec) != nil || rec.undated() {
 			return time.Time{}, notDecoded(fmt.Sprintf("superseded record %q", kvs[0].Key))
 		}
 		if rec.live(now) && rec.At.After(at) {

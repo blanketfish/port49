@@ -11,8 +11,8 @@ func init() {
 		"`broker.revocations_file` itself",
 	)
 	mustSay["reference/versions.md"] = append(mustSay["reference/versions.md"],
-		"v0.1.0", "1.0.0", "--version",
-		"| `v0.1.0` | The beta. |",
+		"1.0.0", "--version",
+		"| `0.x` | The beta.",
 		"| `1.0.0` | The compatibility promise.",
 	)
 	mustSay["use/install-client.md"] = append(mustSay["use/install-client.md"],

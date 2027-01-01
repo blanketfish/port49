@@ -19,7 +19,7 @@ port49_broker_target_absent:
 port49_global_cap_shedding:
   family: connections
   short: "port49d turns devices away because it has reached its connection limit. They try their next TACACS+ server, then their local accounts."
-  do: "Run `ss -tn` on the server, to see whether a few addresses hold most connections. Then [add a replica](../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding))."
+  do: "Run `ss -tn` on the server, to see whether a few addresses or networks hold most connections. If they do, block those networks in the firewall: a bigger limit doesn't help against a flood. If the load is your devices, [add a replica](../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding))."
   dont: "Restart port49d to clear it. That closes every connection and leaves the limit as it is."
 port49_connections_near_cap:
   family: connections
@@ -86,7 +86,7 @@ port49_policy_bundle_mismatch:
 port49_broker_minting_paused:
   family: policy-mint-and-admin-calls
   short: "A broker has issued no tokens for over a minute."
-  do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason."
+  do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason. After a restart or a change of policy or devices, about a minute is normal, and the other brokers go on. If it lasts longer, the log says `mints wait for a takeover` and etcd is healthy, restart the other brokers, one at a time."
 port49_devices_generic_platform:
   family: policy-mint-and-admin-calls
   short: "port49 doesn't know the platform of some devices. It sends them no privilege level, and some then refuse logins or commands."
@@ -286,8 +286,12 @@ port49_directory_server_down:
   do: "Run `openssl s_client -connect <server> </dev/null` on the broker server, with the `server` label as it is: it has the port. If the server has `start_tls: true` in the config, add `-starttls ldap`. It tests the network and shows the server's certificate. If the directory refused port49's login, [put the new password or keytab in its file](../install/sign-in/groups.md#change-the-password): port49 takes it within two minutes."
 port49_directory_group_names_ambiguous:
   family: directory-and-password-sign-in
-  short: "Two directory groups have the same name, so port49 ignores it, and people miss access your policy gives them."
+  short: "Two directory groups have the same name, so port49 ignores it: people miss access your policy gives them, or keep access that a deny takes away."
   do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it lists the names. Use the group's full DN in the policy, or rename one."
+port49_directory_walks_truncated:
+  family: directory-and-password-sign-in
+  short: "port49 stopped looking up someone's nested groups at a limit, so a deny or limit given through a deeper group is missing."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it names the person. Raise [`max_depth`](config/port49d.md#broker-directory-max_depth); at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached."
 port49_directory_enrollment_store_lost:
   family: directory-and-password-sign-in
   short: "A broker can't use its store of second factors, so every password sign-in fails. Other sign-ins work."
@@ -329,7 +333,7 @@ port49_inventory_sync_refused:
   do: "[Find the reason and its fix](../troubleshoot/sync-fails.md). Most often you correct the data in your source of truth."
 port49_inventory_changes_held:
   family: inventory
-  short: "Devices wait for approval: many were removed at once, or would get another TACACS+ key, address or transport. port49 keeps them as they were, also a stolen one."
+  short: "Devices wait for approval after a change in NetBox or Nautobot that was over a limit. port49 keeps them as they were, also a stolen one."
   do: "List them with `port49-inventory sync --dry-run` on its host. [Approve them or undo the edit](../operate/devices/held-changes.md#held-changes)."
 port49_inventory_held_address_claimed:
   family: inventory

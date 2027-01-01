@@ -832,7 +832,8 @@ func TestTheWebhookListenerHasItsOwnCertificateAndACap(t *testing.T) {
 		t.Fatalf("plain HTTP answered %d", resp.StatusCode)
 	}
 
-	// maxWebhookConns raw connections that never handshake hold every slot.
+	// maxWebhookConns raw connections that never handshake, from addresses
+	// that each hold their share, hold every slot.
 	held := make([]net.Conn, 0, maxWebhookConns)
 	defer func() {
 		for _, c := range held {
@@ -840,7 +841,8 @@ func TestTheWebhookListenerHasItsOwnCertificateAndACap(t *testing.T) {
 		}
 	}()
 	for i := 0; i < maxWebhookConns; i++ {
-		c, err := net.Dial("tcp", addr)
+		d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, byte(2+i/maxWebhookConnsPerAddr))}}
+		c, err := d.Dial("tcp", addr)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -97,8 +97,8 @@ If a device got a new key, the lookup stops with `host_key_changed`. Check the n
 old entries, the name and the address:
 
 ```sh title="On your computer"
-ssh-keygen -R leaf1
-ssh-keygen -R 10.0.0.11
+ssh-keygen -R leaf1 -f ~/.ssh/known_hosts
+ssh-keygen -R 10.0.0.11 -f ~/.ssh/known_hosts
 ```
 
 Every other case, all options and what we measured are on

@@ -46,12 +46,13 @@ certificates, if port49 issues them, and the broker's copy of all revocations.
 
 ## State files {#state-files}
 
-These small files tell port49 after a restore of etcd what the restore lost. Keep each on a disk that survives a restart, and
+These small files tell port49 after a restore of etcd what the restore lost, and a restarted port49d which revocations stand while the directory is unreachable. Keep each on a disk that survives a restart, and
 [back it up](../install/backups.md#what-to-back-up).
 
 | File | Who writes it, and where | If you lose it |
 |---|---|---|
 | `restore.json` | port49d, at [`accounting.spool_path`](config/port49d.md#accounting-spool_path) plus `.restore.json`. | After a restore, a used token could work again. Delete the unspent tokens before port49d reaches the restored store ([how](../agents/restores.md#the-restore-floor)). |
+| `revocations.json` | port49d, at [`accounting.spool_path`](config/port49d.md#accounting-spool_path) plus `.revocations.json`. It is written only with [several regions](../install/several-regions.md). | Nothing, unless port49d restarts while the directory etcd is away. |
 | `marks.json` | Each broker, in its `broker.state_dir`. | The broker can't put back revocations that a restore lost. If no broker has its copy, make every revocation since the snapshot again. |
 | `witness.json` | Each broker, in its `broker.state_dir`. | The broker deletes all unspent tokens once, to be safe. People ask for a new one. |
 
@@ -63,6 +64,8 @@ shortest [`token_ttl`](config/policy.md#subjects-token_ttl).
 - **A broker that is behind** gives out tokens that expire too early, or at once. Those logins fail with `token_not_found`, and
   nothing else points at the clock. port49 can't see this.
 - **A broker that is ahead** gives out tokens that live too long. [port49_token_clock_skew](alerts.md#port49_token_clock_skew) tells you.
+- **A wrong clock** also moves the time from which a person's sign-in counts again after a logout record that could not be read: the broker that
+  replaces the record uses its own clock, so every broker's clock must agree.
 
 So alert on the servers' own time sync. With node_exporter, that is `node_timex_sync_status == 0` and
 `abs(node_timex_offset_seconds) > 1`.

@@ -303,3 +303,15 @@ func TestKeysStatusDevicesLimitsTheNeverSeenAddresses(t *testing.T) {
 		t.Fatalf("--csv must have all eight, got %d:\n%s", got, out)
 	}
 }
+
+// A version's state is the service's word: it is made safe like the fields around it.
+func TestKeysStatusPrintsAVersionsStateMadeSafe(t *testing.T) {
+	st := midRotation()
+	st.Keys[0].Versions[1].State = "old\x1b]0;t\x07\x1b[2J\nport49: forged line"
+	keyStub(t, 200, st)
+	code, out, errs := runKeys(t)
+	if code != 0 || !strings.Contains(out+errs, "version 2, old") || strings.ContainsAny(out+errs, "\x1b\x07") ||
+		strings.Contains(out+errs, "\nport49: forged line") {
+		t.Fatalf("exit %d\nstdout %q\nstderr %q", code, out, errs)
+	}
+}

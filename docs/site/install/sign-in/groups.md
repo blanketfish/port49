@@ -11,7 +11,7 @@ to name groups in the policy, however people sign in, and always with a [directo
 You need:
 
 - **The CA's certificate** that signs your directory servers' certificates.
-- **An account that port49 can search with.** It only reads.
+- **An account that port49 can search with.**
 - **The same name in both places.** A person signs in as `alice@example.com`, and exactly one directory entry must hold that name. port49 looks in
   `userPrincipalName`, and in another field if you set [`principal_attribute`](../../reference/config/port49d.md#broker-directory-principal_attribute).
 
@@ -19,15 +19,15 @@ You need:
 
 | Directory | [`mechanism`](../../reference/config/port49d.md#broker-directory-bind-mechanism) | Know this first |
 |---|---|---|
-| Windows AD | `gssapi` (a Kerberos keytab) | Refused if your servers enforce channel binding (`LdapEnforceChannelBinding = 2`). Then use `external`, a client certificate, over `ldap://` with `start_tls: true`. We tested Windows Server 2025 only. |
+| Windows AD | `gssapi` (a keytab) | Refused if your servers enforce channel binding (`LdapEnforceChannelBinding = 2`). Then use `external`, a client certificate, over `ldap://` with `start_tls: true`. We tested Windows Server 2025 only. |
 | Samba AD | `gssapi` | Needs `ldap server require strong auth = allow_sasl_over_tls` in Samba. `external` doesn't work. |
 | OpenLDAP | `external`, mapped by `olcAuthzRegexp` | Set `nested_groups: recursive`. With `in_chain`, nobody is in any group. |
 
-`simple`, a name and a password, works too. It is the weakest: the password is in a file on the broker.
+`simple`, a name and a password, works too. It is the weakest; the password is in a file on the broker.
 
 ## 2. Describe the directory
 
-On **every broker server**, add your directory to the config. This is an Active Directory with a Kerberos keytab:
+On **every broker server**, add your directory to the config, here Active Directory with a keytab:
 
 ```yaml title="port49-broker.yaml"
 broker:
@@ -48,8 +48,7 @@ broker:
 - [`servers`](../../reference/config/port49d.md#broker-directory-servers-uri): list more than one. The broker prefers its own
   [`site`](../../reference/config/port49d.md#broker-directory-servers-site), then the highest `priority`.
 - [`user_filter`](../../reference/config/port49d.md#broker-directory-user_filter): this one leaves out accounts disabled in Active Directory, so
-  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps its access. Untested: try it with one
-  account. With OpenLDAP, leave the line out.
+  disabling an account ends its port49 access within about 5 minutes. Without it, a disabled account keeps its access. An expired account keeps its access with or without this line: disable the account of someone who leaves. Untested: try it on one account. With OpenLDAP, leave the line out.
 - [`nested_groups`](../../reference/config/port49d.md#broker-directory-nested_groups): `in_chain` for Active Directory, `recursive`
   elsewhere, `direct` if no group holds another group.
 

@@ -471,6 +471,23 @@ func TestACommandWithNoWordsIsDenied(t *testing.T) {
 	}
 }
 
+// Arista EOS asks about a filter such as grep on its own, with the pipe token as the command. No permit and no pipe
+// entry allows it (docs/site/operate/policy/roles-scopes-grants.md says to use include).
+func TestAFilterAskedOnItsOwnIsDeniedWhateverTheRole(t *testing.T) {
+	b := testBlob(true, "r:permit **", "r:permit | **", "r:permit | grep **", "r:permit grep **")
+	b.Pipe = []string{"**"}
+	p := compileBlob(t, b)
+	for _, filter := range [][]string{{"grep -i version"}, {"redirect", "flash:/x.txt"}} {
+		raw := []string{"service=shell", "cmd=|"}
+		for _, a := range filter {
+			raw = append(raw, "cmd-arg="+a)
+		}
+		if o := p.Command(append(raw, "cmd-arg=<cr>")); o.Permit || o.Reason != decision.NoRuleMatched {
+			t.Errorf("%q: %+v", filter, o)
+		}
+	}
+}
+
 // A deny compares an argument both as received and trimmed, so whitespace
 // only ever makes a deny match more: `reload ` is still the deny's `reload`,
 // and the vector is left exactly as received.

@@ -227,8 +227,8 @@ func TestWhatLeadsToTheReferenceArrivesOnThePageForPeople(t *testing.T) {
 		has(LinksPath, "docs/site/"+m[1], m[2])
 	}
 	url := regexp.MustCompile(`https://blanketfish\.github\.io/port49/latest/(reference/[a-z0-9/-]+)/#([A-Za-z0-9_-]+)`)
-	// These two pages are written by hand.
-	hand := []string{"docs/site/reference/log-lines", "docs/site/reference/requirements", "docs/site/reference/health-checks"}
+	// These pages are written by hand.
+	hand := []string{"docs/site/reference/log-lines", "docs/site/reference/requirements", "docs/site/reference/health-checks", "docs/site/reference/threat-model"}
 	for _, dir := range []string{"deploy", "internal", "cmd", "clients", "packaging"} {
 		err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(p string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !slices.Contains([]string{".go", ".yaml", ".md", ".py", ".tpl", ".txt"}, filepath.Ext(p)) ||

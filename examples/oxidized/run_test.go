@@ -60,9 +60,20 @@ type scenario struct {
 	scope   string          // PORT49_SCOPE, when set
 	// known_hosts: the addresses it lists before the run, what the fake ssh does with
 	// an unknown one, and where runCase puts what it saw
-	seed      []string
+	seed []string
+	// seedKeys are known_hosts lines "host K", K naming one of the keys A, B, C made for the run;
+	// answers says which key the device at an address shows when the fake ssh visits it
+	seedKeys  []string
+	answers   map[string]string
+	noEOL     bool     // the seeded known_hosts ends without a newline
+	hashSeed  bool     // known_hosts is hashed (ssh-keygen -H -f) after seeding
+	seedRaw   []string // lines written to known_hosts as they are
+	readOnly  bool     // known_hosts is mode 0400 after seeding
+	lockDir   bool     // the folder of khPath cannot be written, so ssh-keygen -R fails
+	awkFails  bool     // the awk that takes a refused node out of router.db fails
 	sshNoSave bool
 	sshSleep  string // seconds the fake ssh sleeps, as sleep takes it
+	sshAfter  string // seconds it sleeps after it has saved the key
 	jobs      int    // OXIDIZED_HOSTKEY_JOBS, when set
 	budget    int    // OXIDIZED_HOSTKEY_BUDGET seconds, when set
 	sshBin    string // OXIDIZED_SSH, when set (the fake otherwise)
@@ -81,8 +92,9 @@ type sshResult struct {
 	calls      [][]string // one slice of arguments per ssh call
 	knownHosts string
 	khPath     string
-	order      []string // "mint" and "ssh", in the order the fakes ran
-	maxConc    int      // the most ssh calls running at once
+	keys       map[string]string // "A", "B", "C" to the key fields the run used
+	order      []string          // "mint" and "ssh", in the order the fakes ran
+	maxConc    int               // the most ssh calls running at once
 }
 
 // run runs the wrapper with a fake port49 that writes tsv to --out and exits
@@ -125,22 +137,84 @@ exit $FAKE_EXIT
 	}
 	// a fake ssh: it records its arguments and, like OpenSSH under accept-new, saves the
 	// host key it was pointed at into UserKnownHostsFile (unless the scenario says it cannot)
-	keyBase := filepath.Join(dir, "hostkey")
-	if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", keyBase).CombinedOutput(); err != nil {
-		t.Fatalf("ssh-keygen: %v: %s", err, out)
+	keyOf := map[string]string{}
+	if c.res != nil && c.res.keys != nil {
+		keyOf = c.res.keys // a second run of one test meets the same devices
 	}
-	pub, rerr := os.ReadFile(keyBase + ".pub")
-	if rerr != nil {
-		t.Fatal(rerr)
+	makeKey := func(letter, kind string) {
+		if keyOf[letter] != "" {
+			return
+		}
+		base := filepath.Join(dir, "hostkey"+letter)
+		// ssh-keygen -f names the file it writes; nothing here reads or writes a known_hosts
+		if out, err := exec.Command("ssh-keygen", "-q", "-t", kind, "-N", "", "-f", base).CombinedOutput(); err != nil {
+			t.Fatalf("ssh-keygen: %v: %s", err, out)
+		}
+		raw, err := os.ReadFile(base + ".pub")
+		if err != nil {
+			t.Fatal(err)
+		}
+		keyOf[letter] = strings.Join(strings.Fields(string(raw))[:2], " ")
 	}
-	keyFields := strings.Join(strings.Fields(string(pub))[:2], " ")
+	makeKey("A", "ed25519")
+	makeKey("B", "ed25519")
+	makeKey("C", "ed25519")
+	makeKey("D", "ecdsa")
+	keyFields := keyOf["A"]
+	if c.res != nil {
+		c.res.keys = keyOf
+	}
+	answers := filepath.Join(dir, "answers")
+	if err := os.MkdirAll(answers, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for addr, ks := range c.answers { // "D,A": the device prefers D when the client allows its type
+		var lines []string
+		for _, k := range strings.Split(ks, ",") {
+			lines = append(lines, keyOf[k])
+		}
+		if err := os.WriteFile(filepath.Join(answers, addr), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	khPath := filepath.Join(dir, "known_hosts")
 	var seeded strings.Builder
+	for _, l := range c.seedKeys {
+		f := strings.Fields(l)
+		seeded.WriteString(f[0] + " " + keyOf[f[1]] + "\n")
+	}
 	for _, a := range c.seed {
 		seeded.WriteString(a + " " + keyFields + "\n")
 	}
-	if err := os.WriteFile(khPath, []byte(seeded.String()), 0o600); err != nil {
-		t.Fatal(err)
+	for _, l := range c.seedRaw {
+		seeded.WriteString(l + "\n")
+	}
+	body := seeded.String()
+	if c.noEOL {
+		body = strings.TrimSuffix(body, "\n")
+	}
+	seedTo := firstNonEmpty(c.khPath, khPath)
+	if c.khPath == "" || len(c.seed)+len(c.seedKeys)+len(c.seedRaw) > 0 {
+		if err := os.WriteFile(seedTo, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if c.hashSeed { // -f names the test's own file
+			if out, err := exec.Command("ssh-keygen", "-H", "-f", seedTo).CombinedOutput(); err != nil {
+				t.Fatalf("ssh-keygen -H: %v: %s", err, out)
+			}
+		}
+		if c.readOnly {
+			if err := os.Chmod(seedTo, 0o400); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if c.lockDir {
+			d := filepath.Dir(seedTo)
+			if err := os.Chmod(d, 0o500); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(d, 0o700) })
+		}
 	}
 	sshLog := filepath.Join(dir, "ssh-calls")
 	conc := filepath.Join(dir, "conc")
@@ -158,7 +232,17 @@ rm -f "$FAKE_CONC/$$"
 kh=""
 for a in "$@"; do case $a in UserKnownHostsFile=*) kh=${a#UserKnownHostsFile=} ;; esac; done
 addr=${@: -2:1}
-if [ "$FAKE_SSH_SAVE" = 1 ]; then printf '%s %s\n' "$addr" "$FAKE_KEY" >> "$kh"; fi
+algos=""
+for a in "$@"; do case $a in HostKeyAlgorithms=*) algos=${a#HostKeyAlgorithms=} ;; esac; done
+key=$FAKE_KEY
+if [ -s "$FAKE_ANSWERS/$addr" ]; then
+  key=""
+  while read -r t k; do
+    if [ -z "$algos" ] || [[ ,$algos, == *,$t,* ]]; then key="$t $k"; break; fi
+  done < "$FAKE_ANSWERS/$addr"
+fi
+if [ "$FAKE_SSH_SAVE" = 1 ] && [ -n "$key" ]; then printf '%s %s\n' "$addr" "$key" >> "$kh" 2>/dev/null; fi
+sleep "${FAKE_SSH_AFTER:-0}"
 exit 255
 `
 	if err := os.WriteFile(fakeSSH, []byte(sshScript), 0o755); err != nil {
@@ -202,7 +286,7 @@ exit 255
 		"PORT49_BROKER_CA=/ca.pem", "PORT49_CERT=/w.pem", "PORT49_KEY=/w-key.pem", "OXIDIZED_NODES="+nodes,
 		"OXIDIZED_ROUTER_DB="+db, "OXIDIZED_REST="+srv.URL, "FAKE_TSV="+tsv, "FAKE_EXIT="+strconv.Itoa(exit),
 		"FAKE_WRITE="+fakeWrite, "FAKE_ARGS="+filepath.Join(dir, "args"), "OXIDIZED_SSH="+firstNonEmpty(c.sshBin, fakeSSH),
-		"OXIDIZED_KNOWN_HOSTS="+firstNonEmpty(c.khPath, khPath), "FAKE_TSV2="+c.tsv2, "FAKE_SSH_LOG="+sshLog, "FAKE_ORDER="+filepath.Join(dir, "order"), "FAKE_CONC="+conc, "FAKE_SSH_SLEEP="+c.sshSleep, "FAKE_KEY="+keyFields, "FAKE_SSH_SAVE="+map[bool]string{true: "0", false: "1"}[c.sshNoSave])
+		"OXIDIZED_KNOWN_HOSTS="+firstNonEmpty(c.khPath, khPath), "FAKE_TSV2="+c.tsv2, "FAKE_SSH_LOG="+sshLog, "FAKE_ORDER="+filepath.Join(dir, "order"), "FAKE_CONC="+conc, "FAKE_ANSWERS="+answers, "FAKE_SSH_SLEEP="+c.sshSleep, "FAKE_SSH_AFTER="+c.sshAfter, "FAKE_KEY="+keyFields, "FAKE_SSH_SAVE="+map[bool]string{true: "0", false: "1"}[c.sshNoSave])
 	if c.scope != "" {
 		cmd.Env = append(cmd.Env, "PORT49_SCOPE="+c.scope)
 	}
@@ -214,6 +298,21 @@ exit 255
 	}
 	if c.budget > 0 {
 		cmd.Env = append(cmd.Env, "OXIDIZED_HOSTKEY_BUDGET="+strconv.Itoa(c.budget))
+	}
+	if c.awkFails {
+		realAwk, err := exec.LookPath("awk")
+		if err != nil {
+			t.Skip("awk is not installed")
+		}
+		bin := filepath.Join(dir, "bin")
+		if err := os.MkdirAll(bin, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		fake := "#!/bin/sh\ncase \"$*\" in *\"NR == FNR\"*) exit 1 ;; esac\nexec " + realAwk + " \"$@\"\n"
+		if err := os.WriteFile(filepath.Join(bin, "awk"), []byte(fake), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cmd.Env = append(cmd.Env, "PATH="+bin+":"+os.Getenv("PATH"))
 	}
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
@@ -248,9 +347,9 @@ exit 255
 				c.res.calls = append(c.res.calls, strings.Fields(ln))
 			}
 		}
-		kh, _ := os.ReadFile(khPath)
+		c.res.khPath = firstNonEmpty(c.khPath, khPath)
+		kh, _ := os.ReadFile(c.res.khPath)
 		c.res.knownHosts = string(kh)
-		c.res.khPath = khPath
 		ord, _ := os.ReadFile(filepath.Join(dir, "order"))
 		c.res.order = strings.Fields(string(ord))
 		mx, _ := os.ReadFile(conc + ".max")
@@ -714,5 +813,404 @@ func TestANodeFirstSeenInTheSecondMintIsVisited(t *testing.T) {
 	}
 	if got := strings.Join(res.order, ","); got != "mint,ssh,ssh,mint,ssh" {
 		t.Fatalf("order %s", got)
+	}
+}
+
+// Host keys are filed under a node's name as well as its address (README, "If a backup is
+// missing"). hostFixture is leaf1 at 10.0.0.11 alone.
+const leaf1Only = "leaf1\t10.0.0.11\tarista_eos\tsvc-oxidized\tTOKENLEAF1\t2026-10-08T03:00:00Z\n"
+
+func leaf1At(addr string) string {
+	return strings.Replace(leaf1Only, "10.0.0.11", addr, 1)
+}
+
+// filedUnder returns the key letters known_hosts lists under host.
+func filedUnder(res *sshResult, host string) []string {
+	var got []string
+	for _, ln := range strings.Split(res.knownHosts, "\n") {
+		f := strings.Fields(ln)
+		if len(f) >= 3 && f[0] == host {
+			for k, v := range res.keys {
+				if v == f[1]+" "+f[2] {
+					got = append(got, k)
+				}
+			}
+		}
+	}
+	return got
+}
+
+func queuedLeaf1(calls []string) bool {
+	return strings.Contains(strings.Join(calls, ","), "PUT /node/next/leaf1")
+}
+
+func routerHasToken(t *testing.T, db string) bool {
+	t.Helper()
+	raw, _ := os.ReadFile(db)
+	return strings.Contains(string(raw), "TOKENLEAF1")
+}
+
+// A node with no key anywhere is a first contact: visited, and its key filed under both.
+func TestANewNodeIsFiledUnderItsNameAndAddress(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1Only, answers: map[string]string{"10.0.0.11": "A"}, res: res})
+	if code != 0 || !routerHasToken(t, db) || !queuedLeaf1(calls) {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+	if strings.Join(filedUnder(res, "node+leaf1"), "") != "A" || strings.Join(filedUnder(res, "10.0.0.11"), "") != "A" {
+		t.Fatalf("known_hosts:\n%s", res.knownHosts)
+	}
+}
+
+// A node that moves to a new address with the same key needs no hand work.
+func TestAMovedNodeWithTheSameKeyIsBackedUp(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1At("10.9.0.11"), seedKeys: []string{"node+leaf1 A", "10.0.0.11 A"},
+		answers: map[string]string{"10.9.0.11": "A"}, res: res})
+	if code != 0 || !routerHasToken(t, db) || !queuedLeaf1(calls) {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+	if strings.Join(filedUnder(res, "10.9.0.11"), "") != "A" {
+		t.Fatalf("known_hosts:\n%s", res.knownHosts)
+	}
+}
+
+// A node that moves to an address showing another key gets no token, and the log says what to run.
+func TestAMovedNodeShowingAnotherKeyGetsNoToken(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1At("10.9.0.11"), seedKeys: []string{"node+leaf1 A", "10.0.0.11 A"},
+		answers: map[string]string{"10.9.0.11": "B"}, res: res})
+	if code != 1 || routerHasToken(t, db) || queuedLeaf1(calls) {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+	for _, want := range []string{"leaf1: NOT backed up", "no password is given out", "10.9.0.11",
+		"\n    ssh-keygen -R node+leaf1 -f ", "run this on the backup server"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr lacks %q: %s", want, stderr)
+		}
+	}
+	if strings.Contains(stderr, "TOKEN") || strings.Contains(stderr, "-R 10.9.0.11") || strings.HasSuffix(strings.TrimSpace(stderr), ".") {
+		t.Errorf("the line gives one command, ending its own line, and no token: %s", stderr)
+	}
+	if len(filedUnder(res, "10.9.0.11")) != 0 {
+		t.Errorf("the stranger's key stays trusted at the address:\n%s", res.knownHosts)
+	}
+}
+
+// The editor lists another device at the address first, then moves leaf1 there: the address is
+// known, so the keys of the name and of the address are compared.
+func TestAnAddressAnotherDeviceHoldsGivesNoToken(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1At("203.0.113.9"),
+		seedKeys: []string{"node+leaf1 A", "10.0.0.11 A", "203.0.113.9 B", "mine B"}, answers: map[string]string{"203.0.113.9": "B"}, res: res})
+	if code != 1 || routerHasToken(t, db) || queuedLeaf1(calls) {
+		t.Fatalf("exit %d stderr %s calls %v ssh %v", code, stderr, calls, res.calls)
+	}
+	if !strings.Contains(stderr, "leaf1: NOT backed up") || !strings.Contains(stderr, "ssh-keygen -R node+leaf1 -f ") {
+		t.Fatalf("stderr %s", stderr)
+	}
+}
+
+// A replaced device: the run refuses it, the command in the line is run as written, and the next
+// run saves the new key.
+func TestAReplacedDeviceIsBackedUpAfterTheMessagesCommand(t *testing.T) {
+	res := &sshResult{}
+	seed := []string{"node+leaf1 A", "10.0.0.11 A"}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1At("10.9.0.11"), seedKeys: seed, answers: map[string]string{"10.9.0.11": "B"}, res: res})
+	if code != 1 || routerHasToken(t, db) || queuedLeaf1(calls) {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+	var cmdLine string
+	for _, ln := range strings.Split(stderr, "\n") {
+		if strings.HasPrefix(ln, "    ssh-keygen -R ") {
+			cmdLine = strings.TrimSpace(ln)
+		}
+	}
+	if !strings.HasPrefix(cmdLine, "ssh-keygen -R node+leaf1 -f ") || !strings.HasSuffix(cmdLine, res.khPath) {
+		t.Fatalf("the command is not the one for this file: %q", cmdLine)
+	}
+	if out, err := exec.Command("bash", "-c", cmdLine).CombinedOutput(); err != nil { // -f names the test's file
+		t.Fatalf("%s: %v: %s", cmdLine, err, out)
+	}
+	code, stderr, calls, db = runCase(t, scenario{tsv: leaf1At("10.9.0.11"), khPath: res.khPath, answers: map[string]string{"10.9.0.11": "B"}, res: res})
+	if code != 0 || !routerHasToken(t, db) || !queuedLeaf1(calls) || strings.Join(filedUnder(res, "node+leaf1"), "") != "B" {
+		t.Fatalf("exit %d stderr %s calls %v\n%s", code, stderr, calls, res.knownHosts)
+	}
+}
+
+// An address another device had: the device is asked again, and its own key replaces the old one.
+func TestAnAddressTheOldDeviceHadIsFixedByAskingAgain(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1At("203.0.113.9"),
+		seedKeys: []string{"node+leaf1 A", "10.0.0.11 A", "203.0.113.9 B", "gone B"}, answers: map[string]string{"203.0.113.9": "A"}, res: res})
+	if code != 0 || !routerHasToken(t, db) || !queuedLeaf1(calls) || strings.Join(filedUnder(res, "203.0.113.9"), "") != "A" {
+		t.Fatalf("exit %d stderr %s calls %v\n%s", code, stderr, calls, res.knownHosts)
+	}
+	if strings.Count(strings.Join(res.order, ","), "mint") != 2 {
+		t.Errorf("a run that asked mints again, so that no token is old: %v", res.order)
+	}
+}
+
+// A device with a new key type: it shows ed25519 first, and its name has the ecdsa key.
+func TestANewKeyTypeNeedsNoHandWork(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1At("10.9.0.11"), seedKeys: []string{"node+leaf1 D", "10.0.0.11 D"},
+		answers: map[string]string{"10.9.0.11": "A,D"}, res: res})
+	if code != 0 || !routerHasToken(t, db) || !queuedLeaf1(calls) || strings.Join(filedUnder(res, "10.9.0.11"), "") != "D" {
+		t.Fatalf("exit %d stderr %s calls %v\n%s", code, stderr, calls, res.knownHosts)
+	}
+	if len(res.calls) != 2 || !strings.Contains(strings.Join(res.calls[1], " "), "HostKeyAlgorithms=ecdsa-sha2-nistp256") {
+		t.Errorf("the second visit asks for the name's key type only: %v", res.calls)
+	}
+}
+
+// A moved node that does not answer stays as it is, with a line; nothing is filed for it, so the next
+// device at that address is not tied to it.
+func TestAMovedNodeThatDoesNotAnswerFilesNothingAndIsNamed(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, _, _ := runCase(t, scenario{tsv: leaf1At("10.0.0.13"), seedKeys: []string{"node+leaf1 A", "10.0.0.11 A"}, sshNoSave: true, res: res})
+	if code != 1 || !strings.Contains(stderr, "leaf1: no host key for 10.0.0.13 was saved") || len(filedUnder(res, "10.0.0.13")) != 0 {
+		t.Fatalf("exit %d stderr %s\n%s", code, stderr, res.knownHosts)
+	}
+	// leaf9 gets the address when it answers; leaf1's key is not filed under leaf9
+	leaf9 := strings.Replace(leaf1At("10.0.0.13"), "leaf1", "leaf9", 1)
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf9, khPath: res.khPath, answers: map[string]string{"10.0.0.13": "C"}, res: res})
+	if code != 0 || !routerHasToken(t, db) || strings.Join(filedUnder(res, "node+leaf9"), "") != "C" || strings.Join(filedUnder(res, "10.0.0.13"), "") != "C" {
+		t.Fatalf("exit %d stderr %s calls %v\n%s", code, stderr, calls, res.knownHosts)
+	}
+}
+
+func skipIfRoot(t *testing.T) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("root can write a read-only file")
+	}
+}
+
+// A known_hosts this user can't write: said, exit 1, the devices whose keys match are backed up,
+// and no first contact is accepted that can't be saved.
+func TestAReadOnlyKnownHostsIsSaidAndMatchingDevicesAreBackedUp(t *testing.T) {
+	skipIfRoot(t)
+	res := &sshResult{}
+	two := leaf1Only + "leaf2\t10.0.0.12\tarista_eos\tsvc-oxidized\tTOKENLEAF2\t2026-10-08T03:00:00Z\n"
+	code, stderr, calls, db := runCase(t, scenario{tsv: two, seedKeys: []string{"10.0.0.11 A"}, readOnly: true,
+		answers: map[string]string{"10.0.0.12": "A"}, res: res})
+	if code != 1 || !routerHasToken(t, db) || !queuedLeaf1(calls) {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+	for _, want := range []string{"can't be written by this user", "leaf2: no host key for 10.0.0.12 was saved"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr lacks %q: %s", want, stderr)
+		}
+	}
+	if len(filedUnder(res, "10.0.0.12")) != 0 {
+		t.Errorf("a key was accepted that could not be saved:\n%s", res.knownHosts)
+	}
+}
+
+// A refused node's address entry that ssh-keygen can't remove: its reason is said, only that node is left
+// out and gets no token, the others are backed up, and the run exits 1.
+func TestARefusalThatCannotRemoveTheAddressLeavesOutOnlyThatNode(t *testing.T) {
+	skipIfRoot(t)
+	two := leaf1At("203.0.113.9") + "leaf2\t10.0.0.12\tarista_eos\tsvc-oxidized\tTOKENLEAF2\t2026-10-08T03:00:00Z\n"
+	for name, c := range map[string]scenario{
+		"folder can't be written": {lockDir: true, seedKeys: []string{"node+leaf1 A", "203.0.113.9 B", "node+leaf2 A", "10.0.0.12 A"}},
+		"one line can't be read":  {seedKeys: []string{"node+leaf1 A", "203.0.113.9 B", "node+leaf2 A", "10.0.0.12 A"}, seedRaw: []string{"bogus no-such-type AAAA"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			kh := filepath.Join(t.TempDir(), "known_hosts")
+			c.tsv, c.khPath, c.res = two, kh, &sshResult{}
+			c.answers = map[string]string{"203.0.113.9": "B"}
+			code, stderr, calls, db := runCase(t, c)
+			raw, _ := os.ReadFile(db)
+			if code != 1 || strings.Contains(string(raw), "TOKENLEAF1") || queuedLeaf1(calls) || !strings.Contains(string(raw), "TOKENLEAF2") {
+				t.Fatalf("exit %d stderr %s calls %v router.db %q", code, stderr, calls, raw)
+			}
+			i := strings.Index(stderr, "the key saved for 203.0.113.9 can't be removed from "+kh+": ")
+			if i < 0 || strings.HasPrefix(strings.SplitN(stderr[i:], "\n", 2)[0][len("the key saved for 203.0.113.9 can't be removed from "+kh+": "):], "\n") ||
+				len(strings.SplitN(stderr[i:], "\n", 2)[0]) <= len("the key saved for 203.0.113.9 can't be removed from "+kh+": ") {
+				t.Fatalf("the reason is not said: %s", stderr)
+			}
+		})
+	}
+}
+
+// A refused node that can't be taken out of router.db: stop with 75, nothing replaced or queued.
+func TestARefusalThatCannotEditTheListStopsWith75(t *testing.T) {
+	res := &sshResult{}
+	two := leaf1Only + "leaf2\t10.0.0.12\tarista_eos\tsvc-oxidized\tTOKENLEAF2\t2026-10-08T03:00:00Z\n"
+	code, stderr, calls, db := runCase(t, scenario{tsv: two, awkFails: true, seedKeys: []string{"node+leaf1 A", "10.0.0.11 B", "10.0.0.12 B"},
+		answers: map[string]string{"10.0.0.11": "B"}, res: res})
+	if code != 75 || len(calls) != 0 || routerHasToken(t, db) || !strings.Contains(stderr, "can't be taken out of the list") {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+}
+
+// The count of skipped devices is still said when a node is refused too, and a refusal takes out
+// only its own node, whatever the names look like as numbers.
+func TestARefusalKeepsTheSkippedCountAndOnlyItsOwnNode(t *testing.T) {
+	res := &sshResult{}
+	tsv := "7e0\t203.0.113.9\tarista_eos\tsvc-oxidized\tTOKENX\t2026-10-08T03:00:00Z\n" +
+		"7\t10.0.0.12\tarista_eos\tsvc-oxidized\tTOKENSEVEN\t2026-10-08T03:00:00Z\n" +
+		"fw7\t10.0.0.77\tpaloalto_panos\tsvc-oxidized\tTOKENFW7\t2026-10-08T03:00:00Z\n"
+	code, stderr, calls, db := runCase(t, scenario{tsv: tsv, res: res,
+		seedKeys: []string{"node+7e0 A", "10.0.0.11 A", "203.0.113.9 B", "node+7 A", "10.0.0.12 A"}, answers: map[string]string{"203.0.113.9": "B"}})
+	raw, _ := os.ReadFile(db)
+	if code != 1 || strings.Contains(string(raw), "TOKENX") || !strings.Contains(string(raw), "TOKENSEVEN") {
+		t.Fatalf("exit %d stderr %s calls %v router.db %q", code, stderr, calls, raw)
+	}
+	if !strings.Contains(lastLine(stderr), "1 device(s) skipped") {
+		t.Fatalf("the count is lost: %s", stderr)
+	}
+}
+
+// A name of digits and dots is filed with a prefix, so that its entry never speaks for an address.
+func TestADigitNameIsFiledWithAPrefix(t *testing.T) {
+	res := &sshResult{}
+	tsv := strings.Replace(leaf1At("203.0.113.9"), "leaf1", "1001", 1)
+	code, stderr, calls, db := runCase(t, scenario{tsv: tsv, seedKeys: []string{"node+1001 A", "10.0.0.11 A", "203.0.113.9 B"},
+		answers: map[string]string{"203.0.113.9": "B"}, res: res})
+	if code != 1 || routerHasToken(t, db) || queuedLeaf1(calls) {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+	res = &sshResult{}
+	code, stderr, _, _ = runCase(t, scenario{tsv: strings.Replace(leaf1Only, "leaf1", "1001", 1), seedKeys: []string{"10.0.0.11 A"}, res: res})
+	if code != 0 || strings.Join(filedUnder(res, "node+1001"), "") != "A" || len(filedUnder(res, "1001")) != 0 {
+		t.Fatalf("exit %d stderr %s\n%s", code, stderr, res.knownHosts)
+	}
+}
+
+// An installation with address-only entries keeps working: the run files each key under the node's
+// name, with no visit and no hand work.
+func TestAnAddressOnlyEntryIsTakenOverUnderTheName(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1Only, seedKeys: []string{"10.0.0.11 A"}, res: res})
+	if code != 0 || !routerHasToken(t, db) || !queuedLeaf1(calls) || len(res.calls) != 0 {
+		t.Fatalf("exit %d stderr %s calls %v ssh %v", code, stderr, calls, res.calls)
+	}
+	if strings.Join(filedUnder(res, "node+leaf1"), "") != "A" {
+		t.Fatalf("known_hosts:\n%s", res.knownHosts)
+	}
+}
+
+// Two nodes behind one new address cause one visit.
+func TestTwoNodesAtOneNewAddressAreVisitedOnce(t *testing.T) {
+	res := &sshResult{}
+	two := leaf1Only + strings.Replace(leaf1Only, "leaf1", "leaf2", 1)
+	code, stderr, _, _ := runCase(t, scenario{tsv: strings.ReplaceAll(two, "TOKENLEAF1", "TOKENX"), answers: map[string]string{"10.0.0.11": "A"}, res: res})
+	if code != 0 || len(res.calls) != 1 {
+		t.Fatalf("exit %d stderr %s ssh %v", code, stderr, res.calls)
+	}
+}
+
+// A node named like an address is never filed by name: that entry would speak for the address.
+func TestANodeNamedLikeAnAddressIsNotFiledByName(t *testing.T) {
+	res := &sshResult{}
+	tsv := strings.Replace(leaf1Only, "leaf1", "10.7.7.7", 1)
+	code, stderr, _, _ := runCase(t, scenario{tsv: tsv, answers: map[string]string{"10.0.0.11": "A"}, res: res})
+	if code != 0 || len(filedUnder(res, "10.7.7.7")) != 0 || strings.Join(filedUnder(res, "node+10.7.7.7"), "") != "A" {
+		t.Fatalf("exit %d stderr %s\n%s", code, stderr, res.knownHosts)
+	}
+}
+
+// A known_hosts whose last line has no newline stays readable when keys are filed after it.
+func TestFilingAfterAnUnterminatedLineKeepsBothLines(t *testing.T) {
+	res := &sshResult{}
+	runCase(t, scenario{tsv: leaf1Only, seedKeys: []string{"10.0.0.11 A"}, noEOL: true, res: res})
+	if strings.Join(filedUnder(res, "node+leaf1"), "") != "A" || strings.Join(filedUnder(res, "10.0.0.11"), "") != "A" {
+		t.Fatalf("known_hosts:\n%s", res.knownHosts)
+	}
+}
+
+// Asking again counts against the host-key budget: with none left, the node is refused.
+func TestAskingAgainStopsWhenTheBudgetIsSpent(t *testing.T) {
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1At("10.9.0.11"), seedKeys: []string{"node+leaf1 D", "10.0.0.11 D"},
+		answers: map[string]string{"10.9.0.11": "A,D"}, budget: 1, sshAfter: "1.5", res: res})
+	if code != 1 || routerHasToken(t, db) || queuedLeaf1(calls) || len(res.calls) != 1 {
+		t.Fatalf("exit %d stderr %s calls %v ssh %v", code, stderr, calls, res.calls)
+	}
+	if !strings.Contains(stderr, "no time left to ask the device again") || strings.Contains(stderr, "is not the key at its address") {
+		t.Errorf("the line must say that nobody asked: %s", stderr)
+	}
+	if strings.Count(strings.Join(res.order, ","), "mint") != 2 {
+		t.Errorf("tokens must be minted again after a second ask: %v", res.order)
+	}
+}
+
+// Before an address entry goes, the other hosts of its line get a line of their own, so a name
+// that shared the line keeps its key.
+func TestAnAddressLineThatHeldANameKeepsTheName(t *testing.T) {
+	res := &sshResult{}
+	tsv := "leaf2\t10.0.0.11\tarista_eos\tsvc-oxidized\tTOKENLEAF2\t2026-10-08T03:00:00Z\n" + leaf1At("203.0.113.9")
+	code, stderr, calls, db := runCase(t, scenario{tsv: tsv, seedKeys: []string{"node+leaf1,10.0.0.11 A", "node+leaf2 C", "203.0.113.9 B"},
+		answers: map[string]string{"10.0.0.11": "B", "203.0.113.9": "B"}, res: res})
+	raw, _ := os.ReadFile(db)
+	if code != 1 || strings.Contains(string(raw), "TOKEN") || queuedLeaf1(calls) {
+		t.Fatalf("exit %d stderr %s calls %v router.db %q", code, stderr, calls, raw)
+	}
+	if strings.Join(filedUnder(res, "node+leaf1"), "") != "A" {
+		t.Fatalf("leaf1 lost its key:\n%s", res.knownHosts)
+	}
+}
+
+// A takeover that can't be written still backs the device up, and says so with exit 1.
+func TestATakeoverThatCannotBeWrittenIsSaidWithExit1(t *testing.T) {
+	skipIfRoot(t)
+	res := &sshResult{}
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1Only, seedKeys: []string{"10.0.0.11 A"}, readOnly: true, res: res})
+	if code != 1 || !routerHasToken(t, db) || !queuedLeaf1(calls) || !strings.Contains(stderr, "can't be written by this user") {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+}
+
+// The device shows its own key when asked again, but the old entry at the address can't be removed:
+// it gets no token, and the line is not the one that blames the address.
+func TestAnAskThatCannotReplaceTheEntryLeavesTheNodeOut(t *testing.T) {
+	skipIfRoot(t)
+	kh := filepath.Join(t.TempDir(), "known_hosts")
+	code, stderr, calls, db := runCase(t, scenario{tsv: leaf1At("203.0.113.9"), khPath: kh, lockDir: true,
+		seedKeys: []string{"node+leaf1 D", "203.0.113.9 B"}, answers: map[string]string{"203.0.113.9": "A,D"}, res: &sshResult{}})
+	if code != 1 || routerHasToken(t, db) || queuedLeaf1(calls) || !strings.Contains(stderr, "can't be removed from") ||
+		strings.Contains(stderr, "is not the key at its address") || !strings.Contains(stderr, "leaf1: NOT backed up in this run") {
+		t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+	}
+}
+
+func found(t *testing.T, kh, host string) string {
+	t.Helper()
+	out, _ := exec.Command("ssh-keygen", "-F", host, "-f", kh).Output() // -f: the test's file
+	return string(out)
+}
+
+// A device named like a real host leaves nothing the user's own ssh would trust under that name.
+func TestADeviceNamedLikeARealHostLeavesNoEntryForThatHost(t *testing.T) {
+	for name, hashed := range map[string]bool{"plain": false, "hashed": true} {
+		t.Run(name, func(t *testing.T) {
+			res := &sshResult{}
+			tsv := strings.Replace(leaf1Only, "leaf1", "git.example.com", 1)
+			// the host is known already, with a key of its own: the device is not refused for it
+			sc := scenario{tsv: tsv, answers: map[string]string{"10.0.0.11": "A"}, res: res}
+			if hashed {
+				sc.seedKeys, sc.hashSeed = []string{"git.example.com B"}, true
+			}
+			code, stderr, calls, db := runCase(t, sc)
+			if code != 0 || !routerHasToken(t, db) || len(calls) == 0 {
+				t.Fatalf("exit %d stderr %s calls %v", code, stderr, calls)
+			}
+			got := found(t, res.khPath, "git.example.com")
+			if hashed && !strings.Contains(got, res.keys["B"]) {
+				t.Errorf("the host's own entry is gone: %q", got)
+			}
+			if strings.Contains(got, res.keys["A"]) {
+				t.Errorf("the device's key is filed under the host's name: %q", got)
+			}
+			if !hashed && got != "" {
+				t.Errorf("ssh-keygen -F git.example.com finds %q", got)
+			}
+			if strings.Join(filedUnder(res, "node+git.example.com"), "") != "A" {
+				t.Errorf("not filed under its prefixed name:\n%s", res.knownHosts)
+			}
+		})
 	}
 }

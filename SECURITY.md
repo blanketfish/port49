@@ -30,4 +30,5 @@ protects, what an attacker gets from each part, what you must do yourself, and h
 
 ## Supported versions
 
-port49 is pre-release. Until the first beta, `v0.1.0`, fixes land on `main` only.
+Security fixes come in a new release, so run the newest one.
+[What the version numbers promise](https://blanketfish.github.io/port49/latest/reference/versions/).

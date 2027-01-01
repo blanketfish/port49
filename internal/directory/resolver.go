@@ -346,8 +346,17 @@ func (r *Resolver) verify(ctx context.Context, q lookup) (Answer, error) {
 	}
 	if g.Truncated {
 		r.M.DirectoryWalksTruncated.Inc()
-		r.sayOnce("truncated:"+id.DN, time.Hour, "directory: %s's group walk reached max_depth (%d); the groups "+
-			"found are used and the deeper ones are not", printsafe.Line(id.DN, 200), r.Cfg.MaxDepth)
+		if g.AtNodes {
+			r.sayOnce("truncated:"+id.DN, time.Hour, "directory: %s's group walk reached the limit of %d groups; the "+
+				"groups found are used and the others are not: a deny or limit given through another group may be "+
+				"missing; narrow groups_base_dn or group_filter so that fewer groups match", printsafe.Line(id.DN, 200),
+				maxWalkNodes)
+		} else {
+			r.sayOnce("truncated:"+id.DN, time.Hour, "directory: %s's group walk reached max_depth (%d); the groups "+
+				"found are used and the deeper ones are not: a deny or limit given through a deeper group may be "+
+				"missing; raise max_depth, or make the person a direct member of the group",
+				printsafe.Line(id.DN, 200), r.Cfg.MaxDepth)
+		}
 	}
 	if g.Loops > 0 {
 		r.sayOnce("revisits:"+id.DN, time.Hour, "directory: %s's group walk had %d revisits (loops or diamonds); "+
@@ -356,12 +365,14 @@ func (r *Resolver) verify(ctx context.Context, q lookup) (Answer, error) {
 	if len(g.Ambiguous) > 0 {
 		r.noteAmbiguous(g.Ambiguous...)
 		r.sayOnce("names:"+strings.Join(g.Ambiguous, ","), time.Hour, "directory: group name(s) %s are shared by "+
-			"two or more groups under %s; a subject naming one matches no one (use its DN)",
+			"two or more groups under %s; a subject naming one gives no access, and only one that does nothing but deny or "+
+			"limit still applies: a deny given any other way may be missing, so name the group by its full DN",
 			printsafe.Line(strings.Join(g.Ambiguous, ", "), 400), r.Cfg.GroupsBaseDN)
 	}
 	if len(g.Unfound) > 0 {
 		r.sayOnce("unfound:"+strings.Join(g.Unfound, ","), time.Hour, "directory: group name(s) %s matched no group "+
-			"under %s by %s when checked for uniqueness; a subject naming one matches no one until it does",
+			"under %s by %s when checked for uniqueness; a subject naming one gives no access until it does, and only one "+
+			"that does nothing but deny or limit still applies: a deny given any other way may be missing, so name the group by its full DN",
 			printsafe.Line(strings.Join(g.Unfound, ", "), 400), r.Cfg.GroupsBaseDN, r.Cfg.GroupNameAttribute)
 	}
 	if q.mapKey != "" && !slices.Contains(keys, q.mapKey) {
@@ -369,7 +380,7 @@ func (r *Resolver) verify(ctx context.Context, q lookup) (Answer, error) {
 		slices.Sort(keys)
 	}
 	m := store.Membership{Principal: id.Principal, DN: id.DN, EntryID: id.EntryID, Username: id.Username,
-		GroupDNs: g.DNs, GroupNames: g.Names, MapKeys: keys, VerifiedAt: r.Now(), Server: srv.Label(), Site: srv.Site}
+		GroupDNs: g.DNs, GroupNames: g.Names, DroppedNames: slices.Concat(g.Ambiguous, g.Unfound), MapKeys: keys, VerifiedAt: r.Now(), Server: srv.Label(), Site: srv.Site}
 	sctx, cancel := r.storeCtx(ctx)
 	defer cancel()
 	if err := r.Store.PutMembership(sctx, m, r.TTL()); err != nil {

@@ -9,14 +9,10 @@ three-member etcd.
 
 You need everything on [Before you start](https://blanketfish.github.io/port49/latest/install/), above all [the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates).
 
-Run every command where you run `kubectl` and `helm`, in the `port49` folder from step 1. The examples use the namespace `port49`, the release
+Run the commands **where you run kubectl and helm**, in the `port49` folder from step 1. The examples use the namespace and release
 name `port49`, and `port49-etcd` for etcd.
 
-Run the commands **where you run kubectl and helm**.
-
 ## 1. Get the software
-
-You need the chart, from the repository, and the `port49d` program on this computer, to make keys. The cluster pulls the image itself.
 
 1. Get the release:
 
@@ -24,15 +20,18 @@ You need the chart, from the repository, and the `port49d` program on this compu
     git clone https://github.com/blanketfish/port49.git && cd port49
     git checkout v<version>
     ```
-2. Download `port49-server_<version>_linux_<arch>.tar.gz` from the [GitHub release](https://github.com/blanketfish/port49/releases),
-   unpack `port49d` from it, and put it in your `PATH`.
-3. Check that port49's release workflow built the image. This needs the `gh` CLI, logged in to GitHub:
+2. Download `port49-server_<version>_linux_<arch>.tar.gz` from the [GitHub release](https://github.com/blanketfish/port49/releases) into this folder.
+3. Check that port49's release workflow built it, and the image from the source you have. This needs the `gh` CLI, logged in to GitHub:
 
     ```sh title="Where you run kubectl and helm"
-    gh attestation verify oci://ghcr.io/blanketfish/port49:<version> --repo blanketfish/port49
+    gh attestation verify port49-server_<version>_linux_<arch>.tar.gz --repo blanketfish/port49 \
+      --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version>
+    gh attestation verify oci://ghcr.io/blanketfish/port49:<version> --repo blanketfish/port49 \
+      --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version> \
+      --source-digest "$(git rev-parse HEAD)"
     ```
 
-    **You should see:** `Verification succeeded`.
+    **You should see:** `Verification succeeded`, twice. Then unpack `port49d` and put it in your `PATH`.
 4. Make both namespaces. The chart prepares its volumes as root, so its namespace must allow the Pod Security level `baseline`. In a
    `restricted` one, no pod starts:
 
@@ -48,6 +47,7 @@ etcd is port49's database. It holds revocations, second factors and open session
 three-member example in `examples/etcd/`. Never use the cluster's own etcd.
 
 etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk): on a slow one, logins fail in bursts.
+[Close etcd's and the metrics ports](https://blanketfish.github.io/port49/latest/reference/threat-model/#your-part) with a NetworkPolicy. Fill in `examples/network-policy.yaml`.
 
 1. Put the certificates in a Secret. They are on this computer in `~/port49-pki`, a folder that only you can read:
 
@@ -172,7 +172,7 @@ If they sign in with OIDC or a directory password, make the issuing CA with
 port49d key issuing-ca new | kubectl -n port49 create -f -
 ```
 
-Run it once. If the Secret exists already, `kubectl` refuses, and that is right.
+`kubectl` refuses if the Secret exists already.
 
 ### Check them
 
@@ -181,6 +181,9 @@ kubectl -n port49 get secret
 ```
 
 **You should see:** all six, and `port49-sign-in-ca` or `port49-issuing-ca` if you made it. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
+
+!!! warning "First copy the CAs' keys to offline storage"
+    Copy `etcd-ca-key.pem`, `broker-ca-key.pem` and `root-key.pem`, if they are here: you need them to renew certificates. Delete the keys in `~/port49-pki` once [backups](https://blanketfish.github.io/port49/latest/install/backups/) run.
 
 ## 4. Write the config
 
@@ -324,7 +327,7 @@ until the roles are in and etcd's login check is on.
     ```sh title="Where you run kubectl and helm"
     { echo 'policy: |'; sed 's/^/  /' policy.yaml; echo 'inventory: |'; sed 's/^/  /' inventory.yaml; } >> values.yaml
     ```
-2. Install the chart. It has no check of its own before the start: a config that port49 refuses shows as a pod that keeps restarting.
+2. Install the chart. A config that port49 refuses shows as a pod that keeps restarting.
 
     !!! warning "Keep `externalTrafficPolicy: Local`, the chart's default"
         port49d knows a device by its source address. With `Cluster` it sees the cluster's address instead, and every login fails. We haven't
@@ -341,8 +344,7 @@ until the roles are in and etcd's login check is on.
     kubectl -n port49 get pods,services
     ```
 
-    **You should see:** four pods, all `1/1`, and an external address for `port49-port49d` and `port49-broker`. With OIDC or a directory
-    password, step 7 checks the issuing CA.
+    **You should see:** four pods, all `1/1`, and an external address for `port49-port49d` and `port49-broker`.
 4. Give your devices the external address of `port49-port49d`, never a node's. Give the broker's address the name that is in its
    certificate. We haven't tested the broker's `LoadBalancer`. An ingress works only if it
    passes TLS through.
@@ -351,7 +353,7 @@ If a pod doesn't start, see [port49 won't start](https://blanketfish.github.io/p
 
 ## 7. Make the issuing CA
 
-Only for OIDC and a directory password, which have `issuance: {}` in step 4. The brokers sign people's certificates with this CA. You made it in step 3. Check both brokers:
+Only for OIDC and a directory password, which have `issuance: {}` in step 4. The brokers sign people's certificates with this CA. Check both brokers:
 
 ```sh title="Where you run kubectl and helm"
 kubectl -n port49 logs port49-broker-0 | grep 'issuing as'
@@ -403,7 +405,7 @@ When you need it: [more servers](https://blanketfish.github.io/port49/latest/ins
   workload that sets `job` to `port49d`, `port49-broker` and, if it runs, `port49-inventory`. Both need the Prometheus Operator's CRDs, and
   `prometheusRule.labels` must be the ones your Prometheus selects on. The metrics ports (9049, 9050 and 9051)
   listen on every pod address: admit only your Prometheus and the kubelet with a NetworkPolicy. The chart
-  renders none.
+  renders none, and `examples/network-policy.yaml` is one to fill in.
 - **Devices from NetBox or Nautobot.** `inventoryService.sync` adds port49-inventory, and port49d and the brokers take their devices from it
   in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/)
   has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can
@@ -479,20 +481,32 @@ git fetch --tags
 git checkout v<version>
 ```
 
+Download `port49-server_<version>_linux_<arch>.tar.gz` into the same folder too, if step 3 applies. Then check that port49's release workflow built both the
+archive and the image, and the image from the source you have. This needs the `gh` CLI, logged in to GitHub:
+
+```sh title="Where you run kubectl and helm"
+gh attestation verify oci://ghcr.io/blanketfish/port49:<version> --repo blanketfish/port49 \
+  --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version> \
+  --source-digest "$(git rev-parse HEAD)"
+gh attestation verify port49-server_<version>_linux_<arch>.tar.gz --repo blanketfish/port49 \
+  --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version>
+```
+
+**You should see:** `Verification succeeded` for each.
+
 ## 2. Take a snapshot
 
-[Save etcd](https://blanketfish.github.io/port49/latest/install/backups/). Then compare the values in use with your `values.yaml`, and note the revision to go back to:
+[Save etcd](https://blanketfish.github.io/port49/latest/install/backups/). Then save the values in use, and compare them with your `values.yaml`:
 
 ```sh title="Where you run kubectl and helm"
 helm -n port49 get values port49 > values-before.yaml
-helm -n port49 history port49
 ```
 
 ## 3. Apply the etcd roles when the release notes say so
 
 Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. The chart doesn't apply them for you.
 
-1. Install the new `port49d` where you run `kubectl`, and make `roles.sh` with
+1. Unpack the new `port49d` from step 1 into your `PATH`, and make `roles.sh` with
    [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in point 1 of
    [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
 2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#make-room-containers-helm), and run the file in it as etcd's root. `already exists` errors are normal:
@@ -533,13 +547,20 @@ Then [check that everything is healthy](https://blanketfish.github.io/port49/lat
 
 ## 5. Go back if the new version won't start
 
-Roll back to the revision you noted, and check out the old release. Don't roll back past a
-[rotation of the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/): the old revision names a key that is gone. We haven't tested going back.
+Install the old release's chart with the `values.yaml` you have now, so today's policy and keys stay in force. If the release notes say that the encryption key
+changed, follow them instead. We haven't tested going back.
 
 ```sh title="Where you run kubectl and helm"
-helm -n port49 rollback port49 <revision>
 git checkout v<old-version>
+helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
+kubectl -n port49 get pods
 ```
+
+If Helm or a pod's log refuses a setting, take that one out of `values.yaml`, as it was in `values-before.yaml`, and run `helm upgrade` again. A pod that keeps failing after that
+still has the new version: delete it, and Kubernetes makes it again with the old one.
+
+!!! warning "Don't use `helm rollback`"
+    It brings back the old values, with every person and every key you have taken out since.
 
 ## 6. Keep a login from dropping during a rollout
 

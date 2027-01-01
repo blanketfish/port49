@@ -533,6 +533,10 @@ func TokenIndex(t *testing.T, newStore func() store.Store, now time.Time) {
 	if got, _ := s.TokensByPrincipal(ctx, "user:carol@example.com"); len(got) != 0 {
 		t.Fatalf("a principal with no token: %v", got)
 	}
+	// Every principal that holds a token, once, sorted.
+	if got, err := s.TokenPrincipals(ctx); err != nil || len(got) != 2 || got[0] != alice || got[1] != bob {
+		t.Fatalf("the principals with a token: %v %v", got, err)
+	}
 
 	// A certificate key with no issuer or no serial names no certificate,
 	// as IndexContext reads it: indexed, every such login would share it. A
@@ -1142,6 +1146,7 @@ func Run(t *testing.T, b Backend) {
 		{"MembershipPrincipalsListsTheLive", MembershipPrincipalsListsTheLive},
 		{"MembershipSealsListsTheLive", MembershipSealsListsTheLive},
 		{"MembershipExpires", MembershipExpires},
+		{"MembershipKeepsItsDroppedNames", MembershipKeepsItsDroppedNames},
 		{"MembershipForgetRemovesThePin", MembershipForgetRemovesThePin},
 		{"MembershipForgetBeatsAnInFlightVerification", MembershipForgetBeatsAnInFlightVerification},
 		{"MembershipKeyClaimedInEitherOrderIsAmbiguous", MembershipKeyClaimedInEitherOrderIsAmbiguous},

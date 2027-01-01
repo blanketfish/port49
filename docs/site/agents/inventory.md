@@ -42,6 +42,7 @@ a second list with requests of their own.
 - NetBox by default, and Nautobot, don't send a refused or lost delivery again. The scheduled sync picks the change up.
 - For virtual machines, add their object type. A renamed region, a site that moves to another region and a region that moves under another parent
   change no device, so no device webhook fires. The scheduled sync picks them up, or add `dcim.site`, `dcim.region` and `dcim.sitegroup`.
+- The webhook listener takes 256 connections, 64 from one address. Many workers or a proxy in front of the source share their address's 64; the next connection from it is closed and counted in `port49_connections_refused_total`, and the change waits for the next sync.
 - The shipped `compose.inventory.yaml` publishes only the metrics port, and the Helm chart's Service has only the API port. A webhook port there needs
   a change of your own, and isn't tested.
 
@@ -257,16 +258,17 @@ The service lets 3 devices through in an hour
 applies. Later changes to it are held with it. The alert
 [`port49_inventory_changes_held`](../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
 
-**What counts as a change:** another TACACS+ key, a move between TCP and TLS, and an address change where a device had IPv4 addresses and keeps none of them, or the
-same for IPv6. Taking wrong IPv6 addresses away again counts too.
+**What counts as a change:** another TACACS+ key, a move between TCP and TLS, a device that loses an address it had, and a device whose first address, the one `port49 ssh`
+connects to, is another, also by an added address that comes first. The same addresses in another order are no change. An exchange of addresses between devices counts. Changes over several syncs count together within the hour. A device that goes from
+a platform port49 knows to another one counts against [`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent), with the devices that lose an attribute the policy uses.
 
 **What doesn't count:**
 
 - A new version of the same key, and a key set that accepts every key of the old one under the same `secret_ref`. So you can move a site without failed
   logins: list the old key under `accept` in the new key set first.
 - An edit of `key_groups` in the policy, in the service. port49d and `port49 policy diff` refuse that one.
-- A device that keeps an address but loses the one it connects from. Its logins fail. port49 can't tell which address a device connects from.
-- A device that gets one more address that sorts before the others. [`port49 ssh`](../reference/commands/port49.md#port49-ssh) then connects to that one.
+- A device that gets one more address after its first one, or an IPv6 address after its IPv4 one.
+- A new site or role, a new device, and a platform that was unknown and is known now.
 
 **A key that comes from the address:** if a device's key comes from a `key_groups` match on its address, an address change would give it another key too. port49 then keeps the old address and the old record together, whole, since the old address needs the old values.
 

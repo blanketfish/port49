@@ -34,12 +34,12 @@
 #
 # Exit: 0 every node minted and queued; 1 some node not permitted, left out of
 # the output, or skipped here for a platform with no model (add it to OXIDIZED_MODELS) or an unsafe name, or a node whose host key
-# could not be saved (a line on stderr says which, and the rest are queued), or, with PORT49_SCOPE, a sweep
+# could not be saved, is not the key filed for its name, or whose old key can't be removed (a line on stderr says which, and the rest are queued), or, with PORT49_SCOPE, a sweep
 # a final broker answer stopped (the pages before it are queued, the rest absent
 # until a later run); 75 the broker did not answer
 # in time (or could not establish the certificate's revocation status: a stale
 # CRL, an OCSP responder down), the output could not be written, files cannot be made beside
-# router.db, another run holds the lock, or Oxidized refused a request (the
+# router.db, a refused node cannot be taken out of router.db, another run holds the lock, or Oxidized refused a request (the
 # nodes minted before it are queued; with none, Oxidized was left as it was:
 # try the next window); 77 nothing minted until someone acts (an expired
 # certificate, a revoked principal, every node denied, a scope that selects
@@ -183,8 +183,9 @@ mint_nodes
 # key is saved at key exchange, before authentication, and the flags stop every method that
 # would sign or send, so no credential leaves this host (L90 c: no port49d record). The line
 # ignores the user's ssh config (-F /dev/null), as the measured line did. A node already
-# listed is never visited (a changed key stays refused), and StrictHostKeyChecking=no is
-# never used.
+# listed is not visited (a changed key stays refused), unless its address's key is not one of
+# its name's: it is then asked once more, into a file of its own, for a key of the types filed
+# under its name (looks_again). StrictHostKeyChecking=no is never used.
 # The addresses come from the mint, so the sweep follows a first mint; tokens must not age
 # through it, so a run that visited any node mints again after it and uses that mint. The
 # visits run OXIDIZED_HOSTKEY_JOBS at a time (default 32), and no visit starts after
@@ -196,17 +197,125 @@ hostkey_jobs=${OXIDIZED_HOSTKEY_JOBS:-32}
 hostkey_budget=${OXIDIZED_HOSTKEY_BUDGET:-600}
 sweep_unsaved=0
 visited=0
-seen_addrs=" "
+seen_nodes=" "
+refused_nodes=()
 
-# sweep_pass visits the nodes of $db whose key is not in known_hosts and whose address no earlier
-# pass looked at, in parallel, and names each one whose key is still absent.
+# Each node's keys are filed in known_hosts under its name as well as its address, so a device that
+# moves to a new address is checked against its own key. A node whose name's keys and address's keys
+# share none is given no token. ssh and ssh-keygen do the key work; this only copies and compares.
+
+# filed prints the keys, "type key", that known_hosts has under a name or an address.
+filed() { ssh-keygen -F "$1" -f "$known_hosts" 2>/dev/null | awk '$1 !~ /^[#@]/ { print $2, $3 }' | sort -u; }
+
+# file_keys FROM TO files the keys known under FROM under TO too. A known_hosts this user can't write
+# is said, and the run exits 1; the devices whose keys already match are still backed up.
+file_keys() {
+  local keys
+  keys=$(filed "$1" | sed "s/^/$2 /")
+  [ -n "$keys" ] || return 0
+  if [ -s "$known_hosts" ] && [ -n "$(tail -c1 "$known_hosts")" ]; then keys=$'\n'$keys; fi
+  if ! { printf '%s\n' "$keys" >>"$known_hosts"; } 2>/dev/null; then
+    echo "port49-oxidized-run: $known_hosts can't be written by this user, so a key was not filed under $2. Make the file writable for this user. Devices whose keys already match are backed up" >&2
+    sweep_unsaved=1
+    return 1
+  fi
+}
+
+# known_name is the name a node's keys are filed under. Every name gets the prefix "node+", which no
+# device name can hold, so an entry made here never speaks for a host or an address the user's own
+# ssh knows: a device named like a real host would otherwise be trusted under that host's name.
+known_name() { printf 'node+%s' "${1,,}"; }
+
+# forget ADDR removes the address's entries. A line that holds a name and the address together
+# ("name,address key") goes whole with ssh-keygen -R, so the other hosts of such a line get a line of
+# their own first. It says why it can't.
+forget() {
+  local others err
+  others=$(awk -v a="$1" '$1 ~ /,/ && $1 !~ /^[|@#]/ { n = split($1, h, ","); hit = 0
+    for (i = 1; i <= n; i++) if (h[i] "" == a "") hit = 1
+    if (hit) for (i = 1; i <= n; i++) if (h[i] "" != a "") print h[i], $2, $3 }' "$known_hosts")
+  if [ -n "$others" ] && ! { printf '\n%s\n' "$others" >>"$known_hosts"; } 2>/dev/null; then
+    echo "port49-oxidized-run: the key saved for $1 can't be removed from $known_hosts: the file can't be written" >&2
+    sweep_unsaved=1
+    return 1
+  fi
+  if ! err=$(ssh-keygen -R "$1" -f "$known_hosts" 2>&1 >/dev/null); then
+    echo "port49-oxidized-run: the key saved for $1 can't be removed from $known_hosts: $(printf '%s' "$err" | grep -v '^# Host' | head -1 | tr -d '\r' | tr -c '[:print:]' '?')" >&2
+    sweep_unsaved=1
+    return 1
+  fi
+}
+
+# looks_again NAME ADDR asks the device at ADDR once more for a key of the types filed under NAME,
+# into a file of its own, and files it under ADDR in place of what is there if it is one of NAME's:
+# the entry may be of the device that had the address before, or of another key type. The visit
+# counts against the host-key budget, which the visits do not share: a run can take twice it. It
+# returns 2 when there is no time left to ask, and 3 when the address's entry could not be removed.
+looks_again() {
+  local name=$1 addr=$2 fresh algos left ok=1
+  [[ $addr =~ ^[0-9A-Fa-f:.]+$ ]] || return 1
+  left=$((hk_deadline - SECONDS))
+  [ "$left" -gt 0 ] || return 2
+  visited=1 # a run that asked mints again afterwards, so that no token is old
+  algos=$(filed "$name" | awk '{ print ($1 == "ssh-rsa") ? "rsa-sha2-512,rsa-sha2-256,ssh-rsa" : $1 }' | paste -sd, -)
+  fresh=$(mktemp "${routerdb}.key.XXXXXX") || return 1
+  timeout "$((left < 60 ? left : 60))" "$ssh_bin" "${sweep_args[@]}" -o UserKnownHostsFile="$fresh" -o HostKeyAlgorithms="$algos" \
+    -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o PreferredAuthentications=none \
+    -o PubkeyAuthentication=no -o IdentityAgent=none -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+    -- "$addr" exit </dev/null >/dev/null 2>&1 || true
+  if [ -n "$(comm -12 <(filed "$name") <(known_hosts=$fresh; filed "$addr"))" ]; then
+    if forget "$addr"; then
+      file_keys "$name" "$addr" && ok=0
+    else
+      ok=3
+    fi
+  fi
+  rm -f "$fresh"
+  return $ok
+}
+
+# agree files the keys of an address under the node's name when the name has none, and refuses the
+# node when the name's keys and the address's keys share none, even when the device is asked again.
+agree() {
+  local node=$1 name=$2 addr=$3 q asked=0
+  [ -n "$name" ] || return 0
+  if [ -z "$(filed "$name")" ]; then
+    file_keys "$addr" "$name" || true
+  elif [ -z "$(comm -12 <(filed "$name") <(filed "$addr"))" ]; then
+    looks_again "$name" "$addr" && return 0 || asked=$?
+    refused_nodes+=("$node")
+    sweep_unsaved=1
+    case $asked in
+    2)
+      echo "port49-oxidized-run: $node: NOT backed up in this run, and no password is given out for it. Its address $addr has another device's key, and there was no time left to ask the device again (OXIDIZED_HOSTKEY_BUDGET, ${hostkey_budget}s). The next run asks it" >&2
+      forget "$addr" || true
+      ;;
+    3)
+      echo "port49-oxidized-run: $node: NOT backed up in this run, and no password is given out for it (the line above says why the old key at its address can't be removed)" >&2
+      ;;
+    *)
+      q=$(printf '%q' "$known_hosts")
+      printf '%s\n' "port49-oxidized-run: $node: NOT backed up, and no password is given out for it. The SSH key saved for $node is not the key at its address $addr, so the address may belong to another device. Check the address in your inventory. If the device really was replaced, run this on the backup server, and the next run saves the new key:" "    ssh-keygen -R $name -f $q" >&2
+      forget "$addr" || true # so that the next run visits it afresh; the node is out of the list either way
+      ;;
+    esac
+  fi
+}
+
+# sweep_pass visits the addresses of $db's nodes that known_hosts lacks, in parallel, and then
+# files and compares each node's keys.
 sweep_pass() {
-  local node addr i left tool start
-  local unknown_nodes=() unknown_addrs=() not_reached=()
+  local node addr i left tool start name
+  local unknown_nodes=() unknown_addrs=() visit_addrs=() not_reached=()
+  hk_deadline=$((SECONDS + hostkey_budget))
   while IFS=$'\t' read -r node addr _; do
-    case $seen_addrs in *" $addr "*) continue ;; esac
-    seen_addrs+="$addr "
-    if ssh-keygen -F "$addr" -f "$known_hosts" >/dev/null 2>&1; then continue; fi
+    case $seen_nodes in *" $node=$addr "*) continue ;; esac
+    seen_nodes+="$node=$addr "
+    name=$(known_name "$node")
+    if ssh-keygen -F "$addr" -f "$known_hosts" >/dev/null 2>&1; then
+      agree "$node" "$name" "$addr"
+      continue
+    fi
     if [[ ! $addr =~ ^[0-9A-Fa-f:.]+$ ]]; then
       echo "port49-oxidized-run: $node: the address is not an IP literal, so no host key is saved for it; Oxidized will refuse the node" >&2
       sweep_unsaved=1
@@ -214,6 +323,7 @@ sweep_pass() {
     fi
     unknown_nodes+=("$node")
     unknown_addrs+=("$addr")
+    case " ${visit_addrs[*]-} " in *" $addr "*) ;; *) visit_addrs+=("$addr") ;; esac
   done <"$db"
   [ "${#unknown_addrs[@]}" -gt 0 ] || return 0
   for tool in ssh-keygen timeout "$ssh_bin"; do
@@ -227,27 +337,31 @@ sweep_pass() {
     exit 75
   fi
   start=$SECONDS
-  for i in "${!unknown_addrs[@]}"; do
+  for i in "${!visit_addrs[@]}"; do
     left=$((hostkey_budget - (SECONDS - start)))
     if [ "$left" -le 0 ]; then
-      not_reached+=("$i")
+      not_reached+=("${visit_addrs[$i]}")
       continue
     fi
     while [ "$(jobs -rp | wc -l)" -ge "$hostkey_jobs" ]; do wait -n || true; done
     timeout "$((left < 60 ? left : 60))" "$ssh_bin" "${sweep_args[@]}" -o UserKnownHostsFile="$known_hosts" \
       -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o PreferredAuthentications=none \
       -o PubkeyAuthentication=no -o IdentityAgent=none -o IdentitiesOnly=yes -o ConnectTimeout=15 \
-      -- "${unknown_addrs[$i]}" exit </dev/null >/dev/null 2>&1 &
+      -- "${visit_addrs[$i]}" exit </dev/null >/dev/null 2>&1 &
     visited=1
   done
   wait || true
   for i in "${!unknown_addrs[@]}"; do
     addr=${unknown_addrs[$i]}
-    if ! ssh-keygen -F "$addr" -f "$known_hosts" >/dev/null 2>&1; then
-      if [[ " ${not_reached[*]-} " == *" $i "* ]]; then
-        echo "port49-oxidized-run: ${unknown_nodes[$i]}: not reached within the ${hostkey_budget}s host-key budget; no key saved, retried at the next window; Oxidized will refuse the node until then" >&2
+    node=${unknown_nodes[$i]}
+    name=$(known_name "$node")
+    if ssh-keygen -F "$addr" -f "$known_hosts" >/dev/null 2>&1; then
+      agree "$node" "$name" "$addr"
+    else
+      if [[ " ${not_reached[*]-} " == *" $addr "* ]]; then
+        echo "port49-oxidized-run: $node: not reached within the ${hostkey_budget}s host-key budget; no key saved, retried at the next window; Oxidized will refuse the node until then" >&2
       else
-        echo "port49-oxidized-run: ${unknown_nodes[$i]}: no host key for $addr was saved to $known_hosts; Oxidized will refuse the node" >&2
+        echo "port49-oxidized-run: $node: no host key for $addr was saved to $known_hosts; Oxidized will refuse the node" >&2
       fi
       sweep_unsaved=1
     fi
@@ -262,6 +376,21 @@ if [ "$visited" -eq 1 ]; then
   sweep_pass
 fi
 
+# A refused node gets no token: drop it from router.db. If that can't be done, stop before any
+# token is given out.
+if [ "${#refused_nodes[@]}" -gt 0 ]; then
+  if ! kept=$(printf '%s\n' "${refused_nodes[@]}" | awk -F'\t' 'NR == FNR { no[$1]; next } !($1 in no)' - "$db") ||
+    ! printf '%s' "${kept:+$kept$'\n'}" >"$db"; then
+    echo "port49-oxidized-run: a refused node can't be taken out of the list; nothing changed and no password was given out" >&2
+    exit 75
+  fi
+fi
+if [ ! -s "$db" ]; then
+  echo "port49-oxidized-run: no node can be backed up; Oxidized keeps its last router.db and was not reloaded" >&2
+  run_done=1
+  if [ "$status" -eq 0 ]; then status=1; fi
+  exit "$status"
+fi
 mv -f "$db" "$routerdb"
 if [ "$status" -eq 0 ] && [ "$awk_status" -eq 3 ]; then status=1; fi
 if [ "$status" -eq 0 ] && [ "$sweep_unsaved" -eq 1 ]; then status=1; fi

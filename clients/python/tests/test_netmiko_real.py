@@ -25,6 +25,11 @@ class RealNetmikoTest(unittest.TestCase):
                            text=True, timeout=120)
         self.assertEqual((r.returncode, r.stdout), (0, ""), r.stdout + r.stderr[-500:])
 
+    def test_a_reconnect_and_scp_log_in_and_a_refused_one_shows_no_token(self):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "real_netmiko_reconnect.py")], capture_output=True,
+                           text=True, timeout=120)
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stdout + r.stderr[-500:])
+
 
 if __name__ == "__main__":
     unittest.main()

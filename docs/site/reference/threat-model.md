@@ -155,10 +155,12 @@ The agent, a small program on the person's computer, holds the session. Only pro
 
 - **They can** change what port49 believes about a device: its address, site and role. The site and role can decide who gets in. If devices share a
   TACACS+ key, another box can pass for one of them. `port49 ssh` connects to the address in the list, but refuses a device whose host key changed.
-- **Someone who only edits NetBox or Nautobot** can't make large changes at once: those [wait for approval](../operate/devices/held-changes.md) and a
-  touch. A few devices at a time go through.
+- **Someone who only edits NetBox or Nautobot** can change who gets into a device: a new site or role applies at the next sync, on any number of devices, and you get a
+  ticket. Many removed devices, other platforms, lost fields, lost addresses or new first addresses, and keys [wait for approval](../operate/devices/held-changes.md) and a
+  touch. The limit of 3 devices an hour counts devices that stay in the list and lose an address or get another first one. A device that is removed and added again counts under the limit of 10% of a source an hour, with other platforms and lost fields. So give edit rights there only to people you would trust with those devices.
 - **Someone who has the inventory service itself** gets past that limit, because port49d and the broker trust the lists it signs.
-- **Neither can** get a token from it, or give a device a TACACS+ key that your policy doesn't have: port49 refuses such a list.
+- **Neither can** give a device a TACACS+ key that your policy doesn't have: port49 refuses such a list. Up to 3 devices an hour that stay in the list can get a new first address, and `port49 ssh`
+  sends a token to the address in the list the first time a person connects there, as any SSH client trusts a host key the first time.
 - **You notice** [`port49_inventory_privilege_changes`](alerts.md#port49_inventory_privilege_changes) and
   [`port49_inventory_address_moved`](alerts.md#port49_inventory_address_moved).
 - **Do:** undo the edit in the source. If the service itself was broken into, [replace its keys](../troubleshoot/inventory-key.md).
@@ -188,7 +190,7 @@ Someone copied one file, and has none of the servers. They also need to reach th
 | port49d's, for etcd | Read the names in etcd, stop logins by deleting tokens and sessions, make `port49 keys status` show the wrong devices, and read the device list from the inventory service. They can't undo a revocation |
 | The broker's, for etcd. Also etcd's `root`, or an etcd member's | Everything that write access to etcd gives (above). The inventory service also takes the broker's as proof that a change was approved, without a touch. Its log then names whoever the caller says approved it, so compare that name with the broker's decision log |
 | That of etcd's CA | Make each of the certificates above, `root` too |
-| The broker's, for HTTPS | Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and workloads' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key |
+| The broker's, for HTTPS | Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and workloads' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key. A computer they fooled keeps the CA they sent in `~/.port49/broker_ca/` until the real broker answers it or the person deletes that folder: [after a leak, have everyone delete it](../operate/keys/broker-certificate.md#leaked-steps) |
 | port49d's, for TLS devices | Pose as port49d to those devices, if they can redirect the devices' traffic: read tokens and let anyone in |
 | A device's, for TLS | Pose as that device to port49d, from that device's address only |
 | That of the CA of the devices' certificates | Pose as any device on TLS, from that device's address only |
@@ -217,12 +219,20 @@ What to do about each one is in the last column of [Keys and certificates](../op
 - **Check new host keys.** The first time `port49 ssh` connects to a device, it accepts and saves the device's SSH key. After that, it refuses a changed one.
   To refuse unknown keys too, set `StrictHostKeyChecking yes` in your SSH config and hand out the keys yourself.
 - **Guard write access to etcd like admin access:** it is [close to it](#etcd). Let only your port49 admins read the broker's certificate key for etcd and the
-  key of etcd's `root`.
+  key of etcd's `root`. After a [restore](../operate/servers/restore.md) or a leaked etcd key, reset again the second factors you had reset.
+- **Watch the link between your regions.** While a region can't reach the directory etcd, a person revoked elsewhere still gets in there. The alert is
+  [`port49_store_directory_unreachable`](alerts.md#port49_store_directory_unreachable).
 - **Close etcd's ports.** Let only port49d, the brokers and your backup job reach port 2379, and open port 2380 only between the members. With an etcd of your
   own, also [name the members](../operate/servers/etcd.md#members-port): etcd's user rights don't apply on 2380.
 - **Give etcd a CA of its own.** etcd and the inventory service know port49d, the broker and `root` by the common name in their certificate. Whoever can
   get such a name from that CA has their rights. The [install guide](../install/index.md) makes a CA for this alone.
-- **Close the metrics ports.** They have no login and no TLS. Admit [only Prometheus](../install/monitoring.md).
+- **Let only your devices reach ports 49 and 300.** Anyone who can connect there can use up the connections port49d keeps for addresses it doesn't know,
+  and fill its log. Allow only the devices' addresses in the firewall.
+- **Limit who reaches the broker and the inventory service.** Each holds a limited number of connections per address: 16 unfinished sign-ins on the broker's
+  API, 64 on the inventory's API and for webhooks. Many people behind one address (a NAT or a jump host) or many webhook workers behind one proxy share
+  those, and the next connection from that address is closed until one ends. Signed-in people don't count.
+- **Close the metrics ports.** They have no login and no TLS. Admit [only Prometheus](../install/monitoring.md), and with Helm the kubelet, whose checks use
+  them too. Start from the chart's `examples/network-policy.yaml`.
 - **Protect the local accounts on the devices.** They work without port49 when it can't answer
   ([where to keep the passwords](../install/device/index.md#break-glass-password)).
 - **Store the logs on another server.** They hold names, devices, addresses and commands. port49 blanks what looks like a password in a command, but
@@ -253,7 +263,8 @@ port49 uses the cryptography of Go's standard library.
   file with GitHub's CLI:
 
     ```sh title="On your computer"
-    gh attestation verify <file> --repo blanketfish/port49
+    gh attestation verify <file> --repo blanketfish/port49 \
+      --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version>
     ```
 
 ## How port49 was tested {#testing}

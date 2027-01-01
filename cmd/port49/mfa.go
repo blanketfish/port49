@@ -159,6 +159,10 @@ func prove(ctx context.Context, socket string, sf *sessionFlags, req api.PerLogi
 		if why == "" {
 			fmt.Fprintln(stderr, "port49: touch your key now")
 			err := c.ProveTouch(ctx, req.Challenge)
+			if errors.Is(err, agent.ErrTouchWaiting) || errors.Is(err, agent.ErrTouchBusy) {
+				// The key may be blinking for another request: that is not this one's touch.
+				fmt.Fprintln(stderr, "port49: don't touch your key for this login; it is in use for another request")
+			}
 			if !errors.Is(err, mfatouch.ErrNoAttestation) || !idp || !stdinIsTerminal() {
 				return err
 			}

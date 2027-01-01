@@ -217,6 +217,7 @@ func (c *Client) Token(ctx context.Context, r TokenRequest) (api.MintItem, error
 		if err := json.NewDecoder(resp.Body).Decode(&item); err != nil {
 			return api.MintItem{}, err
 		}
+		cleanItem(&item)
 		if item.Error != "" {
 			return item, &ItemError{Device: item.Device, Code: item.Error, Detail: item.Detail}
 		}
@@ -233,6 +234,7 @@ func (c *Client) Token(ctx context.Context, r TokenRequest) (api.MintItem, error
 		// caller still matches either with errors.Is.
 		var e api.Error
 		_ = json.NewDecoder(resp.Body).Decode(&e)
+		cleanAPIError(&e)
 		if e.Error == "credential_revoked" {
 			return api.MintItem{}, &RevokedError{Detail: e.Detail}
 		}
@@ -240,6 +242,7 @@ func (c *Client) Token(ctx context.Context, r TokenRequest) (api.MintItem, error
 	case http.StatusServiceUnavailable:
 		var e api.Error
 		_ = json.NewDecoder(resp.Body).Decode(&e)
+		cleanAPIError(&e)
 		if e.Error == "revocation_running" {
 			return api.MintItem{}, &RevocationRunningError{Detail: e.Detail}
 		}
@@ -254,6 +257,7 @@ func (c *Client) Token(ctx context.Context, r TokenRequest) (api.MintItem, error
 	default:
 		var e refusalBody
 		_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e)
+		e.clean()
 		if refused := e.refused(); refused != nil {
 			return api.MintItem{}, refused
 		}
@@ -295,17 +299,20 @@ func (c *Client) Refresh(ctx context.Context, challenge string) (api.RefreshResp
 		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 			return api.RefreshResponse{}, err
 		}
+		cleanRefresh(&out)
 		return out, nil
 	case http.StatusGone:
 		// As Token's: a revocation is rebuilt without the text that says to
 		// log in.
 		_ = json.NewDecoder(resp.Body).Decode(&e)
+		e.clean()
 		if e.Error == "credential_revoked" {
 			return api.RefreshResponse{}, &RevokedError{Detail: e.Detail}
 		}
 		return api.RefreshResponse{}, fmt.Errorf("%w%s", ErrSessionOver, strings.TrimPrefix(e.Detail, ErrSessionOver.Error()))
 	case http.StatusServiceUnavailable:
 		_ = json.NewDecoder(resp.Body).Decode(&e)
+		e.clean()
 		if e.Error == "revocation_running" {
 			return api.RefreshResponse{}, &RevocationRunningError{Detail: e.Detail}
 		}
@@ -314,6 +321,7 @@ func (c *Client) Refresh(ctx context.Context, challenge string) (api.RefreshResp
 		// refresh_failed's detail is the agent's own error, already saying
 		// what the broker answered.
 		_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e)
+		e.clean()
 		if refused := e.refused(); refused != nil {
 			return api.RefreshResponse{}, refused
 		}
@@ -357,6 +365,11 @@ func (c *Client) roundTrip(ctx context.Context, method, path string, in, out any
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
+		var timeout net.Error
+		if errors.As(err, &timeout) && timeout.Timeout() {
+			// The agent is there: the touch waited behind other requests for the key until this call gave up.
+			return fmt.Errorf("%w: the agent did not answer in time", ErrTouchBusy)
+		}
 		return fmt.Errorf("%w at %s: %w", ErrNoAgent, c.socket, err)
 	}
 	defer resp.Body.Close()
@@ -374,6 +387,7 @@ func (c *Client) roundTrip(ctx context.Context, method, path string, in, out any
 func (c *Client) answerError(resp *http.Response) error {
 	var e refusalBody
 	_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e)
+	e.clean()
 	switch {
 	case e.refused() != nil:
 		return e.refused()
@@ -401,6 +415,8 @@ func (c *Client) answerError(resp *http.Response) error {
 		return &AdminRefusedError{Detail: e.Detail}
 	case resp.StatusCode == http.StatusConflict && e.Error == codeTouchUnusable:
 		return &TouchUnusableError{Detail: e.Detail}
+	case resp.StatusCode == http.StatusConflict && e.Error == codeTouchBusy && e.Detail == touchWaitingDetail:
+		return ErrTouchWaiting
 	case resp.StatusCode == http.StatusConflict && e.Error == codeTouchBusy:
 		return ErrTouchBusy
 	case e.Error == codeChallengeMismatch:
@@ -431,7 +447,9 @@ func (c *Client) Identity(ctx context.Context) (api.Identity, error) {
 // Explain asks the agent for the broker's explanation.
 func (c *Client) Explain(ctx context.Context, req api.ExplainRequest) (api.ExplainResponse, error) {
 	var out api.ExplainResponse
-	return out, c.roundTrip(ctx, http.MethodPost, "/explain", req, &out)
+	err := c.roundTrip(ctx, http.MethodPost, "/explain", req, &out)
+	cleanExplain(&out)
+	return out, err
 }
 
 // Revoke asks the agent to send a revocation under its principal's rights.

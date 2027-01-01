@@ -77,3 +77,43 @@ func (b bytesOf) Bundle(context.Context, string) ([]byte, string, bool, error) {
 	return []byte(b), "", false, nil
 }
 func (b bytesOf) BundleAt(context.Context, int64) ([]byte, error) { return []byte(b), nil }
+
+// loadWith is devices with the addresses written for each, as the file has them.
+func loadWith(t *testing.T, addresses ...string) *policy.Policy {
+	t.Helper()
+	var inv admission.Inventory
+	for i, list := range addresses {
+		d := admission.Device{Name: fmt.Sprintf("d%d", i+1), Platform: "arista_eos"}
+		for _, a := range strings.Fields(list) {
+			d.Addresses = append(d.Addresses, netip.MustParseAddr(a))
+		}
+		inv.Devices = append(inv.Devices, d)
+	}
+	p, err := bundle.Parse([]byte(pol), inv, policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// A lost address, or another first one, with an address kept: port49d takes the list, and the note says who.
+func TestCheckTakesAddressesThatKeepTheDeviceWorking(t *testing.T) {
+	old := loadWith(t, "10.0.0.1 10.1.0.1", "10.0.0.2 10.1.0.2", "10.0.0.3 10.1.0.3", "10.0.0.4 10.1.0.4", "10.0.0.5")
+	next := loadWith(t, "10.1.0.1", "10.1.0.2", "10.1.0.3", "10.1.0.4", "10.0.0.5")
+	l := config.InventoryLimits{MaxRemovedPercent: 10, MaxConnectionChanges: 3}
+	if err := Check(old, next, l, time.Now()); err != nil {
+		t.Fatalf("%v", err)
+	}
+	note := Notes(old, next, time.Now())
+	if !strings.Contains(note, "4 devices with a lost address or another first one: d1, d2, d3 and 1 more") || !strings.Contains(note, "its logins go on") {
+		t.Errorf("%q", note)
+	}
+	// An address replaced for good is refused, as a changed key is.
+	gone := loadWith(t, "10.2.0.1", "10.2.0.2", "10.2.0.3", "10.2.0.4", "10.0.0.5")
+	if err := Check(old, gone, l, time.Now()); err == nil || !strings.Contains(err.Error(), "4 devices") {
+		t.Errorf("%v", err)
+	}
+	if Notes(old, old, time.Now()) != "" {
+		t.Error("nothing changed")
+	}
+}

@@ -37,7 +37,7 @@ openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
 ```
 
 !!! warning "The wrong choice refuses everyone"
-    port49 ships set to OCSP. If you see no `OCSP - URI:` line, which is common with AD CS and step-ca, use the CRL.
+    Linux packages ship set to OCSP. Containers ship with the check off, for a trial. If you see no `OCSP - URI:` line, which is common with AD CS and step-ca, use the CRL.
 
 === "OCSP"
 
@@ -66,9 +66,8 @@ openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
     - [`issuer_file`](../../reference/config/port49d.md#broker-certificate_status-crls-issuer_file) is the CA that signs the list.
     - If an intermediate CA issues people's certificates, name the root's list too. Without it, everyone is refused.
 
-!!! warning "Replace `disabled: true`"
-    The Compose example has `certificate_status: {disabled: true}`, for a trial. With it, a stolen certificate keeps working after your CA
-    has revoked it.
+!!! warning "Never use `disabled: true` outside a trial"
+    With `certificate_status: {disabled: true}`, a stolen certificate keeps working after your CA has revoked it.
 
 If you connect a [directory](groups.md), a person's certificate must match exactly one entry there. If none or several match, port49 refuses it and never picks
 one.
@@ -92,7 +91,8 @@ Read the broker's log. If a line says that certificates `will be refused`, it na
 To let people in while the CA is broken, set [`on_unavailable: allow`](../../reference/config/port49d.md#broker-certificate_status-on_unavailable). Revoked certificates
 then get in too, so set it back afterwards.
 
-When someone leaves your company, revoke their certificate at the CA. port49 reads a list every 10 minutes. To end their access now, run
+When someone leaves your company, revoke their certificate at the CA. port49 reads a list every 10 minutes. With OCSP, open sessions go on,
+and a new token may still be issued for up to an hour. To end their access now, run
 [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) as well ([how](../../operate/people/revoke.md)).
 
 ## Replace the CA {#replace-the-ca}

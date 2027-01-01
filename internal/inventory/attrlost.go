@@ -1,7 +1,9 @@
 package inventory
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -90,10 +92,70 @@ func lostAttributes(prev *Published, next *policy.Policy, fresh []deviceAttrs, l
 	return out
 }
 
-// deviceAttrs is what the check reads of a device: its name and attributes.
+// platformCounts is how many devices get each new platform, the most first, with the names of the devices where there are three or fewer.
+func platformCounts(to map[string][]string) string {
+	names := slices.SortedFunc(maps.Keys(to), func(a, b string) int {
+		return cmp.Or(len(to[b])-len(to[a]), strings.Compare(a, b))
+	})
+	parts := make([]string, len(names))
+	for i, name := range names {
+		parts[i] = fmt.Sprintf("%d to %s", len(to[name]), name)
+		if len(to[name]) <= 3 {
+			parts[i] += " (" + strings.Join(to[name], ", ") + ")"
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// deviceAttrs is what the check reads of a device: its name, attributes and platform.
 type deviceAttrs struct {
 	Name       string
 	Attributes map[string]string
+	Platform   string
+}
+
+// changedPlatforms is each source whose devices went from a platform that port49 knows to any other name, known or not, in the order of
+// the list in force. The grants, the privilege and the roles a device gets follow its platform, so a device on another platform gets
+// what that one gets, or nothing if port49 doesn't know it. A device that had an unknown platform doesn't count, so correcting a
+// wrong name asks nothing. A device is known by the policy in force now, the same for the old name and the new one. fresh is as in
+// lostAttributes. The first sync has no list in force and passes.
+func changedPlatforms(prev *Published, next *policy.Policy, fresh []deviceAttrs, limit int) []attrLoss {
+	if prev == nil || len(fresh) == 0 || limit >= 100 {
+		return nil
+	}
+	now := make(map[string]string, len(fresh))
+	for _, d := range fresh {
+		now[d.Name] = d.Platform
+	}
+	was := make(map[string]string, len(prev.Inv.Devices))
+	for _, d := range prev.Inv.Devices {
+		was[d.Name] = d.Platform
+	}
+	names := make([]string, 0, len(prev.Doc.Sources))
+	for name := range prev.Doc.Sources {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	var out []attrLoss
+	for _, name := range names {
+		held := prev.Doc.Sources[name]
+		var gone []string
+		to := map[string][]string{} // new platform → the devices that get it
+		for _, dev := range held {
+			after, there := now[dev]
+			before := was[dev]
+			if !there || before == "" || after == "" || before == after || next.PlatformSource(before) == "generic" {
+				continue
+			}
+			gone = append(gone, dev)
+			to[after] = append(to[after], dev)
+		}
+		if len(gone) > 0 {
+			out = append(out, attrLoss{Source: name, Devices: gone, Reason: fmt.Sprintf("%d of %d devices of source %s would get another platform: %s",
+				len(gone), len(held), name, platformCounts(to))})
+		}
+	}
+	return out
 }
 
 func lostReason(source string, devices, of int, lost map[string]int, used map[string][]string) string {

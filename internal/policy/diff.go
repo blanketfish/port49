@@ -102,19 +102,30 @@ type ProjectionChange struct {
 // port49, moved.
 func projectionChange(was, is *projection.Result, patterns []platform.Redaction, secrets []string) (ProjectionChange,
 	bool) {
+	pc, ok, _ := projectionChangeBy(was, is, patterns, patterns, secrets, secrets)
+	return pc, ok
+}
+
+// projectionChangeBy is projectionChange where the change is judged by the
+// v0.1.0 patterns and the values they hide (decide, ruleSecrets) and printed by
+// the log's (show, secrets), so that a word added to the log table changes no
+// result. The third result is the judged text of the change, for a key.
+func projectionChangeBy(was, is *projection.Result, decide, show []platform.Redaction, ruleSecrets,
+	secrets []string) (ProjectionChange, bool, string) {
 	var pc ProjectionChange
-	var oldNarrower, oldUnreached []string
+	var oldNarrower, oldUnreached, narrower, unreached []string
 	if was != nil {
 		pc.OldShape, pc.OldBits, pc.OldTemplate = was.Shape, was.Bits, was.Template
-		oldNarrower, oldUnreached = shortfall(*was, patterns, secrets)
+		oldNarrower, oldUnreached = shortfall(*was, decide, ruleSecrets)
 	}
 	if is != nil {
 		pc.NewShape, pc.NewBits, pc.NewTemplate = is.Shape, is.Bits, is.Template
-		pc.Narrower, pc.Unreached = shortfall(*is, patterns, secrets)
+		narrower, unreached = shortfall(*is, decide, ruleSecrets)
+		pc.Narrower, pc.Unreached = shortfall(*is, show, secrets)
 	}
-	return pc, pc.OldShape != pc.NewShape || !slices.Equal(pc.OldBits, pc.NewBits) ||
-		pc.OldTemplate != pc.NewTemplate || !slices.Equal(oldNarrower, pc.Narrower) ||
-		!slices.Equal(oldUnreached, pc.Unreached)
+	changed := pc.OldShape != pc.NewShape || !slices.Equal(pc.OldBits, pc.NewBits) ||
+		pc.OldTemplate != pc.NewTemplate || !slices.Equal(oldNarrower, narrower) || !slices.Equal(oldUnreached, unreached)
+	return pc, changed, strings.Join(narrower, "\n") + "\x00" + strings.Join(unreached, "\n")
 }
 
 // AdapterChange is one key of one platform's adapter that the two versions
@@ -516,7 +527,9 @@ func compareWith(before, after *Policy, now time.Time, src sideSource) Diff {
 	slices.SortFunc(instants, func(a, b time.Time) int { return a.Compare(b) })
 	c := comparison{before: before, after: after, sides: src, acks: after.expansionAcks(before, instants), seen: map[string]bool{},
 		usedAcks: map[Acknowledgment]bool{}, secrets: append(before.HiddenValues(), after.HiddenValues()...),
-		patterns: slices.Concat(before.Redactions(), after.Redactions())}
+		ruleSecrets: append(before.ruleHiddenValues(), after.ruleHiddenValues()...),
+		patterns:    slices.Concat(before.Redactions(), after.Redactions()),
+		decide:      slices.Concat(before.ruleRedactions(), after.ruleRedactions())}
 	for k := range after.sessionAcks(before, instants) {
 		c.acks[k] = true
 	}
@@ -667,9 +680,11 @@ type comparison struct {
 	secrets []string
 	src     map[string][]string
 	// patterns are both versions' redactions, which a projection change's
-	// rules print through.
-	patterns []platform.Redaction
-	d        Diff
+	// rules print through; decide and ruleSecrets are the v0.1.0 patterns
+	// and the values they hide, which settle whether it changed.
+	patterns, decide []platform.Redaction
+	ruleSecrets      []string
+	d                Diff
 }
 
 func (c *comparison) once(parts ...string) bool {
@@ -844,9 +859,9 @@ func (c *comparison) group(subject string, devices []string, was, is side, at ti
 	if was.age != is.age {
 		c.ceiling(subject, devices, at, was.age, is.age)
 	}
-	if pc, ok := projectionChange(wr.Projection, ir.Projection, c.patterns, c.secrets); ok && c.once("projection",
-		subject, on, pc.OldShape, pc.NewShape, strings.Join(pc.OldBits, " "), strings.Join(pc.NewBits, " "),
-		pc.OldTemplate, pc.NewTemplate, strings.Join(pc.Narrower, "\n"), strings.Join(pc.Unreached, "\n")) {
+	if pc, ok, judged := projectionChangeBy(wr.Projection, ir.Projection, c.decide, c.patterns, c.ruleSecrets,
+		c.secrets); ok && c.once("projection", subject, on, pc.OldShape, pc.NewShape, strings.Join(pc.OldBits, " "),
+		strings.Join(pc.NewBits, " "), pc.OldTemplate, pc.NewTemplate, judged) {
 		pc.Subject, pc.Devices, pc.At = subject, devices, at
 		c.d.Projections = append(c.d.Projections, pc)
 	}
@@ -861,6 +876,9 @@ func (c *comparison) group(subject string, devices []string, was, is side, at ti
 		}
 	}
 	for _, e := range engine.Exposures(was.prog, is.prog) {
+		if !e.Added && leftOut(e.Deny.Rule, ir.Blob.Rules) {
+			continue
+		}
 		if c.once("exposure", subject, on, e.Permit.Role, e.Permit.Rule, e.Deny.Role, e.Deny.Rule,
 			strconv.FormatBool(e.Added)) {
 			c.d.Regex = append(c.d.Regex, c.regexAcked(RegexChange{Subject: subject, Devices: devices, At: at,
@@ -894,6 +912,12 @@ func (c *comparison) group(subject string, devices []string, was, is side, at ti
 // change records one command whose verdict moved, and whether it is gated.
 func (c *comparison) change(subject string, devices []string, at time.Time, v []string, from, to engine.Outcome,
 	is side, oldRefused string) {
+	// A command typed with a letter that only looks like an ASCII one is no
+	// command a device sends. A deny with such a letter is left out only when
+	// the new file has it typed right; any other deny that went counts.
+	if from.Deny != nil && leftOut(from.Deny.Rule, is.prog.Blob.Rules) {
+		return
+	}
 	shown := probeShown(v, c.src, c.secrets)
 	ch := Change{Subject: subject, Devices: devices, At: at, Command: display(shown), Shown: shown, Vector: v, Old: from, New: to,
 		OldRefused: oldRefused}
@@ -1293,13 +1317,24 @@ func regexChanges(was, is []engine.Rule) []RegexChange {
 		added       bool
 	}{{is, was, true}, {was, is, false}} {
 		for _, r := range v.have {
-			if !constrained(r.Rule) || slices.Contains(v.other, r) {
+			if !constrained(r.Rule) || slices.Contains(v.other, r) || r.Verdict == engine.Deny && !v.added && leftOut(r.Rule, v.other) {
 				continue
 			}
 			out = append(out, RegexChange{Rule: r, Added: v.added})
 		}
 	}
 	return out
+}
+
+// leftOut is whether a deny of the old file that holds a misleading word adds
+// nothing to an expansion: the new file has it again, typed right. Any other
+// deny that went counts, as it always did.
+func leftOut(rule string, now []engine.Rule) bool {
+	if !misleading(rule) {
+		return false
+	}
+	fixed := engine.CanonicalRule(typedSkeleton(rule))
+	return slices.ContainsFunc(now, func(r engine.Rule) bool { return r.Verdict == engine.Deny && r.Rule == fixed })
 }
 
 func constrained(rule string) bool {

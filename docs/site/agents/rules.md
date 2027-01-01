@@ -208,8 +208,9 @@ Run this on the machine the agent runs on. `port49.netmiko.connect` with `worklo
 name before the token is sent ([Python library](../use/python.md)). It returns a Netmiko connection.
 
 **The token reaches no return value except the connection itself**, and is in no exception or traceback.
-Until `disconnect()`, the connection holds it as Netmiko's `password` and `secret`. Call `disconnect()`, or
-use the connection as a context manager, when done. Never print, log or pickle the connection's attributes.
+As long as the connection object exists, it holds the token as Netmiko's `password` and `secret`, also after
+`disconnect()`: Netmiko logs in again with it. Call `disconnect()`, or use the connection as a context manager, when
+done, and don't keep the object. Never print, log or pickle the connection's attributes.
 
 ```python title="check_leaf1.py"
 import port49

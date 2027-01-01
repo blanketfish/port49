@@ -427,7 +427,7 @@ func Validate(name string, d Dialect) error {
 		}
 	}
 	for i, r := range d.Redact {
-		if err := r.check(); err != nil {
+		if err := r.checkSite(); err != nil {
 			return fmt.Errorf("%s[%d]: %w", field("redact"), i, err)
 		}
 	}

@@ -1,22 +1,20 @@
 ---
 title: Example policies
-description: "Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account that can only read."
+description: "Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account."
 ---
 
 # Example policies
 
-Copy the closest example, change the names, and [try it](#try-it). Each is a whole policy.
+Copy the closest example, change the names, and [try it](#try-it).
 
 If you know tac_plus or ISE: a **role** is a command set with a privilege level, a **subject** is a user or a user group, a **scope** is
 a device group, and a **grant** ties the three together ([how to write a policy](roles-scopes-grants.md)).
 
-In every example, keep the `key_groups:` and `keys:` of the policy you run now, and use device names from your own inventory in `tests:`.
-
-Run the commands on **your computer**.
+Keep the `key_groups:` and `keys:` of the policy you run now, and use device names from your own inventory in `tests:`.
 
 ## A small team
 
-Alice and Carol may do everything. Bob, on the helpdesk, may only run `show` commands. Everyone is listed by name, so you need no directory.
+Alice and Carol may do everything. Bob, on the helpdesk, may only run `show` commands. You need no directory.
 
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
@@ -81,7 +79,7 @@ Each team may do everything at its own site and only read at the other one. The 
 device in your [inventory](../../install/devices/index.md).
 
 !!! warning "Be in one of the groups before you use it"
-    Only members of the three groups get in. If you aren't in one, you lose your own access.
+    Only members of the three groups get in, and that includes you.
 
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
@@ -130,16 +128,15 @@ tests:                           # core1 is in Amsterdam, leaf2 in Dublin
   - {subject: on_call, device: leaf2, privilege: admin}
 ```
 
-Someone in two groups gets both. For access that ends by itself, add [`expires`](../../reference/config/policy.md#grants-expires) to a grant, such as
-`expires: "2027-03-01"`.
+Someone in two groups gets both. For access that ends by itself, add [`expires`](../../reference/config/policy.md#grants-expires) to a grant.
 
-## A backup account that can only read
+## A backup account {#a-backup-account-that-can-only-read}
 
-A backup job logs in as itself and may only run Oxidized's commands. It proves who it is with a
-[certificate of its own](../../install/script-identities.md).
+A backup job logs in with a [certificate of its own](../../install/script-identities.md) and may only run Oxidized's commands, on each
+platform with [the privilege they need](roles-scopes-grants.md#what-readonly-allows).
 
 !!! warning "Add this to the policy you have"
-    As your only policy, it lets only the backup job in. Copy its scopes, roles, subject, grants and tests into your own file.
+    As your only policy, it lets only the backup job in. Copy its parts for the platforms you have into your own file.
 
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
@@ -152,30 +149,29 @@ subjects:
   - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
 
 scopes:
-  - name: backup_cli
-    match: {platform: [arista_eos, cisco_iosxe, cisco_nxos]}
-  - name: backup_junos
-    match: {platform: juniper_junos}
+  - {name: backup_eos, match: {platform: arista_eos}}
+  - {name: backup_iosxe, match: {platform: cisco_iosxe}}
+  - {name: backup_nxos, match: {platform: cisco_nxos}}
+  - {name: backup_junos, match: {platform: juniper_junos}}
 
 roles:
-  - name: config_backup
+  - name: config_backup_eos
     privilege: admin             # show running-config needs it
-    permit:                      # and these are all it may run
-      - "show running-config **"
-      - "show startup-config"
-      - "show inventory"
-      - "show inventory all"
-      - "show version"
-      - "show vtp status"
-      - "terminal length *"
-      - "terminal width *"
+    permit: ["show running-config **", "show inventory", "show version", "terminal length *"]
+  - name: config_backup_iosxe
+    privilege: admin             # the same, and it can write files
+    permit: ["show running-config **", "show inventory", "show version", "show vtp status", "terminal length *", "terminal width *"]
+  - name: config_backup_nxos
+    privilege: readonly
+    permit: ["show running-config **", "show inventory all", "show version", "terminal length *"]
   - name: config_backup_junos
     privilege: readonly
     permit: ["show **"]
-    pipe: {permit: ["display omit"]}
 
 grants:
-  - {subject: svc_backup, scope: backup_cli, roles: [config_backup]}
+  - {subject: svc_backup, scope: backup_eos, roles: [config_backup_eos]}
+  - {subject: svc_backup, scope: backup_iosxe, roles: [config_backup_iosxe]}
+  - {subject: svc_backup, scope: backup_nxos, roles: [config_backup_nxos]}
   - {subject: svc_backup, scope: backup_junos, roles: [config_backup_junos]}
 
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: example}]   # keep your own
@@ -193,7 +189,7 @@ tests:
 ```
 
 `policy test` prints `fallback_exposure` for this account: if port49 can't answer, a device may let its session run more.
-We tested the commands with Oxidized 0.37.0 on these four platforms.
+The commands are those of Oxidized 0.37.0.
 
 !!! warning "Protect the backups, and know what they lack"
     Our example hides the secrets Oxidized knows, but not the TACACS+ key on Arista. Let only the backup user read the folder.
@@ -202,12 +198,14 @@ We tested the commands with Oxidized 0.37.0 on these four platforms.
 
 ## Try it
 
+On **your computer**:
+
 ```sh title="On your computer, in your policy folder"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
-You should see a `PASS` line for each test and `0 failed`. If it says a key is outside the allowed folder, the path in the policy is
-wrong: the keys of all three installs are in `/etc/port49/keys`. Most `report:` and `note:` lines are information, but `no_admin` and `projection_refused` fail the test. Reference:
-[`port49 policy test`](../../reference/commands/port49.md#port49-policy-test).
+You should see a `PASS` line for each test and `0 failed`. If it says a key is outside the allowed folder, correct the path:
+the keys of all three installs are in `/etc/port49/keys`. Most `report:` and `note:` lines are information, but `no_admin` and `projection_refused` fail the test.
+Reference: [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test).
 
 Next: [Put a policy in place](put-in-place.md).

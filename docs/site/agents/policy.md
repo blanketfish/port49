@@ -22,9 +22,17 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - A regex in a deny may not turn case-insensitivity off. port49 matches ignoring case, so a case-sensitive deny could be walked past by changing the case of
   what is typed. A regex in a permit may.
 - A regex that means the same as `*`, or as one plain word, is refused. The error says what to write.
-- Output modifiers after a pipe are judged apart from the command, against the role's `pipe:` list. The default list is `include **`, `exclude **`,
-  `begin **`, `section **`, `json`, `count` and `no-more`. `pipe: {permit: []}` allows no pipe at all.
-  The lists of all roles are pooled. A role that permits nothing adds no list.
+- A role's `pipe:` list covers what follows a pipe when a device sends it with the command. No platform port49 ships does (`pipe_authorized: false`, and a
+  policy that sets it to `true` is refused), so the list protects nothing there. `privilege` and the device decide which filters work:
+  [the table](../operate/policy/roles-scopes-grants.md#what-readonly-allows).
+- `port49 policy test`, `explain` and `policy diff` do apply the list to a command written with a pipe. The default is `include **`, `exclude **`,
+  `begin **`, `section **`, `json`, `count` and `no-more`; `pipe: {permit: []}` is no filter at all. The lists of all roles are pooled, and a role that
+  permits nothing adds none. So a `permit` there, or a `narrows:` line, says nothing about the device.
+- Arista EOS asks about a filter that runs a program or writes a file (`grep`, `awk`, `sed`, `less`, `redirect`, `append`, `tee`) in a request of its own, with `|`
+  as the command. No rule matches it, neither `permit` nor `pipe:`, so port49 answers `no_rule_matched` for every role. EOS prints
+  `% Authorization denied for filter`. At `readonly`, EOS refuses these filters itself and doesn't ask. To filter, use `| include`.
+- At `admin`, Cisco IOS XE (`| redirect`, `| append`, `| tee`) and NX-OS (`>`, `>>`) write a file once port49 permits the command before it. IOS XE's
+  `| redirect` replaces a file without asking; NX-OS asks first. At `readonly` both refuse. Junos writes with `| save` at every privilege.
 - `baseline`, `reach_deny` and `rpc_entry` are port49's own rule names, so a role called any of them is refused at load.
 
 ## Scopes
@@ -44,16 +52,29 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - Without `security_log`, one case is still logged: a device that port49 already knew joins a scope that gives access. The
   [alert](../reference/alerts.md#port49_inventory_privilege_changes) covers both.
 - A scope with `per_login_mfa` and a match key other than `name` must say `security_log: true`.
+- A role with `per_login_mfa` or `max_session_age` in the `attached_roles` of a scope chosen by an attribute, without `on_missing: include`, loads. A device that loses the
+  attribute is left out of the scope and loses the second factor or the shorter session wherever a grant still reaches it. `port49 policy test` reports that as `attached_restriction_on_missing_exclude`, without failing, and not for a scope that matches on `platform` alone or that every grant uses itself. Put the role on a scope of its own with the same match and `on_missing: include`.
+- A `deny` in a grant on a scope that matches `site` does not reach a device whose site is missing, and `include` is refused for a grant (spec §5.5). port49 logs the device joining or leaving
+  the scope. `attached_roles` reach everyone, so a deny for one group alone can't be made safe against a gap.
 - `scope_value_absent` compares each value in a list, and a `re:` pattern. It doesn't compare a comparison such as `lt`. It names up to ten values, the
   nearest spellings first. A device name that isn't in the inventory is reported as `scope_name_absent`, with the three nearest names. `port49d check-config` and
   `port49-broker check-config` print both as a warning, for scopes that deliver a deny or ask for a second factor. A start and a reload don't.
 
 ## Subjects and grants
 
+- `port49 policy test` reports a group subject that takes something away and names its group by its name as `group_name_restriction`, without failing, and says to write the full DN. For a subject that only takes away it says that the restriction still applies when two groups share the name, also to the people in the second group, and not when the lookup stops at a limit.
+- A group named by its name matches only while that name belongs to one group under `groups_base_dn`. When two groups share it, or the directory has been unreachable for longer than
+  [`broker.directory.grace`](reference/config/port49d.md#broker-directory-grace), the name gives no access. A subject that does nothing but deny or limit (no `api`, no
+  `max_privilege`, `enable: none`, roles with denies and limits alone) still applies through it. A subject that also gives access, or has `enable: token`, does not: name its group by its full DN.
+  Nobody is logged out by this.
+- A restriction that a dropped name carries and that can't be combined with what the person's other subjects ask for, two different second factors, is left out for them, and the log says so.
+  If their other subjects ask for no second factor, someone who is only in the second group of the name needs the restriction's factor for a new token; their open session stays.
+- A nested-group walk that stops at `max_depth` or 2000 groups leaves out the groups it did not reach, and a deny or limit they carry is missing. A full DN doesn't bring them back: raise
+  `max_depth`; at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member. The alert is [`port49_directory_walks_truncated`](reference/alerts.md#port49_directory_walks_truncated).
 - A subject with both `group:` and `workload_group:`, or either with `principal:`, is refused. `attached_roles.workloads` reaches workloads alone.
 - The broker resolves a `workload_group:` through `broker.identity.workloads[].directory`. With no mapping the subject mints for no one, and port49d's start
   says so. Members take the username their own entry gives, or the one a `principal:` subject listing the same SPIFFE ID declares.
-- A subject that names a workload in `principal:` declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
+- A subject that names a workload in `principal:` declares a `username:`: lowercase printable ASCII (`port49 ssh` and the libraries take only letters, digits and `.`, `_`, `-`, `@` and `+`, starting with a letter, a digit or `_`), never `remote`, a `p49-` name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline `port49 policy test` reports `workload_no_username`.
 - An admin is a subject of people (`principal: user:...` or `group:`) with `revoke_others` in `api:`. A workload doesn't count. With no admin,
   `port49 policy test` fails with `no_admin`, and port49d and the broker start anyway, log it once and set `port49_policy_no_admin` to 1. With one admin named by

@@ -112,7 +112,7 @@ func (s *Store) PutOIDCOwner(ctx context.Context, key, principal string, ttl tim
 		return store.ErrBadTTL
 	}
 	now := s.now()
-	return casAs(ctx, s.tok, s.tokLeases, s.k.oidcOwner(key), "OIDC owner record", func(r ownerRec) bool { return now.Before(r.ExpiresAt) },
+	return casAsMint(ctx, s.tok, s.tokLeases, s.k.oidcOwner(key), "OIDC owner record", func(r ownerRec) bool { return now.Before(r.ExpiresAt) },
 		func(r *ownerRec, found bool) (bool, time.Time, bool, error) {
 			var live []ownerEntry
 			if found {
@@ -175,30 +175,133 @@ func (s *Store) PutLogout(ctx context.Context, l store.Logout, ttl time.Duration
 		return store.ErrBadTTL
 	}
 	now := s.now()
-	return casAs(ctx, s.tok, s.tokLeases, s.k.logout(l.Key), "logout record", func(r logoutRec) bool { return now.Before(r.ExpiresAt) },
-		func(r *logoutRec, found bool) (bool, time.Time, bool, error) {
-			next := logoutRec{At: l.At, Origin: l.Origin, ExpiresAt: now.Add(ttl)}
-			if found {
-				if r.At.After(l.At) {
-					next.At, next.Origin = r.At, r.Origin
+	k := s.k.logout(l.Key)
+	for {
+		err := casAs(ctx, s.tok, s.tokLeases, k, "logout record", func(r logoutRec) bool { return now.Before(r.ExpiresAt) },
+			func(r *logoutRec, found bool) (bool, time.Time, bool, error) {
+				next := logoutRec{At: l.At, Origin: l.Origin, ExpiresAt: now.Add(ttl)}
+				if found {
+					if r.At.After(l.At) {
+						next.At, next.Origin = r.At, r.Origin
+					}
+					next.ExpiresAt = laterOf(next.ExpiresAt, r.ExpiresAt)
 				}
-				next.ExpiresAt = laterOf(next.ExpiresAt, r.ExpiresAt)
+				*r = next
+				return true, next.ExpiresAt, false, nil
+			})
+		if !errors.Is(err, errNotDecoded) {
+			return err
+		}
+		// A record that cannot be read is replaced by this logout, at the
+		// later of its own time and now: the record it replaces may have been
+		// later than the logout's own time.
+		var old logoutRec
+		mod, _, gerr := getJSONAs(ctx, s.tok, k, "logout record", &old)
+		if !errors.Is(gerr, errNotDecoded) {
+			if gerr != nil {
+				return gerr
 			}
-			*r = next
-			return true, next.ExpiresAt, false, nil
-		})
+			continue // it was replaced since: read again
+		}
+		if f := afterUnreadableRead; f != nil {
+			f()
+		}
+		next := logoutRec{At: laterTime(l.At, now), Origin: l.Origin, ExpiresAt: now.Add(ttl)}
+		body, err := json.Marshal(next)
+		if err != nil {
+			return err
+		}
+		if ok, err := commit(ctx, s.tok, s.tokLeases, []clientv3.Cmp{unchanged(k, mod)},
+			[]put{{key: k, val: body, exp: next.ExpiresAt}}); err != nil || ok {
+			return err
+		}
+	}
 }
 
-func (s *Store) GetLogout(ctx context.Context, key string) (store.Logout, error) {
-	var r logoutRec
-	_, ok, err := getJSONAs(ctx, s.tok, s.k.logout(key), "logout record", &r)
-	switch {
-	case err != nil:
-		return store.Logout{}, err
-	case !ok || !s.now().Before(r.ExpiresAt):
-		return store.Logout{}, store.ErrNotFound
+func laterTime(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
 	}
-	return store.Logout{Key: key, At: r.At, Origin: r.Origin}, nil
+	return a
+}
+
+// GetLogout reads the logout under key. A record that cannot be read is
+// replaced by a readable one at the moment it is read (replaceLogout), so
+// every broker holds one time for it; if the store does not take the
+// replacement, the read is refused.
+func (s *Store) GetLogout(ctx context.Context, key string) (store.Logout, error) {
+	k := s.k.logout(key)
+	for try := 0; try < 8; try++ {
+		var r logoutRec
+		mod, ok, err := getJSONAs(ctx, s.tok, k, "logout record", &r)
+		switch {
+		case errors.Is(err, errNotDecoded):
+			l, landed, _, werr := s.replaceLogout(ctx, k, mod)
+			if werr != nil {
+				return store.Logout{}, fmt.Errorf("%w (key_sha256 %s): it could not be replaced: %w", err, keyHash(k), werr)
+			}
+			if landed {
+				l.Key = key
+				return l, nil
+			}
+			continue // another writer won the compare: read what it wrote
+		case err != nil:
+			return store.Logout{}, err
+		case !ok || !s.now().Before(r.ExpiresAt):
+			return store.Logout{}, store.ErrNotFound
+		}
+		return store.Logout{Key: key, At: r.At, Origin: r.Origin}, nil
+	}
+	return store.Logout{}, fmt.Errorf("%w (key_sha256 %s): it kept changing while it was replaced", errNotDecoded, keyHash(k))
+}
+
+func keyHash(etcdKey string) string {
+	sum := sha256.Sum256([]byte(etcdKey))
+	return hex.EncodeToString(sum[:8])
+}
+
+// replaceLogout writes a readable logout, as of now and on a lease, over the
+// record at etcdKey that was read unreadable at mod, by a compare on that
+// revision. landed is false when another writer changed the record first. It
+// says what an operator needs once for each record it finds.
+func (s *Store) replaceLogout(ctx context.Context, etcdKey string, mod int64) (l store.Logout, landed bool, rev int64, err error) {
+	s.saidUnreadableLogout(etcdKey, mod)
+	if f := repairLogoutFault; f != nil {
+		if err := f(); err != nil {
+			return store.Logout{}, false, 0, unavailable(err)
+		}
+	}
+	now := s.now()
+	r := logoutRec{At: now, Origin: standInOrigin, ExpiresAt: now.Add(unreadableLogoutHolds)}
+	body, err := json.Marshal(r)
+	if err != nil {
+		return store.Logout{}, false, 0, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, writeBackTimeout)
+	defer cancel()
+	ok, rev, err := commitRev(ctx, s.tok, s.tokLeases, []clientv3.Cmp{unchanged(etcdKey, mod)},
+		[]put{{key: etcdKey, val: body, exp: r.ExpiresAt}})
+	if err != nil {
+		return store.Logout{}, false, 0, err
+	}
+	return store.Logout{At: r.At, Origin: r.Origin}, ok, rev, nil
+}
+
+// saidUnreadableLogout says once for each record, at each revision, that a
+// logout record cannot be read.
+func (s *Store) saidUnreadableLogout(etcdKey string, mod int64) {
+	id := fmt.Sprintf("%s@%d", keyHash(etcdKey), mod)
+	s.saidMu.Lock()
+	defer s.saidMu.Unlock()
+	if s.said == nil || len(s.said) > 4096 {
+		s.said = map[string]struct{}{}
+	}
+	if _, ok := s.said[id]; ok {
+		return
+	}
+	s.said[id] = struct{}{}
+	s.logf("etcd: a logout record cannot be read (key_sha256 %s). The person or session it names must sign in again. "+
+		"Nothing to do unless this repeats.", keyHash(etcdKey))
 }
 
 // mfaProofRec is mp/<key> (plan 9c).
@@ -274,9 +377,8 @@ func (s *Store) Logouts(ctx context.Context) (uint64, []store.LogoutEntry, error
 			rev = resp.Header.Revision
 		}
 		for _, kv := range resp.Kvs {
-			e, ok := s.logoutEntry(prefix, kv.Key, kv.Value)
+			e, ok := s.logoutEntry(ctx, prefix, kv.Key, kv.Value, kv.ModRevision)
 			if ok && now.Before(e.Until) {
-				e.Rev = uint64(kv.ModRevision)
 				out = append(out, e)
 			}
 		}
@@ -316,7 +418,7 @@ func (s *Store) WatchLogouts(ctx context.Context, after uint64, fn func(store.Lo
 				}
 				continue
 			}
-			if e, ok := s.logoutEntry(prefix, ev.Kv.Key, ev.Kv.Value); ok {
+			if e, ok := s.logoutEntry(wctx, prefix, ev.Kv.Key, ev.Kv.Value, ev.Kv.ModRevision); ok {
 				fn(e, false, rev)
 			}
 		}
@@ -339,18 +441,40 @@ func (s *Store) DeleteLogout(ctx context.Context, key string, rev uint64) error 
 	return unavailable(err)
 }
 
-// logoutEntry decodes one lo/ key and value, saying by its key alone one
-// that does not.
-func (s *Store) logoutEntry(prefix string, key, value []byte) (store.LogoutEntry, bool) {
+// unreadableLogoutHolds is how long a logout that does not read stands in a
+// process's set: longer than any logout record's life (a token is held for
+// at most 24 hours, max_token_age, and a certificate for at most the same,
+// issuer.MaxLifetime). The record's lease ends it first; a delete or a
+// readable record replaces it sooner.
+const unreadableLogoutHolds = 48 * time.Hour
+
+// logoutEntry decodes one lo/ key and value read at revision mod. A record
+// that does not decode, or has no end time, is replaced by a readable logout
+// as of now (replaceLogout), which is the entry; if the store does not take
+// the replacement, the entry stands in the feed alone, as of now. ok is false
+// only for a key that names nothing.
+func (s *Store) logoutEntry(ctx context.Context, prefix string, key, value []byte, mod int64) (store.LogoutEntry, bool) {
 	k, err := url.PathUnescape(strings.TrimPrefix(string(key), prefix))
-	var r logoutRec
-	if err != nil || json.Unmarshal(value, &r) != nil {
-		// The key names a session or a user: only its hash is said.
-		sum := sha256.Sum256(key)
-		s.logf("etcd: a logout record (key_sha256 %s) does not decode; the logouts feed skipped it", hex.EncodeToString(sum[:8]))
+	if err != nil || k == "" {
+		s.logf("etcd: a logout record's key (key_sha256 %s) names nothing; the logouts feed skipped it", keyHash(string(key)))
 		return store.LogoutEntry{}, false
 	}
-	return store.LogoutEntry{Logout: store.Logout{Key: k, At: r.At, Origin: r.Origin}, Until: r.ExpiresAt}, true
+	var r logoutRec
+	if json.Unmarshal(value, &r) == nil && !r.undated() {
+		return store.LogoutEntry{Logout: store.Logout{Key: k, At: r.At, Origin: r.Origin}, Until: r.ExpiresAt, Rev: uint64(mod)}, true
+	}
+	l, landed, rev, err := s.replaceLogout(ctx, string(key), mod)
+	now := s.now()
+	switch {
+	case err != nil || !landed:
+		// The store did not take the replacement, or another writer's won the
+		// compare: this load holds the logout as of now, and the feed brings
+		// the winner's record.
+		return store.LogoutEntry{Logout: store.Logout{Key: k, At: now, Origin: standInOrigin},
+			Until: now.Add(unreadableLogoutHolds), Rev: uint64(mod)}, true
+	}
+	l.Key = k
+	return store.LogoutEntry{Logout: l, Until: now.Add(unreadableLogoutHolds), Rev: uint64(rev)}, true
 }
 
 // PurgeOnceRecords deletes every on/ and mp/ record, a page at a time as
@@ -380,3 +504,18 @@ func (s *Store) PurgeOnceRecords(ctx context.Context) (int, error) {
 	}
 	return n, nil
 }
+
+// standInOrigin is the origin a logout carries that was written in place of
+// a record that could not be read.
+const standInOrigin = "stands in for a logout record that could not be read"
+
+// repairLogoutFault is set by a test: it runs before a replacement is
+// written, and an error it returns is the write's.
+var repairLogoutFault func() error
+
+// afterUnreadableRead is set by a test: it runs after a write path has read a
+// record that cannot be read, before it writes.
+var afterUnreadableRead func()
+
+// writeBackTimeout bounds a write-back of an unreadable logout.
+var writeBackTimeout = 5 * time.Second

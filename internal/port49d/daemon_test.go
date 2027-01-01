@@ -257,6 +257,7 @@ func TestAnIdleDaemonGoesDarkOnItsHealthChecks(t *testing.T) {
 	t.Cleanup(func() { stderr = e })
 	stderr = &out
 	daemonCfg, proxy := etcdSplit(t)
+	shortCalls(t, daemonCfg)
 	addUnderEtcd(t, daemonCfg, "    health: {interval: 200ms, close_after: 3, open_after: 2}\n")
 	tacacs := startSplitDaemon(t, daemonCfg, &out, 1)
 	waitFor(t, &out, "every listener closes after 3 consecutive failed checks and opens again after 2 passes")
@@ -349,6 +350,7 @@ func TestAFlappingStoreDoesNotOpenTheListeners(t *testing.T) {
 	t.Cleanup(func() { stderr = e })
 	stderr = &out
 	daemonCfg, proxy := etcdSplit(t)
+	shortCalls(t, daemonCfg)
 	addUnderEtcd(t, daemonCfg, "    health: {interval: 200ms, close_after: 3, open_after: 4}\n")
 	startSplitDaemon(t, daemonCfg, &out, 1)
 	proxy.Hang(true)
@@ -394,6 +396,7 @@ func TestAStopWhileWaitingForPassesEndsTheRun(t *testing.T) {
 	t.Cleanup(func() { stderr = e })
 	stderr = &out
 	daemonCfg, proxy := etcdSplit(t)
+	shortCalls(t, daemonCfg)
 	addUnderEtcd(t, daemonCfg, "    health: {interval: 200ms, close_after: 2, open_after: 60}\n")
 	_, stop := runSplitDaemon(t, daemonCfg, &out, 1)
 	proxy.Hang(true)
@@ -418,6 +421,7 @@ func TestAColdStartDoesNotWaitForHealthPasses(t *testing.T) {
 	t.Cleanup(func() { stderr = e })
 	stderr = &out
 	daemonCfg, _ := etcdSplit(t)
+	shortCalls(t, daemonCfg)
 	addUnderEtcd(t, daemonCfg, "    health: {interval: 200ms, close_after: 3, open_after: 60}\n")
 	startSplitDaemon(t, daemonCfg, &out, 1)
 	if strings.Contains(out.String(), "consecutive health checks pass") {

@@ -52,9 +52,10 @@ backup.
     - Revocations made since the backup are lost, so a revoked principal or certificate is admitted again
       until you re-issue the revocation.
     - Undos made since the backup are lost, so a person whose revocation you undid is blocked again.
+    - Second factors you reset since the backup work again. Those enrolled since then are gone.
     - Tokens used since the backup work again until they expire.
 
-    Step 2 deletes those tokens, step 8 re-issues the revocations and step 10 the undos. No broker or port49d may
+    Step 2 deletes those tokens, step 8 re-issues the revocations, and step 10 the undos and the resets. No broker or port49d may
     reach the restored store before step 9, so steps 2 and 8 finish first. Step 2 is step 3 of
     [Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/servers/restore/).
 
@@ -239,7 +240,9 @@ kubectl delete namespace port49 port49-etcd
     is served. No restored token is accepted at any point. Break-glass is unaffected. The band itself lasts 20 minutes,
     but only tokens minted in its first 5 are refused.
 
-10. Undo again what you undid since (step 6 of Restoring etcd from a snapshot).
+10. [Reset the second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/) again of each person who was reset
+    since the backup, and let those who enrolled since then enroll again at once. Step 4 of Restoring etcd from a snapshot lists them. Then undo again
+    what you undid since (step 6 there).
 11. Bring back what step 4 left out, and resume what you suspended first. With a GitOps controller,
     resuming it does both (unmeasured, as above). Under Argo CD, put back the `automated` object you
     noted, exactly, children first, then any parent and the Application that syncs an ApplicationSet:

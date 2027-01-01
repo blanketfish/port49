@@ -75,13 +75,26 @@ Run every command on the Docker host, in `deploy/compose/`.
 
 ## 1. Get the software
 
-You build the images from the release's source, so there is no download to verify.
+You build the images from the release's source.
 
-1. On **the port49d server**, get the release and build it:
+1. On **the port49d server**, get the release:
 
     ```sh title="On the port49d server"
     git clone https://github.com/blanketfish/port49.git && cd port49
     git checkout v<version>
+    ```
+2. Check that port49's release workflow built the release from the source you have. This needs the `gh` CLI, logged in to GitHub:
+
+    ```sh title="On the port49d server"
+    gh attestation verify oci://ghcr.io/blanketfish/port49:<version> --repo blanketfish/port49 \
+      --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version> \
+      --source-digest "$(git rev-parse HEAD)"
+    ```
+
+    **You should see:** `Verification succeeded`.
+3. Build the images:
+
+    ```sh title="On the port49d server"
     cd deploy/compose
     docker compose build
     ```
@@ -102,7 +115,8 @@ docker image ls --filter 'reference=port49*:dev'
 etcd is port49's database. It holds revocations, second factors and open sessions. The stack brings its own three members, and step 6
 starts them, so there is nothing to install.
 
-etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk): on a slow one, logins fail in bursts.
+etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk): on a slow one, logins fail in bursts. The
+stack publishes no port of etcd, and the metrics ports answer on this host only. [Leave both closed](https://blanketfish.github.io/port49/latest/reference/threat-model/#your-part).
 
 ## 3. Make the secrets
 
@@ -124,6 +138,18 @@ Ansible, Puppet and other tools can put the same files in `local/`, and so can a
     ```
 
     If people sign in with a certificate, copy `client-ca.pem` to `local/broker/` too.
+
+    !!! warning "First copy the CAs' keys to offline storage"
+        Did you make the certificates on this host? Then copy `etcd-ca-key.pem`, `broker-ca-key.pem` and `root-key.pem` to storage that is offline, such as an
+        encrypted USB stick. You need them to renew certificates.
+
+    Then delete the keys you brought here. Those in `local/` stay: the stack reads them at every start.
+
+    ```sh title="On the port49d server"
+    (cd ~/port49-pki && shred -u etcd-[123]-key.pem port49d-key.pem port49-broker-key.pem root-key.pem broker-key.pem)
+    ```
+
+    Is there an `etcd-ca-key.pem` or a `broker-ca-key.pem` in that folder? Delete it in the same way, once you have read your offline copy back.
 2. Make the encryption key with [`port49d key encryption`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption). It encrypts what port49
    keeps in etcd. The command writes one copy for port49d and one for the broker:
 
@@ -185,12 +211,16 @@ ls -l local/*
 Set up one of these in `config/port49-broker.yaml` now: the broker doesn't start with a half-made choice. Not sure? See
 [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/)
 
-**Client certificates.** Keep the `certificate` entry, and replace the `certificate_status` line with `ocsp: {use_aia: true}` under
-`certificate_status:`. That is right if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
+**Client certificates.** Write this in place of `{disabled: true}` if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
 and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/)).
 
-!!! warning "Replace the shipped `certificate_status: {disabled: true}`"
-    It is there for the trial. With it, a certificate that your CA revoked still signs in.
+```yaml title="config/port49-broker.yaml"
+broker:
+  certificate_status: {ocsp: {use_aia: true}}
+```
+
+!!! warning "Never set `certificate_status` to `disabled` outside a trial"
+    With it, a certificate that your CA revoked still signs in.
 
 !!! tip "Highly recommended with OIDC or a directory password: require a YubiKey touch"
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
@@ -230,8 +260,7 @@ broker:
     issuance: {}
 ```
 
-**More than one.** Put one entry for each way under `humans:`. While the `certificate` entry stays, keep `client-ca.pem` and set
-`certificate_status` as for client certificates.
+**More than one.** Put one entry for each way under `humans:`. While the `certificate` entry stays, keep `certificate_status` and `client-ca.pem`.
 
 ## 5. Give port49 its etcd roles
 
@@ -267,6 +296,8 @@ If `setup` stops with an error about roles, see
 If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-containers/).
 
 A device on another Docker network of this same host can't log in: port49d sees Docker's address instead of the device's.
+
+port49d, port49-broker and port49-inventory keep at most ten log files of 100 MB each. `docker compose up -d` applies this to existing containers too: it makes them again. The entry replaces a log driver that you set for them in Docker. To keep yours, change the `x-logging` block at the top of `compose.yaml` and the `logging` entry in `compose.inventory.yaml`.
 
 ## 7. Make the issuing CA
 
@@ -334,8 +365,8 @@ With `port49-inventory` there are three more: `inventory-etc` (its config, certi
 <!-- --8<-- [start:upgrade] -->
 Upgrade port49 where it runs in containers.
 
-!!! warning "Nobody can log in on this host while port49d restarts"
-    Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
+!!! warning "port49d doesn't answer for about ten seconds while it restarts"
+    Devices then use their next TACACS+ server, or their local account. Upgrade one server at a time, and have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
@@ -351,7 +382,28 @@ git fetch --tags
 git checkout v<version>
 ```
 
-If git says that it would overwrite your edits in `config/`, copy those files aside, check out, and put them back.
+If git says that it would overwrite your edits, check out this way. Your files in `config/` stay as they are, and git merges your edits of `compose.yaml` into
+the new one:
+
+```sh title="On the port49d server, in the Compose folder"
+cp -a config config.mine
+git checkout -- config && git checkout -m v<version>
+cp -a config.mine/. config/ && rm -r config.mine
+git diff --check
+```
+
+**You should see:** nothing from the last command. If it says `leftover conflict marker`, you and the release changed the same lines of `compose.yaml`. Open the file, keep what
+you need of both versions, and delete the lines with `<<<<<<<`, `=======` and `>>>>>>>`. Then run `git reset -q`.
+
+Check that port49's release workflow built the release from the source you have. This needs the `gh` CLI, logged in to GitHub:
+
+```sh title="On the port49d server, in the Compose folder"
+gh attestation verify oci://ghcr.io/blanketfish/port49:<version> --repo blanketfish/port49 \
+  --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version> \
+  --source-digest "$(git rev-parse HEAD)"
+```
+
+**You should see:** `Verification succeeded`.
 
 ## 2. Take a snapshot
 
@@ -381,15 +433,20 @@ docker compose run --rm --no-deps \
 
 ## 4. Rebuild and restart
 
+People sign in with a certificate, and `config/port49-broker.yaml` has `certificate_status: {disabled: true}`? A revoked certificate then still signs in. We
+recommend that you [choose OCSP or a CRL](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/).
+
 Build the new version and check your config with it. Nothing restarts yet:
 
 ```sh title="On the port49d server, in the Compose folder"
 docker compose build
+docker compose run --rm setup        # the containers read a copy of config/, and this makes it
 docker compose run --rm --no-deps port49d check-config
 docker compose run --rm --no-deps port49-broker check-config
 ```
 
-Each check must end with `0 refusals`. If not, [fix what it names](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart) first. Then restart, which ends the
+Each check must end with `0 refusals`. If not, [fix what it names](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart) first, and run
+the last three commands again. Then restart, which ends the
 sessions in flight:
 
 ```sh title="On the port49d server, in the Compose folder"
@@ -412,18 +469,31 @@ Then [check that everything is healthy](https://blanketfish.github.io/port49/lat
 
 ## 5. Go back if the new version won't start
 
-Check out the old release, put your copies back, and rebuild. Keep the `/*` in the `cp` line: without it nothing is replaced, and `cp` gives no error. If the
-release notes say that the encryption key changed, follow them instead. We haven't tested going back.
+Check out the old release. Your files in `config/` stay as they are, so today's policy and keys stay in force. If the release notes say that the
+encryption key changed, follow them instead. We haven't tested going back.
 
 ```sh title="On the port49d server, in the Compose folder"
 git checkout v<old-version>
-cp -a config.before-upgrade/* config/
-cp -a .env.before-upgrade .env        # if you made one
+```
+
+If git says that it would overwrite your edits, do as in step 1. Then build the old version and check your config with it:
+
+```sh title="On the port49d server, in the Compose folder"
 docker compose build
+docker compose run --rm setup
 docker compose run --rm --no-deps port49d check-config
 docker compose run --rm --no-deps port49-broker check-config
+```
+
+Each check must end with `0 refusals`. If one refuses a file, copy only that file from
+`config.before-upgrade`, make the changes in it that you have made since, and run the last three commands again. Then restart:
+
+```sh title="On the port49d server, in the Compose folder"
 docker compose up -d
 ```
+
+!!! warning "Never copy the whole folder back"
+    That brings back every person and every key you have taken out since.
 
 ## 6. Two groups of servers
 
@@ -444,13 +514,14 @@ Run the commands in **the Compose folder**.
     docker compose logs --tail 50 port49d
     docker compose logs --tail 50 port49-broker
     ```
-2. To see every mistake in the config at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config). It changes nothing and needs no etcd:
+2. To see every mistake in the config at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config). The first command copies your files in:
 
     ```sh title="On the port49d server, in the Compose folder"
+    docker compose run --rm setup
     docker compose run --rm --no-deps port49d check-config
     docker compose run --rm --no-deps port49-broker check-config
     ```
-3. Find the line below and fix the cause. You don't need to restart anything: Docker tries again, at most a minute later.
+3. Find the line below, fix the cause, and run step 2 again. Docker restarts it by itself, at most a minute later.
 
 ## A secret file is missing or unreadable
 
@@ -486,7 +557,7 @@ If the key is lost, take the policy line that names it out. port49d then starts,
 Someone else could swap the TACACS+ key. Fix the directory the line names, inside its volume:
 
 ```sh title="On the port49d server, in the Compose folder"
-docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>
+docker run --rm -v <volume>:/v --entrypoint chmod port49-setup:dev go-w /v/<dir>
 ```
 
 ## A key file is readable by a group the service isn't in
@@ -498,7 +569,7 @@ docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>
 The container's group is 65532. Give the file to it, inside its volume:
 
 ```sh title="On the port49d server, in the Compose folder"
-docker run --rm -v <volume>:/v alpine:3.22 chgrp 65532 /v/<file>
+docker run --rm -v <volume>:/v --entrypoint chgrp port49-setup:dev 65532 /v/<file>
 ```
 
 ## A secret file has an access-list entry for someone else
@@ -558,7 +629,7 @@ broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 6
 1. Root owns a volume you made by hand. Give it to the broker:
 
     ```sh title="On the broker server, in the Compose folder"
-    docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'
+    docker run --rm -v <volume>:/s port49-setup:dev -c 'chown 65532:65532 /s && chmod 0700 /s'
     ```
 2. If the line says `read-only file system`, the volume is mounted with `:ro`. Take that out of `compose.yaml`.
 

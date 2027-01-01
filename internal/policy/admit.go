@@ -217,7 +217,21 @@ func (p *Policy) KeyGroups() []admission.KeyGroup { return slices.Clone(p.keyGro
 
 // Notices are what the load says without refusing: port49d prints each at
 // start and at every reload that loads.
-func (p *Policy) Notices() []string { return slices.Clone(p.notices) }
+func (p *Policy) Notices() []string {
+	out := slices.Clone(p.notices)
+	// A site's own `after` that v0.1.0 loaded and that hides nothing still
+	// loads; each is named by its place, never quoted (spec §5.8).
+	for _, name := range sortedKeys(p.adapters) {
+		for i, r := range p.adapters[name].Redact {
+			if r.NoEffect() {
+				out = append(out, fmt.Sprintf("platforms.%s.redact[%d].after hides nothing: a * may only stand at the "+
+					"start of a word, with at least three characters behind it, for example *-password. Fix it or "+
+					"remove the entry", name, i))
+			}
+		}
+	}
+	return out
+}
 
 // AdmissionAssessed reports whether admission decides anything here: key
 // groups are declared, in either file, or the policy defines its key names

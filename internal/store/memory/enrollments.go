@@ -200,21 +200,34 @@ func (e *enrollments) PutUnlock(_ context.Context, principal string, at time.Tim
 	return nil
 }
 
-func (e *enrollments) GetUnlockSealed(_ context.Context, principal string) ([]byte, error) {
+func (e *enrollments) ReadUnlock(_ context.Context, principal string) (store.UnlockRecord, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if _, ok := e.unlocks[principal]; !ok {
-		return nil, store.ErrNotFound
-	}
-	return slices.Clone(e.unlockSeals[principal]), nil
+	return e.unlockLocked(principal), nil
 }
 
-func (e *enrollments) PutUnlockSealed(_ context.Context, principal string, sealed []byte) error {
+func (e *enrollments) unlockLocked(principal string) store.UnlockRecord {
+	at, ok := e.unlocks[principal]
+	if !ok {
+		return store.UnlockRecord{}
+	}
+	sealed := slices.Clone(e.unlockSeals[principal])
+	return store.UnlockRecord{At: at, Sealed: sealed, Rev: store.UnlockRev(at, sealed)}
+}
+
+func (e *enrollments) SwapUnlock(_ context.Context, principal string, at time.Time, sealed []byte, rev uint64) error {
+	switch {
+	case principal == "":
+		return store.ErrNoPrincipal
+	case at.IsZero():
+		return store.ErrBadUnlock
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if _, ok := e.unlocks[principal]; !ok {
-		return store.ErrNotFound
+	if e.unlockLocked(principal).Rev != rev {
+		return store.ErrConflict
 	}
+	e.unlocks[principal] = at.UTC()
 	e.unlockSeals[principal] = slices.Clone(sealed)
 	return nil
 }

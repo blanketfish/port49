@@ -120,20 +120,30 @@ type Move struct {
 	NetBox         *NetBox // serving two devices
 	Self           string  // this host's address for port49d
 	Daemon, Broker string  // metrics addresses
+	// Brokers are the metrics addresses of the other brokers, if there are any. A login goes to one broker, and it can depend on what
+	// another one has.
+	Brokers []string
 	// Login logs in on device, and fails the test if that isn't accepted.
 	Login func(when, device string)
 	// Sync is `port49-inventory sync` with args on the service's own host.
 	Sync func(args ...string) (string, error)
 }
 
-// Taken waits until port49d and the broker have the same inventory, newer than number after, and returns its number.
+// Taken waits until port49d and every broker have the same inventory, newer than number after, and returns its number.
 func (m Move) Taken(t *testing.T, after float64) float64 {
 	t.Helper()
 	var seq float64
-	WaitFor(t, fmt.Sprintf("port49d and the broker to take an inventory after %v", after), 2*time.Minute, func() bool {
+	WaitFor(t, fmt.Sprintf("port49d and the brokers to take an inventory after %v", after), 2*time.Minute, func() bool {
 		seq = Gauge(t, m.Daemon, "port49_inventory_bundle_sequence")
-		return seq > after && Gauge(t, m.Broker, "port49_inventory_bundle_sequence") == seq &&
-			Gauge(t, m.Daemon, "port49_inventory_bundle_refused") == 0 && Gauge(t, m.Broker, "port49_inventory_bundle_refused") == 0
+		if seq <= after || Gauge(t, m.Daemon, "port49_inventory_bundle_refused") != 0 {
+			return false
+		}
+		for _, at := range append([]string{m.Broker}, m.Brokers...) {
+			if Gauge(t, at, "port49_inventory_bundle_sequence") != seq || Gauge(t, at, "port49_inventory_bundle_refused") != 0 {
+				return false
+			}
+		}
+		return true
 	})
 	return seq
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -84,6 +85,22 @@ func escapeControls(s string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// encodeJSON writes v as one JSON value with each control, format and separator
+// character that a string holds as a \u escape, so that a terminal acts on none
+// and a script decodes the value unchanged. indent is the two-space form.
+func encodeJSON(w io.Writer, v any, indent bool) error {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	if indent {
+		enc.SetIndent("", "  ")
+	}
+	if err := enc.Encode(v); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, escapeControls(b.String()))
+	return err
 }
 
 // csvCell is a cell that a spreadsheet never runs: one that starts with =, +, -,
@@ -172,7 +189,7 @@ func keyStatusTally(st api.KeyStatus, w io.Writer) {
 			if v.State == "old" {
 				oldVersions++
 			}
-			rows = append(rows, row{fmt.Sprintf("version %d, %s", v.Version, v.State), number(v.Devices), note})
+			rows = append(rows, row{fmt.Sprintf("version %d, %s", v.Version, keyLine(v.State)), number(v.Devices), note})
 		}
 		if k.Refused > 0 {
 			rows = append(rows, row{"refused by port49d", number(k.Refused), ""})

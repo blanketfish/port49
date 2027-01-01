@@ -1505,3 +1505,122 @@ func TestAnUnknownEntryWithAnUntypableNameIsOneLineAndNoCommand(t *testing.T) {
 		t.Fatalf("%q %v", out, err)
 	}
 }
+
+// A mark written from another region never reached this region's sessions. The
+// undo applies it here first, so a session it names stays denied once the mark
+// is gone (and the answer says how to end old sessions elsewhere).
+func TestLiftingAMarkAppliesItHereFirst(t *testing.T) {
+	f := newFixture(t, 8)
+	ctx := context.Background()
+	f.liveContext(t, "leaf1", "alice", alice, certKey(f.alice))
+	if err := f.st.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: alice, At: f.now}); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := f.st.GetContext(ctx, store.ContextKey{NAS: "leaf1", Username: "alice"}); !c.RevokedAt.IsZero() {
+		t.Fatal("the mark reached the session before the undo: the test proves nothing")
+	}
+	f.advance(time.Minute)
+	if _, err := f.b.Lift(ctx, RevokeRequest{Principal: alice}); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := f.st.GetContext(ctx, store.ContextKey{NAS: "leaf1", Username: "alice"}); c.RevokedAt.IsZero() {
+		t.Fatal("a session the revocation never reached works again after the undo")
+	}
+}
+
+// A fault while applying the mark is logged and the undo goes on.
+func TestLiftingAMarkGoesOnWhenApplyingItFails(t *testing.T) {
+	f := newFixture(t, 8)
+	ctx := context.Background()
+	if err := f.st.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: alice, At: f.now}); err != nil {
+		t.Fatal(err)
+	}
+	f.b.Sessions = nil
+	if _, err := f.b.Lift(ctx, RevokeRequest{Principal: alice}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.st.GetRevocation(ctx, store.RevocationPrincipal, alice); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("the mark is still in the store: %v", err)
+	}
+}
+
+// With several regions the undo's answer says how to end old sessions elsewhere.
+func TestTheUndoAnswerForSeveralRegionsSaysHowToEndOldSessions(t *testing.T) {
+	f := newFixture(t, 8)
+	ctx := context.Background()
+	f.b.Regions = true
+	if _, err := f.b.Revoke(ctx, RevokeRequest{Principal: alice}); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := f.b.Lift(ctx, RevokeRequest{Principal: alice})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if txt := rep.LiftedText(); !strings.Contains(txt, "port49 revoke --device NAME --username NAME") {
+		t.Fatalf("%s", txt)
+	}
+	f.b.Regions = false
+	if _, err := f.b.Revoke(ctx, RevokeRequest{Principal: alice}); err != nil {
+		t.Fatal(err)
+	}
+	rep, err = f.b.Lift(ctx, RevokeRequest{Principal: alice})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if txt := rep.LiftedText(); strings.Contains(txt, "NAME") {
+		t.Fatalf("one region, and the answer talks of others: %s", txt)
+	}
+}
+
+// slowReach blocks the store calls that applying a mark to the sessions makes,
+// until their context ends.
+type slowReach struct{ store.Store }
+
+func (s slowReach) TokensByPrincipal(ctx context.Context, p string) ([]store.TokenKey, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// Applying the mark to this region's sessions has a limit of its own: the undo
+// still deletes the mark, and the answer says that the first part did not finish.
+func TestAnUndoWhoseFirstPartIsTooSlowStillDeletesTheMark(t *testing.T) {
+	f := newFixture(t, 8)
+	ctx := context.Background()
+	if err := f.st.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: alice, At: f.now}); err != nil {
+		t.Fatal(err)
+	}
+	was := liftReachTimeout
+	liftReachTimeout = 150 * time.Millisecond
+	t.Cleanup(func() { liftReachTimeout = was })
+	f.b.Store = slowReach{f.st}
+	start := time.Now()
+	rep, err := f.b.Lift(ctx, RevokeRequest{Principal: alice})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(start) > 5*time.Second {
+		t.Fatalf("took %v", time.Since(start))
+	}
+	if _, err := f.st.GetRevocation(ctx, store.RevocationPrincipal, alice); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("the mark is still in the store: %v", err)
+	}
+	txt := rep.LiftedText()
+	if !strings.Contains(txt, "could not all be ended") || !strings.Contains(txt, "port49 revoke --device NAME --username NAME") {
+		t.Fatalf("%s", txt)
+	}
+}
+
+func TestAnUndoThatReachedItsSessionsSaysNothingOfAFailure(t *testing.T) {
+	f := newFixture(t, 8)
+	ctx := context.Background()
+	if _, err := f.b.Revoke(ctx, RevokeRequest{Principal: alice}); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := f.b.Lift(ctx, RevokeRequest{Principal: alice})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(rep.LiftedText(), "could not all be ended") {
+		t.Fatal(rep.LiftedText())
+	}
+}

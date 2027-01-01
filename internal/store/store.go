@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -1007,6 +1008,9 @@ type Store interface {
 	// by (NAS, Username).
 	TokensByPrincipal(ctx context.Context, principal string) ([]TokenKey, error)
 	TokensByCert(ctx context.Context, certKey string) ([]TokenKey, error)
+	// TokenPrincipals is, sorted, every principal the token index names: each
+	// holds an unspent token, or held one within the last token_ttl.
+	TokenPrincipals(ctx context.Context) ([]string, error)
 
 	// ReserveIdempotency writes rec under (principal, key) when no live
 	// record is there, in one atomic step, and reports true. When one is, it
@@ -1234,6 +1238,22 @@ type EnrollmentMark struct {
 // wrapped with why, until PutEnrollmentMark replaces the store.
 var ErrEnrollmentStoreLost = errors.New("store: the enrollment store is lost")
 
+// UnlockRecord is an unlock as a store holds it (Enrollments.ReadUnlock).
+type UnlockRecord struct {
+	At     time.Time
+	Sealed []byte
+	Rev    uint64
+}
+
+// UnlockRev is the revision of an unlock a store keeps no revision for: a
+// hash of what it holds, never zero.
+func UnlockRev(at time.Time, sealed []byte) uint64 {
+	h := sha256.New()
+	fmt.Fprintf(h, "%d.%d\x00", at.Unix(), at.Nanosecond())
+	h.Write(sealed)
+	return binary.BigEndian.Uint64(h.Sum(nil)[:8]) | 1
+}
+
 // Enrollments is the enrollment store (plan 9e, D7, D12): its own handle,
 // opened from the directory store (stores.directory). Nothing creates it at a
 // start; CreateEnrollmentMark (init-enrollments), PutEnrollmentMark
@@ -1254,12 +1274,18 @@ type Enrollments interface {
 	// record, whatever the writer's clock (plan 11a, R15). An empty principal
 	// is ErrNoPrincipal and a zero at ErrBadUnlock.
 	PutUnlock(ctx context.Context, principal string, at time.Time) error
-	// GetUnlockSealed and PutUnlockSealed keep what the sealing layer seals to
-	// the unlock standing for principal (decision 92): the layer reads the
-	// unlock by it and counts a time with none, or one that does not open, as
-	// no unlock. PutUnlockSealed on a principal with no unlock is ErrNotFound.
-	GetUnlockSealed(ctx context.Context, principal string) ([]byte, error)
-	PutUnlockSealed(ctx context.Context, principal string, sealed []byte) error
+	// ReadUnlock is the unlock record standing for principal, as the sealing
+	// layer reads it: the clear time, the part it sealed, and the revision they
+	// were read at (zero when none stands). A record that cannot be read comes
+	// back with a zero time and no sealed part, at its revision, so it is
+	// replaced by the next SwapUnlock.
+	ReadUnlock(ctx context.Context, principal string) (UnlockRecord, error)
+	// SwapUnlock writes the unlock at and its sealed part in one step, only if
+	// the record is still at rev (zero: none stands); ErrConflict otherwise,
+	// and nothing is written. The sealing layer orders unlocks by the time it
+	// sealed, read at the revision it swaps (decision 92). A zero at is
+	// ErrBadUnlock and an empty principal ErrNoPrincipal.
+	SwapUnlock(ctx context.Context, principal string, at time.Time, sealed []byte, rev uint64) error
 	GetEnrollmentMark(ctx context.Context) (EnrollmentMark, error) // ErrNotFound when none
 	// CreateEnrollmentMark writes m only where the store has no mark, no
 	// record and (the file) no file, lost or not; ErrConflict otherwise,
@@ -1345,6 +1371,10 @@ type Membership struct {
 	Username   string   // sealed
 	GroupDNs   []string // sealed: every group the entry is in, under the nested mode
 	GroupNames []string // sealed: their names, those verified unique under groups_base_dn
+	// DroppedNames are sealed too: the names left out of GroupNames because
+	// two groups share them, or none answered to them. They give nothing, and
+	// a subject that only takes away still matches one (policy.ResolveMember).
+	DroppedNames []string
 	// MapKeys are MapKey(kind, value) for every certificate-mapping value the
 	// entry answers to: the index a bind in grace finds the principal by.
 	// Sealed, and in the clear for the backend's index; crypt refuses a

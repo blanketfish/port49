@@ -34,7 +34,8 @@ There are two kinds of etcd here:
     !!! warning "With two regions, put the third member in a third place"
         etcd needs two of its three members. If two are in the region you lose, nobody can revoke access until it is back.
 2. In each region, set up a session etcd of three members ([step 2 of the install](systemd.md#2-set-up-etcd)), with certificates from the same CA. The name in each
-   certificate must be the member's name in `endpoints` below.
+   certificate must be the member's name in `endpoints` below. Give each cluster's members common names of their own, such as `eu-etcd-1`, and list only those
+   in that cluster's [`allowed-cn`](../operate/servers/etcd.md#members-port). Otherwise one region's members can use another's port.
 3. If people sign in with OIDC or a directory password, give the brokers of every region the same issuing CA. The directory etcd records one, and a broker with another
    doesn't start. With Helm, put the same Secret `port49-issuing-ca` in every cluster, from one secrets manager. [Rotate it](../operate/keys/issuing-ca.md)
    once, in that manager, and then restart the brokers of each region.
@@ -104,6 +105,9 @@ On each device, list only the port49d servers of its own region.
 
 !!! warning "Never list two regions on one device"
     A token works only in the region that made it. Another region refuses it, and most devices don't try the emergency account after a refusal.
+
+To end someone's access, [revoke](../operate/people/revoke.md#one-certificate) them by name or certificate. `port49 revoke --mine` and `--device` reach only the
+region of the broker you are logged in to.
 
 **Next:** [Check that everything is healthy](../operate/check-health.md).
 

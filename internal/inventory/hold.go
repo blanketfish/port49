@@ -162,8 +162,17 @@ func listID(changes []HeldChange, removals []HeldRemoval) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// showing is st with changes and removals shown under id at now, as the newest list.
+// sameList is whether l has the content that an approval compares: the changes, and each removal as HeldRemoval.same says.
+func (l shownList) sameList(changes []HeldChange, removals []HeldRemoval) bool {
+	return slices.Equal(l.Changes, changes) && slices.EqualFunc(l.Removals, removals, HeldRemoval.same)
+}
+
+// showing is st with changes and removals shown under id at now, as the newest list. A list kept under id with other content stays as it
+// is: what a person was shown is what an approval of that ID compares.
 func (st changeState) showing(id string, changes []HeldChange, removals []HeldRemoval, now time.Time) changeState {
+	if slices.ContainsFunc(st.Shown, func(l shownList) bool { return l.ID == id && !l.sameList(changes, removals) }) {
+		return st
+	}
 	lists := slices.DeleteFunc(slices.Clone(st.Shown), func(l shownList) bool { return l.ID == id })
 	lists = append(lists, shownList{ID: id, At: now, Changes: changes, Removals: removals})
 	for i := 0; len(lists) > maxShown; {
@@ -620,7 +629,7 @@ func (v *verdict) joinEntries(waiting []HeldRemoval, j judged, limit, changed in
 		if e.Note != NoteChange || j.waits[e.Device] { // one that waited before was left out of the count then
 			continue
 		}
-		for hours, has := range map[*map[string]HourCount]bool{&j.hours: e.FirstRemoval() != "", &j.lossHours: e.Has(AttributeLost)} {
+		for hours, has := range map[*map[string]HourCount]bool{&j.hours: e.FirstRemoval() != "", &j.lossHours: e.lostSomething()} {
 			if h, ok := (*hours)[e.Source]; ok && has && h.Would > 0 {
 				h.Would--
 				(*hours)[e.Source] = h
@@ -790,16 +799,17 @@ func heldLine(held []HeldChange, limit int, noCount bool) string {
 		n = "1 device keeps its old " + what + ", and its logins go on. The source of truth now gives it " + other
 	}
 	return fmt.Sprintf("%s, and %s: %s. Not planned? Undo the edit in your source of truth. Planned? On port49-inventory's host, run `port49-inventory sync "+
-		"--dry-run` to see every device, then `port49-inventory sync --approve %s`, then change the devices. Until then the "+
+		"--dry-run` to see every device, then `port49-inventory sync --approve %s`. %s Until then the "+
 		"same people may log in to them, a device you already changed can't log in, and the policy must keep the key groups for "+
-		"the old values", n, why, bundle.ChangesText(held), bundle.ChangeID(held))
+		"the old values", n, why, bundle.ChangesText(held), bundle.ChangeID(held), AfterApproval(key, slices.ContainsFunc(held, HeldChange.MovesAddress)))
 }
 
 // sayHeld says the held list when it changes, what an operator allowed, and each device released.
 func (s *Syncer) sayHeld(res Result, allow *allowance) {
 	if allow != nil && len(res.Allowed) > 0 {
-		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s approved change %s: %s. Their logins fail until the devices match\n",
-			res.Sequence, allow.caller, allow.id, bundle.ChangesText(res.Allowed))
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s approved change %s: %s. %s\n",
+			res.Sequence, allow.caller, allow.id, bundle.ChangesText(res.Allowed), AfterApproval(slices.ContainsFunc(res.Allowed, HeldChange.MovesKey),
+				slices.ContainsFunc(res.Allowed, HeldChange.MovesAddress)))
 	}
 	if allow != nil && len(res.ApprovedRemovals) > 0 {
 		names := make([]string, len(res.ApprovedRemovals))

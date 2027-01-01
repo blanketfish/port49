@@ -1,0 +1,84 @@
+# Lets only the right networks and pods reach port49 and its etcd. The chart doesn't make these itself.
+#
+# Before you apply it, replace the four networks (192.0.2.0/25 and so on) and the namespace of your Prometheus
+# (monitoring). A network that is missing here is shut out: devices then use their local accounts, and people can't sign in.
+# The names fit the install guide: the release port49 in the namespace port49, and etcd in port49-etcd.
+#
+#   kubectl apply -f network-policy.yaml
+#   kubectl -n port49 get pods              (every pod stays 1/1)
+#
+# It needs a network plugin that enforces NetworkPolicy. Without one it changes nothing, and nothing says so. Not tested on a cluster.
+#
+# Devices: TACACS+, and TACACS+ over TLS if you turned it on. The Service keeps each device's own address
+# (externalTrafficPolicy: Local, the chart's default), so these are the devices' networks, as in the policy's key_groups.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: port49-devices, namespace: port49}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: port49, app.kubernetes.io/component: port49d}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock: {cidr: 192.0.2.0/25}        # your devices
+      ports: [{protocol: TCP, port: 49}, {protocol: TCP, port: 300}]
+---
+# People and scripts: the broker. Its Service may hide where a connection comes from (externalTrafficPolicy: Cluster, Kubernetes'
+# default). Then they arrive from your nodes, so the nodes' network is here too.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: port49-people, namespace: port49}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: port49, app.kubernetes.io/component: broker}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock: {cidr: 198.51.100.0/24}     # the computers people sign in from
+        - ipBlock: {cidr: 192.0.2.128/26}      # your nodes
+      ports: [{protocol: TCP, port: 8443}]
+---
+# port49-inventory, if you run it: port49d and the brokers ask it for the devices.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: port49-inventory, namespace: port49}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: port49, app.kubernetes.io/component: inventory}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: port49}}
+        # NetBox or Nautobot, if it sends webhooks:
+        # - ipBlock: {cidr: 203.0.113.10/32}
+      ports: [{protocol: TCP, port: 8445}]
+---
+# The metrics ports of all three. They have no login. The kubelet's health checks use them too, and so does
+# `kubectl get --raw`, which comes from the control plane.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: port49-metrics, namespace: port49}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: port49}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+        - ipBlock: {cidr: 192.0.2.128/26}      # your nodes
+        - ipBlock: {cidr: 192.0.2.192/28}      # your control plane
+      ports: [{protocol: TCP, port: 9049}, {protocol: TCP, port: 9050}, {protocol: TCP, port: 9051}]
+---
+# The example etcd. Port 2379 is for port49, the backup job and the jobs beside etcd, and for Prometheus. Port 2380 is for the
+# members alone. If you run your own etcd, leave this one out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: etcd, namespace: port49-etcd}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: etcd}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: port49}}
+        - podSelector: {}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+      ports: [{protocol: TCP, port: 2379}]
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: etcd}}
+      ports: [{protocol: TCP, port: 2380}]

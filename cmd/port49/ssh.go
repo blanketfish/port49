@@ -935,9 +935,9 @@ func sshCmd(args []string, stdout, stderr io.Writer) int {
 	if mintFailed(cmd, socket, device, item, err, stderr) {
 		return 1
 	}
-	if item.Address == "" || item.Username == "" || strings.ContainsAny(item.Address, "\"\n") {
-		fmt.Fprintf(stderr, "%s: the broker gives %s no address and username ssh can be handed; tell the operator\n",
-			cmd, device)
+	if r := handOnRefusal(item); r != nil {
+		fmt.Fprintf(stderr, "%s: %s, so port49 did not start ssh and the token it minted was not used. %s\n", cmd,
+			r.said(), r.todo)
 		return 1
 	}
 	// Asked before the signal trap, so a ^C while the agent is slow to answer

@@ -18,8 +18,8 @@ import (
 
 // ConnectionChange is one device's change of key, transport or address, after which it can't log in until someone changes the
 // device too (spec §10, decision 64). From and To are "tls", or "key" and the key_ref's name, the same where only the address
-// changes. The addresses are empty where they don't change, and otherwise the ones of each family (IPv4, IPv6) that the device
-// keeps none of, as one text.
+// changes. The addresses are empty where they don't change, and otherwise the ones of each family (IPv4, IPv6) in which the device
+// loses an address or gets another first one, as one text.
 type ConnectionChange struct {
 	Device      string `json:"device"`
 	From        string `json:"from"`
@@ -112,24 +112,60 @@ func ofFamily(addresses []netip.Addr, v4 bool) []netip.Addr {
 	return slices.DeleteFunc(slices.Clone(addresses), func(a netip.Addr) bool { return a.Is4() != v4 })
 }
 
-func shares(a, b []netip.Addr) bool {
-	return slices.ContainsFunc(a, func(x netip.Addr) bool { return slices.Contains(b, x) })
-}
-
-// movedAddress is the addresses of each family in old that new has none of, and what new has in that family. The families count on
-// their own: a device that loses its IPv4 address and keeps the IPv6 one can't log in over IPv4. A device left with no address
-// at all is no change here: max_removed_percent counts it (Unaddressed).
+// movedAddress is the addresses of each family in which a device loses an address, or gets another first address: before and after. The
+// first address is the lowest one, which is the first of the signed list and the one the broker sends with a token. The same addresses in
+// another order are no change. A device left with no address at all is no change here: max_removed_percent counts it (Unaddressed), and a
+// device that had none gets its first.
 func movedAddress(old, new []netip.Addr) (from, to string) {
-	if len(new) == 0 {
+	if len(old) == 0 || len(new) == 0 || AddressList(old) == AddressList(new) {
 		return "", ""
 	}
+	old, new = slices.SortedFunc(slices.Values(old), netip.Addr.Compare), slices.SortedFunc(slices.Values(new), netip.Addr.Compare)
+	first := new[0]
+	sent := old[0] != first
 	var was, is []netip.Addr
 	for _, v4 := range []bool{true, false} {
-		if o, n := ofFamily(old, v4), ofFamily(new, v4); len(o) > 0 && !shares(o, n) {
+		o, n := ofFamily(old, v4), ofFamily(new, v4)
+		lost := slices.ContainsFunc(o, func(a netip.Addr) bool { return !slices.Contains(n, a) })
+		if lost || sent && slices.Contains(n, first) {
 			was, is = append(was, o...), append(is, n...)
 		}
 	}
 	return AddressList(was), AddressList(is)
+}
+
+// Strands is whether c leaves the device with none of the addresses it had in some family: its logins from there stop. A device that
+// keeps one address of each family it had, and loses another or gets a new first one, goes on working.
+func (c ConnectionChange) Strands() bool {
+	to := strings.Split(c.ToAddress, ", ")
+	for _, v4 := range []bool{true, false} {
+		had, kept := false, false
+		for _, text := range strings.Split(c.FromAddress, ", ") {
+			if a, err := netip.ParseAddr(text); err == nil && a.Is4() == v4 {
+				had, kept = true, kept || slices.Contains(to, text)
+			}
+		}
+		if had && !kept {
+			return true
+		}
+	}
+	return false
+}
+
+// Stops is whether c takes logins away: another key or transport, or an address that the device has none of any more.
+func (c ConnectionChange) Stops() bool { return c.MovesKey() || c.Strands() }
+
+// Stopping is the changes of changes that take logins away, and Others the rest: a device that loses one of its addresses, or gets another
+// first one, and keeps working.
+func Stopping(changes []ConnectionChange) (stopping, others []ConnectionChange) {
+	for _, c := range changes {
+		if c.Stops() {
+			stopping = append(stopping, c)
+		} else {
+			others = append(others, c)
+		}
+	}
+	return stopping, others
 }
 
 // hasAddresses is whether addresses are as c says they are after it, in the families c names.
@@ -277,6 +313,9 @@ func ChangesText(changes []ConnectionChange) string {
 	}
 	return strings.Join(kinds, "; ")
 }
+
+// DeviceCount is "1 device" or "n devices".
+func DeviceCount(n int) string { return deviceCount(n) }
 
 func deviceCount(n int) string {
 	if n == 1 {

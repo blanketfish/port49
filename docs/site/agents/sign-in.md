@@ -240,8 +240,9 @@ What each directory accepted from port49 ([OpenLDAP](https://github.com/blanketf
 - port49 ties a principal to the entry it first saw, by `entryUUID` or `objectGUID`, so a rename is followed.
   [`port49 directory forget <principal>`](../reference/commands/port49.md#port49-directory-forget) releases the tie. It needs `forget_principal` and a touch.
 - A disabled account still matches the default [`user_filter`](../reference/config/port49d.md#broker-directory-user_filter), `(objectClass=person)`. With a filter that leaves
-  it out, the next refresh ([`broker.refresh_interval`](../reference/config/port49d.md#broker-refresh_interval), 5m) finds no entry, revokes the person's device sessions, and new requests are refused with `identity_unmapped`.
+  it out, the next refresh ([`broker.refresh_interval`](../reference/config/port49d.md#broker-refresh_interval), 5m) finds no entry, revokes the person's device sessions, deletes the tokens they hold and have not used, and new requests are refused with `identity_unmapped`.
   This is read in the code; no lab run disabled an account.
+- An account whose `accountExpires` is in the past still matches the filter, and the broker does not read the attribute: the person keeps their access while their certificate is valid. Disable the account of someone who leaves.
 - `prewarm` looks up group members ahead of a person's first login.
 
 When the directory is unreachable, `/readyz` stays 200:

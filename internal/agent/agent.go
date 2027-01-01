@@ -270,9 +270,10 @@ type Agent struct {
 	// wireTakes counts the times a mint took the wire, so a test can tell a
 	// waiting caller from a spinning one.
 	wireTakes atomic.Int64
-	// touching is set while an admin call waits on the touch key: one at a
-	// time (AdminPrompt).
-	touching atomic.Bool
+	// turn is who holds the touch key (takeTouch).
+	turn touchTurn
+	// touchWaiting is set only while the key is being waited on for a touch.
+	touchWaiting atomic.Bool
 
 	mu       sync.Mutex
 	deadline time.Time
@@ -545,7 +546,7 @@ func (a *Agent) Done() <-chan struct{} { return a.done }
 // end records why the broker ended the session and closes Done, once.
 func (a *Agent) end(why error) {
 	a.endOnce.Do(func() {
-		fmt.Fprintf(a.log, "port49 agent: the broker ended the session: %v\n", why)
+		fmt.Fprintf(a.log, "port49 agent: the broker ended the session: %s\n", printsafe.Line(why.Error(), 400))
 		close(a.done)
 	})
 }
@@ -1633,6 +1634,11 @@ func (a *Agent) ProveTouch(ctx context.Context, challenge string) error {
 	if err != nil {
 		return fmt.Errorf("agent: %w", err)
 	}
+	release, err := a.takeTouch(ctx, holdLogin, "mfa_touch", "")
+	if err != nil {
+		return err
+	}
+	defer release()
 	switch a.touch.State() {
 	case hwkey.Absent:
 		return a.absentOrLocked(&KeyError{Err: hwkey.ErrKeyAbsent}, true)
@@ -1649,7 +1655,9 @@ func (a *Agent) ProveTouch(ctx context.Context, challenge string) error {
 	if err != nil {
 		return err
 	}
+	a.touchWaiting.Store(true) // only while the key is asked for
 	sig, err := mfatouch.Sign(a.touch, ch, ekm)
+	a.touchWaiting.Store(false)
 	if err != nil {
 		if keyFault(err) != nil {
 			return a.absentOrLocked(&KeyError{Err: err}, true)
@@ -2256,6 +2264,9 @@ func (a *Agent) touchKeyState() string {
 	if a.touch == nil {
 		return ""
 	}
+	if a.touchHeld() {
+		return hwkey.Present.String() // it is in use: a key that waits for a touch cannot answer, and the request says so
+	}
 	state := a.touch.State()
 	if state == hwkey.Present {
 		if _, err := a.touchChain(); errors.Is(err, mfatouch.ErrNoAttestation) {
@@ -2436,6 +2447,8 @@ func answer(w http.ResponseWriter, out any, err error) {
 			Detail: err.(*AdminRefusedError).Detail})
 	case errors.As(err, new(*TouchUnusableError)):
 		writeJSON(w, http.StatusConflict, api.Error{Error: codeTouchUnusable, Detail: err.(*TouchUnusableError).Detail})
+	case errors.Is(err, ErrTouchWaiting):
+		writeJSON(w, http.StatusConflict, api.Error{Error: codeTouchBusy, Detail: touchWaitingDetail})
 	case errors.Is(err, ErrTouchBusy):
 		writeJSON(w, http.StatusConflict, api.Error{Error: codeTouchBusy, Detail: err.Error()})
 	case errors.Is(err, ErrChallengeMismatch):

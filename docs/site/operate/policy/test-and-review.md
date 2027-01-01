@@ -21,7 +21,7 @@ port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory
 
 - [`policy test`](../../reference/commands/port49.md#port49-policy-test) loads the file as port49d does and runs its tests. You should see `0 failed`.
   Read the `report:` lines too. Most don't fail the test, but `no_admin` and `projection_refused` do. They may show a [misspelled scope](roles-scopes-grants.md#a-value-no-device-has) or a [Junos reply that is too
-  long](../../install/device/juniper-junos.md#junos-reply-size).
+  long](../../install/device/juniper-junos.md#junos-reply-size). Look-alike or hidden characters fail it, and `policy diff` too.
 - [`policy diff`](../../reference/commands/port49.md#port49-policy-diff) lists every change in access, for everyone on every device.
 
 Both exit with code 1 if something needs you.
@@ -126,13 +126,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install port49
         env:
-          PORT49_VERSION: "0.1.0"   # raise it when you upgrade
+          PORT49_VERSION: "0.1.1"   # raise it when you upgrade
+          GH_TOKEN: ${{ github.token }}
         run: |
           base="https://github.com/blanketfish/port49/releases/download/v${PORT49_VERSION}"
           cd "$RUNNER_TEMP"
           curl -fsSLO "${base}/port49_${PORT49_VERSION}_linux_amd64.tar.gz"
-          curl -fsSLO "${base}/SHA256SUMS"
-          sha256sum --ignore-missing -c SHA256SUMS
+          gh attestation verify "port49_${PORT49_VERSION}_linux_amd64.tar.gz" --repo blanketfish/port49 \
+            --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref "refs/tags/v${PORT49_VERSION}"
           tar -xzf "port49_${PORT49_VERSION}_linux_amd64.tar.gz" port49
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/port49" --version

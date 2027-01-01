@@ -2,10 +2,15 @@
 # before an accounting or authorization record is written, because a typed
 # secret — `username bob secret Hunter2` — arrives in full.
 #
-# These are NOT part of a pinned platform set. Redaction changes what the log
-# keeps and never what anyone may do, so a pattern a release adds applies at
-# upgrade, and a policy file's `platforms.<name>.redact` adds to these; it
-# never removes one.
+# These are NOT part of a pinned platform set, and there are two lists. The
+# patterns below are what v0.1.0 shipped. They decide whether a rule holds a
+# secret, and on Junos a rule that does is not sent to the device (spec §8), so
+# a release never adds to them: that would take a right away at upgrade. The
+# `log_only` block at the end holds every word added since; it changes what a
+# log or a message shows and never what a device is sent or what `policy test`
+# and `policy diff` decide; they print a hidden value as «redacted». A policy
+# file's `platforms.<name>.redact` adds to both and never removes one, except
+# that a site's own word that begins with `*` hides in the log only.
 #
 # Best-effort, and said so: a pattern that misses leaks. Every pattern here is
 # vendor syntax, unmeasured in the lab. Each is `{match: [...], after: <word>}`
@@ -14,7 +19,10 @@
 # the command word and is never removed; a negative N counts from the end).
 # `*` is one word and `**` any number, as in a rule. A pattern's word also
 # matches any abbreviation of it on every platform, whatever
-# expands_abbreviations says, so a pattern removes more rather than less.
+# expands_abbreviations says, so a pattern removes more rather than less. The
+# exception is a word that starts with `*`: it is read by its ending and whole,
+# so `*-password` is every word that ends in `-password`, and no abbreviation
+# counts (at least three characters must follow the `*`).
 #
 # `default` applies to every platform, an unmodeled one included; a
 # platform's own list adds to it and never replaces it.
@@ -87,3 +95,34 @@ juniper_junos:
   - {match: ['**'], after: plain-text-password-value}
   - {match: ['**'], after: authentication-password}
   - {match: ['**'], after: privacy-password}
+# Added since v0.1.0, for the log and for messages only. `*` before a word
+# reads it by its ending and whole, so `default` and `local` are not
+# `default-password`, and `server` is not `server-key` (`ntp server 10.0.0.1`).
+# Every other word here also counts shortened.
+log_only:
+  default:
+    - {match: ['**'], after: secret-key}
+    - {match: ['**'], after: '*-password'}
+    - {match: ['**'], after: '*-passphrase'}
+    - {match: ['**'], after: '*-secret'}
+    - {match: ['**'], after: '*server-key'}
+    - {match: ['**'], after: key-octet-string}
+    # Two-word forms: a secret after a command's own words.
+    - {match: ['**', test, aaa, '**'], after: aaa}
+    - {match: ['**', crypto, '**'], after: '*pkcs12'}
+    - {match: ['**', crypto, '**'], after: '*pem'}
+    - {match: ['**', snmp-server, mib, community-map, '**'], after: community-map}
+    - {match: ['**', snmp-server, community-map, '**'], after: community-map}
+    - {match: ['**', snmp, mib, community-map, '**'], after: community-map}
+    - {match: ['**', sap, pmk, '**'], after: pmk}
+  arista_eos:
+    - {match: ['**'], after: passphrase}
+  juniper_junos:
+    - {match: ['**'], after: privacy-key}
+    - {match: ['**'], after: '*community-name'}
+    - {match: ['**'], after: '*trap-group'}
+    - {match: ['**'], after: '*cak'}
+    - {match: [set, community, '**'], after: community}
+    - {match: [edit, community, '**'], after: community}
+    # Junos reports a committed change again with the path in brackets.
+    - {match: ['**', '[snmp', community, '**'], after: community}

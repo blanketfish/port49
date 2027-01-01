@@ -77,7 +77,7 @@ platforms:
 | <a id="platforms-name-role_order"></a>`platforms.<name>.role_order` | map of list of string |  | For an attribute that names a role on the device: its values from least access to most. |
 | <a id="platforms-name-device_config"></a>`platforms.<name>.device_config` | list of string |  | The configuration the device needs. `port49 platform show` prints it. |
 | <a id="platforms-name-redact-match"></a>`platforms.<name>.redact.[].match` | list of string |  | Which commands hold a secret to hide in the log, as words: `*` for one word, `**` for any number. |
-| <a id="platforms-name-redact-after"></a>`platforms.<name>.redact.[].after` | string |  | Hide everything after this word. Set this or `from`. |
+| <a id="platforms-name-redact-after"></a>`platforms.<name>.redact.[].after` | string |  | Hide everything after this word. `*-password` means every word that ends in `-password`. Set this or `from`. |
 | <a id="platforms-name-redact-from"></a>`platforms.<name>.redact.[].from` | integer |  | Hide everything from this position on, counted from `1`. Set this or `after`. |
 | <a id="platforms-name-verified"></a>`platforms.<name>.verified` | string |  | port49's own. Not allowed in your file. |
 | <a id="platforms-name-unreachable"></a>`platforms.<name>.unreachable` | map of list of string |  | For each level, the commands the device itself refuses. port49 uses it to report rules that can never work. |
@@ -154,7 +154,7 @@ roles:
 | <a id="roles-reason"></a>`roles.[].reason` | string |  | Why the role exists, for whoever reviews the policy. |
 | <a id="roles-permit"></a>`roles.[].permit` | list of string |  | The commands the role allows, as words: `**` for any number of words, `/regex/`, `@class`. |
 | <a id="roles-deny"></a>`roles.[].deny` | list of string |  | The commands the role refuses. A permit that also matches wins only if it is more specific than every deny. |
-| <a id="roles-pipe-permit"></a>`roles.[].pipe.permit` | list of string |  | What the role allows after a pipe. An empty list allows no pipe. |
+| <a id="roles-pipe-permit"></a>`roles.[].pipe.permit` | list of string |  | What the role allows after a pipe, where the device sends port49 that part. No platform port49 ships does: [use `privilege`](../../operate/policy/roles-scopes-grants.md#what-readonly-allows). |
 | <a id="roles-attributes"></a>`roles.[].attributes` | map of list of string |  | Attributes to add to the reply, for each platform or `all`. |
 | <a id="roles-max_session_age"></a>`roles.[].max_session_age` | string |  | How long a session may last, at least `1m`, or `never`. |
 | <a id="roles-per_login_mfa-accept"></a>`roles.[].per_login_mfa.accept` | list of string |  | Which second factors count at each login with this role, as in [the defaults](#defaults-per_login_mfa-accept). |
@@ -168,7 +168,7 @@ Who. The rights under `api` are for [admins of port49](../../install/admin-acces
 ```yaml title="policy.yaml"
 subjects:
   - name: helpdesk
-    group: network-helpdesk
+    group: "cn=network-helpdesk,ou=groups,dc=example,dc=com"
     token_ttl: 120s
 ```
 
@@ -179,7 +179,7 @@ subjects:
 | <a id="subjects-workload_group"></a>`subjects.[].workload_group` | string |  | A directory group of workloads. |
 | <a id="subjects-principal"></a>`subjects.[].principal` | string or list of string |  | People or workloads by name: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Don't mix people and workloads. |
 | <a id="subjects-username"></a>`subjects.[].username` | string |  | The username the device sees, for a `principal` with no directory. Lowercase, and used by nobody else. |
-| <a id="subjects-enable"></a>`subjects.[].enable` | string | `none` | What `enable` on a device asks for: `none` (enable is refused), `auto` or `token`. |
+| <a id="subjects-enable"></a>`subjects.[].enable` | string | `none` | What `enable` on a device asks for. `none`: enable is refused. `auto`: a signed-in person can enable with any password. `token`: they need a second token. Set `max_privilege` on the grant too: if no grant sets it, enable reaches level 15. |
 | <a id="subjects-token_ttl"></a>`subjects.[].token_ttl` | duration |  | How long a token can be used to log in, `30s` to `900s`. Needed on a subject that has a grant. |
 | <a id="subjects-api"></a>`subjects.[].api` | list of string |  | What the subject may ask the broker to do for others. The rights are in the next rows. |
 | <a id="subjects-api-revoke_others"></a>`revoke_others` | right in `api` |  | End other people's access with `port49 revoke`. Everyone can end their own without it. |
@@ -208,7 +208,7 @@ grants:
 | <a id="grants-subject"></a>`grants.[].subject` | string |  | Who gets the roles. |
 | <a id="grants-scope"></a>`grants.[].scope` | string |  | On which devices. |
 | <a id="grants-roles"></a>`grants.[].roles` | list of string |  | Which roles, at least one. |
-| <a id="grants-max_privilege"></a>`grants.[].max_privilege` | string |  | The highest privilege level a token from this grant may have. If the roles reach higher, port49 issues no token there. |
+| <a id="grants-max_privilege"></a>`grants.[].max_privilege` | string |  | The highest privilege level a token from this grant may have. If the roles reach higher, port49 issues no token there. If no grant sets it, there is no limit. |
 | <a id="grants-expires"></a>`grants.[].expires` | string |  | When the grant ends: `2026-12-01` (the start of that day, UTC) or an RFC 3339 time. |
 | <a id="grants-attributes"></a>`grants.[].attributes` | map of list of string |  | Attributes to add to the reply, for each platform or `all`. |
 

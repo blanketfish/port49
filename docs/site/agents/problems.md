@@ -231,13 +231,34 @@ This table comes from port49d's code, not from a test.
 | What happened | What you see | What to do |
 |---|---|---|
 | The link to the directory goes down | The line `directory store: not answering (...): serving from the cache`. `port49_store_directory_reachable` is 0. Alerts [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable), then [port49_store_directory_stale](../reference/alerts.md#port49_store_directory_stale). | Restore the link. |
-| Someone is revoked in region A while C cannot reach the directory | A and B deny the next command. C does not: open sessions keep working, and earlier tokens still log in. | Remove the person's grants from the policy file C loads (live within two watch intervals), or stop C's port49d. |
+| Someone is revoked in region A while C cannot reach the directory | A and B deny the next command. C does not: open sessions keep working, and the person gets new tokens and new logins. | [End the access by hand](#end-access-by-hand): remove the person's grants from the policy file of every broker and port49d in C (live within two watch intervals), or stop C's port49d. |
+| `port49 revoke` in C, while C cannot reach the directory | It exits 1 with "may not have been recorded". The person's open sessions in C end, and that broker gives them no token. The other brokers of C still do. A restart of that broker forgets the revocation. | Run it again from a region that reaches the directory, and [end the access by hand](#end-access-by-hand) in C. |
 | An undo made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Undo it again in any region ([`port49 revoke --undo`](../reference/commands/port49.md#port49-revoke)). |
+| `port49 revoke --undo` in a region where no `port49-broker` ran while the revocation stood | The answer says that the person's old sessions there work again. The undo first ends the person's old sessions in its own region, for at most 10 seconds, and then deletes the mark whether or not that finished. The answer says when it did not. | In each other such region, end each old session with `port49 revoke --device NAME --username NAME`, or start a broker there before the undo. |
 | A password and TOTP sign-in in the region that lost the directory | 503 `store_unavailable`. | Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in refuses, so that one code never signs in twice across regions. |
-| `port49 revoke`, [`port49 directory unlock`](../reference/commands/port49.md#port49-directory-unlock), `reset-second-factor` or `import` in that region | It fails with "did not answer, so nothing changed". | Run it from a region that reaches the directory. |
+| [`port49 directory unlock`](../reference/commands/port49.md#port49-directory-unlock), `reset-second-factor` or `import` in that region | It fails with "did not answer, so nothing changed". | Run it from a region that reaches the directory. |
 | [`port49-broker init-enrollments`](../reference/commands/port49-broker.md#port49-broker-init-enrollments) on a broker host in that region | It exits 1 with "init-enrollments failed, so nothing was created", or "directory store:" when it cannot open the store. | Run it on a broker host in a region that reaches the directory. |
 | A restart while the directory is unreachable | It serves from a saved copy, and `port49d store-status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4 hours). |
 | A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.stale_after`, or `no snapshot in the session store is younger than session.stale_after`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after [`start_timeout`](../reference/config/port49d.md#stores-session-etcd-start_timeout). Processes that never restarted keep serving. | Restore the link, or raise `session.stale_after` and restart if you know the copy is current. |
+
+### End somebody's access by hand {#end-access-by-hand}
+
+Use this in a region that can't reach the directory etcd, for a person revoked in another region. `port49 revoke` in that region ends the person's
+open sessions and tokens at the one broker that answers: the region's other brokers still give tokens. `port49-broker revoke --offline` and a mark
+written into the region's session etcd change nothing there.
+
+1. On **each broker server and each port49d server of the region**, open the [`policy_file`](../reference/config/port49d.md#policy_file) and list every
+   grant that reaches the person: a grant to their own subject, and a grant to a subject with a `group:` whose directory group they belong to.
+   Run [`port49 access review`](../reference/commands/port49.md#port49-access-review) for the person to see them all.
+2. Take out the grants to their own subject. Access through a `group:` grant isn't in the person's name: take that grant out too, which also
+   takes it from everyone else in the group, or stop port49d in the region.
+3. Wait two [`policy_watch_interval`](../reference/config/port49d.md#policy_watch_interval)s (10 seconds by default), or send SIGHUP to the process to
+   reload the file at once.
+4. On **your computer**, check it with [`port49 explain`](../reference/commands/port49.md#port49-explain) against the edited policy file and a device of
+   the region: it must say that the person may not use the device. The person's next command on a device of the region is refused, and they get no new token.
+5. When the link is back, revoke the person from a region that reaches the directory, and put the grants back if they should stand.
+
+Stopping port49d in the region also ends the access, for everybody.
 
 ### How a restarted process keeps its revocations while the directory is unreachable
 This applies when the session store is separate from the directory store.
@@ -247,7 +268,11 @@ This applies when the session store is separate from the directory store.
    and directory links.
 2. A process that restarts while the directory is unreachable loads every saved copy younger than
    `session.stale_after` (4 hours) and combines their revocations. It never uses the newest alone,
-   so deleting or replaying one copy cannot undo a revocation.
+   so deleting or replaying one copy cannot undo a revocation. port49d also adds the revocations it keeps in
+   `<accounting.spool_path>.revocations.json` on its own disk, so putting back every copy cannot undo one either.
+   The file is written when the revocations change. A start ignores it when it is missing, older than
+   `session.stale_after`, from the future or from another etcd prefix. A file that is damaged, unreadable or
+   larger than 8 MiB is said in one line. The start goes by the copies alone then, and is never stopped.
 3. The 4 hours count from the moment the process that saved the copy last confirmed it against the
    directory. A restart does not start them again.
 4. `port49d store-status` shows `(snapshot)` until the process reads the directory again.
@@ -298,8 +323,9 @@ full of `redeem`, `authorize_*` and accounting refusals without them. Their abse
 **A `mint` record with `store_unavailable` and no `store_call`** means one of two things:
 
 - The broker has just started, or its policy has just changed, and has not yet recorded what it serves.
-  `port49_broker_minting_paused` is 1. Wait: it ends by itself. This is not a store fault
-  ([alert](../reference/alerts.md#port49_broker_minting_paused)).
+  `port49_broker_minting_paused` is 1. This is not a store fault, and it usually ends by itself in about a minute.
+  If it stays, one of the other brokers holds the upkeep and has not judged this broker's policy and devices:
+  restart the others one at a time ([alert](../reference/alerts.md#port49_broker_minting_paused)).
 - The refusal came as the connection was made, before any request. The store may be the cause, because this
   refusal is `store_unavailable` exactly when the store did not answer. Run [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status).
 

@@ -294,7 +294,7 @@ func (s *smoke) cellSubPath(t *testing.T) {
 	probe := s.writeTemp("probe-v1", "not-a-real-key-probe-value-1-0123", 0o600)
 	s.secretFrom("port49-subpath-probe", map[string]string{"tacacs_v1": probe})
 	pod := `{"apiVersion":"v1","kind":"Pod","metadata":{"name":"subpath-probe"},"spec":{"restartPolicy":"Never",
-"containers":[{"name":"x","image":"alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f","command":["sleep","900"],
+"containers":[{"name":"x","image":"alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f","command":["sleep","900"],
 "volumeMounts":[{"name":"whole","mountPath":"/whole"},{"name":"whole","mountPath":"/sub/tacacs_v1","subPath":"tacacs_v1"}]}],
 "volumes":[{"name":"whole","secret":{"secretName":"port49-subpath-probe"}}]}}`
 	t.Cleanup(func() {

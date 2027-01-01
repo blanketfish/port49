@@ -130,7 +130,7 @@ Needs `port49 login` first. The token is printed on standard output and works as
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--enable` | nothing | Also get a token for the device's enable prompt. Use it with --json, the only output that shows it. You get one only where your policy says enable: token. |
-| `--json` | nothing | Print the broker's whole answer as JSON: the tokens, the address, your user name and when the token expires. |
+| `--json` | nothing | Print the broker's whole answer as JSON: the tokens, the address, your user name and when the token expires. The user name may hold an apostrophe inside it and one `$` at its end, which `port49 ssh` doesn't take. |
 | `--ttl` | `DURATION` | How long the token can be used to log in, such as 90s or 2m. Default: the most your policy allows (token_ttl), which is also the limit. |
 
 Example:
@@ -282,7 +282,7 @@ Each output line holds a password. Under cron, use --out, because cron mails wha
 | `--deadline` | `DURATION` | How long to keep trying while the broker can't answer. Default: 2m. |
 | `--devices-file` | `FILE` | A file of device names, one a line. Lines that start with # are skipped. Names on the command line are added to it. |
 | `--enable` | nothing | Also get a token for each device's enable prompt. You get one only where the policy says enable: token. |
-| `--json` | nothing | Print JSON, which also says why a device got no token. Default: one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time. |
+| `--json` | nothing | Print JSON, which also says why a device got no token. Default: one line a device: device, address, platform, user name, login token, enable token (with --enable), expiry time. In both forms the user name may hold an apostrophe inside it and one `$` at its end, which `port49 ssh` doesn't take. |
 | `--key` | `FILE` | The private key of --cert: a PEM file only its owner can read, or a pkcs11: or tpm: reference to a key in hardware. Nobody is there to type a PIN, so a pkcs11: reference must name a file that holds it (pin-source=file:///PATH). |
 | `--out` | `FILE` | The file to write the tokens to. Only you can read it, and each run replaces it. If no device gets a token, the old file stays. Default: standard output. |
 | `--purpose` | `TEXT` | A few words on what the tokens are for, such as "nightly backup". They are written to the decision log, so put no secret in them. They don't affect access. |
@@ -384,6 +384,10 @@ port49 policy test --policy FILE --inventory FILE [--port49d-config PORT49D_YAML
 
 It also fails on problems no test covers, such as a device port49d would refuse, a deny rule that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.
 
+It also fails when a word of a `permit` or `deny` rule, or a value that picks devices or groups, has a letter of another alphabet that looks like an ASCII one (a name written only in such letters prints a notice and passes), and when the file holds a character nobody can see, or one that reverses text or hides a line break.
+
+Type the word again.
+
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
@@ -446,7 +450,7 @@ port49 policy diff --old FILE --new FILE --inventory FILE [--port49d-config PORT
 
 It fails on new access that no test in the new policy expects. Run it in CI on every policy change.
 
-It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy.
+It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy. It also fails when the new file holds a character that `port49 policy test` fails on.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -518,7 +522,7 @@ If many devices disappear from your source of truth, or would get another TACACS
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--approve` | `ID` | The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. After a change, change the device right away, because its logins fail until it matches. |
+| `--approve` | `ID` | The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. A device that sends from an address it loses, or has another key or transport, can't log in until you change it. |
 | `--device` | `NAME` | With --approve: approve only this device. Give the flag again for each further device. A stolen device goes out at once this way. |
 | `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. It reads port49-inventory.yaml again: if you edited it, or a secret it names, since the service started, it shows what the edited file would do after a restart, and says so. |
 | `--json` | nothing | Print the service's whole answer as JSON. `approve_id` in it is the ID for --approve, and `held_removals` and `held` are what waits. |
@@ -933,13 +937,13 @@ If every broker is down, use `port49-broker revoke --offline` on the broker's ho
 | `--cert` | `FILE` | Lock out the one certificate in this file, PEM or DER, until someone undoes it. Its owner's other certificates keep working. |
 | `--cert-issuer` | `DN` | The same without the file: the certificate's issuer, spelled as in the log, such as "CN=Example CA,O=Example". Needs --cert-serial. |
 | `--cert-serial` | `HEX` | With --cert-issuer: the certificate's serial number, in hex. |
-| `--device` | `NAME` | End one session: the device, by its name in the inventory. Needs --username. If the session is still open on the device, its owner's next login there lets it back in. |
+| `--device` | `NAME` | End one session: the device, by its name in the inventory. Needs --username. If the session is still open on the device, its owner's next login there lets it back in. With several regions, it reaches only the region of the broker you are logged in to. |
 | `--list` | nothing | List the revocations in force. Only --principal and certificate revocations are on it. |
-| `--mine` | nothing | End all your own sessions and delete your unused tokens. Add --device and --username to end just one. Your next login to a device also lets back in any session still open there under your user name. If someone else used your token, close their session on the device first. |
+| `--mine` | nothing | End all your own sessions and delete your unused tokens. Add --device and --username to end just one. Your next login to a device also lets back in any session still open there under your user name. If someone else used your token, close their session on the device first.<br><br>With several regions, it reaches only the region of the broker you are logged in to: log in to the others and run it again there. |
 | `--principal` | `PRINCIPAL` | Lock out this person or workload everywhere, until someone undoes it. Your own is not locked. Name them as the log does, such as user:alice@example.com. |
 | `--sid` | `SID` | End what one sign-in at the identity provider started: its session ID (sid), from the log. Needs --sid-issuer. |
 | `--sid-issuer` | `ISSUER` | With --sid: the identity provider's issuer URL, as the log names it. |
-| `--undo` | nothing | Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. |
+| `--undo` | nothing | Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. With several regions: where no port49-broker ran while the revocation stood, the person's old sessions work again after the undo. End them with --device and --username. |
 | `--unknown-key` | `KEY` | With --undo and --unknown-kind: the entry's key, as --list prints it. |
 | `--unknown-kind` | `KIND` | With --undo and --unknown-key: remove an entry that --list shows as unknown kind, named as --list prints it. |
 | `--username` | `NAME` | With --device: the user name on the device. |
@@ -990,7 +994,9 @@ Run it on: your computer.
 port49 directory reset-second-factor (PRINCIPAL | --all)
 ```
 
-Their old authenticator stops working at once. Until they set up a new one, or the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.
+Their old authenticator stops working at once. Until they set up a new one, or the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is asking first. If they haven't set one up by then, run this again.
+
+It doesn't end a certificate from an earlier sign-in, which works until it ends, 12 hours after the sign-in by default: if someone else may have the authenticator, run `port49 revoke` for the person first. Needs the reset_second_factor right and a press of your security key.
 
 | Flag | Takes | Meaning |
 |---|---|---|

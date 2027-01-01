@@ -81,11 +81,18 @@ func TestARecordThatIsNotJSONIsRepaired(t *testing.T) {
 	if at, err := s.GetUnlock(ctx, "user:a"); err != nil || !at.Equal(t0) {
 		t.Fatalf("after the repair: %v %v", at, err)
 	}
-	if err := s.PutUnlockSealed(ctx, "user:a", []byte("seal")); err != nil {
+	rec, err := s.ReadUnlock(ctx, "user:a")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if b, err := s.GetUnlockSealed(ctx, "user:a"); err != nil || string(b) != "seal" {
-		t.Fatalf("the sealed part of an unlock: %q %v", b, err)
+	if err := s.SwapUnlock(ctx, "user:a", t0, []byte("seal"), rec.Rev); err != nil {
+		t.Fatal(err)
+	}
+	if rec, err := s.ReadUnlock(ctx, "user:a"); err != nil || string(rec.Sealed) != "seal" || !rec.At.Equal(t0) {
+		t.Fatalf("the unlock and its sealed part: %+v %v", rec, err)
+	}
+	if err := s.SwapUnlock(ctx, "user:a", t0, []byte("other"), rec.Rev); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("a swap on a revision that moved: %v", err)
 	}
 
 	garble(s.k.secondFactor("user:a"))

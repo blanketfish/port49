@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -341,7 +342,7 @@ func (c *Checker) install(src CRLSource, l *loadedCRL, persist bool) error {
 		}
 		if older {
 			c.mu.Unlock()
-			return fmt.Errorf("is older than the list in force (number %v, this update %s); an older list is not taken",
+			return fmt.Errorf("%w (number %v, this update %s); an older list is not taken", ErrOlderList,
 				l.list.Number, l.list.ThisUpdate.UTC().Format(time.RFC3339))
 		}
 	}
@@ -371,6 +372,9 @@ func (c *Checker) install(src CRLSource, l *loadedCRL, persist bool) error {
 	}
 	return nil
 }
+
+// ErrOlderList is a list that is older than the one in force, which is not taken.
+var ErrOlderList = errors.New("is older than the list in force")
 
 // load fetches, verifies and installs one source.
 func (c *Checker) load(ctx context.Context, src CRLSource) error {
@@ -475,6 +479,75 @@ func (c *Checker) LoadAll(ctx context.Context) []error {
 		}
 	}
 	return errs
+}
+
+// LoadEach is LoadAll with every source fetched at the same time, so that one
+// silent address does not take the time of the others.
+func (c *Checker) LoadEach(ctx context.Context) []error {
+	srcs := c.sources()
+	results := make([]error, len(srcs))
+	var wg sync.WaitGroup
+	for i, src := range srcs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := c.load(ctx, src); err != nil {
+				results[i] = fmt.Errorf("CRL %s: %w", src.Name, err)
+			}
+		}()
+	}
+	wg.Wait()
+	var errs []error
+	for _, err := range results {
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
+}
+
+// KeptStamp says what the kept lists are now (their sizes and times), so that a
+// process can tell that another one has kept a new list.
+func (c *Checker) KeptStamp() string {
+	if c.cfg.StateDir == "" {
+		return ""
+	}
+	var b strings.Builder
+	for _, src := range c.sources() {
+		fi, err := os.Lstat(filepath.Join(c.cfg.StateDir, stateFile(src.Name)))
+		if err != nil {
+			b.WriteString("-;")
+			continue
+		}
+		fmt.Fprintf(&b, "%d:%d;", fi.Size(), fi.ModTime().UnixNano())
+	}
+	return b.String()
+}
+
+// KeptCurrent reports whether each list in force is the one kept, readable as
+// a later process reads it. A list that could not be kept, or that cannot be
+// read back, is no answer for another process.
+func (c *Checker) KeptCurrent() bool {
+	if c.cfg.StateDir == "" {
+		return false
+	}
+	for _, src := range c.sources() {
+		c.mu.Lock()
+		l := c.crls[src.Name]
+		c.mu.Unlock()
+		raw, err := fence.ReadNoLink(filepath.Join(c.cfg.StateDir, stateFile(src.Name)), crlMax, "kept CRL")
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			if l != nil {
+				return false
+			}
+		case err != nil:
+			return false
+		case l == nil || !bytes.Equal(raw, l.list.Raw):
+			return false
+		}
+	}
+	return true
 }
 
 // Run fetches every source now, then each on its own schedule: every
@@ -586,7 +659,7 @@ func (c *Checker) fetch(ctx context.Context, src CRLSource) ([]byte, error) {
 		if errors.As(err, &uerr) {
 			err = uerr.Err // its message repeats the url as written, credentials and all
 		}
-		return nil, fmt.Errorf("could not be fetched from %s (%v)", printsafe.Line(redactURL(src.URL), 120), err)
+		return nil, fmt.Errorf("could not be fetched from %s (%s)", printsafe.Line(redactURL(src.URL), 120), printsafe.Line(err.Error(), 200))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

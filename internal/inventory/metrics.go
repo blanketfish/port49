@@ -3,6 +3,8 @@ package inventory
 import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
+
+	"github.com/blanketfish/port49/internal/daemon/connlimit"
 )
 
 // Metrics is what the service exports on metrics_listen. No label names a
@@ -21,6 +23,8 @@ type Metrics struct {
 	// source, and SourceErrors counts by source.
 	SyncFailing  prometheus.Gauge
 	SourceErrors *prometheus.CounterVec
+	// ListenerRefusals is port49_connections_refused_total: what the listeners' connection limits closed.
+	ListenerRefusals *prometheus.CounterVec
 	// LeftOut is how many devices the last sync left out for a name or text
 	// that could not reach a line safely (Decided 10).
 	LeftOut prometheus.Gauge
@@ -100,13 +104,14 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	m.WithoutAddress = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_without_address",
 		Help: "Devices in the last sync that have no address, so port49 can't serve them."})
 	m.DevicesHeld = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_held",
-		Help: "Devices that wait for approval: removed ones, or ones with a new TACACS+ key, transport or address. They stay as they were."})
+		Help: "Devices that wait for approval: removed ones, ones that lost an attribute or got another platform, or ones with a new TACACS+ key, transport or address, or that lose an address. They stay as they were."})
 	m.AddressesClaimed = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_held_addresses_claimed",
 		Help: "Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device."})
 	m.DevicesHidden = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_hidden",
 		Help: "New devices the last sync left out, because the source's token can't see a field of theirs or port49 couldn't check whether it can."})
 	m.ServedLost = prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_inventory_served_devices_lost_total",
 		Help: "Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts."})
+	m.ListenerRefusals = connlimit.NewRefusals()
 	m.Webhooks = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_webhooks_total",
 		Help: "Webhook deliveries, by source and outcome."}, []string{"source", "outcome"})
 	// process_start_time_seconds among them: the first sync can lose a device before the first scrape,
@@ -114,6 +119,6 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	reg.MustRegister(m.Syncs, m.SyncRefused, m.SyncFailing, m.SourceErrors, m.LeftOut, m.Published, m.PublishedAt,
 		m.Devices, m.LastGood, m.MirrorFailures, m.MirrorBehind, m.APIRefused, m.ServerCertExpiry, m.SourceHung, m.GenericDevices,
-		m.WithoutAddress, m.DevicesHeld, m.AddressesClaimed, m.DevicesHidden, m.ServedLost, m.Webhooks)
+		m.WithoutAddress, m.DevicesHeld, m.AddressesClaimed, m.DevicesHidden, m.ServedLost, m.Webhooks, m.ListenerRefusals)
 	return m
 }

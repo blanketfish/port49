@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 
 	"github.com/blanketfish/port49/internal/agent"
@@ -55,8 +56,8 @@ func adminFailed(name string, err error, unanswered string, stderr io.Writer) in
 			printsafe.Line(unusable.Detail, 300), next)
 	case errors.Is(err, agent.ErrConnectionChanged):
 		fmt.Fprintf(stderr, "%s: the connection changed during the touch; nothing was sent: run it again\n", name)
-	case errors.Is(err, agent.ErrTouchBusy):
-		fmt.Fprintf(stderr, "%s: %s\n", name, safeLine(unprefixed(err)))
+	case errors.Is(err, agent.ErrTouchWaiting), errors.Is(err, agent.ErrTouchBusy):
+		fmt.Fprintf(stderr, "%s: %s\n", name, touchBusyWords(err))
 	case errors.Is(err, agent.ErrChallengeMismatch):
 		fmt.Fprintf(stderr, "%s: %s\n", name, safeLine(unprefixed(err)))
 	case errors.As(err, &refused):
@@ -157,4 +158,20 @@ func safeText(s string) string {
 		lines[i] = printsafe.Line(l, 2000)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// agentLogPath is the agent's log, next to its socket.
+func agentLogPath() string { return filepath.Join(filepath.Dir(agent.SocketPath()), "agent.log") }
+
+// touchBusyWords is what a second request that needs the key is told, for the
+// two answers of the agent. The line it points at is written when the request
+// takes the key.
+func touchBusyWords(err error) string {
+	if errors.Is(err, agent.ErrTouchWaiting) {
+		return "your key is waiting for a touch for another request. If you didn't start it, don't touch the key " +
+			"and let it time out (15 seconds). More logins may be queued behind it, and the key waits for each one in turn: stop them " +
+			"(Ctrl-C) or wait until they are done, or this is refused again. The last touch_request line in " + agentLogPath() + " names it. Run this again after that"
+	}
+	return "your agent is busy with another request that needs your key (the last touch_request line in " + agentLogPath() +
+		" names it). If your key blinks and you didn't start that request, don't touch it. Run this again when the other request is done"
 }

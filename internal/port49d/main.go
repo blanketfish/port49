@@ -48,6 +48,7 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/acct"
 	"github.com/blanketfish/port49/internal/daemon/authen"
 	"github.com/blanketfish/port49/internal/daemon/author"
+	"github.com/blanketfish/port49/internal/daemon/connlimit"
 	"github.com/blanketfish/port49/internal/daemon/limits"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/daemon/server"
@@ -59,7 +60,6 @@ import (
 	"github.com/blanketfish/port49/internal/keyring"
 	"github.com/blanketfish/port49/internal/keyuse"
 	"github.com/blanketfish/port49/internal/listenfault"
-	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/session"
@@ -251,6 +251,24 @@ func announce(w io.Writer, cfg *config.Config) {
 	}
 }
 
+// zoneLines are the lines about an address of the inventory whose zone is not an
+// interface name: where it is in the file, never the zone. The file loads and the
+// device is served as before, but the broker gives no client that address.
+func zoneLines(cfg config.Config) []startLine {
+	var out []startLine
+	if n := admission.ZoneLine(cfg.Inventory.Devices); n != "" {
+		out = append(out, startLine{text: "inventory_file " + cfg.InventoryFile + ": " + n})
+	}
+	return out
+}
+
+// sayZones is zoneLines at a start.
+func sayZones(proc string, cfg config.Config) {
+	for _, l := range zoneLines(cfg) {
+		fmt.Fprintf(stderr, "%s: %s\n", proc, l.text)
+	}
+}
+
 // labWarning is the line port49d prints at start when its config has a
 // `lab:` block (owner's ruling 2026-09-24; design §13): what the block
 // enables, and that it must never be in production. The block is the lab's
@@ -370,7 +388,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 		anchors = append(anchors, *w)
 		workload = &broker.Workload{Anchor: w.cert, TrustDomains: cfg.Broker.Identity.X509Workload.TrustDomains}
 	}
-	b := &broker.Broker{Policy: policy.NewLive(pol), Minter: minter, Store: st, Log: log, Metrics: m, Now: time.Now,
+	b := &broker.Broker{Regions: !cfg.Stores.Shared, Policy: policy.NewLive(pol), Minter: minter, Store: st, Log: log, Metrics: m, Now: time.Now,
 		MaxSessionAge: cfg.Session.MaxSessionAgeDefault, BatchMax: cfg.Broker.BatchMax,
 		EndWarning: cfg.Session.EndWarning, ContextIdleTTL: cfg.ContextIdleTTL,
 		GraceWindow: cfg.Session.GraceWindow}
@@ -695,6 +713,24 @@ func policyLines(pol *policy.Policy, now time.Time) []startLine {
 		add(fault, "admission: device %s (%s) is refused: %s", platform.Name(r.Device.Name), platform.Name(r.Device.Platform),
 			r.Refused)
 	}
+	// A letter that only looks like an ASCII one, or one nobody sees, loads;
+	// `port49 policy test` fails it, and a start or reload only says it, so an
+	// upgrade never stops a running install. No rule is quoted.
+	// The first three, then a count: a policy with a letter in each of
+	// thousands of rules says it once, not thousands of times.
+	var issues []policy.CharacterIssue
+	for _, c := range pol.Characters() {
+		if !c.Note {
+			issues = append(issues, c)
+		}
+	}
+	for i, c := range issues {
+		if i == 3 {
+			add(fault, "policy: characters: and %d more; run `port49 policy test` to see them all", len(issues)-i)
+			break
+		}
+		add(fault, "policy: characters: %s", c.Message)
+	}
 	for _, n := range pol.Notices() {
 		add(notice, "policy: %s", n)
 	}
@@ -915,6 +951,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		cfg.Inventory, inventoryRaw, inventoryAtStart = inv, raw, v
 	}
 	announce(stderr, &cfg)
+	sayZones(procOf(cfg), cfg)
 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
@@ -947,6 +984,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	if err != nil {
 		return listenfault.Refused(procOf(cfg), "metrics_listen", cfg.MetricsListen, err)
 	}
+	// The open-file limit is divided once (limits.max_connections, decision 53
+	// ruling 8): the TACACS+ connections, the pool for other addresses, the
+	// broker's API and this port.
+	limit := openFileLimit()
+	bud := budgetFor(cfg.Limits.MaxConnections, limit)
 	// rd is /readyz: 200 while the TACACS+ listener serves, and 503 with
 	// why before it opens and from the start of shutdown.
 	rd := newReadiness()
@@ -962,13 +1004,17 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// scraper that keeps its connection alive would otherwise go on reading
 	// this run's registry and /readyz after the next run has bound the same
 	// address.
-	msrv := &http.Server{Handler: panicsafe.Wrap(mux, nil)}
+	// Its connections are bounded (connlimit.Metrics), so a silent client of
+	// this port can never take the descriptors the TACACS+ listener needs.
+	msrv := connlimit.Server(mux, nil)
 	closeMetrics := func() {
 		msrv.Close()
 		mln.Close()
 	}
 	defer closeMetrics()
-	go func() { metricsErr <- msrv.Serve(mln) }()
+	go func() {
+		metricsErr <- msrv.Serve(connlimit.New(mln, connlimit.Limits{PerAddr: connlimit.Metrics.PerAddr, Total: bud.Metrics}, connlimit.Count(m.ListenerRefusals, "metrics")))
+	}()
 	fmt.Fprintf(stderr, "port49d: metrics on %s\n", mln.Addr())
 
 	var startDoc *inventory.Published
@@ -1416,21 +1462,20 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// The global connection cap (decision 53 ruling 8): sized from the
 	// open-file limit unless limits.max_connections sets it, said, and
 	// published, so an operator sees what binds before it does.
-	limit := openFileLimit()
-	capN, err := connectionCap(cfg.Limits.MaxConnections, limit)
-	if err != nil {
-		closeMetrics()
-		stopSpool()
-		<-spoolDone
-		return fmt.Errorf("config: %w", err)
+	capN := bud.Cap
+	if bud.Lowered != "" {
+		fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), bud.Lowered)
+	}
+	if bud.Shares != "" {
+		fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), bud.Shares)
 	}
 	m.ConnectionsMax.Set(float64(capN))
 	known := newKnownNames(cfg, cfgPath, live, time.Now)
 	m.WatchUnknownUsernames(known.Shown)
 	from := capSource(cfg.Limits.MaxConnections, limit)
-	fmt.Fprintf(stderr, "%s: at most %d TACACS+ connections at once (%s); past it each new connection is reset "+
-		"at Accept\n", procOf(cfg), capN, from)
-	deps := server.Deps{Slots: server.NewSlots(capN, time.Now), Admission: admit, Quarantined: watchQuarantine(live, m, time.Now), Keys: keysFor, KeySeen: markKeyUse(seen, tracker),
+	fmt.Fprintf(stderr, "%s: at most %d TACACS+ connections from devices in the inventory at once, and %d from other "+
+		"addresses (%s); past that each new connection is reset at Accept\n", procOf(cfg), capN, bud.Pool, from)
+	deps := server.Deps{Slots: server.NewSlotsWithPool(capN, bud.Pool, time.Now), Admission: admit, Quarantined: watchQuarantine(live, m, time.Now), Keys: keysFor, KeySeen: markKeyUse(seen, tracker),
 		// The context indexes are given the context's own idle TTL: they exist
 		// to let revocation reach a live context, so they must last as long as
 		// the context can sit idle, and no longer.
@@ -1578,7 +1623,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// bind: a revoked principal or certificate is answered
 		// credential_revoked and closed as it binds, from the first
 		// connection on.
-		bl = broker.NewListener(broker.Limit(bln, broker.MaxConns), brokerSrv.TLSConfig,
+		bl = broker.NewListener(broker.Limit(bln, bud.Broker), brokerSrv.TLSConfig,
 			brokerLimits(cfg, brk),
 			m, time.Now, func(format string, args ...any) {
 				fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...)

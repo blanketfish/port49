@@ -97,6 +97,7 @@ type Record struct {
 type SignIn struct {
 	Source          string `json:"source"`
 	Failed          string `json:"failed,omitempty"`
+	Repeated        int    `json:"repeated,omitempty"` // refusals of this source left out since its last record
 	SkewSeconds     int    `json:"skew_seconds,omitempty"`
 	DirectoryResult int    `json:"directory_result,omitempty"`
 	DirectoryData   string `json:"directory_data,omitempty"`

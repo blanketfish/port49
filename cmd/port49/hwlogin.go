@@ -271,7 +271,7 @@ func loginThroughAgent(ctx context.Context, sf *sessionFlags, c *agent.Client, s
 	switch st.KeyState {
 	case hwkey.Absent.String():
 		fmt.Fprintf(stderr, "port49 login: insert your key and run `port49 login` again; your session goes on until %s\n",
-			st.SessionEndsAt)
+			safeLine(st.SessionEndsAt))
 		return 1
 	case agent.KeyStateBlocked:
 		fmt.Fprintln(stderr, "port49 login:", pinBlockedWords)

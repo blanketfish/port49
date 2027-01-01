@@ -116,8 +116,8 @@ max_privilege_exceeded:
   full: "The person asked enable for a higher privilege level than their grants allow (`max_privilege`)."
 no_rule_matched:
   short: "No rule in the person's roles allows the command."
-  do: "Add a `permit` rule, if they should have it."
-  full: "No rule in the person's roles matches the command, and port49 denies what no rule permits. A request with a command's arguments but no command also gets this."
+  do: "Add a `permit` rule, if they should have it. For a filter such as `grep` on Arista EOS no rule helps: [use `include`](../operate/policy/roles-scopes-grants.md#what-readonly-allows)."
+  full: "No rule in the person's roles matches the command, and port49 denies what no rule permits. A request with a command's arguments but no command also gets this, and so does a filter that Arista EOS asks about on its own, such as `grep`."
 no_permit_dominates_deny:
   short: "A deny rule matches the command, and no permit rule is more specific."
   do: "`matched_deny` in the record shows the rule."

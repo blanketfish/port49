@@ -13,6 +13,7 @@ import (
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/store"
+	"github.com/blanketfish/port49/internal/store/crypt"
 )
 
 // twoRegions is two brokers, each on its own session store (its own
@@ -180,5 +181,27 @@ func TestUnlockWithAFailedClearRecordsNoCount(t *testing.T) {
 	}
 	if at, err := f.b.Enrollments.GetUnlock(context.Background(), alicePrincipal); err != nil || at.IsZero() {
 		t.Fatalf("the unlock is not in force: %v %v", at, err)
+	}
+}
+
+// An unlock that gives up because other unlocks kept changing the record says
+// that, and to run it again; it does not say the directory store did not answer.
+func TestAnUnlockThatCannotLandSaysWhy(t *testing.T) {
+	f, _ := newSignInFixture(t)
+	f.b.Enrollments = failingPuts{f.b.Enrollments, crypt.ErrUnlockBusy}
+	_, err := f.b.UnlockSignIn(context.Background(), alicePrincipal, "offline uid 0")
+	if err == nil || !strings.Contains(err.Error(), "kept changing it") || !strings.Contains(err.Error(), "run the unlock again") ||
+		strings.Contains(err.Error(), "did not answer") {
+		t.Fatalf("%v", err)
+	}
+}
+
+// A store that does not answer is still told as that.
+func TestAnUnlockOnAStoreThatDoesNotAnswerSaysSo(t *testing.T) {
+	f, _ := newSignInFixture(t)
+	f.b.Enrollments = failingPuts{f.b.Enrollments, store.ErrUnavailable}
+	_, err := f.b.UnlockSignIn(context.Background(), alicePrincipal, "offline uid 0")
+	if err == nil || !strings.Contains(err.Error(), "did not answer") || !strings.Contains(err.Error(), "run it again") {
+		t.Fatalf("%v", err)
 	}
 }

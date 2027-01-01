@@ -14,7 +14,7 @@ func TestTheHelmReadmeSaysWhatTheIssuingCASecretNeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"port49d key issuing-ca new | kubectl -n port49 create -f -", "broker: {replicas: 3}",
-		"Don't restart the brokers that still run", "forget-issuing-ca.sh", "If the Secret exists already, `kubectl` refuses"} {
+		"Don't restart the brokers that still run", "forget-issuing-ca.sh", "`kubectl` refuses if the Secret exists already"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the Helm README does not say %q", want)
 		}

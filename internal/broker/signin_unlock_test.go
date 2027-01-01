@@ -87,7 +87,7 @@ func TestAMadeUpOrOldUnlockRestartsNoCount(t *testing.T) {
 	if _, err := f.b.UnlockSignIn(ctx, alicePrincipal, "test"); err != nil {
 		t.Fatal(err)
 	}
-	old, err := raw.GetUnlockSealed(ctx, alicePrincipal)
+	old, err := sealedOf(ctx, raw, alicePrincipal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestAMadeUpOrOldUnlockRestartsNoCount(t *testing.T) {
 		t.Fatalf("a made-up unlock restarted the count: %d", w.Code)
 	}
 	// An old real one put back over the made-up one.
-	if err := raw.PutUnlockSealed(ctx, alicePrincipal, old); err != nil {
+	if err := putSealed(ctx, raw, alicePrincipal, old); err != nil {
 		t.Fatal(err)
 	}
 	if w := signInAt(t, f, other, codeAt(t, secret, f.b.Now())); w.Code != 429 {
@@ -142,7 +142,7 @@ func TestAnOldUnlockPutBackAfterAGoodSignInRestartsNoCount(t *testing.T) {
 	if _, err := f.b.UnlockSignIn(ctx, alicePrincipal, "test"); err != nil {
 		t.Fatal(err)
 	}
-	old, err := raw.GetUnlockSealed(ctx, alicePrincipal)
+	old, err := sealedOf(ctx, raw, alicePrincipal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestAnOldUnlockPutBackAfterAGoodSignInRestartsNoCount(t *testing.T) {
 	if _, err := f.b.UnlockSignIn(ctx, alicePrincipal, "test"); err != nil {
 		t.Fatal(err)
 	}
-	newest, err := raw.GetUnlockSealed(ctx, alicePrincipal)
+	newest, err := sealedOf(ctx, raw, alicePrincipal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,11 +159,11 @@ func TestAnOldUnlockPutBackAfterAGoodSignInRestartsNoCount(t *testing.T) {
 		t.Fatalf("the good sign-in: %d", w.Code)
 	}
 	f.advance(time.Minute)
-	if err := raw.PutUnlockSealed(ctx, alicePrincipal, old); err != nil {
+	if err := putSealed(ctx, raw, alicePrincipal, old); err != nil {
 		t.Fatal(err)
 	}
 	wrongUntilHeld(t, f, other, secret)
-	if err := raw.PutUnlockSealed(ctx, alicePrincipal, newest); err != nil {
+	if err := putSealed(ctx, raw, alicePrincipal, newest); err != nil {
 		t.Fatal(err)
 	}
 	if w := signInAt(t, f, other, codeAt(t, secret, f.b.Now())); w.Code != 429 {
@@ -174,10 +174,26 @@ func TestAnOldUnlockPutBackAfterAGoodSignInRestartsNoCount(t *testing.T) {
 	if err := raw.PutUnlock(ctx, bob, f.b.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := raw.PutUnlockSealed(ctx, bob, old); err != nil {
+	if err := putSealed(ctx, raw, bob, old); err != nil {
 		t.Fatal(err)
 	}
 	if at, err := f.b.Enrollments.GetUnlock(ctx, bob); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("alice's unlock opened for bob: %v %v", at, err)
 	}
+}
+
+// sealedOf is the sealed part of principal's unlock, as the store holds it.
+func sealedOf(ctx context.Context, raw store.Enrollments, principal string) ([]byte, error) {
+	rec, err := raw.ReadUnlock(ctx, principal)
+	return rec.Sealed, err
+}
+
+// putSealed replaces the sealed part of principal's unlock, as a writer of
+// the store can, leaving its clear time.
+func putSealed(ctx context.Context, raw store.Enrollments, principal string, sealed []byte) error {
+	rec, err := raw.ReadUnlock(ctx, principal)
+	if err != nil {
+		return err
+	}
+	return raw.SwapUnlock(ctx, principal, rec.At, sealed, rec.Rev)
 }

@@ -237,8 +237,8 @@ func (downEnrollments) GetUnlock(context.Context, string) (time.Time, error) {
 	return time.Time{}, store.ErrUnavailable
 }
 
-func (downEnrollments) GetUnlockSealed(context.Context, string) ([]byte, error) {
-	return nil, store.ErrUnavailable
+func (downEnrollments) ReadUnlock(context.Context, string) (store.UnlockRecord, error) {
+	return store.UnlockRecord{}, store.ErrUnavailable
 }
 
 // An etcd that does not answer at start, the directory store's, never stops

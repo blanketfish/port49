@@ -28,7 +28,7 @@ var ownLimit = map[string]int{
 	"install/device/cisco-ios-xr.md":         1360,
 	"install/device/cisco-nx-os.md":          1300,
 	"install/device/juniper-junos.md":        1350,
-	"operate/servers/restore.md":             2190, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
+	"operate/servers/restore.md":             2200, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
 	"install/secret-managers.md":             1090,
 	"operate/keys/etcd-certificates.md":      1370, // renewal, a new CA, and a leak, for all three installs; Helm by hand has its own command for step 1
 	"operate/keys/device-key.md":             1300, // the version number, a leak, and External Secrets
@@ -41,8 +41,9 @@ var ownLimit = map[string]int{
 	"troubleshoot/wont-start-helm.md":        1130,
 	"install/devices/netbox-nautobot.md":     1390,
 	"install/devices/what-the-sync-reads.md": 1640, // four tables to look things up in, and how to try a change on all three installs
-	"operate/policy/roles-scopes-grants.md":  1150,
+	"operate/policy/roles-scopes-grants.md":  1180, // with the table of what readonly allows on each platform
 	"install/index.md":                       1100, // two certificate scripts
+	"operate/people/revoke.md":               1050, // what to close on Junos and SR Linux, and the several-regions notes
 	"install/script-identities.md":           1470, // three ways to prove who a job is, each with its steps
 	"use/hardware-keys.md":                   1190, // with the steps for Windows, which most readers skip
 }

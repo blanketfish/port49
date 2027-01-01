@@ -30,6 +30,10 @@ type Redaction struct {
 	Match []string `yaml:"match" json:"match"`
 	After string   `yaml:"after,omitempty" json:"after,omitempty"`
 	From  *int     `yaml:"from,omitempty" json:"from,omitempty"`
+	// literal is set on a site's word for the list that decides what a device
+	// is sent (RuleSite): a leading `*` is then a character of the word, as v0.1.0
+	// read it.
+	literal bool
 	// whole is After with no abbreviation of it taken for it (shortForms).
 	whole bool
 	// kept is the commands the pattern reads by whole words (keptCommands).
@@ -38,7 +42,14 @@ type Redaction struct {
 
 // check refuses a pattern that could not do what it says, or could remove the
 // command word the join needs.
-func (r Redaction) check() error {
+func (r Redaction) check() error { return r.checkWith(true) }
+
+// checkSite is check for a site's own pattern. It does not refuse an ending
+// word v0.1.0 loaded (`*`, `a*`); such a word hides nothing, NoEffect says so,
+// and an update never stops a start.
+func (r Redaction) checkSite() error { return r.checkWith(false) }
+
+func (r Redaction) checkWith(endings bool) error {
 	stars := 0
 	// An error names a word by its position, never quotes it (spec §5.8).
 	for i, w := range r.Match {
@@ -59,6 +70,8 @@ func (r Redaction) check() error {
 		return errors.New("give after or from, one of the two")
 	case r.After != "" && strings.ContainsAny(r.After, " \t"):
 		return errors.New("after is one word")
+	case endings && r.checkEnding() != nil:
+		return r.checkEnding()
 	case r.From != nil && *r.From == 0:
 		return errors.New("from: 0 is the command word, which the reconciliation join needs; the first argument is 1")
 	case r.From != nil && !slices.ContainsFunc(r.Match, func(w string) bool { return w != "*" && w != "**" }):
@@ -71,42 +84,57 @@ func (r Redaction) check() error {
 	return nil
 }
 
-// redactions is the built-in table, platforms/redact.yaml, parsed once. An
-// embedded file that does not load is a build defect: TestBuiltInRedactionsLoad
-// keeps it from reaching a binary.
-var redactions = mustLoadRedactions(platforms.Redact)
+// The built-in table, platforms/redact.yaml, is parsed once. It has two
+// lists. The patterns at the top are what v0.1.0 shipped, and they decide
+// whether a Junos rule holds a secret and is withheld from the device (spec
+// §8). The `log_only` block holds the words added since: they change what a
+// log or a message shows and never what a device is sent, so an upgrade of
+// port49 alone takes no right away from anyone. An embedded file that does
+// not load is a build defect: TestBuiltInRedactionsLoad keeps it from
+// reaching a binary.
+var redactions, logOnly = mustLoadRedactions(platforms.Redact)
 
-func mustLoadRedactions(raw []byte) map[string][]Redaction {
-	out, err := LoadRedactions(raw)
+func mustLoadRedactions(raw []byte) (rules, extra map[string][]Redaction) {
+	rules, extra, err := loadTable(raw)
 	if err != nil {
 		panic("platform: the built-in redactions do not load: " + err.Error())
 	}
-	return out
+	return rules, extra
 }
 
 // LoadRedactions reads a redaction table: platform name, or `default`, to its
-// patterns.
+// patterns. A `log_only` block is read and checked and is not in the result.
 func LoadRedactions(raw []byte) (map[string][]Redaction, error) {
-	var out map[string][]Redaction
+	rules, _, err := loadTable(raw)
+	return rules, err
+}
+
+func loadTable(raw []byte) (rules, extra map[string][]Redaction, err error) {
+	var file struct {
+		LogOnly map[string][]Redaction `yaml:"log_only"`
+		Rules   map[string][]Redaction `yaml:",inline"`
+	}
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
-	if err := dec.Decode(&out); err != nil {
-		return nil, err
+	if err := dec.Decode(&file); err != nil {
+		return nil, nil, err
 	}
 	if err := yamlfault.OneDocument(dec); err != nil {
-		return nil, fmt.Errorf("the redaction table %w", err)
+		return nil, nil, fmt.Errorf("the redaction table %w", err)
 	}
-	if len(out["default"]) == 0 {
-		return nil, errors.New("the redaction table has no default list")
+	if len(file.Rules["default"]) == 0 {
+		return nil, nil, errors.New("the redaction table has no default list")
 	}
-	for _, name := range sortedKeys(out) {
-		for i, r := range out[name] {
-			if err := r.check(); err != nil {
-				return nil, fmt.Errorf("%s[%d]: %w", name, i, err)
+	for label, table := range map[string]map[string][]Redaction{"": file.Rules, "log_only.": file.LogOnly} {
+		for _, name := range sortedKeys(table) {
+			for i, r := range table[name] {
+				if err := r.check(); err != nil {
+					return nil, nil, fmt.Errorf("%s%s[%d]: %w", label, name, i, err)
+				}
 			}
 		}
 	}
-	return out, nil
+	return file.Rules, file.LogOnly, nil
 }
 
 // Redactor says which patterns apply to a platform's records. The daemon's
@@ -117,13 +145,30 @@ type Redactor func(platformName string) []Redaction
 // patterns alone.
 func BuiltInRedactor(platformName string) []Redaction { return Redactions(platformName) }
 
-// Redactions is a platform's built-in patterns, copied: the default list, and
-// the platform's own after it. A platform's list adds and never replaces, so
-// a word the default removes is removed on every platform.
+// Redactions is a platform's built-in patterns for what is logged and shown,
+// copied: the default list, and the platform's own after it, then the words
+// added since v0.1.0 (log_only). A platform's list adds and never replaces,
+// so a word the default removes is removed on every platform.
 func Redactions(platformName string) []Redaction {
+	return builtIn(platformName, true)
+}
+
+// RuleRedactions is the list that decides whether a rule holds a secret: the
+// patterns v0.1.0 shipped, with none of the log_only words (spec §8).
+func RuleRedactions(platformName string) []Redaction {
+	return builtIn(platformName, false)
+}
+
+func builtIn(platformName string, withLogOnly bool) []Redaction {
 	list := slices.Clone(redactions["default"])
 	if platformName != "default" {
 		list = append(list, redactions[platformName]...)
+	}
+	if withLogOnly {
+		list = append(list, logOnly["default"]...)
+		if platformName != "default" {
+			list = append(list, logOnly[platformName]...)
+		}
 	}
 	if kept := keptCommands[platformName]; kept != nil {
 		for i := range list {
@@ -333,6 +378,14 @@ func redact(m matcher, rules []Redaction, elements []string, seps string) ([]str
 			if r.whole {
 				keyword = strings.EqualFold
 			}
+			// `after: "*-password"` is a word read by its ending, whole: no
+			// abbreviation of it counts, so a short word such as `default`
+			// or `local` is never taken for `default-password`.
+			if tail, ok := strings.CutPrefix(r.After, "*"); ok && !r.literal && r.checkEnding() == nil {
+				keyword = func(_, sent string) bool {
+					return len(sent) >= len(tail) && strings.EqualFold(sent[len(sent)-len(tail):], tail)
+				}
+			}
 			for k := 0; k < len(matched); k++ {
 				if keyword(r.After, matched[k]) && (!split[k].part || keywordPart(r.After, matched[k])) && (k > command || keywordShaped(r.After, matched, k)) {
 					start = k + 1
@@ -443,10 +496,21 @@ func option(w string) (lead, text string) {
 // line quoting a policy the daemon refused. Such text may quote a rule for
 // any platform, so a command some platform keeps is read whole here too
 // (keptCommands): its words are the same whichever device the rule is for.
-func AllRedactions() []Redaction {
+func AllRedactions() []Redaction { return allRedactions(true) }
+
+// AllRuleRedactions is AllRedactions with the patterns v0.1.0 shipped alone:
+// what decides a rule's secret where no one platform is named.
+func AllRuleRedactions() []Redaction { return allRedactions(false) }
+
+func allRedactions(withLogOnly bool) []Redaction {
 	var all []Redaction
 	for _, name := range sortedKeys(redactions) {
 		all = append(all, redactions[name]...)
+	}
+	if withLogOnly {
+		for _, name := range sortedKeys(logOnly) {
+			all = append(all, logOnly[name]...)
+		}
 	}
 	var kept [][]string
 	for _, name := range sortedKeys(keptCommands) {
@@ -668,16 +732,16 @@ func RedactRule(rules []Redaction, words []string) ([]string, bool) {
 	return redactRule(commandWords, rules, words)
 }
 
-// HidingKeyword is the keyword of the first built-in pattern that makes
+// HidingKeyword is the keyword of the first pattern, built in or a site's own, that makes
 // RedactRule hide something in words, `client-secret` for `set cli X`, or ""
 // where none does, the pattern names a position, or what is hidden is a
 // password in a URL, which needs no keyword. The word is the table's and
 // never one of words, so a message may print it.
-func HidingKeyword(platformName string, words []string) string {
+func HidingKeyword(platformName string, words []string, site ...Redaction) string {
 	if _, hidden := RedactRule(nil, words); hidden {
 		return ""
 	}
-	for _, r := range Redactions(platformName) {
+	for _, r := range append(RuleRedactions(platformName), site...) {
 		if r.After == "" {
 			continue
 		}
@@ -1059,4 +1123,35 @@ func QuoteShown(values []string, s string) string {
 
 func wordByte(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// NoEffect reports whether a site's own `after` word begins with `*` in a form
+// that v0.1.0 loaded and that hides nothing: `*` alone, or a `*` anywhere but
+// the start, or fewer than three characters behind it. It loads and stays
+// inert, and a notice says so.
+func (r Redaction) NoEffect() bool {
+	return r.After != "" && strings.Contains(r.After, "*") && r.checkEnding() != nil
+}
+
+// RuleSite is a site's own patterns as v0.1.0 read them, for what decides what
+// a device is sent: a word that begins with `*` is a literal word there, and
+// it hid nothing.
+func RuleSite(site []Redaction) []Redaction {
+	out := slices.Clone(site)
+	for i := range out {
+		if strings.Contains(out[i].After, "*") {
+			out[i].literal = true
+		}
+	}
+	return out
+}
+
+// checkEnding refuses an `after` that uses `*` other than as the start of a
+// word read by its ending with three characters behind it.
+func (r Redaction) checkEnding() error {
+	if strings.Contains(strings.TrimPrefix(r.After, "*"), "*") || strings.HasPrefix(r.After, "*") && len(r.After) < 4 {
+		return errors.New("after: a * may only stand at the start, with at least three characters of the end of " +
+			"a word behind it, for example *-password")
+	}
+	return nil
 }

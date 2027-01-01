@@ -1015,6 +1015,10 @@ func (w *wrapped) TokensByPrincipal(ctx context.Context, principal string) ([]st
 	return w.inner.TokensByPrincipal(ctx, principal)
 }
 
+func (w *wrapped) TokenPrincipals(ctx context.Context) ([]string, error) {
+	return w.inner.TokenPrincipals(ctx)
+}
+
 func (w *wrapped) TokensByCert(ctx context.Context, certKey string) ([]store.TokenKey, error) {
 	return w.inner.TokensByCert(ctx, certKey)
 }
@@ -1265,6 +1269,7 @@ type membershipSecret struct {
 	Username   string    `json:"username"`
 	GroupDNs   []string  `json:"group_dns"`
 	GroupNames []string  `json:"group_names"`
+	Dropped    []string  `json:"dropped_names,omitempty"`
 	MapKeys    []string  `json:"map_keys"`
 	Refused    bool      `json:"refused"`
 	VerifiedAt time.Time `json:"verified_at"`
@@ -1301,7 +1306,7 @@ func (w *wrapped) PutPin(ctx context.Context, m store.Membership, expect store.P
 // the tombstone rule need, and the rest sealed.
 func (w *wrapped) sealMembership(m store.Membership) (store.Membership, error) {
 	b, err := json.Marshal(membershipSecret{DN: m.DN, EntryID: m.EntryID, Username: m.Username, GroupDNs: m.GroupDNs,
-		GroupNames: m.GroupNames, MapKeys: m.MapKeys, Refused: m.Refused, VerifiedAt: m.VerifiedAt})
+		GroupNames: m.GroupNames, Dropped: m.DroppedNames, MapKeys: m.MapKeys, Refused: m.Refused, VerifiedAt: m.VerifiedAt})
 	if err != nil {
 		return store.Membership{}, err
 	}
@@ -1341,6 +1346,7 @@ func (w *wrapped) openMembership(m store.Membership, err error) (store.Membershi
 	m.Stale = w.keys.Previous != nil && store.SealedKeyID(m.Sealed) == w.keys.Previous.ID
 	m.DN, m.EntryID, m.Username, m.GroupDNs, m.GroupNames, m.Sealed = ms.DN, ms.EntryID, ms.Username, ms.GroupDNs,
 		ms.GroupNames, nil
+	m.DroppedNames = ms.Dropped
 	return m, nil
 }
 

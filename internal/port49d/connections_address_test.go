@@ -159,3 +159,51 @@ func TestThePageForAHeldAddressComesAgainAfterARestart(t *testing.T) {
 	inOrder(t, out.String(), "port49d: inventory: "+usesLastRun)
 	waitMetric(t, out, "port49_inventory_held_addresses_claimed 1")
 }
+
+// withFirst gives each device one more address, a lower one than its own.
+func withFirst(net byte, devices []admission.Device) []admission.Device {
+	for i := range devices {
+		a := devices[i].Addresses[0].As4()
+		a[0], a[1] = 9, net
+		devices[i].Addresses = append([]netip.Addr{netip.AddrFrom4(a)}, devices[i].Addresses...)
+	}
+	return devices
+}
+
+// siteFileAll is siteFile with every address of each device, in order.
+func siteFileAll(devices ...admission.Device) string {
+	var b strings.Builder
+	b.WriteString("devices:\n")
+	for _, d := range devices {
+		var list []string
+		for _, a := range d.Addresses {
+			list = append(list, a.String())
+		}
+		fmt.Fprintf(&b, "  - {name: %s, platform: arista_eos, addresses: [%s], attributes: {site: %s}}\n", d.Name, strings.Join(list, ", "), d.Attributes["site"])
+	}
+	return b.String()
+}
+
+// A file that gives devices another first address, or takes one of two away, is taken: those devices go on working, and the log says
+// who. A file that replaces the addresses is refused as before.
+func TestAFileThatAddsAFirstAddressOrLosesOneIsTakenWithAWarning(t *testing.T) {
+	rig := fileRig(t)
+	rig.writeInventory(t, siteFileAll(append(withFirst(8, atSite("room", 1, 10)), atSite("room", 11, 20)...)...))
+	rig.pollTwice()
+	if got := rig.addressOf("sw10"); got != "[9.8.0.10 10.0.0.10]" {
+		t.Fatalf("a first address added to 10 devices: %s\n%s", got, rig.out.String())
+	}
+	inOrder(t, rig.out.String(), "10 devices with a lost address or another first one: sw1, sw10, sw2 and 7 more", "its logins go on")
+	if strings.Contains(rig.out.String(), "reload (inventory file changed) refused") {
+		t.Errorf("refused:\n%s", rig.out.String())
+	}
+	lost := withFirst(8, atSite("room", 1, 10))
+	for i := range lost {
+		lost[i].Addresses = lost[i].Addresses[:1]
+	}
+	rig.writeInventory(t, siteFileAll(append(lost, atSite("room", 11, 20)...)...))
+	rig.pollTwice()
+	if got := rig.addressOf("sw10"); got != "[9.8.0.10]" {
+		t.Fatalf("one of two lost on 10 devices: %s\n%s", got, rig.out.String())
+	}
+}

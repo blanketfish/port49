@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"log"
 	"net"
 	"net/netip"
 	"os"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/daemon/authen"
+	"github.com/blanketfish/port49/internal/daemon/limits"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/keyring"
 	"github.com/blanketfish/port49/internal/platform"
@@ -39,7 +41,7 @@ const maxInFlight = 16
 // this costs nothing to apply.
 //
 // This is not the global cap, which is limits.max_connections (Slots). It
-// frees an unadmitted source's slots, global and per-source, sooner.
+// frees the place an unadmitted source holds in its pool sooner.
 const unadmittedHeaderDeadline = 5 * time.Second
 
 type conn struct {
@@ -294,10 +296,33 @@ func (s *conn) keyMiss(h wire.Header, diag keyring.Diagnosis, version int) {
 // after a reset that follows their request, and fall to their local method at
 // once after one that comes before it (spec §15 L31).
 func (s *conn) unadmitted(h wire.Header) {
+	if !s.strangerStruck() {
+		return
+	}
 	s.unvalidated(h, keyring.DiagUnadmittedSource, 0)
-	s.d.Limits.Malformed(s.src)
 	s.reset()
 	s.d.Metrics.ConnectionEvents.WithLabelValues("unadmitted_source").Inc()
+}
+
+// strangerStruck strikes a source the inventory does not name and says
+// whether the caller writes its record. One that was open when its address was
+// struck is reset with no second record (one record per back-off), and one the
+// table of strikes has no room for is reset with none and counted.
+func (s *conn) strangerStruck() bool {
+	switch s.d.Limits.Stranger(s.src) {
+	case limits.StrikeAgain:
+		s.reset()
+		s.d.Metrics.ConnectionEvents.WithLabelValues("held_refused").Inc()
+		return false
+	case limits.StrikeFull:
+		s.reset()
+		s.d.Metrics.ConnectionEvents.WithLabelValues("unadmitted_shed").Inc()
+		if line := s.d.Slots.ShedStrangerTable(s.d.Limits.MalformedWindow()); line != "" {
+			log.Print(line)
+		}
+		return false
+	}
+	return true
 }
 
 // decline closes a connection port49d declines through no fault of the

@@ -52,6 +52,7 @@ What you see depends on how your company set it up:
 
 - **Company login:** a browser opens. Sign in there as usual. On a remote host without a browser, port49 prints an address to open
   and says how to bring the answer back.
+  On a computer that other people use too, run [`port49 login --no-browser`](../reference/commands/port49.md#port49-login): the address you open holds a value that anyone on that computer can read from the browser's command line while it opens, and with it they can finish your sign-in under their own account. Paste the address into a browser that is already open: starting a browser with it shows it again.
 - **Directory password:** port49 asks for your directory username (not your e-mail address), your password and a code from your
   authenticator app. The first time, leave the code empty: port49 shows a QR code to scan with the app.
 - **Certificate:** port49 uses your certificate. `config.yaml` says where its files must be. If your key is on a [YubiKey](hardware-keys.md), it asks for the PIN.

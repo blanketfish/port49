@@ -119,8 +119,10 @@ type Policy struct {
 	// redaction pattern over every rule: constant per policy, and read on
 	// every explain that quotes a line (plan 7c review C1). It is first
 	// read once roles and platforms are set.
-	hiddenOnce   sync.Once
-	hiddenValues []string
+	hiddenOnce     sync.Once
+	hiddenValues   []string
+	hiddenRuleOnce sync.Once
+	hiddenRule     []string
 
 	// defaults is the level that applies on every device (spec §5.1.5).
 	defaults struct{ PerLoginMFA *PerLoginMFA }

@@ -87,7 +87,7 @@ func (s *Store) readCtx(ctx context.Context, k store.ContextKey, marks ...[2]str
 		var ms markSnap
 		if kvs := resp.Responses[2+i].GetResponseRange().Kvs; len(kvs) == 1 {
 			var r markRec
-			if err := json.Unmarshal(kvs[0].Value, &r); err != nil {
+			if err := json.Unmarshal(kvs[0].Value, &r); err != nil || !r.complete() {
 				return ctxSnap{}, notDecoded(fmt.Sprintf("mark %v", m))
 			}
 			ms = markSnap{at: r.At, mod: kvs[0].ModRevision}

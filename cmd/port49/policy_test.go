@@ -265,6 +265,28 @@ func TestPolicyDiffGatesAnExpansionPastADeny(t *testing.T) {
 	}
 }
 
+// A changed pipe list is a change in the policy and none on a device, and the diff says so once.
+func TestPolicyDiffSaysAPipeListChangesNothingOnADevice(t *testing.T) {
+	pol, inv := policyFixture(t)
+	body := string(readFile(t, pol))
+	const note = "note: a role's pipe list changed."
+	for change, want := range map[string]int{
+		"permit: [show **], pipe: {permit: []}":       1,
+		"permit: [show **], pipe: {permit: [\"**\"]}": 1,
+		"permit: [show **, \"ping **\"]":              0,
+	} {
+		after := filepath.Join(t.TempDir(), "after.yaml")
+		if err := os.WriteFile(after, []byte(strings.Replace(body, "permit: [show **]", change, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out, errb bytes.Buffer
+		run([]string{"policy", "diff", "--old", pol, "--new", after, "--inventory", inv}, &out, &errb)
+		if got := strings.Count(out.String(), note); got != want || !strings.Contains(out.String(), "commands changed: ") {
+			t.Errorf("%s: %d notes, want %d\n%s%s", change, got, want, out.String(), errb.String())
+		}
+	}
+}
+
 // A change that leaves nobody with a grant says so in its first line, and
 // the exit code is the one the rest of the diff gives.
 func TestPolicyDiffSaysFirstWhenNobodyKeepsAccess(t *testing.T) {
@@ -621,7 +643,7 @@ func TestPolicyTestPrintsReportsNotesAndScheduledQuarantines(t *testing.T) {
 	code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb)
 	for _, want := range []string{
 		`report: grantless_subject: subject "gone" has no grant`,
-		"     note: arista_eos applies output modifiers itself",
+		"     note: arista_eos never sends port49 a command with its |",
 		"quarantine: leaf-01 (arista_eos): will be quarantined from 2099-01-01T00:00:00.000Z, when grant all_devices [admin] expires",
 		"; 1 quarantined, 0 projection refusals\n",
 	} {

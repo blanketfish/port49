@@ -95,6 +95,9 @@ openssl verify -CAfile ~/port49-pki/etcd-ca.pem ~/port49-pki/{etcd-?,port49d,por
 
 **You should see:** six lines that end in `OK`.
 
+!!! warning "Keep `etcd-ca-key.pem` and `root-key.pem` offline"
+    Whoever has one of them can change everything in etcd, and let themselves into your devices. Only the setup and the backups need a copy of `root-key.pem`.
+
 !!! warning "Write down the expiry date"
     These certificates last 365 days. When they expire, port49 can't reach etcd and logins stop. [port49 warns you](../reference/alerts.md#port49_store_client_cert_expiring)
     30 days before for its own two, and for the etcd members' certificates ([port49_store_member_cert_expiring](../reference/alerts.md#port49_store_member_cert_expiring)) and the CA ([port49_store_ca_cert_expiring](../reference/alerts.md#port49_store_ca_cert_expiring), 90 days). `root`'s end can't be seen: put it in your calendar.

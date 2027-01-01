@@ -192,6 +192,7 @@ func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Pub
 			return keyChangesTaken{allowed: allowed}, err
 		}
 		_, byInventory := bundle.SplitConnectionChanges(old, base, pol, r.now())
+		byInventory, _ = bundle.Stopping(byInventory)
 		allowed, err := checkConnections(r.cfg.InventoryLimits, byInventory, distrust{service: true, first: true})
 		return keyChangesTaken{allowed: allowed}, err
 	}
@@ -255,6 +256,11 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 	} else if err := staleAfterRestore(doc, d, old, r.procName()); err != nil {
 		return t, err
 	}
+	if doc == nil || d.first { // the operator's own edit: a lost address or another first one only warns
+		var others []bundle.ConnectionChange
+		byInventory, others = bundle.Stopping(byInventory)
+		r.noteKept(others)
+	}
 	t.back, t.moved = r.keysBefore.WaysBack(byPolicy, pol, now)
 	moves := bundle.KeyMoves(t.moved, pol, old.Acknowledgments())
 	over := bundle.Uncovered(moves)
@@ -290,6 +296,23 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 			"key, transport or address, more than inventory.max_connection_changes (%d). The policy: %s. The inventory: %s",
 			countOf(both(over, byInventory), "device"), limit, what, bundle.ChangesText(byInventory)), d)
 	}
+}
+
+// noteKept says once which devices lose an address, or get another first one, and keep an address: their logins go on.
+func (r *reloader) noteKept(others []bundle.ConnectionChange) {
+	if len(others) == 0 {
+		return
+	}
+	names := make([]string, 0, 3)
+	for _, c := range others[:min(len(others), 3)] {
+		names = append(names, c.Device)
+	}
+	more := ""
+	if len(others) > len(names) {
+		more = fmt.Sprintf(" and %d more", len(others)-len(names))
+	}
+	r.sayf("inventory: %s with a lost address or another first one: %s%s. Each keeps an address, so its logins go on; "+
+		"`port49 ssh` connects to the first one\n", bundle.DeviceCount(len(others)), strings.Join(names, ", "), more)
 }
 
 // both is how many devices a and b change. One whose key the policy changes and whose address the inventory changes is in both.
@@ -459,6 +482,7 @@ func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 			byInventory = nil // the service counted
 		}
 	} else {
+		byInventory, _ = bundle.Stopping(byInventory)
 		fileBack, byInventory = old.KeysBefore.WaysBack(byInventory, pol, now)
 	}
 	back, moved := old.KeysBefore.WaysBack(byPolicy, pol, now)

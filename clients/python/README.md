@@ -79,7 +79,7 @@ retried, is on [Client and Python library: every case](https://blanketfish.githu
 
 ## Keep the passwords safe
 
-- **Disconnect when you are done.** The connection holds the password until then. `with` does it for you.
+- **Disconnect when you are done, and don't keep the connection.** The connection object holds the password as long as it exists, also after `disconnect()`. `with` only disconnects: the variable outlives the block.
 - **Never print, log or pickle** a connection, a token, `.tokens`, or an error's `.results`.
 - **Leave Netmiko's DEBUG log off in production.** It masks the password and writes everything else in the session.
 - **Put no secret in `purpose=`.** It goes to port49's log.
@@ -93,7 +93,7 @@ If a key changed, check the new one on the device's console first: another machi
 old one:
 
 ```sh title="On your computer"
-ssh-keygen -R leaf1
+ssh-keygen -R leaf1 -f ~/.ssh/known_hosts
 ```
 
 The other refusals are on [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/client/#host-keys).

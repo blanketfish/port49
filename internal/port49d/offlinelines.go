@@ -79,6 +79,7 @@ func offlineLines(cfg config.Config, in startInputs, inventoryFrom string, set *
 			out = append(out, startLine{l, !strings.HasPrefix(l, "LAB MODE") && !strings.HasPrefix(l, "inventory: device ")})
 		}
 	}
+	add(zoneLines(cfg))
 	// A policy that did not load is a refusal, and what it does is not known.
 	if in.pol == nil && cfg.Policy != nil {
 		return out

@@ -81,3 +81,34 @@ The list needs etcd 3.6. On an older one, give the members' port a CA of its own
 - **The certificates.** Those from our example end after a year, and an alert warns you about etcd's members and CA, but not `root`
   ([renew them](../keys/etcd-certificates.md)).
 - **The backups.** Look now and then whether today's file is there, and copied to another machine ([Turn on backups](../../install/backups.md)).
+
+## A record in etcd cannot be read {#a-record-cannot-be-read}
+
+The broker's [log](../../troubleshoot/index.md#read-the-log) has this line, with a different hash each time:
+
+```text title="You should see"
+etcd: a logout record cannot be read (key_sha256 3214b841a758fd41). The person or session it names must sign in again. Nothing to do unless this repeats.
+```
+
+A logout record is damaged or empty. The hash names the record, never the person.
+
+- **Who is affected.** Only the person or session the record names. Nobody else is refused.
+- **What port49 does by itself.** It writes a readable logout in place of the record, dated at that moment and kept for at most 48 hours. Every
+  broker then uses that one time. The person's sign-ins from before it are refused. They sign in again after a minute, and that works.
+- **What to do.** Nothing. The line is said once for each record.
+- **If it repeats** for new hashes, something keeps writing bad records into etcd. On **an etcd server**, with
+  [an etcdctl with root's rights](../../troubleshoot/etcd.md#make-room-containers-helm), run `etcdctl user list` to see who may write there, and look at
+  what [`port49d store-roles`](../../reference/commands/port49d.md#port49d-store-roles) says each role needs.
+- **If the person stays refused for longer**, the decision log has `store_unavailable` with `store_call: read_logouts` and `store_outcome: refused`
+  for them. The broker's etcd user may not write that key: add the grant that `port49d store-roles` prints.
+
+An empty record under a mapping value (`mk/`) is different. port49 does not replace it, and it has no line of its own. Each directory check of a
+person who has that mapping value fails, and only those people are refused. Delete the record as etcd's root. On **an etcd server**, with
+[an etcdctl with root's rights](../../troubleshoot/etcd.md#make-room-containers-helm), list the keys and delete the one whose name holds the
+mapping value (a space is `%20`, a slash `%2F`). Use your [`prefix`](../../reference/config/port49d.md#stores-directory-etcd-prefix)
+in place of `/port49/`:
+
+```sh title="On an etcd server"
+etcdctl get --prefix /port49/v1/mk/ --keys-only
+etcdctl del /port49/v1/mk/KEY
+```

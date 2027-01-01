@@ -95,7 +95,9 @@ type reloader struct {
 	// live is the policy in force, which a reload swaps; log is where its
 	// inventory_change records go.
 	live *policy.Live
-	log  decision.Emitter
+	// zoneSaid is the last line said about an inventory zone, so that a reload that changes nothing about it is silent.
+	zoneSaid string
+	log      decision.Emitter
 	// pass is the refresh pass that carries a swap into the live contexts
 	// (broker.Broker.Refresh), nil with no broker in the process (plan 7e):
 	// port49d alone reads the policy in force at each packet, and carries
@@ -1494,6 +1496,12 @@ func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, ba
 	}
 	r.sayNoAccess(rep)
 	r.keepBaseline(base)
+	if n := admission.ZoneLine(pol.Inventory().Devices); n != "" && n != r.zoneSaid {
+		r.zoneSaid = n
+		r.sayf("inventory_file %s: %s\n", r.cfg.InventoryFile, n)
+	} else if n == "" {
+		r.zoneSaid = ""
+	}
 	sayPolicy(r.procName(), pol, now)
 	reportAdmins(stderr, r.procName(), pol, r.metrics)
 	if r.generic != nil {

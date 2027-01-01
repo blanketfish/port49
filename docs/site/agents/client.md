@@ -138,7 +138,7 @@ Every exception is a `Port49Error` with `.code`, `.detail` and `.device`.
 | `broker_refused` | `BrokerRefused` | The broker refused a proof, or its certificate was refused. Not retried. |
 | `revocation_running`, `connection_changed` | `Temporary` | `Agent` retries it, `Workload` doesn't. |
 | `broker_unavailable` | `Temporary` | Not retried: the request may have minted. Run it again when the broker is back. |
-| `device_unconfigured`, `attribute_too_long`, `attribute_unsafe`, `broker_error`, `no_token` | `DeviceFault` | The broker couldn't decide this one device. Fix its inventory entry (`device_unconfigured`, `attribute_*`) or read the broker's log. |
+| `device_unconfigured`, `attribute_too_long`, `attribute_unsafe`, `broker_error`, `no_token` | `DeviceFault` | This one device got no usable token. `device_unconfigured` is a device with no address or a name port49 doesn't hand on (fix it in the device list) or an entry the broker couldn't decide (fix its inventory entry). `attribute_unsafe` is a username the policy gives that port49 doesn't hand on: change it in the policy. `attribute_too_long` is an attribute of the device that is too long for a token. `broker_error` is the broker's own failure (read its log), or an address in its answer that is not an IP address (tell whoever runs port49). `no_token` is a request that minted none. |
 | `agent_error`, `exit_N`, `timeout` | `Port49Error` | Read `.detail`. |
 | `answer_too_large` | `Port49Error` | The answer passed 64 MiB, some 200,000 devices. The tokens may be minted. Split the sweep, or use [`port49 workload token --out`](../reference/commands/port49.md#port49-workload-token). |
 
@@ -172,7 +172,7 @@ idempotency key. When the deadline runs out, the page in flight may be minted wi
 
 - It is never in the arguments, the environment, a log or a `repr`. The library reads it from the client's standard output and hands it
   to Netmiko only.
-- `connect`'s connection holds it as Netmiko's `password` and `secret` until `disconnect()`.
+- `connect`'s connection holds it as Netmiko's `password` and `secret` as long as the object exists, also after `disconnect()`: Netmiko logs in again with it.
 - An exception from `connect` has its frames' locals cleared, and so have the ones it chains.
 - The client's standard error (a touch prompt, a sign-in address) goes to yours. `Agent(stderr=file)` sends it elsewhere.
 
@@ -190,6 +190,7 @@ Refused, with the setting named, and never filed past:
 
 | Code | When |
 |---|---|
+| `address` | The address or username the broker gave for the device cannot be handed to ssh: no address, one that is not an IP address, or a username with a character ssh does not take. Checked before ssh starts, and no token is used. |
 | `device_name` | A name known_hosts would read as a pattern or a marker (`leaf*`, `a,b`, `@x`, ...). Checked before the mint. |
 | `ssh_config_unread` | `ssh -G` failed on your ssh_config. |
 | `known_hosts_unread` | `ssh-keygen -F` failed on a known_hosts file. |

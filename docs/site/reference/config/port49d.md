@@ -263,7 +263,7 @@ broker:
 | <a id="broker-max_pending_connections_per_source"></a>`broker.max_pending_connections_per_source` | integer | `16` | The most connections one address may open before the broker knows who is calling, `1` to `256`. |
 | <a id="broker-state_dir"></a>`broker.state_dir` | string | `/var/lib/port49-broker` | Only in `port49-broker.yaml`: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and [back it up](../../install/backups.md#what-to-back-up). |
 | <a id="broker-issuing_ca_dir"></a>`broker.issuing_ca_dir` | string |  | Only in `port49-broker.yaml`: a folder with the issuing CA, if something else puts it there, such as a Kubernetes Secret. The broker only reads it, at its start. Without this setting the CA is in `broker.state_dir`. |
-| <a id="broker-refresh_interval"></a>`broker.refresh_interval` | duration | `5m` | How often the broker checks again that everyone with an open session may still have it, `1m` to `1h`. |
+| <a id="broker-refresh_interval"></a>`broker.refresh_interval` | duration | `5m` | How often the broker checks again that everyone with an open session or an unused token may still have it, `1m` to `1h`. |
 
 ## `broker.identity`
 
@@ -460,7 +460,7 @@ inventory:
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="inventory-max_removed_percent"></a>`inventory.max_removed_percent` | integer | `10` | The largest share of your devices, in percent, that one inventory change may take out of service. port49d refuses more and keeps the old list. From `inventory_file`, one device can always go while another stays, unless this is `0`. `100` turns the limit off. SIGHUP re-reads it. [Remove many devices](../../operate/devices/remove-many.md). |
-| <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | `3` | How many devices one inventory or policy change may give another key or address, or move between TCP and TLS. port49d refuses more and keeps the old list, because those devices can't log in until someone changes them too. `0` refuses all. SIGHUP re-reads it. [What to do then](../../operate/devices/held-changes.md). |
+| <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | `3` | How many devices one inventory or policy change may give another key or transport, or take every address of a family from. port49d refuses more and keeps the old list, because those devices can't log in until someone changes them. `0` refuses all. SIGHUP re-reads it. [What to do then](../../operate/devices/held-changes.md). |
 | <a id="inventory-approve_changes"></a>`inventory.approve_changes` | string |  | The ID of one refused change to let through, from port49d's log or `port49 inventory diff`. It allows only that change. With `inventory.service`, [look at the service first](../../troubleshoot/list-refused.md#changed-keys). SIGHUP re-reads it. |
 
 ## `inventory.service`
@@ -523,7 +523,7 @@ stores:
 | <a id="stores-directory-etcd-health-interval"></a>`stores.directory.etcd.health.interval` | duration | `1s` | How often port49d checks the store, `200ms` to `10s`. Only in `port49d.yaml`. |
 | <a id="stores-directory-etcd-health-close_after"></a>`stores.directory.etcd.health.close_after` | integer | `5` | After this many failed checks in a row port49d closes its listeners, so devices use their local login, `2` to `60`. Only in `port49d.yaml`. |
 | <a id="stores-directory-etcd-health-open_after"></a>`stores.directory.etcd.health.open_after` | integer | `3` | After this many good checks in a row port49d opens them again, `1` to `60`. Only in `port49d.yaml`. |
-| <a id="stores-directory-etcd-context_cache-ttl"></a>`stores.directory.etcd.context_cache.ttl` | duration |  | How long port49d may answer from its own copy of a session, `100ms` to `1m`. A revocation can take this much longer to reach the session. Without the block, port49d asks the store every time. Only in `port49d.yaml`. |
+| <a id="stores-directory-etcd-context_cache-ttl"></a>`stores.directory.etcd.context_cache.ttl` | duration |  | How long port49d may answer from its own copy of a session, `100ms` to `1m`. A revocation can take this much longer to reach the session. While the store doesn't answer, port49d uses older copies until it closes its listeners. Without the block, port49d asks the store every time. Only in `port49d.yaml`. |
 | <a id="stores-directory-etcd-context_cache-max_entries"></a>`stores.directory.etcd.context_cache.max_entries` | integer | `65536` | The most sessions in that copy, `1` to `1048576`. Only in `port49d.yaml`. |
 
 ## `stores.session`

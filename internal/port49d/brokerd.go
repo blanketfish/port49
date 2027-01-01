@@ -26,12 +26,12 @@ import (
 	"github.com/blanketfish/port49/internal/certstatus"
 	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/daemon/connlimit"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/listenfault"
-	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/session"
 	"github.com/blanketfish/port49/internal/store"
@@ -498,6 +498,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 		cfg.Inventory, inventoryRaw, inventoryAtStart = inv, raw, v
 	}
 	announceBroker(stderr, &cfg)
+	sayZones(procOf(cfg), cfg)
 
 	// What the broker keeps in broker.state_dir is its own: refused if
 	// anyone else owns it, before anything there is read or written. Owned
@@ -541,9 +542,15 @@ func runBroker(parent context.Context, cfgPath string) error {
 			}
 			http.Error(w, broker.ReadyStarting, http.StatusServiceUnavailable)
 		})
-		metricsErr <- http.Serve(mln, panicsafe.Wrap(mux, nil))
+		msrv := connlimit.Server(mux, nil)
+		metricsErr <- msrv.Serve(connlimit.New(mln, connlimit.MetricsFor(openFileLimit()), connlimit.Count(m.ListenerRefusals, "metrics")))
 	}()
 	fmt.Fprintf(stderr, "port49-broker: metrics on %s\n", mln.Addr())
+	if nofile := openFileLimit(); brokerConnsFor(nofile) < broker.MaxConns || metricsConnsFor(nofile) < connlimit.Metrics.Total {
+		fmt.Fprintf(stderr, "port49-broker: the open-file limit %d leaves room for %d connections to the API and %d to the "+
+			"metrics port, less than their full size; raise LimitNOFILE= to give them all of it\n",
+			nofile, brokerConnsFor(nofile), metricsConnsFor(nofile))
+	}
 
 	var startDoc *inventory.Published
 	var startFrom string
@@ -845,7 +852,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	// Capped as port49d's broker listener is (pre-flight F1; decision 32).
 	// It accepts nothing until Serve's first Accept, so every mark the load
 	// read is in it before any connection binds.
-	bl := broker.NewListener(broker.Limit(bln, broker.MaxConns), brokerSrv.TLSConfig,
+	bl := broker.NewListener(broker.Limit(bln, brokerConnsFor(openFileLimit())), brokerSrv.TLSConfig,
 		brokerLimits(cfg, brk),
 		m, time.Now, func(format string, args ...any) {
 			fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...)

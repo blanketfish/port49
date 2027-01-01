@@ -15,8 +15,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/broker/api"
@@ -32,10 +34,14 @@ import (
 // ruling 8; R3).
 const issueFresh = api.IssueTokenFresh
 
-// issueKey is a sign-in's once-only key: its ID token's SHA-256, so the
-// store never holds a token.
+// issueKey is a sign-in's once-only key: the SHA-256 of what its ID token
+// signs, so the store never holds a token. The signature is not part of it.
 func issueKey(raw string) string {
-	sum := sha256.Sum256([]byte(raw))
+	signed := raw
+	if i := strings.LastIndexByte(raw, '.'); i >= 0 {
+		signed = raw[:i]
+	}
+	sum := sha256.Sum256([]byte(signed))
 	return "issue_token " + hex.EncodeToString(sum[:])
 }
 
@@ -241,14 +247,22 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 			"the broker could not record your sign-in, so it issued nothing; run `port49 login` again")
 	}
-	switch first, err := b.Store.PutOnce(ctx, issueKey(raw), nil, b.Identity.Timing.MaxTokenAge); {
-	case err != nil:
-		storeError()
-		return
-	case !first:
-		refuse(http.StatusUnauthorized, "sign_in_spent", "this sign-in was exchanged for a certificate already; run "+
-			"`port49 login` to sign in again")
-		return
+	// The hash of the whole token is recorded and checked too, and that of the
+	// token with the other form of its ECDSA signature.
+	keys := []string{issueKey(raw), legacyIssueKey(raw)}
+	if other := otherSignature(raw); other != "" {
+		keys = append(keys, legacyIssueKey(other))
+	}
+	for _, key := range keys {
+		switch first, err := b.Store.PutOnce(ctx, key, nil, b.Identity.Timing.MaxTokenAge); {
+		case err != nil:
+			storeError()
+			return
+		case !first:
+			refuse(http.StatusUnauthorized, "sign_in_spent", "this sign-in was exchanged for a certificate already; run "+
+				"`port49 login` to sign in again")
+			return
+		}
 	}
 	// The owner record first, as a mint writes it (decision 39 ruling 11): a
 	// logout that lands before the certificate's first mint finds the
@@ -430,4 +444,47 @@ func issuableKey(pub any) string {
 		}
 	}
 	return "the key must be ECDSA P-256 or P-384, Ed25519, or RSA of 2048 to 8192 bits"
+}
+
+// otherSignature is raw with the other form of its ECDSA signature, and "" for
+// a signature that has one form.
+func otherSignature(raw string) string {
+	head, _, _ := strings.Cut(raw, ".")
+	h, err := base64.RawURLEncoding.DecodeString(head)
+	if err != nil {
+		return ""
+	}
+	var is struct {
+		Alg string `json:"alg"`
+	}
+	if json.Unmarshal(h, &is) != nil {
+		return ""
+	}
+	var n *big.Int
+	switch is.Alg {
+	case "ES256":
+		n = elliptic.P256().Params().N
+	case "ES384":
+		n = elliptic.P384().Params().N
+	default:
+		return ""
+	}
+	i := strings.LastIndexByte(raw, '.')
+	sig, err := base64.RawURLEncoding.DecodeString(raw[i+1:])
+	size := (n.BitLen() + 7) / 8
+	if err != nil || len(sig) != 2*size {
+		return ""
+	}
+	s := new(big.Int).SetBytes(sig[size:])
+	if s.Sign() == 0 || s.Cmp(n) >= 0 {
+		return ""
+	}
+	s.Sub(n, s).FillBytes(sig[size:])
+	return raw[:i+1] + base64.RawURLEncoding.EncodeToString(sig)
+}
+
+// legacyIssueKey is the key that is the SHA-256 of the whole token.
+func legacyIssueKey(raw string) string {
+	sum := sha256.Sum256([]byte(raw))
+	return "issue_token " + hex.EncodeToString(sum[:])
 }
