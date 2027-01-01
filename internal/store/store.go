@@ -1008,6 +1008,9 @@ type Store interface {
 	// by (NAS, Username).
 	TokensByPrincipal(ctx context.Context, principal string) ([]TokenKey, error)
 	TokensByCert(ctx context.Context, certKey string) ([]TokenKey, error)
+	// TokenPrincipals is, sorted, every principal the token index names: each
+	// holds an unspent token, or held one within the last token_ttl.
+	TokenPrincipals(ctx context.Context) ([]string, error)
 
 	// ReserveIdempotency writes rec under (principal, key) when no live
 	// record is there, in one atomic step, and reports true. When one is, it
@@ -1368,6 +1371,10 @@ type Membership struct {
 	Username   string   // sealed
 	GroupDNs   []string // sealed: every group the entry is in, under the nested mode
 	GroupNames []string // sealed: their names, those verified unique under groups_base_dn
+	// DroppedNames are sealed too: the names left out of GroupNames because
+	// two groups share them, or none answered to them. They give nothing, and
+	// a subject that only takes away still matches one (policy.ResolveMember).
+	DroppedNames []string
 	// MapKeys are MapKey(kind, value) for every certificate-mapping value the
 	// entry answers to: the index a bind in grace finds the principal by.
 	// Sealed, and in the clear for the backend's index; crypt refuses a

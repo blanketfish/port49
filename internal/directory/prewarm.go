@@ -91,7 +91,6 @@ func (r *Resolver) prewarm(ctx context.Context, c Config, groups []string, at fu
 		if cut {
 			// A walk that ended at max_depth or the node bound lists short;
 			// that is no reason to skip the next group.
-			r.M.DirectoryWalksTruncated.Inc()
 			r.sayOnce("prewarmcut:"+canonicalDN(g), time.Hour, "directory: pre-warm's walk of %s ended at max_depth (%d) "+
 				"or the node bound; members past it are not pre-warmed", printsafe.Line(g, 200), c.MaxDepth)
 		}

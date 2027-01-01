@@ -1,0 +1,16 @@
+{
+ "Principal": "user:alice@corp.example.com",
+ "DN": "",
+ "EntryID": "",
+ "Username": "",
+ "GroupDNs": null,
+ "GroupNames": null,
+ "MapKeys": null,
+ "Refused": false,
+ "VerifiedAt": "2026-12-30T10:00:00Z",
+ "Server": "",
+ "Site": "",
+ "Sealed": "AnYy05WsNUDoqXoXz2Ijr/B0mFZt6hhcBcmfIfppkA9qGFpDRJa2Ie53gvVpCYkgUIxOgypJ+57DZ1A/UbnRBtMWnxecU074oPDFC3v8Za8Y+JGgDM+7zz7FBZ6A73ibqGRPmBz+KxvmSr4p4pQQiZjqPCmbGpQIdueR1qnEIvuWISb8WxsrflIejvcAqdI53Mfehfdqjcpty5Np1gXjBDyeeHL+9iod1s7OvGP0ScDenOG6eZDT8IX0vFDhKL5FQqHK2dJW5bvnLyvWSGL0u2WP3Gqd9ErpLUkpGtYLwo+SdlxjBewrb4jHLDbPXac31bZarelKRaDFVLB4Y/vDtjrh+jaG6/WJ",
+ "Stale": false,
+ "Version": 1
+}

@@ -997,7 +997,7 @@ func New(reg prometheus.Registerer) *Metrics {
 				"past_grace, not_judged, per_login_mfa_required or per_login_mfa_unavailable. One count for the whole " +
 				"refresh: refused, store_error or too_soon."}, []string{"outcome"}),
 		TokensSuperseded: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_tokens_superseded_total",
-			Help: "Unused tokens deleted because a changed policy no longer allows them, counted once per device and username. The person runs port49 token again. No session ends."}),
+			Help: "Unused tokens deleted because the policy, or the groups the directory gives the person, no longer allow them, counted once per device and username. The person runs port49 token again. No session ends."}),
 		EndWarnings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_end_warnings_total",
 			Help: "Permitted replies that carried the warning that the session is about to end (session.end_warning)."}),
 		Revocations: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_revocations_total",
@@ -1061,7 +1061,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		DirectorySiteCrossings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_directory_site_crossings_total",
 			Help: "Times the broker switched to a directory server at another site. Group membership read there may be out of date until the directory replicates."}),
 		DirectoryWalksTruncated: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_directory_walks_truncated_total",
-			Help: "Nested-group lookups that stopped at a limit (max_depth, or 2000 groups) before checking every group. The groups not checked give no access."}),
+			Help: "Nested-group lookups of a person that stopped at a limit (max_depth, or 2000 groups) before checking every group. The groups not checked give no access, and a deny or limit they carry is missing."}),
 		DirectoryLookups: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_directory_lookups_total",
 			Help: "Lookups of a person or workload in the directory, by outcome: fresh (a server answered), grace (saved " +
 				"membership was used, within broker.directory.grace), unavailable, unmapped, ambiguous or collision."},
@@ -1203,7 +1203,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		return 0
 	})
 	m.DirectoryGroupNamesAmbiguous = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_directory_group_names_ambiguous",
-		Help: "Group names that match no one because two groups under groups_base_dn share them, seen in the last hour."}, func() float64 {
+		Help: "Group names that give no access because two groups under groups_base_dn share them, seen in the last hour. A subject that only denies or limits still applies through them."}, func() float64 {
 		if count := m.directoryGroupNamesAmbiguous.Load(); count != nil {
 			return (*count)()
 		}

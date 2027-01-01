@@ -994,7 +994,9 @@ Run it on: your computer.
 port49 directory reset-second-factor (PRINCIPAL | --all)
 ```
 
-Their old authenticator stops working at once. Until they set up a new one, or the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.
+Their old authenticator stops working at once. Until they set up a new one, or the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is asking first. If they haven't set one up by then, run this again.
+
+It doesn't end a certificate from an earlier sign-in, which works until it ends, 12 hours after the sign-in by default: if someone else may have the authenticator, run `port49 revoke` for the person first. Needs the reset_second_factor right and a press of your security key.
 
 | Flag | Takes | Meaning |
 |---|---|---|

@@ -12,8 +12,8 @@ You need [admin access](../../install/admin-access.md) and your YubiKey. Ask ano
 ## Take the access away
 
 !!! warning "A misspelt name locks nobody out"
-    port49 accepts any name. Check the first line of the answer: `no subject in the policy in force names it` means that you may have locked out nobody. Look
-    the name up in the log and run the command again.
+    port49 accepts any name. Check the first line of the answer: `no subject in the policy in force names it` means that you may have locked out nobody. Find
+    the name in the log and run it again.
 
 1. Revoke the person. On **your computer**, run [`port49 revoke`](../../reference/commands/port49.md#port49-revoke). It asks before it does anything:
 
@@ -21,8 +21,7 @@ You need [admin access](../../install/admin-access.md) and your YubiKey. Ask ano
     port49 revoke --principal user:alice@example.com
     ```
 
-    From now on they get no token and no login, and devices that ask port49 about each command refuse the next one. The exit code is 0 when all of it
-    worked. [What the others mean](../../reference/commands/port49.md#exit-codes-revoke).
+    From now on they get no token and no login, and devices that ask port49 about each command refuse the next one. Exit code 0: all of it worked ([the others](../../reference/commands/port49.md#exit-codes-revoke)).
 
     **Several regions:** a region that can't reach the directory etcd keeps the person's access.
     [End it by hand](../../agents/problems.md#end-access-by-hand).
@@ -33,7 +32,7 @@ You need [admin access](../../install/admin-access.md) and your YubiKey. Ask ano
     not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
     ```
 
-    Close each one on the device, with the login name the answer shows (`alice`), not a template user such as `remote`. Use an admin account whose class allows these commands (on Junos we tested `super-user`) or [break-glass](../../reference/glossary.md), which works while port49d is stopped.
+    Close each one on the device, with the login name the answer shows (`alice`), not a template user such as `remote`. Use an admin account whose class allows these commands (on Junos we tested `super-user`) or [break-glass](../../reference/glossary.md).
 
     `request system logout` on Junos and `disconnect` on SR Linux leave the SSH connection open, so the person can start a new session.
 
@@ -76,7 +75,8 @@ person: they can sign in and log in again. You need the `undo_revocations` right
 
 1. Make sure that the old laptop can't sign in. A certificate that is still valid on it would work again too.
 
-    - **They sign in with a certificate:** revoke the old one at your CA, or [here](#one-certificate).
+    - **They sign in with a certificate:** revoke the old one [here](#one-certificate) and at your CA. With OCSP, the CA alone may leave the laptop
+      in for an hour.
     - **They sign in with OIDC or a directory password:** end their sessions at the provider and change the password. The laptop also has a certificate
       from port49 that is valid for up to 12 hours ([`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime)). Wait until
       it has ended, or [revoke it](#one-certificate): its issuer and serial are in the `issue` record in the broker's [log](../../troubleshoot/index.md#read-the-log).
@@ -109,7 +109,7 @@ person's name reach every region.
     Close their session on the device before you log in there again. Your next login also lets back in any session that is still open under your
     user name.
 
-A script or service renews its certificate by itself. So revoke its name, not only the certificate, and stop the renewal at your CA.
+A script renews its certificate by itself: revoke its name, not only the certificate, and stop the renewal at your CA.
 
 ## When every broker is down {#break-glass}
 

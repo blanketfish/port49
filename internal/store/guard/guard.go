@@ -50,7 +50,7 @@ var pools = map[string]Pool{
 	"PutContextRev": Context, "SwapContextRev": Context, "SwapLoginRev": Context, "RewriteContextRev": Context,
 	"Ping": Context,
 
-	"ActivePrincipals": Bulk, "DeleteReceiptsByPrincipal": Bulk, "ListRevocations": Bulk, "PurgeTokens": Bulk, "PurgeOnceRecords": Bulk,
+	"ActivePrincipals": Bulk, "TokenPrincipals": Bulk, "DeleteReceiptsByPrincipal": Bulk, "ListRevocations": Bulk, "PurgeTokens": Bulk, "PurgeOnceRecords": Bulk,
 
 	"PutToken": Token, "Candidates": Token, "TokenIDs": Token, "RedeemAndReceipt": Token, "DeleteTokens": Token, "DeleteToken": Token,
 	"GetReceipt": Token, "ExtendReceipt": Token, "FailReceipt": Token, "PutBlob": Token,
@@ -750,6 +750,11 @@ func (g *guarded) ActivePrincipals(ctx context.Context) (ps []string, err error)
 
 func (g *guarded) TokensByPrincipal(ctx context.Context, principal string) (keys []store.TokenKey, err error) {
 	err = g.do(ctx, Token, func(ctx context.Context) (e error) { keys, e = g.inner.TokensByPrincipal(ctx, principal); return })
+	return
+}
+
+func (g *guarded) TokenPrincipals(ctx context.Context) (ps []string, err error) {
+	err = g.do(ctx, Bulk, func(ctx context.Context) (e error) { ps, e = g.inner.TokenPrincipals(ctx); return })
 	return
 }
 

@@ -844,12 +844,22 @@ port49_directory_server_up == 0
 
 ### port49_directory_group_names_ambiguous {#port49_directory_group_names_ambiguous}
 
-**ticket**, after 5m. Two directory groups have the same name, so port49 ignores it, and people miss access your policy gives them.
+**ticket**, after 5m. Two directory groups have the same name, so port49 ignores it: people miss access your policy gives them, or keep access that a deny takes away.
 
 **Do:** [Read the broker's log](../troubleshoot/index.md#read-the-log): it lists the names. Use the group's full DN in the policy, or rename one.
 
 ```promql title="expr in port49.rules.yaml"
 port49_directory_group_names_ambiguous > 0
+```
+
+### port49_directory_walks_truncated {#port49_directory_walks_truncated}
+
+**ticket**, at once. port49 stopped looking up someone's nested groups at a limit, so a deny or limit given through a deeper group is missing.
+
+**Do:** [Read the broker's log](../troubleshoot/index.md#read-the-log): it names the person. Raise [`max_depth`](config/port49d.md#broker-directory-max_depth); at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached.
+
+```promql title="expr in port49.rules.yaml"
+increase(port49_directory_walks_truncated_total[1h]) > 0
 ```
 
 ### port49_directory_enrollment_store_lost {#port49_directory_enrollment_store_lost}

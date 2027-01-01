@@ -25,6 +25,7 @@ type membershipRec struct {
 	Username   string    `json:"username,omitempty"`
 	GroupDNs   []string  `json:"group_dns,omitempty"`
 	GroupNames []string  `json:"group_names,omitempty"`
+	Dropped    []string  `json:"dropped_names,omitempty"`
 	MapKeys    []string  `json:"map_keys,omitempty"`
 	Refused    bool      `json:"refused,omitempty"`
 	VerifiedAt time.Time `json:"verified_at"`
@@ -86,7 +87,7 @@ func (s *Store) putMembership(ctx context.Context, m store.Membership, ttl time.
 				return false, time.Time{}, false, nil
 			}
 			*r = membershipRec{Principal: m.Principal, DN: m.DN, EntryID: m.EntryID, Username: m.Username, GroupDNs: m.GroupDNs,
-				GroupNames: m.GroupNames, MapKeys: m.MapKeys, Refused: m.Refused, VerifiedAt: m.VerifiedAt,
+				GroupNames: m.GroupNames, Dropped: m.DroppedNames, MapKeys: m.MapKeys, Refused: m.Refused, VerifiedAt: m.VerifiedAt,
 				Server: m.Server, Site: m.Site, Sealed: m.Sealed, ExpiresAt: exp}
 			return true, exp, false, nil
 		})
@@ -128,7 +129,7 @@ func (s *Store) casPin(ctx context.Context, m store.Membership, exp time.Time, e
 		return nil // verified before the forget: never writes the old pin back
 	}
 	body, err := json.Marshal(membershipRec{Principal: m.Principal, DN: m.DN, EntryID: m.EntryID, Username: m.Username,
-		GroupDNs: m.GroupDNs, GroupNames: m.GroupNames, MapKeys: m.MapKeys, Refused: m.Refused, VerifiedAt: m.VerifiedAt,
+		GroupDNs: m.GroupDNs, GroupNames: m.GroupNames, Dropped: m.DroppedNames, MapKeys: m.MapKeys, Refused: m.Refused, VerifiedAt: m.VerifiedAt,
 		Server: m.Server, Site: m.Site, Sealed: m.Sealed, ExpiresAt: exp})
 	if err != nil {
 		return err
@@ -254,7 +255,7 @@ func (r membershipRec) tombstone() bool { return !r.ForgottenAt.IsZero() }
 
 func (r membershipRec) membership() store.Membership {
 	return store.Membership{Principal: r.Principal, DN: r.DN, EntryID: r.EntryID, Username: r.Username,
-		GroupDNs: r.GroupDNs, GroupNames: r.GroupNames, MapKeys: r.MapKeys, Refused: r.Refused, VerifiedAt: r.VerifiedAt,
+		GroupDNs: r.GroupDNs, GroupNames: r.GroupNames, DroppedNames: r.Dropped, MapKeys: r.MapKeys, Refused: r.Refused, VerifiedAt: r.VerifiedAt,
 		Server: r.Server, Site: r.Site, Sealed: r.Sealed}
 }
 

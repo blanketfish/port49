@@ -52,12 +52,25 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - Without `security_log`, one case is still logged: a device that port49 already knew joins a scope that gives access. The
   [alert](../reference/alerts.md#port49_inventory_privilege_changes) covers both.
 - A scope with `per_login_mfa` and a match key other than `name` must say `security_log: true`.
+- A role with `per_login_mfa` or `max_session_age` in the `attached_roles` of a scope chosen by an attribute, without `on_missing: include`, loads. A device that loses the
+  attribute is left out of the scope and loses the second factor or the shorter session wherever a grant still reaches it. `port49 policy test` reports that as `attached_restriction_on_missing_exclude`, without failing, and not for a scope that matches on `platform` alone or that every grant uses itself. Put the role on a scope of its own with the same match and `on_missing: include`.
+- A `deny` in a grant on a scope that matches `site` does not reach a device whose site is missing, and `include` is refused for a grant (spec §5.5). port49 logs the device joining or leaving
+  the scope. `attached_roles` reach everyone, so a deny for one group alone can't be made safe against a gap.
 - `scope_value_absent` compares each value in a list, and a `re:` pattern. It doesn't compare a comparison such as `lt`. It names up to ten values, the
   nearest spellings first. A device name that isn't in the inventory is reported as `scope_name_absent`, with the three nearest names. `port49d check-config` and
   `port49-broker check-config` print both as a warning, for scopes that deliver a deny or ask for a second factor. A start and a reload don't.
 
 ## Subjects and grants
 
+- `port49 policy test` reports a group subject that takes something away and names its group by its name as `group_name_restriction`, without failing, and says to write the full DN. For a subject that only takes away it says that the restriction still applies when two groups share the name, also to the people in the second group, and not when the lookup stops at a limit.
+- A group named by its name matches only while that name belongs to one group under `groups_base_dn`. When two groups share it, or the directory has been unreachable for longer than
+  [`broker.directory.grace`](reference/config/port49d.md#broker-directory-grace), the name gives no access. A subject that does nothing but deny or limit (no `api`, no
+  `max_privilege`, `enable: none`, roles with denies and limits alone) still applies through it. A subject that also gives access, or has `enable: token`, does not: name its group by its full DN.
+  Nobody is logged out by this.
+- A restriction that a dropped name carries and that can't be combined with what the person's other subjects ask for, two different second factors, is left out for them, and the log says so.
+  If their other subjects ask for no second factor, someone who is only in the second group of the name needs the restriction's factor for a new token; their open session stays.
+- A nested-group walk that stops at `max_depth` or 2000 groups leaves out the groups it did not reach, and a deny or limit they carry is missing. A full DN doesn't bring them back: raise
+  `max_depth`; at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member. The alert is [`port49_directory_walks_truncated`](reference/alerts.md#port49_directory_walks_truncated).
 - A subject with both `group:` and `workload_group:`, or either with `principal:`, is refused. `attached_roles.workloads` reaches workloads alone.
 - The broker resolves a `workload_group:` through `broker.identity.workloads[].directory`. With no mapping the subject mints for no one, and port49d's start
   says so. Members take the username their own entry gives, or the one a `principal:` subject listing the same SPIFFE ID declares.

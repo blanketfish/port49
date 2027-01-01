@@ -190,6 +190,23 @@ func MembershipExpires(t *testing.T, b Backend) {
 	}
 }
 
+// MembershipKeepsItsDroppedNames: the group names a broker left out (two
+// groups share them) come back with the record, beside the names it kept.
+func MembershipKeepsItsDroppedNames(t *testing.T, b Backend) {
+	ctx := context.Background()
+	s := b.New(t, func() time.Time { return t0 })
+	m := store.Membership{Principal: "user:dana@corp.example.com", DN: "CN=Dana,DC=corp", Username: "dana",
+		GroupDNs: []string{"cn=a,dc=corp", "cn=b,dc=corp"}, GroupNames: []string{"a"}, DroppedNames: []string{"b"},
+		VerifiedAt: t0}
+	if err := s.PutMembership(ctx, m, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetMembership(ctx, m.Principal)
+	if err != nil || !slices.Equal(got.DroppedNames, []string{"b"}) || !slices.Equal(got.GroupNames, []string{"a"}) {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
 // MembershipForgetRemovesThePin: DeleteMembership returns the record it
 // removed, pin included, and leaves nothing to find by principal, by key or
 // in the list. A refusal record is forgotten like a membership. A second

@@ -5,7 +5,7 @@ description: "Who may do what on which devices: the parts of a policy file, how 
 
 # How to write a policy
 
-Write down who may log in to which device, and what they may run there. Or start from an [example](examples.md).
+Start from an [example](examples.md), or write your own.
 
 You edit the policy on **your computer**.
 
@@ -44,7 +44,7 @@ A subject is one of these three:
 | Write | Who | Needs |
 |---|---|---|
 | `principal: ["user:alice@example.com"]` | people or jobs, by name | [`username`](../../reference/config/policy.md#subjects-username), the name the device logs, unless your directory gives it |
-| `group:` | a directory group of people | a [directory](../../install/sign-in/groups.md). No `username` |
+| `group:` | a directory group of people, by full DN: two groups with one name make port49 ignore a name | a [directory](../../install/sign-in/groups.md). No `username` |
 | <a id="workload_group"></a>`workload_group:` | a directory group of jobs | a [directory for jobs](../../install/script-identities.md). No `username` |
 
 A job never matches `group:`, and a person never matches `workload_group:`.
@@ -75,7 +75,7 @@ Everything that changes something also needs a touch of the person's YubiKey ([S
 | `role`, the **device role** | the device role's slug | the role's name | `attributes.role` |
 | `tenant`, `region` or a field of your own | one line in the sync's [`map`](../../install/devices/what-the-sync-reads.md#map) | the same | `attributes` |
 
-You can't match on a tag, a manufacturer, a device type or a rack. Put what you need in a [custom field](../../install/devices/what-the-sync-reads.md#own-field).
+You can't match on a tag, manufacturer, device type or rack; use a [custom field](../../install/devices/what-the-sync-reads.md#own-field).
 
 | Write | It matches |
 |---|---|
@@ -90,10 +90,10 @@ You can't match on a tag, a manufacturer, a device type or a rack. Put what you 
 If the inventory has no `site` for a device, is it in a scope that matches `site`? [`on_missing`](../../reference/config/policy.md#scopes-on_missing) decides:
 
 - **The scope gives access:** `on_missing: exclude`, the default. port49 refuses a grant on an `include` scope.
-- **The scope takes commands away:** `on_missing: include`, so a gap in the inventory can't lift the block.
+- **The scope takes something away** (a `deny`, a second factor, a shorter session): `on_missing: include`, so a gap in the inventory can't lift the block.
 
 If a role with a `deny` is used on a scope with a `match`, you must write the line yourself: `exclude` if a grant uses the scope, `include` if only
-`attached_roles` does. This blocks a command for everyone on switches with an old version:
+`attached_roles` does. In a grant on a scope that matches `site`, a `deny` never reaches a device with no site. This blocks a command on switches with an old version:
 
 ```yaml title="policy.yaml"
 scopes:
@@ -105,14 +105,13 @@ roles:
   - {name: no_bash, deny: ["bash **"]}
 ```
 
-[`attached_roles`](../../reference/config/policy.md#scopes-attached_roles-humans) adds the role for every person who already has access there. It gives nobody access. Whoever can edit the version in the
+[`attached_roles`](../../reference/config/policy.md#scopes-attached_roles-humans) adds the role for every person who already has access there. Whoever can edit the version in the
 inventory can lift such a block. port49 [logs](../../reference/config/policy.md#scopes-security_log) each device that joins or leaves the scope.
 Don't turn that off with `security_log: false`.
 
 ### A value no device has {#a-value-no-device-has}
 
-A misspelled value matches no device. In a scope that blocks a command or asks for a second factor, nobody notices: it does nothing. Look for
-this line from `port49 policy test`, which passes all the same:
+A misspelled value matches no device. In a scope that blocks a command or asks for a second factor, nobody notices. `port49 policy test` prints this line and doesn't fail:
 
 ```text title="You should see"
 report: scope_value_absent: scope "dc_fabric" matches site "dc2", and no device in this inventory has it. Check the spelling. Values that devices have: dc1.
@@ -136,7 +135,7 @@ Use `readonly` where it is enough. With `permit: ["show **"]`, people get:
 | Cisco NX-OS | the whole configuration, no writing files | the same, and writes files with `>` |
 | Junos | all of `show`, and writes files with `save` after a pipe | the same |
 
-On Arista EOS, port49 refuses `| grep` for every role. Use `| include`.
+On Arista EOS, port49 refuses `| grep`. Use `| include`.
 
 ### The commands {#writing-a-rule}
 
@@ -161,7 +160,7 @@ The permit wins only if it is more exact than the deny. Otherwise the command is
 - `permit: ["show **"]` with `deny: ["show running-config **"]`: the running configuration is denied, because the deny is more exact.
 - `permit: ["show ip bgp summary"]` with `deny: ["show ip bgp **"]`: the summary is allowed, because the permit is more exact.
 
-Better than a deny is a list of what a role needs: a list of denies easily misses a command.
+List what a role needs: a list of denies easily misses a command.
 
 !!! warning "Denies on Junos"
     Junos gets all rules at login, in one reply, and it can't use every deny. `deny: ["show running-config **"]` makes port49 refuse that person

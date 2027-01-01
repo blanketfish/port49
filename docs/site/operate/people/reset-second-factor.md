@@ -18,14 +18,27 @@ This is for people who sign in with a directory password.
     The first person who signs in with the password sets up the new authenticator. If the password may be known to someone else, change it first.
 
 1. Make sure that it is really them who asks: call them back on a number you know.
-2. Open the window with [`port49 directory reset-second-factor`](../../reference/commands/port49.md#port49-directory-reset-second-factor):
+2. If someone else may have the authenticator and know the password, take the person's access away first with [`port49 revoke`](../../reference/commands/port49.md#port49-revoke):
+
+    ```sh title="On your computer"
+    port49 revoke --principal user:alice@example.com
+    ```
+
+    Change the password too. The reset doesn't end a certificate from an earlier sign-in, which works until it ends, 12 hours after the sign-in by default. Give the access back only when every
+    certificate from before the new authenticator has ended or is revoked ([how](revoke.md#lifting)), in step 5.
+3. Open the window with [`port49 directory reset-second-factor`](../../reference/commands/port49.md#port49-directory-reset-second-factor):
 
     ```sh title="On your computer"
     port49 directory reset-second-factor user:alice@example.com
     ```
 
-3. Tell them to sign in right away. They set up the new authenticator then. The window closes after
+4. Tell them to sign in right away. They set up the new authenticator then. The window closes after
    [24 hours](../../reference/config/port49d.md#broker-identity-humans-enrollment-reopen_for).
+5. If you took their access away in step 2, give it back when every certificate the other person may have has ended or is revoked:
+
+    ```sh title="On your computer"
+    port49 revoke --undo --principal user:alice@example.com
+    ```
 
 The reset for one person also ends any wait they are in after wrong tries. `--all` leaves those waits alone.
 

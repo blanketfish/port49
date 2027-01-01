@@ -620,8 +620,8 @@ broker.directory.prewarm.max_principals:
   short: "The most people it looks up each time, `1` to `1000000`."
   full: "The most people the broker looks up in one such pass. If workloads are mapped to the directory too, it looks up as many of them again. Default `10000`; `1` to `1000000`. Needs a restart."
 broker.refresh_interval:
-  short: "How often the broker checks again that everyone with an open session may still have it, `1m` to `1h`."
-  full: "How often the broker re-checks everyone with an open session, against the directory if you use one. Default `5m`; `1m` to `1h`. If the broker runs inside port49d, it may be at most half of `session.stale_after`. Needs a restart."
+  short: "How often the broker checks again that everyone with an open session or an unused token may still have it, `1m` to `1h`."
+  full: "How often the broker re-checks everyone with an open session or an unused token, against the directory if you use one. Default `5m`; `1m` to `1h`. If the broker runs inside port49d, it may be at most half of `session.stale_after`. Needs a restart."
 
 lab.session_attributes:
   short: "Test lab only: attributes added to a session reply."

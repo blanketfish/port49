@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/decision"
@@ -78,7 +79,7 @@ func (b *Broker) BindMap(ctx context.Context, cs tls.ConnectionState, _ store.Cr
 // member is the policy's view of a person's directory answer.
 func member(a directory.Answer) policy.Member {
 	return policy.Member{Principal: a.Principal, Domain: policy.DomainHumans, Directory: true, Username: a.Username,
-		GroupDNs: a.GroupDNs, GroupNames: a.GroupNames}
+		GroupDNs: a.GroupDNs, GroupNames: a.GroupNames, DroppedNames: a.DroppedNames}
 }
 
 // workloadMapped reports whether principal is a workload this broker resolves
@@ -95,7 +96,7 @@ func (b *Broker) workloadMapped(principal string) bool {
 // standing (decision 38 ruling 3).
 func workloadMember(pol *policy.Policy, a directory.Answer) (policy.Member, error) {
 	m := policy.Member{Principal: a.Principal, Domain: policy.DomainWorkloads, Directory: true, Username: a.Username,
-		GroupDNs: a.GroupDNs, GroupNames: a.GroupNames}
+		GroupDNs: a.GroupDNs, GroupNames: a.GroupNames, DroppedNames: a.DroppedNames}
 	if u := pol.DeclaredFor(a.Principal); u != "" {
 		m.Username = u
 		return m, nil
@@ -236,4 +237,17 @@ func legacyPrincipal(leaf *x509.Certificate) string {
 		return ""
 	}
 	return p
+}
+
+// saidLeftOut says, once an hour for a person, that a restriction a shared
+// group name carries was left out because it can't be combined with what their
+// other subjects ask for.
+func (b *Broker) saidLeftOut(principal string, res policy.Resolution) {
+	if len(res.LeftOut) == 0 {
+		return
+	}
+	b.sayOnce("leftout:"+principal, time.Hour, "broker: %s is in a group whose name two groups share, and %s, which "+
+		"only takes away, can't be combined with what their other subjects ask for, so it is left out for them; write "+
+		"the group's full DN in the policy, or make the name unique", printsafe.Line(principal, 200),
+		printsafe.Line(strings.Join(res.LeftOut, ", "), 200))
 }

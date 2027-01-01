@@ -7,7 +7,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/directory"
+	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/keystatus"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -44,11 +46,13 @@ func (b *Broker) RefreshDirectory(ctx context.Context) (RefreshReport, error) {
 	// The series exists from the first pass, at 0 until one verifies every principal, so an alert
 	// on its age sees a runner whose passes never complete; a process that runs no pass has none.
 	b.Metrics.DirectoryRefreshLastComplete.WithLabelValues()
-	var first error // the first principal the directory failed for in a way that is no outage and no refusal
+	var asked time.Time // when the directory was asked for the principal in hand: a token verified since is newer than the answer
+	var first error     // the first principal the directory failed for in a way that is no outage and no refusal
 	judge := passJudge{
 		member: func(ctx context.Context, principal string) (policy.Member, time.Time, error) {
 			switch {
 			case b.Directory != nil && directory.IsUser(principal):
+				asked = b.Now()
 				a, err := b.Directory.Verify(ctx, principal)
 				if err != nil {
 					return policy.Member{}, time.Time{}, b.verifyFailed(ctx, principal, err, &first)
@@ -64,6 +68,7 @@ func (b *Broker) RefreshDirectory(ctx context.Context) (RefreshReport, error) {
 				// A mapped workload is verified and stamped as a person is
 				// (decision 41 ruling 6); its username is settled under the
 				// policy in force.
+				asked = b.Now()
 				a, err := b.Directory.VerifyWorkload(ctx, principal)
 				if err != nil {
 					return policy.Member{}, time.Time{}, b.verifyFailed(ctx, principal, err, &first)
@@ -86,6 +91,14 @@ func (b *Broker) RefreshDirectory(ctx context.Context) (RefreshReport, error) {
 				buf.Flush(b.Log, b.blobLanded)
 			}
 		},
+	}
+	if b.Directory != nil {
+		judge.tokens = func(ctx context.Context, pol *policy.Policy, m policy.Member, verified time.Time) (int, error) {
+			if asked.Before(verified) {
+				verified = asked
+			}
+			return b.supersedeWithdrawn(ctx, pol, m, verified, &rep)
+		}
 	}
 	// sameSource: this pass is membership and the stamp. A change of policy
 	// source is the policy pass's, at the reload; a context differing only in
@@ -301,4 +314,91 @@ func (b *Broker) supersedeNarrowed(ctx context.Context, rep *RefreshReport) erro
 		}
 	}
 	return nil
+}
+
+// supersedeWithdrawn deletes m's unspent tokens that pol, with the membership
+// verified at verified, would not mint now: the grant came from a group the
+// person has left. A token minted on a later verification is newer than this
+// answer and is kept, and so is one that differs only in the bundle its policy
+// is named by, one that does not open, and another principal's.
+func (b *Broker) supersedeWithdrawn(ctx context.Context, pol *policy.Policy, m policy.Member, verified time.Time,
+	rep *RefreshReport) (int, error) {
+	if !directory.IsUser(m.Principal) && !b.workloadMapped(m.Principal) {
+		return 0, nil
+	}
+	keys, err := b.Store.TokensByPrincipal(ctx, m.Principal)
+	if err != nil {
+		return 0, err
+	}
+	for _, k := range keys {
+		toks, err := b.Store.Candidates(ctx, k)
+		if err != nil {
+			return 0, err
+		}
+		var is minted
+		var res policy.Resolution
+		d, known := pol.Device(k.NAS)
+		var drop []string
+		var at time.Time
+		judged, ok := false, false
+		for _, t := range toks {
+			if t.Principal != m.Principal || !t.VerifiedAt.Before(verified) {
+				continue
+			}
+			if !judged {
+				if known {
+					is, ok = mintedFor(pol, m, d, rep.At, b.MaxSessionAge)
+				}
+				if ok {
+					res, err = pol.ResolveMember(m, d, rep.At)
+					ok = err == nil
+				}
+				judged = true
+			}
+			if ok && is.mints(k, t) {
+				continue
+			}
+			if ok && is.fits(k, t) {
+				stays, err := b.within(ctx, pol, t, res, d)
+				if err != nil {
+					return 0, err
+				}
+				if stays {
+					continue
+				}
+			}
+			drop = append(drop, t.ID)
+			if t.MintedAt.After(at) {
+				at = t.MintedAt
+			}
+		}
+		if len(drop) == 0 {
+			continue
+		}
+		b.supersede(ctx, k, at)
+		for _, id := range drop {
+			if err := b.Store.DeleteToken(ctx, k, id); err != nil && !errors.Is(err, store.ErrNotFound) {
+				return 0, err
+			}
+		}
+		rep.TokenKeys++
+		b.Metrics.TokensSuperseded.Inc()
+	}
+	return len(keys), nil
+}
+
+// within reports whether t gives nothing that res, m's answer now, refuses
+// (policy.Within): a token of someone who gained a right stays. A store that
+// does not answer is an error, and the token stays.
+func (b *Broker) within(ctx context.Context, pol *policy.Policy, t store.Token, res policy.Resolution,
+	d admission.Device) (bool, error) {
+	raw, err := b.Store.GetBlob(ctx, t.BlobHash)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	old, err := engine.Decode(t.BlobHash, raw)
+	return err == nil && pol.Within(old, t.MaxPrivilege, t.Enable, res, d), nil
 }

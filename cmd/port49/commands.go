@@ -118,7 +118,9 @@ var commandNotes = map[string]string{
 		"the directory returns. Needs the forget_principal right and a press of your security key.",
 	"directory reset-second-factor": "Their old authenticator stops working at once. Until they set up a new one, or " +
 		"the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is " +
-		"asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.",
+		"asking first. If they haven't set one up by then, run this again. It doesn't end a certificate from an earlier " +
+		"sign-in, which works until it ends, 12 hours after the sign-in by default: if someone else may have the authenticator, run `port49 revoke` for " +
+		"the person first. Needs the reset_second_factor right and a press of your security key.",
 	"directory unlock": "Needs the unlock_sign_in right and a press of your security key.",
 	"directory import-enrollments": "It replaces every second factor the broker holds with those in the export. Make an export on " +
 		"the broker's host with `port49-broker export-enrollments` (or `port49d export-enrollments`, if port49d runs " +

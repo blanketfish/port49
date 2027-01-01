@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -601,4 +602,111 @@ func TestASharedGroupNameMovesTheAmbiguousGauge(t *testing.T) {
 	if gauge() != 0 {
 		t.Fatalf("an hour after the last sighting: %v, want 0", gauge())
 	}
+}
+
+// The membership a resolution stores keeps the names it dropped, a shared one
+// and one no group answers to, beside the names it kept.
+func TestTheStoredMembershipKeepsTheDroppedGroupNames(t *testing.T) {
+	w := newWorld(t)
+	evil := "CN=netops-oncall,OU=Users-Can-Create,DC=corp"
+	w.dir.on(uniqueFilter("netops-oncall"), grp(gOnCall, "netops-oncall"), grp(evil, "netops-oncall"))
+	a, err := w.r.Map(context.Background(), aliceCert(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.GroupNames) != 0 || !slices.Equal(a.DroppedNames, []string{"netops-oncall"}) {
+		t.Fatalf("names %v, dropped %v", a.GroupNames, a.DroppedNames)
+	}
+	m, err := w.st.GetMembership(context.Background(), alicePrincipal)
+	if err != nil || !slices.Equal(m.DroppedNames, []string{"netops-oncall"}) {
+		t.Fatalf("%+v %v", m, err)
+	}
+}
+
+// The log says that a deny or limit may be missing where port49 cannot tell
+// which group is meant: a shared name, a name no group answers to, and a walk
+// that stopped at max_depth.
+func TestTheLogSaysARestrictionMayBeMissing(t *testing.T) {
+	evil := "CN=netops-oncall,OU=Users-Can-Create,DC=corp"
+	t.Run("a shared name", func(t *testing.T) {
+		w := newWorld(t)
+		w.dir.on(uniqueFilter("netops-oncall"), grp(gOnCall, "netops-oncall"), grp(evil, "netops-oncall"))
+		if _, err := w.r.Map(context.Background(), aliceCert(t)); err != nil {
+			t.Fatal(err)
+		}
+		if !w.say.has("a deny given any other way may be missing") || !w.say.has("full DN") {
+			t.Errorf("%v", w.say.l)
+		}
+	})
+	t.Run("a name no group answers to", func(t *testing.T) {
+		w := newWorld(t)
+		w.dir.on(uniqueFilter("netops-oncall")) // no group answers
+		if _, err := w.r.Map(context.Background(), aliceCert(t)); err != nil {
+			t.Fatal(err)
+		}
+		if !w.say.has("a deny given any other way may be missing") {
+			t.Errorf("%v", w.say.l)
+		}
+	})
+	t.Run("a walk that stopped", func(t *testing.T) {
+		w := newWorld(t)
+		w.r.Cfg.Nested, w.r.Cfg.MaxDepth = "recursive", 1
+		w.dir.on(memberFilter(alice), grp(gLeaf, "g-leaf"))
+		w.dir.on(memberFilter(gLeaf), grp(gMid, "g-mid"))
+		w.dir.on(memberFilter(gMid), grp(gOnCall, "netops-oncall"))
+		w.dir.on(uniqueFilter("g-leaf"), grp(gLeaf, "g-leaf"))
+		w.dir.on(uniqueFilter("g-mid"), grp(gMid, "g-mid"))
+		if _, err := w.r.Map(context.Background(), aliceCert(t)); err != nil {
+			t.Fatal(err)
+		}
+		if !w.say.has("may be missing") {
+			t.Errorf("%v", w.say.l)
+		}
+	})
+}
+
+// The line for a cut walk says which limit stopped it and what helps: raising
+// max_depth for the depth, a narrower search for the 2000 groups. Neither
+// says to write a full DN, which does not bring back a group the walk never
+// reached.
+func TestTheLineForACutWalkSaysWhatHelps(t *testing.T) {
+	t.Run("the depth", func(t *testing.T) {
+		w := newWorld(t)
+		w.r.Cfg.Nested, w.r.Cfg.MaxDepth = "recursive", 1
+		w.dir.on(memberFilter(alice), grp(gLeaf, "g-leaf"))
+		w.dir.on(memberFilter(gLeaf), grp(gMid, "g-mid"))
+		w.dir.on(uniqueFilter("g-leaf"), grp(gLeaf, "g-leaf"))
+		if _, err := w.r.Map(context.Background(), aliceCert(t)); err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range w.say.l {
+			if strings.Contains(l, "group walk") && strings.Contains(l, "full DN") {
+				t.Errorf("%s", l)
+			}
+		}
+		if !w.say.has("raise max_depth") {
+			t.Errorf("%v", w.say.l)
+		}
+	})
+	t.Run("the 2000 groups", func(t *testing.T) {
+		w := newWorld(t)
+		w.r.Cfg.Nested = "in_chain"
+		var groups []*ldap.Entry
+		for i := range 2001 {
+			groups = append(groups, grp(fmt.Sprintf("CN=g%04d,OU=Groups,DC=corp", i), fmt.Sprintf("g%04d", i)))
+		}
+		w.dir.on(fmt.Sprintf("(&%s(%s:%s:=%s))", w.r.Cfg.GroupFilter, w.r.Cfg.MemberAttribute, inChainOID, ldap.EscapeFilter(alice)), groups...)
+		if _, err := w.r.Map(context.Background(), aliceCert(t)); err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range w.say.l {
+			if strings.Contains(l, "group walk") && (!strings.Contains(l, "2000 groups") || !strings.Contains(l, "groups_base_dn") ||
+				strings.Contains(l, "max_depth") || strings.Contains(l, "full DN")) {
+				t.Errorf("%s", l)
+			}
+		}
+		if !w.say.has("group walk reached the limit of 2000") {
+			t.Errorf("%v", w.say.l)
+		}
+	})
 }

@@ -78,8 +78,9 @@ func TestPrewarmStopsAtMaxPrincipals(t *testing.T) {
 	}
 }
 
-// A walk cut at max_depth is not the limit: it is counted apart, and the
-// next group is still pre-warmed.
+// A walk cut at max_depth is not the limit: the next group is still
+// pre-warmed. It is said, and not counted: the counter is for the walks of
+// people, whose access a cut puts at risk, and no access depends on this one.
 func TestPrewarmACutWalkDoesNotStopTheNextGroup(t *testing.T) {
 	w := newWorld(t)
 	w.r.Cfg.PrewarmMax = 10
@@ -93,8 +94,11 @@ func TestPrewarmACutWalkDoesNotStopTheNextGroup(t *testing.T) {
 	if err != nil || rep.Capped || rep.Principals != 1 {
 		t.Fatalf("%+v %v", rep, err)
 	}
-	if v := testutil.ToFloat64(w.r.M.DirectoryWalksTruncated); v != 1 {
-		t.Fatalf("port49_directory_walks_truncated_total = %v, want 1", v)
+	if v := testutil.ToFloat64(w.r.M.DirectoryWalksTruncated); v != 0 {
+		t.Fatalf("port49_directory_walks_truncated_total = %v, want 0", v)
+	}
+	if !w.say.has("pre-warm's walk of") {
+		t.Fatalf("not said: %v", w.say.l)
 	}
 }
 

@@ -460,7 +460,7 @@ _group.subjects: |
   ```yaml title="policy.yaml"
   subjects:
     - name: helpdesk
-      group: network-helpdesk
+      group: "cn=network-helpdesk,ou=groups,dc=example,dc=com"
       token_ttl: 120s
   ```
 _group.grants: |

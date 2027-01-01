@@ -17,6 +17,7 @@ const inChainOID = "1.2.840.113556.1.4.1941"
 type Groups struct {
 	DNs, Names []string // sorted; Names are those verified unique
 	Truncated  bool     // max_depth or the node bound ended the walk with groups unconfirmed
+	AtNodes    bool     // the node bound, not max_depth, ended it
 	Loops      int      // groups met again: a loop, or a diamond (two paths to one group); not only cycles
 	Ambiguous  []string // names dropped because two groups share them
 	Unfound    []string // names dropped because their uniqueness search found no group
@@ -63,7 +64,7 @@ func (c Config) groupsOf(s Searcher, userDN string) (Groups, error) {
 				dnOf[k], names[k] = e.DN, e.GetAttributeValue(c.GroupNameAttribute)
 			}
 		}
-		g.Truncated = over
+		g.Truncated, g.AtNodes = over, over
 	default:
 		depth := 1
 		if c.Nested == "recursive" {
@@ -86,7 +87,7 @@ func (c Config) groupsOf(s Searcher, userDN string) (Groups, error) {
 						continue
 					}
 					if len(dnOf) >= maxWalkNodes {
-						g.Truncated = true
+						g.Truncated, g.AtNodes = true, true
 						break walk
 					}
 					visited[k] = true

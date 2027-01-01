@@ -286,8 +286,12 @@ port49_directory_server_down:
   do: "Run `openssl s_client -connect <server> </dev/null` on the broker server, with the `server` label as it is: it has the port. If the server has `start_tls: true` in the config, add `-starttls ldap`. It tests the network and shows the server's certificate. If the directory refused port49's login, [put the new password or keytab in its file](../install/sign-in/groups.md#change-the-password): port49 takes it within two minutes."
 port49_directory_group_names_ambiguous:
   family: directory-and-password-sign-in
-  short: "Two directory groups have the same name, so port49 ignores it, and people miss access your policy gives them."
+  short: "Two directory groups have the same name, so port49 ignores it: people miss access your policy gives them, or keep access that a deny takes away."
   do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it lists the names. Use the group's full DN in the policy, or rename one."
+port49_directory_walks_truncated:
+  family: directory-and-password-sign-in
+  short: "port49 stopped looking up someone's nested groups at a limit, so a deny or limit given through a deeper group is missing."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it names the person. Raise [`max_depth`](config/port49d.md#broker-directory-max_depth); at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached."
 port49_directory_enrollment_store_lost:
   family: directory-and-password-sign-in
   short: "A broker can't use its store of second factors, so every password sign-in fails. Other sign-ins work."

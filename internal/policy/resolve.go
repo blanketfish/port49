@@ -29,6 +29,10 @@ type Resolution struct {
 	// Subjects are every subject that composed, when more than one did;
 	// Subject is then empty (spec §5.7, policy.subjects).
 	Subjects []string
+	// LeftOut are the subjects that only take away and that a dropped group
+	// name matches, which could not be combined with the person's others and
+	// are not applied.
+	LeftOut  []string
 	TokenTTL time.Duration
 	// Level is the level the roles compose to; Ceiling the max_privilege the
 	// grants compose to. MaxPrivilege is Ceiling as this platform's priv-lvl

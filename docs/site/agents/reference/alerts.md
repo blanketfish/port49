@@ -1283,14 +1283,30 @@ port49_directory_server_up == 0
 
 **Severity:** ticket. **For:** 5m. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
 
-Two or more directory groups share a name, so port49 ignores that name, and people do not get the access your policy gives it. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.
+Two or more directory groups share a name, so port49 ignores that name: people do not get the access your policy gives it, or keep access that a deny takes away. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.
 
 **Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it lists the names. Use the group's full DN in the policy, or rename one.
 
-**Why this threshold:** Grants that name one of these groups give nobody access, so one is enough. The metric covers the last hour.
+**Why this threshold:** Grants that name one of these groups give nobody access, and a deny that names one may not apply, so one is enough. The metric covers the last hour.
 
 ```promql title="expr in port49.rules.yaml"
 port49_directory_group_names_ambiguous > 0
+```
+
+### port49_directory_walks_truncated {#port49_directory_walks_truncated}
+
+**Severity:** ticket. **For:** none. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
+
+port49 stopped looking up someone's nested groups at a limit (`max_depth` or 2000 groups) before it had checked every group. The groups it did not check give no access, and a deny or limit they carry is missing. The broker's log names the person.
+
+To bring them back, raise `max_depth`; at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached.
+
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it names the person. Raise [`max_depth`](config/port49d.md#broker-directory-max_depth); at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached.
+
+**Why this threshold:** A healthy install never cuts a walk, and a low `max_depth` set on purpose keeps the alert on. Each one is someone whose deeper groups were not checked, so a deny or limit given through them is missing.
+
+```promql title="expr in port49.rules.yaml"
+increase(port49_directory_walks_truncated_total[1h]) > 0
 ```
 
 ### port49_directory_enrollment_store_lost {#port49_directory_enrollment_store_lost}

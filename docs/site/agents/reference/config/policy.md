@@ -175,7 +175,7 @@ Who. The rights under `api` are for [admins of port49](../../../install/admin-ac
 ```yaml title="policy.yaml"
 subjects:
   - name: helpdesk
-    group: network-helpdesk
+    group: "cn=network-helpdesk,ou=groups,dc=example,dc=com"
     token_ttl: 120s
 ```
 

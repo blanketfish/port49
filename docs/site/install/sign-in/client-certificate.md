@@ -91,7 +91,8 @@ Read the broker's log. If a line says that certificates `will be refused`, it na
 To let people in while the CA is broken, set [`on_unavailable: allow`](../../reference/config/port49d.md#broker-certificate_status-on_unavailable). Revoked certificates
 then get in too, so set it back afterwards.
 
-When someone leaves your company, revoke their certificate at the CA. port49 reads a list every 10 minutes. To end their access now, run
+When someone leaves your company, revoke their certificate at the CA. port49 reads a list every 10 minutes. With OCSP, open sessions go on,
+and a new token may still be issued for up to an hour. To end their access now, run
 [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) as well ([how](../../operate/people/revoke.md)).
 
 ## Replace the CA {#replace-the-ca}

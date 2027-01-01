@@ -1435,7 +1435,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "Two or more directory groups share a name, so port49 ignores that name, and people do not get the access your policy gives it. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups."
+              summary: "Two or more directory groups share a name, so port49 ignores that name: people do not get the access your policy gives it, or keep access that a deny takes away. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_group_names_ambiguous"
   - interval: 1m
     input_series:
@@ -1443,6 +1443,25 @@ tests:
     alert_rule_test:
       - eval_time: 10m
         alertname: port49_directory_group_names_ambiguous
+        exp_alerts: []
+  # port49_directory_walks_truncated
+  - interval: 1m
+    input_series:
+      - {series: "port49_directory_walks_truncated_total{instance=\"a\"}", values: "0+1x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_directory_walks_truncated
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "port49 stopped looking up someone's nested groups at a limit (`max_depth` or 2000 groups) before it had checked every group. The groups it did not check give no access, and a deny or limit they carry is missing. The broker's log names the person. To bring them back, raise `max_depth`; at the 2000-group limit, narrow `groups_base_dn` or `group_filter`; or make the person a direct member of the group. A full DN does not bring back a group the lookup never reached."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_walks_truncated"
+  - interval: 1m
+    input_series:
+      - {series: "port49_directory_walks_truncated_total{instance=\"a\"}", values: "3+0x90"}
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: port49_directory_walks_truncated
         exp_alerts: []
   # port49_directory_enrollment_store_lost
   - interval: 1m

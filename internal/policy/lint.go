@@ -130,6 +130,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 				strings.Join(sortedKeys(s.Match), " or "))
 		}
 	}
+	p.lintRestrictions(add)
 	for _, name := range sortedKeys(p.scopes) {
 		if s := p.scopes[name]; s.deliversDeny && s.securityLogOff {
 			add(FindingDenyScopeUnlogged, "scope %q delivers a deny and says security_log: false: an edit of %s "+

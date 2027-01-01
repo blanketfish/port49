@@ -214,7 +214,7 @@ func scheduled(ctx context.Context, brk *broker.Broker, interval time.Duration, 
 				interval)
 		case err != nil:
 			say("refresh: the scheduled refresh stopped (%s so far): %v; the next runs in %s", summary(rep), err, interval)
-		case rep.Updated+rep.Revoked+rep.Failed > 0:
+		case rep.Updated+rep.Revoked+rep.Failed+rep.TokenKeys > 0:
 			say("refresh: scheduled: %s", summary(rep))
 		}
 	}

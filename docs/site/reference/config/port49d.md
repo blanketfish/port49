@@ -263,7 +263,7 @@ broker:
 | <a id="broker-max_pending_connections_per_source"></a>`broker.max_pending_connections_per_source` | integer | `16` | The most connections one address may open before the broker knows who is calling, `1` to `256`. |
 | <a id="broker-state_dir"></a>`broker.state_dir` | string | `/var/lib/port49-broker` | Only in `port49-broker.yaml`: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and [back it up](../../install/backups.md#what-to-back-up). |
 | <a id="broker-issuing_ca_dir"></a>`broker.issuing_ca_dir` | string |  | Only in `port49-broker.yaml`: a folder with the issuing CA, if something else puts it there, such as a Kubernetes Secret. The broker only reads it, at its start. Without this setting the CA is in `broker.state_dir`. |
-| <a id="broker-refresh_interval"></a>`broker.refresh_interval` | duration | `5m` | How often the broker checks again that everyone with an open session may still have it, `1m` to `1h`. |
+| <a id="broker-refresh_interval"></a>`broker.refresh_interval` | duration | `5m` | How often the broker checks again that everyone with an open session or an unused token may still have it, `1m` to `1h`. |
 
 ## `broker.identity`
 

@@ -41,6 +41,9 @@ type Member struct {
 	Username   string
 	GroupDNs   []string
 	GroupNames []string
+	// DroppedDNs and DroppedNames are groups that say nothing for certain: a
+	// name two groups share, or a membership verified longer ago than grace.
+	DroppedDNs, DroppedNames []string
 }
 
 // MemberOf is a principal with no directory: principal subjects alone.
@@ -111,6 +114,48 @@ func (s *Subject) matches(m Member) bool {
 	return slices.ContainsFunc(m.GroupNames, func(n string) bool { return strings.EqualFold(n, s.Group) })
 }
 
+// restrictingOf is the group subjects that only take away and that one of m's
+// dropped groups matches.
+func (p *Policy) restrictingOf(m Member) []*Subject {
+	domain := p.groupDomainOf(m)
+	dropped := Member{GroupDNs: m.DroppedDNs, GroupNames: m.DroppedNames}
+	if domain == "" || len(m.DroppedDNs)+len(m.DroppedNames) == 0 {
+		return nil
+	}
+	var out []*Subject
+	for _, name := range sortedKeys(p.subs) {
+		s := p.subs[name]
+		if s.Group != "" && s.Domain == domain && !s.matches(m) && s.matches(dropped) && p.onlyRestricts(s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// onlyRestricts reports whether s can give nothing: no right, no escalation,
+// no level and no ceiling, and roles that hold denies and limits alone.
+func (p *Policy) onlyRestricts(s *Subject) bool {
+	if len(s.API) > 0 || s.Enable != "none" {
+		return false
+	}
+	any := false
+	for _, g := range p.grants {
+		if g.Subject != s.Name {
+			continue
+		}
+		any = true
+		if g.MaxPrivilege != "" || len(g.Attributes) > 0 {
+			return false
+		}
+		for _, name := range g.Roles {
+			if r := p.roles[name]; r.Privilege != "" || len(r.Permit) > 0 || r.Pipe != nil || len(r.Attributes) > 0 {
+				return false
+			}
+		}
+	}
+	return any
+}
+
 // SubjectsOf is the names of every subject m matches, sorted.
 func (p *Policy) SubjectsOf(m Member) []string {
 	var out []string
@@ -163,6 +208,26 @@ func (p *Policy) ResolveMember(m Member, d admission.Device, now time.Time) (Res
 	}
 	if len(subs) == 1 && !m.Directory {
 		return p.resolveNow(subs[0], d, now)
+	}
+	// A name that says nothing for certain gives nothing, and must not take a
+	// restriction away either: a subject that only takes away applies, on top
+	// of what the other subjects grant here.
+	if extra := p.restrictingOf(m); len(extra) > 0 && len(p.composeAll(subs, d, now).grants) > 0 {
+		all := append(slices.Clone(subs), extra...)
+		slices.SortFunc(all, func(a, b *Subject) int { return strings.Compare(a.Name, b.Name) })
+		res, err := p.resolveAll(all, m.Username, d, now, true)
+		if !errors.Is(err, ErrCompositionRefused) {
+			return res, err
+		}
+		// A restriction that can't be combined with the rest, two different
+		// second factors, is left out: a dropped name never closes a device.
+		res, err = p.resolveAll(subs, m.Username, d, now, true)
+		if err == nil {
+			for _, s := range extra {
+				res.LeftOut = append(res.LeftOut, s.Name)
+			}
+		}
+		return res, err
 	}
 	return p.resolveAll(subs, m.Username, d, now, true)
 }

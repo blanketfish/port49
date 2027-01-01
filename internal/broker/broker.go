@@ -1499,6 +1499,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		return deny(decision.NoGrantsMatched, ""), nil
 	}
 	res, err := pol.ResolveMember(m, dev, b.Now())
+	b.saidLeftOut(m.Principal, res)
 	switch {
 	case errors.Is(err, policy.ErrNoGrants):
 		return deny(decision.NoGrantsMatched, dev.Platform), nil

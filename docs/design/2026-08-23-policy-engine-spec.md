@@ -876,7 +876,8 @@ counted `failed` in `port49_context_refreshes_total`, which is its alarm.
 
 **The scheduled refresh** (plan 7g; §13 decision 38) runs every `broker.refresh_interval` (default
 5m; approved by Ryan, OR-1, §13 decision 38) on the broker holding the keyspace. For
-each `user:` principal in `active_principals` it reads the principal's directory entry and groups
+each `user:` principal in `active_principals`, and each one the token index names that has no session
+(amended 2027-01-01), it reads the principal's directory entry and groups
 again, from a server, never from grace; judges each live context against the policy in force with
 that membership, writing as a policy refresh does; and stamps `refreshed_at` with the membership's
 verification time on every context it judged, changed or not. A principal the directory did not
@@ -6885,7 +6886,10 @@ Mitigations, designed in rather than documented afterward:
 - An attribute scope that delivers a deny defaults to `security_log: true`, so membership
   changes are logged and alerted as security events rather than routine inventory churn, and
   `platform_changed` is a security change (decision 56 ruling 6). An explicit `security_log:
-  false` loads, and `Lint` reports it as `deny_scope_unlogged`.
+  false` loads, and `Lint` reports it as `deny_scope_unlogged`. *Amended 2027-01-01:* `Lint` also
+  reports `group_name_restriction` (a group subject that takes something away and names its group by
+  its name) and `attached_restriction_on_missing_exclude` (an attached role with `per_login_mfa` or
+  `max_session_age` on an attribute scope not written `on_missing: include`). Warnings, never refusals.
 - Attributes used for security scoping SHOULD come from an attested path rather than a
   hand-editable field.
 - A connector's token MUST be able to read devices and nothing more. The service never writes
@@ -9647,6 +9651,21 @@ every matching subject composes, and a scheduled refresh stamps refreshed_at.** 
   by `EqualFold`; a name matches only while exactly one group under `groups_base_dn` has it, and
   a name two groups share matches no one, said and counted. `groups_base_dn` defaults to
   `base_dn`. Ambiguity fails closed. Tasks 9 and 11.
+  *Amended 2027-01-01:* a name that is left out (two groups share it, or no group answers to it)
+  gives nothing, and it is kept in the sealed membership (`dropped_names`). A subject that does
+  nothing but deny or limit (no `api`, no `max_privilege`, `enable: none`, roles holding no
+  permit, level, attribute or pipe) still applies through it, on top of what the person's other
+  subjects grant on the device, and never grants. A membership verified longer ago than
+  `broker.directory.grace`, as a policy refresh judges it, keeps all its names this way, for
+  people and for workloads. Nobody is logged out by it. Not covered: a subject that both gives and
+  takes away, or has `enable: token`, a walk cut at `max_depth` or 2000 groups, and a group the
+  broker cannot read: the log lines and the alert say that a restriction may be missing. For a
+  shared or unfound name the policy names the group by its full DN; for a cut walk that does not
+  help, and the advice is to raise `max_depth`, narrow `groups_base_dn` or `group_filter` at the
+  2000-group limit, or make the person a direct member. Pre-warm's walk is said and not counted. A restriction that cannot be combined with the person's
+  other subjects (two different second factors) is left out for them and the log says so, so a
+  dropped name never closes a device. The `refresh` record names the subjects that applied, as the
+  `mint` record does.
 - **8. Binding is one of three mechanisms, always over TLS.** `external` (the broker's own
   client certificate), `gssapi` (a keytab read under the secret-file rule, decision 54 ruling 16, no SASL security
   layer, pure Go: OR-2; the AP-REQ asks `mutual-required`, as MIT's client does when it asks
@@ -9729,6 +9748,17 @@ every matching subject composes, and a scheduled refresh stamps refreshed_at.** 
   or by no groups where none is held, it is refused or it is older than grace. Tasks 14 and 15.
   *Amended by decision 41 ruling 6 (plan 8b, 2026-10-09):* a workload whose verifier maps it is
   verified and stamped as a `user:` principal is.
+  *Amended 2027-01-01:* the pass also visits each principal the token index names that has no
+  session (`TokenPrincipals`), and deletes exactly the unused tokens that the policy in force, with
+  the membership just verified, would not mint; the bundle a token's policy is named by does not
+  count. A token still right is kept, and so is one minted on a later verification than the pass's,
+  one the pass cannot judge (the directory or the store did not answer), and another principal's.
+  A token is deleted only when it gives something the policy and groups now refuse: a command it
+  permits that they do not, a deny they carry that it lacks, a higher level, ceiling or life, or
+  other session attributes. One that gives less stays. A token read that fails, the index or one
+  person's tokens, leaves the sessions judged and stamped all the same; the pass returns the error
+  at the end. The answer's time is taken before the directory is asked, and a token verified since
+  is newer than the answer and stays.
 - **13. Rights and identity through groups.** `HasRightOf` is the union over every matching
   subject; `revoke_others` and `explain_others` work through a group from the membership
   verified at that request. A caller revoking only their own principal never asks the
@@ -10528,8 +10558,8 @@ certificate while the certificate is valid.
     P-256/P-384, Ed25519 or RSA 2048–8192 (400);
   - a `nonce` that is not `api.IssuanceNonce` of the CSR's key: `401 sign_in_not_bound` (measured
     on Keycloak, L55 closed: the provider echoed the 43-character nonce byte for byte);
-  - a token exchanged already (the store keeps its SHA-256 for `max_token_age`): `401
-    sign_in_spent`;
+  - a token exchanged already (the store keeps the SHA-256 of what the token signed, and of the
+    whole token, for `max_token_age`; amended 2027-01-01): `401 sign_in_spent`;
   - a sign-in that cannot be carried in a certificate (its principal or claims fail the issuer's
     rules). The human verifier's own checks keep every person's claim within them, so today the
     branch is reached only by an operator-configured issuer URL the certificate cannot carry (a

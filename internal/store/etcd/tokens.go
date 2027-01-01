@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -429,6 +431,38 @@ func (s *Store) tokenKeys(ctx context.Context, fam, key string) ([]store.TokenKe
 
 func (s *Store) TokensByPrincipal(ctx context.Context, principal string) ([]store.TokenKey, error) {
 	return s.tokenKeys(ctx, famTokByPrin, principal)
+}
+
+// TokenPrincipals pages the token index's keys alone, and jumps past the
+// principal a page ended in, so one who minted on every device costs a page.
+// The leases drop an entry a minute after its token's end.
+func (s *Store) TokenPrincipals(ctx context.Context) ([]string, error) {
+	from := s.k.family(famTokByPrin)
+	end := clientv3.GetPrefixRangeEnd(from)
+	set := map[string]bool{}
+	for {
+		resp, err := s.tok.Get(ctx, from, clientv3.WithRange(end), clientv3.WithLimit(500), clientv3.WithKeysOnly())
+		if err != nil {
+			return nil, unavailable(err)
+		}
+		last := ""
+		for _, kv := range resp.Kvs {
+			p, _, ok := s.parseLookup(famTokByPrin, string(kv.Key))
+			if !ok {
+				s.unparseable("token index entry", kv.Key, "a lookup skips it")
+				last = ""
+				continue
+			}
+			set[p], last = true, p
+		}
+		if !resp.More || len(resp.Kvs) == 0 {
+			return slices.Sorted(maps.Keys(set)), nil
+		}
+		from = string(resp.Kvs[len(resp.Kvs)-1].Key) + "\x00"
+		if last != "" {
+			from = clientv3.GetPrefixRangeEnd(s.k.tokenIndex(famTokByPrin, last))
+		}
+	}
 }
 
 func (s *Store) TokensByCert(ctx context.Context, certKey string) ([]store.TokenKey, error) {
