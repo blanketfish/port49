@@ -201,11 +201,42 @@ func Serve(ctx context.Context, ln net.Listener, d Deps) error {
 		// limits bind first (design §11). A full pool sheds: reset at once, so
 		// the device moves to its next server now rather than after its own
 		// timeout (L28), counted, and said when shedding begins.
-		slot, ok := d.Slots.TryAcquire()
+		//
+		// A source the inventory does not name takes a slot from a pool of its
+		// own (Slots.TryAcquireStranger) instead, and a place in the table of
+		// strikes for such sources (Limiter.StrangerFits), so a flood of
+		// connections from addresses nobody listed can neither turn a listed
+		// device away nor fill the log. When either is full the connection is
+		// reset as well, under its own event. On port 49 it is no strike and no
+		// record: a load balancer or a health check that only connects stays quiet. A
+		// device that is listed but refused (no key) is no stranger: it keeps
+		// the shared pool and its records.
+		var slot func()
+		tableFull := false
+		if found {
+			slot, ok = d.Slots.TryAcquire()
+		} else {
+			slot, ok = d.Slots.TryAcquireStranger(src)
+			if ok && !d.Limits.StrangerFits(src) {
+				slot()
+				ok, tableFull = false, true
+			}
+		}
 		if !ok {
 			release()
-			shed.Inc()
-			if line := d.Slots.Shed(); line != "" {
+			var line string
+			switch {
+			case found:
+				shed.Inc()
+				line = d.Slots.Shed()
+			case tableFull:
+				d.Metrics.ConnectionEvents.WithLabelValues("unadmitted_shed").Inc()
+				line = d.Slots.ShedStrangerTable(d.Limits.MalformedWindow())
+			default:
+				d.Metrics.ConnectionEvents.WithLabelValues("unadmitted_shed").Inc()
+				line = d.Slots.ShedStranger()
+			}
+			if line != "" {
 				log.Print(line)
 			}
 			reset(c)
@@ -230,13 +261,27 @@ func Serve(ctx context.Context, ln net.Listener, d Deps) error {
 		}
 		// Counted open once the Accept-time key set is held: a reload that
 		// lands after the count is therefore after the set it is judged by.
-		d.Metrics.Connections.WithLabelValues("open").Inc()
+		// A connection from an address the inventory does not name has the pool
+		// of its own, so it is counted apart from the ones the cap holds.
+		open := d.Metrics.Connections.WithLabelValues("open")
+		if !found {
+			open = nil
+			d.Metrics.ConnectionsUnlisted.Inc()
+		} else {
+			open.Inc()
+		}
 
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			defer release()
-			defer d.Metrics.Connections.WithLabelValues("open").Dec()
+			defer func() {
+				if open == nil {
+					d.Metrics.ConnectionsUnlisted.Dec()
+				} else {
+					open.Dec()
+				}
+			}()
 			defer recoverConn(src, d.Metrics, func() { c.Close() })
 			// Close the connection on shutdown rather than waiting out its idle
 			// timeout; serve's own defer closes it on the normal path. A store

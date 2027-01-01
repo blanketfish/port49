@@ -3,6 +3,9 @@
 # a metric that port49 does not register.
 port49_broker_minting_paused: "1 while this broker issues no tokens. Normal for a moment after a start or a policy change."
 port49_broker_logouts_queue_full_total: "Logouts from another region that arrived while this broker's queue was full. None is lost."
+port49_connection_events_total: "Connection events by kind. `unadmitted_shed` counts connections from addresses that are not in the inventory, reset because the places or the strike table for such addresses were full. They leave no record."
+port49_connections_unlisted: "TACACS+ connections open now from addresses that are not in the inventory. They have a pool of their own, so `port49_connections`, the near-limit alert and the autoscaler do not count them."
+port49_connections_refused_total: "Connections a listener closed at its limits, by listener and reason: an address held its share (`per_address`: a metrics port closed its oldest silent connection for the new one; the inventory's listeners closed the new one), or a new address took the place of the busiest one's oldest silent connection (`evicted`, metrics ports only)."
 port49_context_cache_lookups_total: "Reads of port49d's own copies of sessions, by outcome: hit, miss or stale (used because the store failed)."
 port49_contexts_reindexed_total: "Open sessions whose entry in the store's index was missing. Any increase means something else changed records in the store."
 port49_crypt_store_key_unknown: "1 while this process doesn't hold the store's encryption key, so it refuses the sessions saved under it."

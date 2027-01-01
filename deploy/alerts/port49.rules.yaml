@@ -33,7 +33,7 @@ groups:
         expr: "increase(port49_connections_shed_total{reason=\"global_cap\"}[5m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (`ss -tn` on the port49d host). Then add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections."
+          summary: "port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (`ss -tn` on the port49d host). If they do, block those networks in the firewall: a bigger limit does not help against a flood. If the load is your devices, add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_global_cap_shedding"
       - alert: port49_connections_near_cap
         expr: "sum by (instance) (port49_connections{state=\"open\"}) / on(instance) port49_connections_max > 0.8"

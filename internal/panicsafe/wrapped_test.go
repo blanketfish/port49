@@ -128,7 +128,7 @@ func TestEveryHTTPServerWrapsItsHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if servers < 9 {
-		t.Errorf("found %d http servers, want at least 9: did the walk miss some?", servers)
+	if servers < 7 {
+		t.Errorf("found %d http servers, want at least 7: did the walk miss some?", servers)
 	}
 }

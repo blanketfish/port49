@@ -42,6 +42,7 @@ a second list with requests of their own.
 - NetBox by default, and Nautobot, don't send a refused or lost delivery again. The scheduled sync picks the change up.
 - For virtual machines, add their object type. A renamed region, a site that moves to another region and a region that moves under another parent
   change no device, so no device webhook fires. The scheduled sync picks them up, or add `dcim.site`, `dcim.region` and `dcim.sitegroup`.
+- The webhook listener takes 256 connections, 64 from one address. Many workers or a proxy in front of the source share their address's 64; the next connection from it is closed and counted in `port49_connections_refused_total`, and the change waits for the next sync.
 - The shipped `compose.inventory.yaml` publishes only the metrics port, and the Helm chart's Service has only the API port. A webhook port there needs
   a change of your own, and isn't tested.
 

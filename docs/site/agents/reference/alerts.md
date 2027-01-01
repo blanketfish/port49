@@ -295,9 +295,11 @@ absent(up{job="port49-broker"})
 
 **Severity:** page. **For:** none. **Family:** [Connections](#connections).
 
-port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (`ss -tn` on the port49d host). Then add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections.
+port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (`ss -tn` on the port49d host). If they do, block those networks in the firewall: a bigger limit does not help against a flood.
 
-**Do:** Run `ss -tn` on the server, to see whether a few addresses hold most connections. Then [add a replica](../../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding)).
+If the load is your devices, add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections.
+
+**Do:** Run `ss -tn` on the server, to see whether a few addresses or networks hold most connections. If they do, block those networks in the firewall: a bigger limit doesn't help against a flood. If the load is your devices, [add a replica](../../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding)).
 
 **Don't:** restart port49d to clear it. That closes every connection and leaves the limit as it is.
 

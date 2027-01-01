@@ -5926,7 +5926,18 @@ earns the source a backoff, by default 100 ms doubling to 5 s (`limits.malformed
 `limits.malformed_backoff_max`); a new connection from it inside that backoff is refused at Accept
 with a reset, and leaves no record, only `port49_connection_events_total{event="held_refused"}`,
 which carries no device label. So the log holds one record per strike, and attempts refused inside a
-backoff are counted, not recorded. The refusal follows any strike, not a key miss alone: a
+backoff are counted, not recorded. **Addresses the inventory does not name have a table of strikes of
+their own** (2026-12-31): 16,384 addresses, and at most 256 in one IPv6 /64 (the /64 is never the key,
+only a share, so one noisy new device does not hide the others of its network), each kept for
+`limits.malformed_window`. An address that does not fit is reset at Accept and counted in
+`port49_connection_events_total{event="unadmitted_shed"}`, with no record and no strike; one line, when it
+begins and then once a minute, says how many were reset and that a new device's address can be read on
+the device and put in the inventory. A full table is swept by time when an address does not fit, at most
+every 10 s, because it gets no strike to sweep it. A connection that was already open when its address was
+struck is reset with no second record: one record per back-off. On port 49 silence is no strike and no record, so a
+health check from an unlisted address leaves nothing; on the TLS port an unlisted address gets a record and a strike before it sends a byte. A device that is listed but refused (no key) is
+not in this group: it keeps the shared pool and its strikes, so its record is not lost in a flood. The
+refusal follows any strike, not a key miss alone: a
 `malformed_after_validation`, `not_tacacs` or unadmitted source's strike refuses it the same way.
 **A strike from a device's address resets every connection from that address for up to 5 s** (the
 default ceiling): a second AAA client on the same address still on the old key mid-rotation, or a
@@ -7237,6 +7248,17 @@ It says, when shedding begins (the first shed after a minute with none): `port49
 TACACS+ connection slots (limits.max_connections) are in use; each new connection is reset at
 Accept and the device tries its next server`, and while it lasts, at most once a minute:
 `port49d: still shedding: M connections reset at Accept in the last minute; K of N slots in use`, K being the slots held when it is said.
+
+Two more lines, one family, for addresses the inventory does not name (2026-12-31), both ending in
+the same advice (devices in the inventory are not affected; put a new device in the inventory; block
+addresses that are not yours in the firewall): `port49d: shedding: all N places for connections from
+addresses that are not in the inventory are in use[, K of them by <address>]. Each new one is reset at Accept. …` when
+their pool is full, then at most once a minute `port49d: still shedding: M connections … were reset at
+Accept in the last minute; the busiest address holds K of N places: <address>`; and `port49d: shedding: M
+connection(s) from addresses that are not in the inventory were reset without a record, because port49d keeps
+a record and a back-off for at most 16384 of them, and 256 in one IPv6 /64, for <limits.malformed_window>
+(limits.malformed_window). …` when the table of their strikes is full. The address is left out when nothing holds
+a place by then.
 
 **A token minted ahead of port49d's clock.** When a token lookup finds a token whose `minted_at` is more than a second ahead of port49d's clock (a broker clock running ahead; design §8), port49d counts it in `port49_token_minted_ahead_total` and says, at most once every 10 minutes: `port49d: clock: a token was minted <N> ahead of this host's clock: the broker's clock runs ahead of this host's, ...`. The line is a process log line, not a decision record, and carries no reason code. A broker clock behind is not seen: its tokens are dead on arrival and never reach a lookup.
 
@@ -8644,7 +8666,7 @@ silent, each the option that denies more.* A batch reserves its `Idempotency-Key
 device, put-if-absent, before its first mint; a duplicate still minting is answered `409
 idempotency_in_progress` and never minted for; a reservation lives a minute and is completed or
 released by its holder alone. The broker's listener completes each TLS handshake itself, within
-10 s, and counts every failure by reason (`untrusted_chain`, `identity_refused`,
+5 s, and counts every failure by reason (`untrusted_chain`, `identity_refused`,
 `server_cert_refused`, `timeout`, `client_closed`, `protocol`). A source holds at most
 `broker.max_pending_conns_per_source` (16) connections not yet bound to a principal, and the next
 is reset at accept; a principal holds at most `broker.max_conns_per_principal` (4) held
@@ -8652,7 +8674,7 @@ connections, and a new one past that closes the oldest **idle** connection of it
 else the principal's oldest idle one; if every held connection has a request in flight, the new
 one is refused `503 too_many_connections` with `Retry-After` and nothing is closed (the
 `principal_cap_refused` connection event). A dead connection is idle, so dead connections still
-never lock their owner out, and a request in flight is bounded by the server's 30 s read timeout for its request, the 10 s hold of a mint, and `etcd.call_timeout` (500 ms by default, up to 5 s) for each store call, and a response write by 15 s from each write (every broker response is a single write; the deadline is set on every write, not the server's `WriteTimeout`, which would have to outlast a mint's hold and the admin import's long body read), plus up to 5 s for TLS's close_notify. A peer that vanishes mid-answer therefore stops counting as busy within about 20 s, not at TCP's 15-minute retransmission limit, and no in-flight request is unbounded. A connection just bound counts as busy until its first request is answered, and `ReadHeaderTimeout` (10 s) closes one that never sends. The refusal is a log line and the `principal_cap_refused` count, not a decision record, as a handshake's `identity_refused` is not (§5.7). One
+never lock their owner out, and a request in flight is bounded by the server's 30 s read timeout for its request, the 10 s hold of a mint, and `etcd.call_timeout` (500 ms by default, up to 5 s) for each store call, and a response write by 15 s from each write (every broker response is a single write; the deadline is set on every write, not the server's `WriteTimeout`, which would have to outlast a mint's hold and the admin import's long body read), plus up to 5 s for TLS's close_notify. A peer that vanishes mid-answer therefore stops counting as busy within about 20 s, not at TCP's 15-minute retransmission limit, and no in-flight request is unbounded. A connection just bound counts as busy until its first request is answered, and `ReadHeaderTimeout` (5 s) closes one that never sends. The refusal is a log line and the `principal_cap_refused` count, not a decision record, as a handshake's `identity_refused` is not (§5.7). One
 certificate cannot fill the listener, and a flood from one certificate churns only its own idle
 slots. The first wording closed the oldest connection even with a request in flight on it; the
 load run measured that (`tests/lab/results/load-beehive.md` cell e2: 926 evictions and 19 workloads
@@ -8660,7 +8682,15 @@ exit 75, 20 live hosts under one principal churning each other's requests until 
 passed), and a connection mid-request is provably alive. A busy-refused workload retries the 503
 within its deadline. A source is one address (an IPv6 /64 is not
 one source), and the global cap is taken before the per-source check, so at global saturation
-connections wait in the backlog; plan 12a owns the global cap (decision 53 ruling 8). A revocation
+connections wait in the backlog; the broker holds 1024 connections in all (2026-12-31), and
+plan 12a owns the global cap (decision 53 ruling 8). The 16 per address count only connections
+not yet bound to a principal: a handshake takes at most 10 s (a sign-in key can wait for a touch), and an agent's connection is bound
+when its handshake ends and is then held without counting, so many people behind one address (a
+NAT, a jump host) are held to 16 only while they sign in at the same moment, and the next
+connection from the address is reset at accept until one ends. The agent keeps its one
+connection for the session. 64 addresses holding 16 silent connections each fill the 1024 for
+at most 20 s per connection (10 s handshake, 10 s header); the backlog serves new connections in
+the order they arrived. A revocation
 by principal or by certificate is a mark that stands until an operator lifts it, because the agent
 reconnects on its own. A principal is compared as the broker spells it (`user:` and the lower-cased
 email), one without a known prefix is refused, and a mark no subject names is written with a
@@ -12507,9 +12537,30 @@ checks (plan 12a; Ryan and the team lead, 2026-10-24 and 2026-10-25).**
   the device takes its next server, since "accept-queue pressure sheds load rather than queueing
   it" (design §11). Each shed counts in `port49_connections_shed_total{reason="global_cap"}`, and
   §12's shedding lines are said when shedding begins and then at most once a minute. Default: the
-  open-file limit less 1024, or half of it where that is less; an explicit value must leave 256.
+  open-file limit less what the other listeners and the spool, store and logs keep (half of it up to 4608), with 59512 at the shipped 65536. An explicit value that leaves 256 of the limit is
+  kept, as it always was; the pool for other addresses, the broker's API (at least 256) and the metrics
+  port (at least 64) take what is left, and a start line says what each got. A larger value is taken
+  down to what fits, with one line naming the number used and what to change (`LimitNOFILE=` or the
+  setting), and check-config warns: no value that started before stops a start (2026-12-31).
   The cap is exported in `port49_connections_max`. Decision 32's backlog wait is the broker
-  listener's and stays.
+  listener's and stays, with 1024 connections in all (2026-12-31). Sources the inventory does not
+  admit take a slot from a pool of their own, a sixteenth of the cap and at least 32, or what an explicit cap near the open-file limit leaves, at least 8 (2026-12-31;
+  `server.StrangerSlots`), in addition to the cap, and the default cap leaves the open-file limit
+  room for it and for the two listeners. Connections from such addresses are counted in
+  `port49_connections_unlisted`, not in `port49_connections`, which the near-limit alert and the
+  autoscaler divide by the cap. When that pool is full the
+  connection is reset at Accept, counted in `port49_connection_events_total{event="unadmitted_shed"}`,
+  with no record and no strike (on port 49 a load balancer that only connects stays quiet); one line says it at
+  the start and once a minute after, with the number and the address holding most of the pool. The
+  metrics ports hold 16 connections per address and 256 in all, close a silent client after 10 s
+  and an idle connection after 60 s, and give way to a new address by closing the oldest silent
+  connection of the busiest one; an address at its share, or holding as many as the busiest, gives
+  up its own oldest silent connection for its new one and nobody else's, so a probe is answered; a
+  connection that is answering a request is closed last. port49-inventory's API (512, 64 per address) and
+  webhook listener (256, 64 per address) close the new connection of an address at its share
+  (`port49_connections_refused_total{listener,reason}`: `per_address`, `evicted`, `full`). The tables of strikes,
+  declines and failed logins keep at most 131,072 entries each; one write looks at no more than
+  64 entries for an expired one.
 - **9. The etcd floor.** At each server start, after the roles check, every configured endpoint is
   asked its version at once, each within `call_timeout`. A member below 3.4.24, 3.5.8 or 3.6
   refuses the start; one that does not answer is said and left unchecked until the next start. At

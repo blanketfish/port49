@@ -48,6 +48,7 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/acct"
 	"github.com/blanketfish/port49/internal/daemon/authen"
 	"github.com/blanketfish/port49/internal/daemon/author"
+	"github.com/blanketfish/port49/internal/daemon/connlimit"
 	"github.com/blanketfish/port49/internal/daemon/limits"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/daemon/server"
@@ -59,7 +60,6 @@ import (
 	"github.com/blanketfish/port49/internal/keyring"
 	"github.com/blanketfish/port49/internal/keyuse"
 	"github.com/blanketfish/port49/internal/listenfault"
-	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/session"
@@ -984,6 +984,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	if err != nil {
 		return listenfault.Refused(procOf(cfg), "metrics_listen", cfg.MetricsListen, err)
 	}
+	// The open-file limit is divided once (limits.max_connections, decision 53
+	// ruling 8): the TACACS+ connections, the pool for other addresses, the
+	// broker's API and this port.
+	limit := openFileLimit()
+	bud := budgetFor(cfg.Limits.MaxConnections, limit)
 	// rd is /readyz: 200 while the TACACS+ listener serves, and 503 with
 	// why before it opens and from the start of shutdown.
 	rd := newReadiness()
@@ -999,13 +1004,17 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// scraper that keeps its connection alive would otherwise go on reading
 	// this run's registry and /readyz after the next run has bound the same
 	// address.
-	msrv := &http.Server{Handler: panicsafe.Wrap(mux, nil)}
+	// Its connections are bounded (connlimit.Metrics), so a silent client of
+	// this port can never take the descriptors the TACACS+ listener needs.
+	msrv := connlimit.Server(mux, nil)
 	closeMetrics := func() {
 		msrv.Close()
 		mln.Close()
 	}
 	defer closeMetrics()
-	go func() { metricsErr <- msrv.Serve(mln) }()
+	go func() {
+		metricsErr <- msrv.Serve(connlimit.New(mln, connlimit.Limits{PerAddr: connlimit.Metrics.PerAddr, Total: bud.Metrics}, connlimit.Count(m.ListenerRefusals, "metrics")))
+	}()
 	fmt.Fprintf(stderr, "port49d: metrics on %s\n", mln.Addr())
 
 	var startDoc *inventory.Published
@@ -1453,21 +1462,20 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// The global connection cap (decision 53 ruling 8): sized from the
 	// open-file limit unless limits.max_connections sets it, said, and
 	// published, so an operator sees what binds before it does.
-	limit := openFileLimit()
-	capN, err := connectionCap(cfg.Limits.MaxConnections, limit)
-	if err != nil {
-		closeMetrics()
-		stopSpool()
-		<-spoolDone
-		return fmt.Errorf("config: %w", err)
+	capN := bud.Cap
+	if bud.Lowered != "" {
+		fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), bud.Lowered)
+	}
+	if bud.Shares != "" {
+		fmt.Fprintf(stderr, "%s: %s\n", procOf(cfg), bud.Shares)
 	}
 	m.ConnectionsMax.Set(float64(capN))
 	known := newKnownNames(cfg, cfgPath, live, time.Now)
 	m.WatchUnknownUsernames(known.Shown)
 	from := capSource(cfg.Limits.MaxConnections, limit)
-	fmt.Fprintf(stderr, "%s: at most %d TACACS+ connections at once (%s); past it each new connection is reset "+
-		"at Accept\n", procOf(cfg), capN, from)
-	deps := server.Deps{Slots: server.NewSlots(capN, time.Now), Admission: admit, Quarantined: watchQuarantine(live, m, time.Now), Keys: keysFor, KeySeen: markKeyUse(seen, tracker),
+	fmt.Fprintf(stderr, "%s: at most %d TACACS+ connections from devices in the inventory at once, and %d from other "+
+		"addresses (%s); past that each new connection is reset at Accept\n", procOf(cfg), capN, bud.Pool, from)
+	deps := server.Deps{Slots: server.NewSlotsWithPool(capN, bud.Pool, time.Now), Admission: admit, Quarantined: watchQuarantine(live, m, time.Now), Keys: keysFor, KeySeen: markKeyUse(seen, tracker),
 		// The context indexes are given the context's own idle TTL: they exist
 		// to let revocation reach a live context, so they must last as long as
 		// the context can sit idle, and no longer.
@@ -1615,7 +1623,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// bind: a revoked principal or certificate is answered
 		// credential_revoked and closed as it binds, from the first
 		// connection on.
-		bl = broker.NewListener(broker.Limit(bln, broker.MaxConns), brokerSrv.TLSConfig,
+		bl = broker.NewListener(broker.Limit(bln, bud.Broker), brokerSrv.TLSConfig,
 			brokerLimits(cfg, brk),
 			m, time.Now, func(format string, args ...any) {
 				fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...)

@@ -12,6 +12,8 @@ anchor.
 | Line | Go to |
 |---|---|
 | `shedding: all <N> TACACS+ connection slots ...` | [Shedding](#shedding) |
+| `shedding: all <N> places for connections from addresses that are not in the inventory ...` | [Shedding](#shedding-unlisted) |
+| `shedding: <N> connection(s) from addresses that are not in the inventory were reset without a record ...` | [Shedding](#shedding-unlisted) |
 | `clock: a token was minted <N> ahead ...` | [A token was minted ahead of this host's clock](#a-token-was-minted-ahead-of-this-hosts-clock) |
 | `<path> is mode <mode>, writable by others than its owner` | [A secret's directory is writable](#a-secrets-directory-is-writable) |
 | `the session store was restored from a snapshot` | [The session store was restored](#the-session-store-was-restored-from-a-snapshot) |
@@ -31,7 +33,8 @@ anchor.
 **It means:** port49d has as many connections as it can take. It closes each new one at once, so the device tries its next TACACS+
 server right away, or its local accounts if it has no other server.
 
-**Do this:** raise [`limits.max_connections`](config/port49d.md#limits-max_connections), or add another port49d.
+**Do this:** if a few addresses or networks hold the connections, block them in the firewall: a bigger limit doesn't help against a flood. If the
+load is your devices, raise [`limits.max_connections`](config/port49d.md#limits-max_connections), or add another port49d.
 
 **Don't:** restart port49d. That closes every connection and leaves the limit as it is.
 
@@ -41,6 +44,26 @@ server right away, or its local accounts if it has no other server.
 - Each closed connection adds one to `port49_connections_shed_total{reason="global_cap"}`.
 - [port49_connections_near_cap](alerts.md#port49_connections_near_cap) warns you at 80% of the limit.
   [port49_global_cap_shedding](alerts.md#port49_global_cap_shedding) fires when connections are closed.
+
+### Connections from addresses that are not in the inventory {#shedding-unlisted}
+
+**You see:** `shedding: all <N> places for connections from addresses that are not in the inventory are in use`
+
+**It means:** addresses that aren't in your inventory hold all the places port49d keeps for them: a sixteenth of the connection limit, at least 32 (fewer when a limit you set leaves the open-file limit no room).
+It resets each new connection from such an address. Devices in the inventory are not affected. The line names the address that holds most places.
+
+**Do this:** if a new device is among them, read its address on the device and [put it in the inventory](../troubleshoot/one-login-fails.md#find-the-attempt).
+If the addresses aren't your devices, block them in the firewall: only your devices need ports 49 and 300.
+
+**You see:** `shedding: <N> connection(s) from addresses that are not in the inventory were reset without a record`
+
+**It means:** port49d keeps a record and a back-off for at most 16384 addresses that are not in the inventory, and 256 in one IPv6 /64, for as long as `limits.malformed_window` says (10 minutes unless you changed it).
+It resets the next ones without a record. Devices in the inventory are not affected. A new device that isn't in the inventory yet may be among them.
+
+**Do this:** read the device's address on the device itself, and put it in the inventory ([how](../troubleshoot/one-login-fails.md#find-the-attempt)).
+If the addresses aren't yours, block them in the firewall.
+
+Each reset adds one to `port49_connection_events_total{event="unadmitted_shed"}`. On port 49 it writes no record, so a health check that only connects stays quiet. On the TLS port an address that is not in the inventory gets a record and a strike as soon as it connects.
 
 ## A token was minted ahead of this host's clock {#a-token-was-minted-ahead-of-this-hosts-clock}
 

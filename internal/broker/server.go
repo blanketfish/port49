@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -22,8 +23,9 @@ import (
 // MaxConns caps the broker's open connections. Every agent holds one for its
 // session, so this is the operators logged in at once, with room; the cap
 // keeps a flood of connections from taking the file descriptors port49d
-// answers device AAA with (pre-flight F1).
-const MaxConns = 256
+// answers device AAA with (pre-flight F1). port49d's open-file limit leaves
+// room for it (brokerAPIFDs).
+const MaxConns = 1024
 
 // Server serves the broker over mutual TLS on addr; serve it with
 // srv.Serve(NewListener(Limit(ln, MaxConns), srv.TLSConfig, limits, …)), which
@@ -184,7 +186,17 @@ func closeIdleWithoutCertificate(c net.Conn, s http.ConnState) {
 // max_session_age), Serve would sit in Accept and port49d would hang on
 // SIGTERM with its accounting spool undrained (final review, Important 1).
 func Limit(ln net.Listener, n int) net.Listener {
-	return &limited{Listener: ln, slots: make(chan struct{}, n), done: make(chan struct{})}
+	return LimitPerAddr(ln, n, n, nil)
+}
+
+// LimitPerAddr is Limit with at most perAddr of the n connections for one
+// address. A connection past its address's share is closed at once, takes no
+// place from the others, and is told to onRefuse (nil says nothing; it must
+// not block). Without it, one address with n silent connections holds the
+// listener and nobody else is served.
+func LimitPerAddr(ln net.Listener, n, perAddr int, onRefuse func()) net.Listener {
+	return &limited{Listener: ln, slots: make(chan struct{}, n), done: make(chan struct{}),
+		perAddr: perAddr, per: map[netip.Addr]int{}, onRefuse: onRefuse}
 }
 
 type limited struct {
@@ -192,20 +204,48 @@ type limited struct {
 	slots     chan struct{}
 	done      chan struct{}
 	closeOnce sync.Once
+	perAddr   int
+	onRefuse  func()
+	mu        sync.Mutex
+	per       map[netip.Addr]int
 }
 
 func (l *limited) Accept() (net.Conn, error) {
-	select {
-	case l.slots <- struct{}{}:
-	case <-l.done:
-		return nil, net.ErrClosed
+	for {
+		select {
+		case l.slots <- struct{}{}:
+		case <-l.done:
+			return nil, net.ErrClosed
+		}
+		c, err := l.Listener.Accept()
+		if err != nil {
+			<-l.slots
+			return nil, err
+		}
+		src := sourceOf(c.RemoteAddr())
+		l.mu.Lock()
+		over := l.per[src] >= l.perAddr
+		if !over {
+			l.per[src]++
+		}
+		l.mu.Unlock()
+		if over {
+			if l.onRefuse != nil {
+				l.onRefuse() // before the close, so whoever sees the close sees the count
+			}
+			reset(c)
+			<-l.slots
+			continue
+		}
+		return &limitedConn{Conn: c, free: func() {
+			l.mu.Lock()
+			if l.per[src]--; l.per[src] <= 0 {
+				delete(l.per, src)
+			}
+			l.mu.Unlock()
+			<-l.slots
+		}}, nil
 	}
-	c, err := l.Listener.Accept()
-	if err != nil {
-		<-l.slots
-		return nil, err
-	}
-	return &limitedConn{Conn: c, free: func() { <-l.slots }}, nil
 }
 
 func (l *limited) Close() error {

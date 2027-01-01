@@ -224,6 +224,11 @@ What to do about each one is in the last column of [Keys and certificates](../op
   own, also [name the members](../operate/servers/etcd.md#members-port): etcd's user rights don't apply on 2380.
 - **Give etcd a CA of its own.** etcd and the inventory service know port49d, the broker and `root` by the common name in their certificate. Whoever can
   get such a name from that CA has their rights. The [install guide](../install/index.md) makes a CA for this alone.
+- **Let only your devices reach ports 49 and 300.** Anyone who can connect there can use up the connections port49d keeps for addresses it doesn't know,
+  and fill its log. Allow only the devices' addresses in the firewall.
+- **Limit who reaches the broker and the inventory service.** Each holds a limited number of connections per address: 16 unfinished sign-ins on the broker's
+  API, 64 on the inventory's API and for webhooks. Many people behind one address (a NAT or a jump host) or many webhook workers behind one proxy share
+  those, and the next connection from that address is closed until one ends. Signed-in people don't count.
 - **Close the metrics ports.** They have no login and no TLS. Admit [only Prometheus](../install/monitoring.md), and with Helm the kubelet, whose checks use
   them too. Start from the chart's `examples/network-policy.yaml`.
 - **Protect the local accounts on the devices.** They work without port49 when it can't answer

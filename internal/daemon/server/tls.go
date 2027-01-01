@@ -134,8 +134,10 @@ func (s *conn) startTLS(ctx context.Context) bool {
 		s.acceptRecord(keyring.DiagAdmissionRefused, "", "")
 		s.decline()
 	case !s.admitted:
+		if !s.strangerStruck() {
+			return false
+		}
 		s.acceptRecord(keyring.DiagUnadmittedSource, "", "")
-		s.d.Limits.Malformed(s.src)
 		s.reset()
 		s.d.Metrics.ConnectionEvents.WithLabelValues("unadmitted_source").Inc()
 	case s.mismatch:

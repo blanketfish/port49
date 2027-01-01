@@ -236,3 +236,117 @@ func TestDeclineStandingIsMarkedUntilAPlainDecline(t *testing.T) {
 		t.Fatal("the window outlasted its backoff")
 	}
 }
+
+func manyAddrs(n int) []netip.Addr {
+	out := make([]netip.Addr, n)
+	for i := range out {
+		var b [16]byte
+		b[0], b[1] = 0x20, 0x01
+		b[12], b[13], b[14], b[15] = byte(i>>24), byte(i>>16), byte(i>>8), byte(i)
+		out[i] = netip.AddrFrom16(b)
+	}
+	return out
+}
+
+// Strikes and declines are kept for at most maxEntries sources each. Beyond
+// that a new source takes the place of an old one (the oldest of a few
+// sampled), so the map never grows and the strike just made is always kept; a
+// device's own connection is never refused for it.
+func TestStrikesAndDeclinesAreBounded(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := New(cfg(), func() time.Time { return now })
+	l.max = 100
+	addrs := manyAddrs(1000)
+	for i, a := range addrs {
+		now = now.Add(time.Millisecond)
+		l.scanned = 0
+		l.Malformed(a)
+		if l.scanned > sweepBudget+sweepBudget/8 {
+			t.Fatalf("a strike in a full map looked at %d entries, want at most %d", l.scanned, sweepBudget+sweepBudget/8)
+		}
+		l.Decline(a)
+		if len(l.bad) > 100 || len(l.declined) > 100 {
+			t.Fatalf("after %d sources: bad=%d declined=%d, want at most 100", i+1, len(l.bad), len(l.declined))
+		}
+		if !l.Holding(a) || !l.Declined(a) {
+			t.Fatalf("the strike just made for source %d was not kept", i)
+		}
+	}
+	device := netip.MustParseAddr("10.0.0.1")
+	if release, ok := l.Acquire(device); !ok {
+		t.Fatal("a full strike map refused a device's connection")
+	} else {
+		release()
+	}
+}
+
+// A source already in the map keeps counting when the map is full: its
+// backoff still grows to the cap.
+func TestAFullMapStillGrowsAnEntryItHolds(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := New(cfg(), func() time.Time { return now })
+	l.max = 10
+	for _, x := range manyAddrs(10) {
+		l.Malformed(x)
+	}
+	a := netip.MustParseAddr("10.0.0.1") // not in the full map: takes an old one's place
+	e1 := l.Malformed(a)
+	e2 := l.Malformed(a)
+	if e2 <= e1 {
+		t.Fatalf("backoffs %v then %v: an entry in a full map stopped growing", e1, e2)
+	}
+}
+
+// Failed logins are kept per (device, user), at most maxEntries. A key that
+// does not fit is not kept: it gets the longest delay, which is the safe side
+// for a guess, and a key already kept goes on counting.
+func TestAuthFailuresAreBoundedAndTheNewKeyGetsTheLongestDelay(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := New(cfg(), func() time.Time { return now })
+	l.max = 5
+	for i := 0; i < 5; i++ {
+		l.AuthFailure("leaf", string(rune('a'+i)))
+	}
+	if d := l.AuthFailure("leaf", "zed"); d != cfg().AuthFailureDelayMax {
+		t.Fatalf("a key that did not fit got %v, want the longest delay %v", d, cfg().AuthFailureDelayMax)
+	}
+	if len(l.auth) != 5 {
+		t.Fatalf("%d keys kept, want 5", len(l.auth))
+	}
+	if d := l.AuthFailure("leaf", "a"); d != 2*cfg().AuthFailureDelayBase {
+		t.Fatalf("a key already kept got %v, want it to go on counting (%v)", d, 2*cfg().AuthFailureDelayBase)
+	}
+	now = now.Add(2 * time.Minute) // everything expired: room again
+	if d := l.AuthFailure("leaf", "zed"); d != cfg().AuthFailureDelayBase {
+		t.Fatalf("with room again the first failure got %v, want %v", d, cfg().AuthFailureDelayBase)
+	}
+}
+
+// One write looks at a bounded number of entries however big the maps are,
+// so the lock a device's new connection waits on is held for a bounded time.
+// Expired entries still go: every write clears some.
+func TestAWriteSweepsABoundedNumberOfEntries(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := New(cfg(), func() time.Time { return now })
+	l.max = 1 << 20
+	for _, a := range manyAddrs(5000) {
+		l.Malformed(a)
+	}
+	now = now.Add(time.Hour) // all expired
+	l.scanned = 0
+	l.Malformed(netip.MustParseAddr("10.0.0.1"))
+	if l.scanned == 0 || l.scanned > sweepBudget {
+		t.Fatalf("one write looked at %d entries, want 1 to %d", l.scanned, sweepBudget)
+	}
+	before := len(l.bad)
+	for i := 0; i < 200; i++ {
+		l.scanned = 0
+		l.Malformed(netip.MustParseAddr("10.0.0.1"))
+		if l.scanned > sweepBudget {
+			t.Fatalf("a write looked at %d entries", l.scanned)
+		}
+	}
+	if len(l.bad) >= before/2 {
+		t.Fatalf("200 writes left %d of %d expired entries", len(l.bad), before)
+	}
+}
