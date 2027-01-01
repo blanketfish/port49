@@ -37,7 +37,7 @@ openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
 ```
 
 !!! warning "The wrong choice refuses everyone"
-    port49 ships set to OCSP. If you see no `OCSP - URI:` line, which is common with AD CS and step-ca, use the CRL.
+    Linux packages ship set to OCSP. Containers ship with the check off, for a trial. If you see no `OCSP - URI:` line, which is common with AD CS and step-ca, use the CRL.
 
 === "OCSP"
 
@@ -66,9 +66,8 @@ openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
     - [`issuer_file`](../../reference/config/port49d.md#broker-certificate_status-crls-issuer_file) is the CA that signs the list.
     - If an intermediate CA issues people's certificates, name the root's list too. Without it, everyone is refused.
 
-!!! warning "Replace `disabled: true`"
-    The Compose example has `certificate_status: {disabled: true}`, for a trial. With it, a stolen certificate keeps working after your CA
-    has revoked it.
+!!! warning "Never use `disabled: true` outside a trial"
+    With `certificate_status: {disabled: true}`, a stolen certificate keeps working after your CA has revoked it.
 
 If you connect a [directory](groups.md), a person's certificate must match exactly one entry there. If none or several match, port49 refuses it and never picks
 one.

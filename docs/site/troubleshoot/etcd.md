@@ -81,40 +81,20 @@ port49d opens by itself about a minute later. Then [keep etcd from filling up ag
 
 === "Helm"
 
-    This starts a pod with a shell, for the chart's example etcd. **We haven't tested it.** It downloads etcdctl, so it needs
-    access to the Alpine mirror.
+    [`etcd-root-shell.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/etcd/etcd-root-shell.yaml) starts a pod with a shell, for
+    the chart's example etcd. **We haven't tested it on a cluster.** It downloads etcdctl from etcd's own release and checks it, so it needs access to
+    `storage.googleapis.com`.
 
-    **Where you run kubectl and helm**:
+    **Where you run kubectl and helm**, in the `port49` folder:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49-etcd delete pod etcd-root-shell --ignore-not-found
-    kubectl -n port49-etcd apply -f - <<'YAML'
-    apiVersion: v1
-    kind: Pod
-    metadata: {name: etcd-root-shell}
-    spec:
-      automountServiceAccountToken: false
-      restartPolicy: Never
-      containers:
-        - name: shell
-          image: alpine:3.22
-          command: [sh, -c, "apk add --no-cache etcd-ctl >/dev/null && sleep 3600"]
-          env:
-            - {name: ETCDCTL_ENDPOINTS, value: "https://etcd-0.etcd.port49-etcd.svc:2379,https://etcd-1.etcd.port49-etcd.svc:2379,https://etcd-2.etcd.port49-etcd.svc:2379"}
-            - {name: ETCDCTL_CACERT, value: /etcd-root/ca.crt}
-            - {name: ETCDCTL_CERT, value: /etcd-root/tls.crt}
-            - {name: ETCDCTL_KEY, value: /etcd-root/tls.key}
-          volumeMounts:
-            - {name: etcd-root, mountPath: /etcd-root, readOnly: true}
-      volumes:
-        - name: etcd-root
-          secret: {secretName: port49-etcd-root, defaultMode: 0400}
-    YAML
+    kubectl apply -f deploy/helm/port49/examples/etcd/etcd-root-shell.yaml
     kubectl -n port49-etcd wait --for=condition=Ready pod/etcd-root-shell --timeout=2m
     kubectl -n port49-etcd exec -it etcd-root-shell -- sh
     ```
 
-    If it says `etcdctl: not found`, wait a few seconds: the pod is still installing it.
+    If the second to last line times out, `kubectl -n port49-etcd logs etcd-root-shell` says why.
 
     Delete the pod afterwards, because it can change everything in etcd: `kubectl -n port49-etcd delete pod etcd-root-shell`.
 

@@ -22,9 +22,17 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - A regex in a deny may not turn case-insensitivity off. port49 matches ignoring case, so a case-sensitive deny could be walked past by changing the case of
   what is typed. A regex in a permit may.
 - A regex that means the same as `*`, or as one plain word, is refused. The error says what to write.
-- Output modifiers after a pipe are judged apart from the command, against the role's `pipe:` list. The default list is `include **`, `exclude **`,
-  `begin **`, `section **`, `json`, `count` and `no-more`. `pipe: {permit: []}` allows no pipe at all.
-  The lists of all roles are pooled. A role that permits nothing adds no list.
+- A role's `pipe:` list covers what follows a pipe when a device sends it with the command. No platform port49 ships does (`pipe_authorized: false`, and a
+  policy that sets it to `true` is refused), so the list protects nothing there. `privilege` and the device decide which filters work:
+  [the table](../operate/policy/roles-scopes-grants.md#what-readonly-allows).
+- `port49 policy test`, `explain` and `policy diff` do apply the list to a command written with a pipe. The default is `include **`, `exclude **`,
+  `begin **`, `section **`, `json`, `count` and `no-more`; `pipe: {permit: []}` is no filter at all. The lists of all roles are pooled, and a role that
+  permits nothing adds none. So a `permit` there, or a `narrows:` line, says nothing about the device.
+- Arista EOS asks about a filter that runs a program or writes a file (`grep`, `awk`, `sed`, `less`, `redirect`, `append`, `tee`) in a request of its own, with `|`
+  as the command. No rule matches it, neither `permit` nor `pipe:`, so port49 answers `no_rule_matched` for every role. EOS prints
+  `% Authorization denied for filter`. At `readonly`, EOS refuses these filters itself and doesn't ask. To filter, use `| include`.
+- At `admin`, Cisco IOS XE (`| redirect`, `| append`, `| tee`) and NX-OS (`>`, `>>`) write a file once port49 permits the command before it. IOS XE's
+  `| redirect` replaces a file without asking; NX-OS asks first. At `readonly` both refuse. Junos writes with `| save` at every privilege.
 - `baseline`, `reach_deny` and `rpc_entry` are port49's own rule names, so a role called any of them is refused at load.
 
 ## Scopes

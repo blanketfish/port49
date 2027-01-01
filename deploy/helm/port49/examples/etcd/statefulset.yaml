@@ -58,7 +58,9 @@ spec:
           securityContext:
             runAsNonRoot: true
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
           volumeMounts:
             - {name: tls, mountPath: /etc/etcd-tls, readOnly: true}
             - {name: data, mountPath: /var/lib/etcd}

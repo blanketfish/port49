@@ -93,7 +93,20 @@ func TestTheUnitsCarryTheirLimits(t *testing.T) {
 		{"Service", "RestrictRealtime", "yes", "yes", "yes"},
 		{"Service", "SystemCallArchitectures", "native", "native", "native"},
 		{"Service", "RestrictAddressFamilies", "AF_INET AF_INET6 AF_UNIX AF_NETLINK", "AF_INET AF_INET6 AF_UNIX AF_NETLINK", "AF_INET AF_INET6 AF_UNIX AF_NETLINK"},
+		{"Service", "SystemCallErrorNumber", "EPERM", "EPERM", "EPERM"},
+		{"Service", "RemoveIPC", absent, absent, absent},
+		// An update must not stop a unit whose drop-in runs another program, or an address with a zone: hardening.conf has these.
 		{"Service", "SystemCallFilter", "@system-service", "@system-service", "@system-service"},
+		{"Service", "MemoryDenyWriteExecute", absent, absent, absent},
+		{"Service", "ProtectProc", absent, absent, absent},
+		// Without /proc/sys Go takes 128 waiting connections in place of 4096, and Prometheus has no start time.
+		{"Service", "ProcSubset", absent, absent, absent},
+		// port49d couldn't open port 49, and the owner of a secret file would read as nobody.
+		{"Service", "PrivateUsers", absent, absent, absent},
+		// The decision log goes to journald, which drops lines above its limit. systemd takes a 0 here as not set, and journald's
+		// own limit stays: of 60,000 lines at once 27,500 arrived, and with these two values all of them (systemd 239 and 257).
+		{"Service", "LogRateLimitIntervalSec", "1s", "1s", absent},
+		{"Service", "LogRateLimitBurst", "10000000", "10000000", absent},
 		{"Service", "CapabilityBoundingSet", "CAP_NET_BIND_SERVICE", "", ""},
 	} {
 		for i, name := range []string{"port49d", "port49-broker", "port49-inventory"} {
@@ -112,6 +125,58 @@ func TestTheUnitsCarryTheirLimits(t *testing.T) {
 	}
 }
 
+// The drop-in holds what a new install adds, and the guide says when to leave it out.
+func TestTheHardeningDropInTightensTheUnits(t *testing.T) {
+	want := map[string][]string{"RestrictAddressFamilies": {"", "AF_INET AF_INET6 AF_UNIX"}, "MemoryDenyWriteExecute": {"yes"},
+		"ProtectProc": {"invisible"}, "RemoveIPC": {"yes"}, "SystemCallErrorNumber": {"EPERM"}, "SystemCallFilter": {"~@privileged @resources"}}
+	u := readUnit(t, "deploy/systemd/examples/hardening.conf")
+	if len(u) != 1 || len(u["Service"]) != len(want) {
+		t.Errorf("hardening.conf sets %v", u)
+	}
+	for k, v := range want {
+		if got := u.get("Service", k); strings.Join(got, "|") != strings.Join(v, "|") {
+			t.Errorf("hardening.conf: %s=%q, want %q", k, got, v)
+		}
+	}
+	if g := read(t, "deploy/systemd/README.md"); !strings.Contains(g, "examples/systemd/hardening.conf /etc/systemd/system/$u.service.d/hardening.conf") {
+		t.Error("the guide doesn't install hardening.conf")
+	}
+}
+
+// checkSystemCalls holds the two SystemCallFilter lines: systemd reads the second as "without these".
+func checkSystemCalls(t *testing.T, name string, u unit) {
+	t.Helper()
+	if got := strings.Join(u.get("Service", "SystemCallFilter"), "; "); got != "@system-service; ~@privileged @resources" {
+		t.Errorf("%s: SystemCallFilter is %q", name, got)
+	}
+}
+
+// The example units hold etcd's data, etcd's root key and every second factor, so they have the settings of port49's own.
+func TestTheExampleUnitsAreHardened(t *testing.T) {
+	for name, w := range map[string]struct{ system, home, families string }{
+		"etcd@":                     {"full", "yes", "AF_INET AF_INET6 AF_UNIX AF_NETLINK"},
+		"port49-etcd-snapshot":      {"strict", "read-only", "AF_INET AF_INET6 AF_UNIX AF_NETLINK"},
+		"port49-enrollments-export": {"true", "yes", "AF_INET AF_INET6 AF_UNIX"}, // it runs the broker: nothing may make /etc read-only
+	} {
+		u := readUnit(t, "deploy/systemd/examples/"+name+".service")
+		want := map[string]string{"UMask": "0077", "CapabilityBoundingSet": "", "NoNewPrivileges": "yes", "PrivateTmp": "yes",
+			"ProtectSystem": w.system, "ProtectHome": w.home, "RestrictAddressFamilies": w.families, "PrivateDevices": "yes",
+			"ProtectKernelTunables": "yes", "ProtectKernelModules": "yes", "ProtectKernelLogs": "yes", "ProtectControlGroups": "yes",
+			"ProtectClock": "yes", "ProtectHostname": "yes", "RestrictNamespaces": "yes", "RestrictSUIDSGID": "yes",
+			"LockPersonality": "yes", "RestrictRealtime": "yes", "SystemCallArchitectures": "native", "SystemCallErrorNumber": "EPERM",
+			"MemoryDenyWriteExecute": "yes", "RemoveIPC": "yes", "ProtectProc": "invisible"}
+		for k, v := range want {
+			if got, set := u.one(t, "Service", k); !set || got != v {
+				t.Errorf("%s: %s=%q, want %q", name, k, got, v)
+			}
+		}
+		checkSystemCalls(t, name, u)
+	}
+	if v, _ := readUnit(t, "deploy/systemd/examples/port49-etcd-snapshot.service").one(t, "Service", "ReadWritePaths"); v != "/var/backups/port49" {
+		t.Errorf("the snapshot unit may write %q", v)
+	}
+}
+
 // exportCommand is the export unit's ExecStart: a dated file, written by --out (a new 0600 file, synced)
 // to a temporary name in a directory only the broker's user can use, and renamed into place, so an
 // export that is shorter than the last, or that fails, never leaves another's bytes in a file.
@@ -125,7 +190,7 @@ const exportCommand = `/bin/sh -c 'set -eu; umask 077; d=/var/backups/port49-bro
 // /etc/port49 on the host would pass. Ruling 5 of Task 3a and amendment A14,
 // A16: no unit initializes state at start.
 func TestTheUnitsHardenNothingTheFenceReads(t *testing.T) {
-	for _, name := range []string{"port49d", "port49-broker", "port49-inventory"} {
+	for _, name := range []string{"port49d", "port49-broker", "port49-inventory", "examples/port49-enrollments-export"} {
 		u := readUnit(t, "deploy/systemd/"+name+".service")
 		svc := u["Service"]
 		if v := svc["ProtectSystem"]; len(v) == 1 && (v[0] == "strict" || v[0] == "full") {
@@ -164,9 +229,9 @@ func TestTheUsersAndDirectoriesAreDeclared(t *testing.T) {
 	for _, want := range []string{
 		"d /etc/port49 0755 root root -",
 		"d /etc/port49/keys 0750 root port49d -",
-		"d /etc/port49/secrets 0755 root root -",
-		"d /etc/port49/etcd 0755 root root -",
-		"d /etc/port49/broker 0755 root root -",
+		"d /etc/port49/secrets 0711 root root -",
+		"d /etc/port49/etcd 0711 root root -",
+		"d /etc/port49/broker 0711 root root -",
 		"d /var/spool/port49d 0700 port49d port49d -",
 		"d /var/backups/port49-broker 0700 port49-broker port49-broker -",
 		"d /var/lib/port49-broker-inventory 0700 port49-broker port49-broker -",

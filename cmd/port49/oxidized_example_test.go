@@ -12,7 +12,7 @@ import (
 )
 
 // The Oxidized example, merged into a policy on the newest platform set, passes policy test and may read a Junos
-// configuration, in a reply under 255 bytes; its Cisco and Arista role is unchanged there. On the test set 0.9.0, which sends Junos no
+// configuration, in a reply under 255 bytes; its other roles permit only their list. On the test set 0.9.0, which sends Junos no
 // rules, it still loads.
 func TestTheOxidizedExampleBacksUpJunos(t *testing.T) {
 	example := string(readFile(t, "../../examples/oxidized/policy.yaml"))
@@ -30,7 +30,7 @@ func TestTheOxidizedExampleBacksUpJunos(t *testing.T) {
 		platformtest.Version: "report: unenforced_rules: ",
 	} {
 		pol := filepath.Join(dir, set+".yaml")
-		body := "platform_set: " + set + "\n" + keys + example + `  - {subject: svc_oxidized, device: srx-01, command: "show configuration | display omit", expect: permit}
+		body := "platform_set: " + set + "\n" + keys + example + `  - {subject: svc_oxidized, device: srx-01, command: "show configuration", expect: permit}
   - {subject: svc_oxidized, device: srx-01, command: "show version", expect: permit}
   - {subject: svc_oxidized, device: srx-01, command: "show system license keys", expect: permit}
   - {subject: svc_oxidized, device: srx-01, command: "configure", expect: deny}

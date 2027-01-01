@@ -16,7 +16,7 @@ After=network-online.target
 Wants=network-online.target
 # No start limit: a store that is down at boot would use five starts in under five minutes
 # (30s start_timeout, then RestartSec), and the unit would stay failed after the store
-# came back. A refused config retries every RestartSec, under journald's rate limit.
+# came back. A refused config retries every RestartSec, with a few log lines each time.
 StartLimitIntervalSec=0
 
 [Service]
@@ -30,6 +30,10 @@ Restart=on-failure
 RestartSec=10s
 LimitNOFILE=65536
 UMask=0077
+# journald drops lines above its rate limit, and the decision log is in these lines. With this limit they all arrive.
+# A 0 here would leave journald's own limit in place. SystemMaxUse= in journald.conf still bounds the space they take.
+LogRateLimitIntervalSec=1s
+LogRateLimitBurst=10000000
 # Port 49 is privileged; the binary carries no file capability.
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
@@ -52,7 +56,9 @@ LockPersonality=yes
 RestrictRealtime=yes
 SystemCallArchitectures=native
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+# A call outside this set is refused with an error, never a crash. Tighter limits: hardening.conf in the examples.
 SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target

@@ -19,6 +19,7 @@ Renew the certificates for port49's etcd, or replace the CA that signs them. Mad
 2. **Shut the old one out:** [replace the CA](#replace-the-ca), all three steps without a pause, also if only one certificate leaked. A renewal doesn't help: etcd
    accepts the old certificate until it ends.
 3. **Look at the revocations.** Someone may have changed them. Compare [`port49 revoke --list`](../../reference/commands/port49.md#port49-revoke) with your own records.
+   [Reset the second factor](../people/reset-second-factor.md) of everyone you had reset.
 
 ## See when they end
 
@@ -30,7 +31,7 @@ Renew the certificates for port49's etcd, or replace the CA that signs them. Mad
     for f in /etc/etcd/pki/*.pem; do case $f in *-key.pem) ;; *) echo "$f $(openssl x509 -in "$f" -noout -enddate)";; esac; done
     ```
 
-    `root`'s certificate is where the backup job reads it. Look at `/etc/port49/etcd/*.pem` on the port49d and broker servers the same way.
+    `root`'s certificate is where the backup job reads it. Look at `/etc/port49/etcd/*.pem` on the port49d and broker servers the same way, as root.
 
 === "Containers"
 

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -413,21 +414,42 @@ func TestComposeIsPinnedAndHardenedLikeTheChart(t *testing.T) {
 	if want == "" || !strings.Contains(compose, want) {
 		t.Errorf("compose's etcd is not pinned to the chart's %q", want)
 	}
-	compose += read(t, "deploy/compose/compose.inventory.yaml")
-	for _, svc := range []string{"port49-broker", "port49d", "port49-inventory"} {
-		i := strings.Index(compose, "\n  "+svc+":\n")
-		if i < 0 {
-			t.Fatalf("no %s service", svc)
-		}
-		block := compose[i+1:]
-		if end := regexp.MustCompile("\n  [a-z]").FindStringIndex(block[3:]); end != nil {
-			block = block[:3+end[0]] // up to the next service
-		}
-		for _, line := range []string{"no-new-privileges:true", "cap_drop: [ALL]", "read_only: true"} {
-			if !strings.Contains(block, line) {
-				t.Errorf("%s lacks %q", svc, line)
+	// what each service may do beyond nothing: setup gives files their owner and mode, etcd-init reads keys of other owners, etcd restores as root
+	caps := map[string][]string{"setup": {"CHOWN", "DAC_OVERRIDE", "FOWNER"}, "etcd-init": {"DAC_OVERRIDE"}, "etcd-1": {"DAC_OVERRIDE"}, "etcd-2": {"DAC_OVERRIDE"}, "etcd-3": {"DAC_OVERRIDE"},
+		"port49-broker": nil, "port49d": nil, "port49-inventory": nil}
+	seen := 0
+	for _, file := range []string{"compose.yaml", "compose.inventory.yaml"} {
+		var y struct {
+			Services map[string]struct {
+				Image       string
+				SecurityOpt []string `yaml:"security_opt"`
+				CapDrop     []string `yaml:"cap_drop"`
+				CapAdd      []string `yaml:"cap_add"`
+				ReadOnly    bool     `yaml:"read_only"`
+				Privileged  bool
 			}
 		}
+		if err := yaml.Unmarshal([]byte(read(t, "deploy/compose/"+file)), &y); err != nil {
+			t.Fatal(err)
+		}
+		for name, s := range y.Services {
+			if s.Image == "" {
+				continue // an addition to a service of compose.yaml
+			}
+			seen++
+			add, known := caps[name]
+			if !known || !slices.Equal(s.SecurityOpt, []string{"no-new-privileges:true"}) || !slices.Equal(s.CapDrop, []string{"ALL"}) ||
+				!slices.Equal(s.CapAdd, add) || !s.ReadOnly || s.Privileged {
+				t.Errorf("%s: %s isn't hardened as the others are: %+v, want the capabilities %q", file, name, s, add)
+			}
+		}
+	}
+	if seen != len(caps) {
+		t.Errorf("checked %d services, want %d", seen, len(caps))
+	}
+	if etcd := read(t, "deploy/helm/port49/examples/etcd/statefulset.yaml"); !strings.Contains(etcd, "readOnlyRootFilesystem: true") ||
+		!strings.Contains(etcd, "seccompProfile: {type: RuntimeDefault}") {
+		t.Error("the chart's example etcd lacks a read-only root or the seccomp profile")
 	}
 }
 

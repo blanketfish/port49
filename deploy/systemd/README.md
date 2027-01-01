@@ -19,7 +19,8 @@ uses its example files. Nothing starts by itself.
 2. Check that port49's release workflow built it. This needs the `gh` CLI, logged in to GitHub. You can run it on any computer, such as **your computer**:
 
     ```sh title="On your computer"
-    gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port49
+    gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port49 \
+      --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version>
     ```
 
     **You should see:** `Verification succeeded`.
@@ -37,13 +38,16 @@ uses its example files. Nothing starts by itself.
 etcd is port49's database. It holds revocations, second factors and open sessions. Do this on each of the three etcd servers. The
 commands are for the first: on the others, write `etcd-2` and `etcd-3`.
 
-etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk): on a slow one, logins fail in bursts.
+etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk): on a slow one, logins fail in bursts. In each
+server's firewall, [let only port49, your backup job and the other members reach etcd](https://blanketfish.github.io/port49/latest/reference/threat-model/#your-part).
 
-1. On **an etcd server**, download etcd 3.6.15 or later from [etcd's releases](https://github.com/etcd-io/etcd/releases), and install its three programs:
+1. On **an etcd server**, download etcd 3.6.15 or later from [etcd's releases](https://github.com/etcd-io/etcd/releases). Check the file, and install its three
+   programs. For another version or arm64, take the checksum from `SHA256SUMS` in that release:
 
     ```sh title="On an etcd server"
-    tar -xzf etcd-v3.6.15-linux-amd64.tar.gz
-    cd etcd-v3.6.15-linux-amd64 && sudo install -m 0755 etcd etcdctl etcdutl /usr/local/bin/
+    echo "b51d86e6bff2168de5ba8cd631c0fe6c785c7a1b32b083079f5677d6b7e2772c  etcd-v3.6.15-linux-amd64.tar.gz" | sha256sum -c - &&
+      tar -xzf etcd-v3.6.15-linux-amd64.tar.gz &&
+      cd etcd-v3.6.15-linux-amd64 && sudo install -m 0755 etcd etcdctl etcdutl /usr/local/bin/
     ```
 2. Make etcd's user and folders, and copy the unit and this member's config:
 
@@ -61,7 +65,8 @@ etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/r
     ```sh title="On an etcd server"
     sudo install -m 0644 etcd-ca.pem /etc/etcd/pki/ca.pem
     sudo install -m 0644 etcd-1.pem /etc/etcd/pki/
-    sudo install -o etcd -g etcd -m 0400 etcd-1-key.pem /etc/etcd/pki/
+    sudo install -o etcd -g etcd -m 0400 etcd-1-key.pem /etc/etcd/pki/ &&
+      shred -u etcd-1-key.pem      # deletes the copy you brought here
     ```
 5. Start the member. It waits until a second one is up:
 
@@ -73,7 +78,7 @@ To check, copy `root.pem` and `root-key.pem` to one etcd server. As root, run th
 Step 5 uses the same variables:
 
 ```sh title="On an etcd server"
-install -d -m 0700 /root/port49-etcd && install -m 0400 root.pem root-key.pem /root/port49-etcd/
+install -d -m 0700 /root/port49-etcd && install -m 0400 root.pem root-key.pem /root/port49-etcd/ && shred -u root-key.pem
 export ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379 ETCDCTL_CACERT=/etc/etcd/pki/ca.pem \
        ETCDCTL_CERT=/root/port49-etcd/root.pem ETCDCTL_KEY=/root/port49-etcd/root-key.pem
 etcdctl endpoint health --cluster
@@ -120,13 +125,15 @@ Ansible, Puppet and other tools can put the same files in place, and so can a
     sudo install -m 0644 client-ca.pem /etc/port49/broker/      # only if people sign in with a certificate
     ```
 
+    Then delete the keys you brought here: `shred -u port49d-key.pem port49-broker-key.pem broker-key.pem`.
+
 To check, list them:
 
 ```sh title="On the port49d server"
 sudo ls -l /etc/port49/secrets /etc/port49/keys /etc/port49/etcd /etc/port49/broker
 ```
 
-**You should see** these owners and modes. port49 refuses a secret that others can read. The `.pem` certificates are `root`, 0644.
+**You should see** these owners and modes. The `.pem` certificates are `root`, 0644.
 
 | File | Owner and mode |
 |---|---|
@@ -161,9 +168,13 @@ Set up one of these in `port49-broker.yaml` now: the broker doesn't start with a
 [directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/) too, now or later. Not sure? See
 [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/)
 
-**Client certificates.** The shipped file is right if your CA runs an OCSP responder, a service that says whether a certificate was
-revoked. Many don't, AD CS and step-ca among them. Then set `certificate_status` to `crls:`, or every sign-in is refused
-([how](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/)).
+**Client certificates.** Keep this line if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
+and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/)).
+
+```yaml title="/etc/port49/port49-broker.yaml"
+broker:
+  certificate_status: {ocsp: {use_aia: true}}
+```
 
 !!! warning "Never set `certificate_status` to `disabled` outside a trial"
     With it, a certificate that your CA revoked still signs in.
@@ -250,8 +261,17 @@ etcdctl auth status
     sudo -u port49-broker port49-broker check-config
     ```
 
-    **You should see:** `0 refusals` at the end of each, and a warning that the inventory lists no devices. That is right for now.
-2. Start both. Wait a few seconds, then ask if they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck),
+    **You should see:** `0 refusals` at the end of each, and a warning that the inventory lists no devices.
+2. Tighten both units. Skip this if a drop-in of yours runs another program, or an address in your config names an interface, such as
+   `fe80::1%eth0`:
+
+    ```sh title="On the port49d and broker servers"
+    for u in port49d port49-broker; do
+      sudo install -D -m 0644 /usr/share/doc/port49-server/examples/systemd/hardening.conf /etc/systemd/system/$u.service.d/hardening.conf
+    done
+    sudo systemctl daemon-reload
+    ```
+3. Start both, and after a few seconds ask if they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck),
    [`port49-broker healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
@@ -322,8 +342,16 @@ Read the [release notes](https://github.com/blanketfish/port49/releases) of ever
 
 ## 1. Download the release
 
-Download the `.deb` or `.rpm` named in the release notes to each server. Never install a build from a branch. Keep the old package file: you need it to go
-back.
+1. On **your computer**, download the `.deb` or `.rpm` named in the release notes. Never install a build from a branch.
+2. Check that port49's release workflow built it. This needs the `gh` CLI, logged in to GitHub:
+
+    ```sh title="On your computer"
+    gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port49 \
+      --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version>
+    ```
+
+    **You should see:** `Verification succeeded`.
+3. Copy it to each server. Keep the old package file: you need it to go back.
 
 ## 2. Take a snapshot
 
@@ -382,22 +410,33 @@ sudo systemctl restart port49-inventory
 port49-inventory --version
 ```
 
+We recommend the tighter limits of [step 6 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#6-start-port49), if you don't have them. Restart
+both programs afterwards. For port49-inventory, use its name in the same command.
+
 When every server is done, [check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/).
 
 ## 5. Go back if the new version won't start
 
-Install the old package and put your copy of `/etc/port49` back. Keep the `/.` in the `cp` line: without it nothing is replaced, and `cp` gives no error. If
-the release notes say that the encryption key changed, follow them instead. We haven't tested going back.
+Install the old package. It leaves `/etc/port49` as it is, so today's policy and keys stay in force. If the release notes say that the encryption key changed,
+follow them instead. We haven't tested going back.
 
 On **every port49d and broker server**:
 
 ```sh title="On the port49d and broker servers"
-sudo apt install ./port49-server_<old-version>_amd64.deb      # or the .rpm
-sudo cp -a /root/port49-etc-before-<version>/. /etc/port49/
+sudo apt install ./port49-server_<old-version>_amd64.deb      # or sudo dnf install ./<the old .rpm>
 sudo -u port49d port49d check-config
 sudo -u port49-broker port49-broker check-config
+```
+
+Each check must end with `0 refusals`. If one refuses a file, copy only that file from `/root/port49-etc-before-<version>`, make the changes in it that you
+have made since, and check again. Then restart:
+
+```sh title="On the port49d and broker servers"
 sudo systemctl restart port49d port49-broker
 ```
+
+!!! warning "Never copy the whole folder back"
+    That brings back every person and every key you have taken out since.
 
 ## 6. Two groups of servers
 

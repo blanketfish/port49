@@ -764,11 +764,18 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			was = "refused (device_quarantined)"
 		case c.Old.Reason == decision.PipeStageDenied:
 			was = fmt.Sprintf("refused at pipeline stage %d (pipe_stage_denied)", c.Old.Stage)
-			permitted = "now permitted by the pipe allowlist entry " + out.quote(c.PipeEntry)
+			permitted = "now permitted by the role's pipe entry " + out.quote(c.PipeEntry)
 		default:
 			was = fmt.Sprintf("denied by %s (%s)", out.quote(c.Old.Deny.Rule), c.Old.Deny.Role)
 		}
 		fmt.Fprintf(stdout, "%s: %s: %s was %s, %s\n", label, on, out.command(c), was, permitted)
+	}
+	if slices.ContainsFunc(d.Changes, func(c policy.Change) bool {
+		return c.Old.Reason == decision.PipeStageDenied || c.New.Reason == decision.PipeStageDenied
+	}) {
+		fmt.Fprintln(stdout, "note: a role's pipe list changed. Where a platform has pipe_authorized: false, as every platform "+
+			"port49 ships does, the device never sends port49 what follows the |, so this changes nothing there: the role's "+
+			"privilege and the device decide which filters work")
 	}
 	for _, r := range d.Regex {
 		on := r.Subject + " on " + strings.Join(r.Devices, ", ") + from(r.At)

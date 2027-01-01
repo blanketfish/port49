@@ -5,12 +5,10 @@ description: The steps to restore etcd from a snapshot without letting a revoked
 
 # Restore from a backup
 
-Put etcd back from a snapshot. Follow every step: without them, people you [revoked](../people/revoke.md) could get back in, and old tokens would work
-again.
+Put etcd back from a snapshot. If you skip a step, people you [revoked](../people/revoke.md) can get back in, and old tokens work again.
 
 !!! danger "Do the steps in order, and stop when a check fails"
-    A snapshot is older than your last revocations. Until step 4 is done, someone you locked out since then could get back in. Steps 1 to 4 keep port49 away
-    from the restored etcd.
+    Steps 1 to 4 keep port49 away from the restored etcd, which doesn't know your last revocations.
 
 Until step 5 nobody can log in through port49. Devices use their local login, so have the [break-glass](../../troubleshoot/break-glass.md) passwords at hand.
 
@@ -30,8 +28,6 @@ Until step 5 nobody can log in through port49. Devices use their local login, so
 If your backup is from Velero, use [its own steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md#restore) instead.
 
 ## 1. Stop port49
-
-Stop every broker and every port49d, on every server.
 
 === "systemd"
 
@@ -59,11 +55,11 @@ Stop every broker and every port49d, on every server.
     flux suspend helmrelease <name> -n <namespace>
     ```
 
-    **Must the policy or the encryption key change?** Do it now, before you stop anything. A `helm upgrade` later would start every pod at once.
+    **Must the policy or the encryption key change?** Do it now: a `helm upgrade` later would start every pod at once.
 
     - Check the policy in `values.yaml`.
     - If you changed the encryption key after this snapshot, put the old key back in the Secret `port49-encryption`, and name it as
-      [`encryption.previous`](../keys/encryption-key.md#step-2-swap-the-two).
+      [`encryption.previous`](../keys/encryption-key.md#step-2-swap-the-two). If the old key leaked, [leave it out](#old-key-leaked).
 
     ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
@@ -183,7 +179,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
 === "Helm"
 
-    We have no tested commands for this. If you have a Velero backup, use [its steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md#restore). Otherwise scale `statefulset/etcd` in `port49-etcd` to 0, run
+    We have no tested commands for this. Scale `statefulset/etcd` in `port49-etcd` to 0, run
     the `etcdutl` command of the systemd tab against each member's data volume from a pod with etcd's image, and scale it back to 3.
 
 **Check:** every member `is healthy`, and every revision is above 1,000,000,000. A revision of 1 means that etcd is empty. Don't go on.
@@ -243,19 +239,20 @@ Tokens used since the snapshot are unused again in it. Delete them and key-use r
 Each broker keeps its own list of revocations in its [`state_dir`](../../reference/config/port49d.md#broker-state_dir), and puts missing ones back when it starts. It can't know
 those that were made while every broker was down. If you lost every broker's `state_dir`, it knows none.
 
-1. List what was revoked since the snapshot, from the brokers' log in your log system or on each server. A revocation made with every broker down is only in the output you
-   saved then.
+1. List who was revoked, reset or enrolled since the snapshot, from the brokers' log in your log system or on each server. A revocation made with every broker
+   down is only in its own output.
 
     On **the broker server**:
 
     ```sh title="On the broker server"
     sudo journalctl -u port49-broker -o cat --since "<time of the snapshot>" |
-      jq -R -c 'fromjson? | select(.event=="revoke") | {ts, reason, principal, revocation}'
+      jq -R -c 'fromjson? | select(.event=="revoke" or .event=="reset_second_factor" or .event=="enroll") |
+        {ts, event, verdict, reason, principal, revocation, reset_second_factor}'
     ```
 
     With containers, read `docker compose logs --no-log-prefix port49-broker` instead. `revocation_undone` means that access was given back.
 
-2. Revoke each one that the brokers can't know, while they are all still stopped. Doing one twice does no harm. For a certificate, use `--cert-issuer` and
+2. Revoke each one that the brokers can't know, while they are all still stopped. For a certificate, use `--cert-issuer` and
    `--cert-serial`. The command is [`port49-broker revoke`](../../reference/commands/port49-broker.md#port49-broker-revoke):
 
     === "systemd"
@@ -285,14 +282,17 @@ those that were made while every broker was down. If you lost every broker's `st
 ## 5. Start port49
 
 1. Check the policy file ([`policy_file`](../../reference/config/port49d.md#policy_file)) **on every broker host** before any broker starts. At this one start, port49
-   doesn't compare it with the last policy, and logs `no bundle has been judged on this keyspace`.
+   doesn't compare it with the last one, and logs `no bundle has been judged on this keyspace`.
 2. **If you changed the encryption key after this snapshot,** with Helm you did this in step 1. With systemd and containers, put the old key's file back and name it as
    [`encryption.previous`](../../reference/config/port49d.md#encryption-previous), on every port49d and broker, before you start anything. `current` stays the new key. Without
    it, password sign-ins are refused with `enrollment_store_lost`. Later, take `previous` out again as in [step 3 of the rotation](../keys/encryption-key.md#before-step-3). With containers,
    `docker compose run --rm setup` puts the file back if `local/secrets/` still has it. Otherwise use the
    [copy you saved](../keys/encryption-key.md#put-back).
+
+    <span id="old-key-leaked"></span>**Did the old key leak?** Leave it out, and let everyone enroll again once a broker runs:
+    [`port49 directory reset-second-factor --all`](../../reference/commands/port49.md#port49-directory-reset-second-factor).
 3. **If you rotated the issuing CA after this snapshot,** [make etcd forget the old one](#issuing-ca-changed) when a broker asks for it.
-4. Start **one** broker, one that still has its `state_dir`. With Helm that is `port49-broker-0`.
+4. Start **one** broker, one that still has its `state_dir`.
 
     === "systemd"
 
@@ -321,8 +321,10 @@ those that were made while every broker was down. If you lost every broker's `st
 5. **Check** its [log](../../troubleshoot/index.md#read-the-log). It must say `every unspent token is purged`, and it names each revocation it put back. If nothing changed in etcd since
    the snapshot, it doesn't say so: then the numbers that step 3 printed are enough. Otherwise stop the broker and do [step 3](#3-delete-the-old-tokens) again. If it says
    `had no marks.json at this start`, its list was empty: stop it, and revoke everything on your list from step 4.
-6. Start the other brokers, then every port49d, in the same way. With Helm, scale port49d and the broker to the numbers you wrote down.
-7. [Check that everything is healthy](../check-health.md).
+6. **[Reset the second factor](../people/reset-second-factor.md) again** of each person on your list who was reset: their old one works again. Who enrolled since
+   enrolls again at once. At `enrollment_closed`, reset them too.
+7. Start the other brokers, then every port49d, in the same way. With Helm, scale port49d and the broker to your old numbers.
+8. [Check that everything is healthy](../check-health.md).
 
 ### If you rotated the issuing CA after the snapshot {#issuing-ca-changed}
 
@@ -360,7 +362,7 @@ stop working, and people sign in again. **If the old CA leaked, or you aren't su
         deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:<the value from the message>
         ```
 
-3. Go on with the start. The first broker records its own CA.
+3. Go on with the start.
 
 ## 6. Bring back what changed since the snapshot
 
@@ -369,11 +371,11 @@ stop working, and people sign in again. **If the old CA leaked, or you aren't su
 - **Single sessions you had ended,** with `--device`, `--mine` or a logout: they are open again. End them again.
 - **Re-created directory entries:** run [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget) again for each.
 - **Helm:** resume the GitOps controller. Without one, a `helm upgrade` brings back a deleted autoscaler.
-- **The old data:** when all is well, delete the old `data-dir` on each etcd server, or `before-restore` in each volume, and your copy of the snapshot. They still hold old tokens.
+- **The old data:** when all is well, delete the old `data-dir` on each etcd server, or `before-restore` in each volume, and your copy of the snapshot.
 
 If people get `token_not_found` and the log names `superseded_all`, see [what a restore does](../../agents/restores.md#superseded-all).
 
-We ran the container steps on a test stack, and the systemd tab's etcd commands in plain containers. We haven't tested them under systemd. We haven't run the
+We ran the container steps on a test stack, and the systemd tab's etcd commands only in plain containers. We haven't run the
 Helm steps for a changed policy or encryption key.
 
 ## Restore the enrollment store {#restore-the-enrollment-store}

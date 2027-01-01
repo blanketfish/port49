@@ -31,7 +31,9 @@ PEP 440 version. The docs site states the same on its Versions page.
 3. **`GALAXY_API_KEY`** is an **environment secret on `galaxy` only**: never a repository or
    organization secret, so no other job can read it.
 4. **Tag ruleset.** A repository ruleset protecting `v*` tags (restrict creation, updates and
-   deletion to the maintainers).
+   deletion to the maintainers). The check on the install pages rests on it: it accepts a build only from the
+   release's tag. Beside it, turn on **immutable releases** (Settings, General, Releases), so that a published
+   release's files and tag stay as they are.
 5. **Fork pull-request workflows.** Settings, Actions, General, "Fork pull request workflows from
    outside collaborators": **Require approval for all outside collaborators**.
 6. **Public packages.** When the repository goes public, make the GHCR package `port49` and the
@@ -93,6 +95,9 @@ PEP 440 version. The docs site states the same on its Versions page.
       the same care and a decision from the owner.
    3. Add each new fingerprint to `pinnedYubicoRoots` in `internal/pivattest/yubicoroots_test.go` (and
       drop any that are gone), then merge that before tagging.
-4. Merge to `main`. The tag must be on `main`; the workflow refuses it otherwise.
-5. The maintainer pushes the tag; nobody else, and no automation, does. The maintainer approves the `release` environment when the run asks.
-6. Check the draft release's assets and provenance attestations, then let the last job publish it.
+4. Move the pinned images to their current versions. The image job pins its builder, `moby/buildkit`, and its SBOM
+   scanner, `docker/buildkit-syft-scanner`, by digest in `release.yml`. `docker buildx imagetools inspect <image>:<version>`
+   prints the digest of a version. The base images in `Dockerfile` are pinned in the same way.
+5. Merge to `main`. The tag must be on `main`; the workflow refuses it otherwise.
+6. The maintainer pushes the tag; nobody else, and no automation, does. The maintainer approves the `release` environment when the run asks.
+7. Check the draft release's assets and provenance attestations, then let the last job publish it.

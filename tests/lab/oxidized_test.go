@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -90,9 +91,18 @@ func (o *oxidized) learnTokens() {
 // max_privilege: readonly. Junos is sent its rules at login, so a CLI role granted there is what it gets.
 const exampleJunosRole = "config_backup_junos"
 
+// exampleGrants are the example's roles in order, each with the platforms the lab grants it on and the ceiling the
+// example gives it. IOS XR and SR Linux, which the example doesn't name, get the first.
+var exampleGrants = []struct{ role, scope, platform, max string }{
+	{"config_backup_eos", "oxidized_eos", "^(arista|nokia)_|^cisco_iosxr$", "admin"},
+	{"config_backup_iosxe", "oxidized_iosxe", "^cisco_iosxe$", "admin"},
+	{"config_backup_nxos", "oxidized_nxos", "^cisco_nxos$", "readonly"},
+	{exampleJunosRole, "oxidized_junos", "^juniper_", "readonly"},
+}
+
 // exampleRole is the role block of examples/oxidized/policy.yaml (raw): the
 // text between "roles:" and "subjects:", comment lines dropped, and the names
-// of its roles in order (the CLI role first, then the Junos one).
+// of its roles in order, which are those of exampleGrants.
 func exampleRole(raw string) (block string, names []string, err error) {
 	_, after, ok := strings.Cut(raw, "\nroles:\n")
 	if !ok {
@@ -117,8 +127,12 @@ func exampleRole(raw string) (block string, names []string, err error) {
 			names = append(names, name)
 		}
 	}
-	if len(names) != 2 || names[1] != exampleJunosRole {
-		return "", nil, fmt.Errorf("examples/oxidized/policy.yaml's roles are %q, want the CLI role and %s", names, exampleJunosRole)
+	var want []string
+	for _, g := range exampleGrants {
+		want = append(want, g.role)
+	}
+	if !slices.Equal(names, want) {
+		return "", nil, fmt.Errorf("examples/oxidized/policy.yaml's roles are %q, want %q", names, want)
 	}
 	return strings.Join(lines, "\n") + "\n", names, nil
 }
@@ -130,8 +144,8 @@ func exampleRole(raw string) (block string, names []string, err error) {
 // `permit: ["**"]` one for phase A, examples/oxidized/policy.yaml's for the
 // rest.
 func workloadE2EFiles(files map[string]string, roleBlock string, roleNames ...string) error {
-	if len(roleNames) != 1 && len(roleNames) != 2 {
-		return fmt.Errorf("workloadE2EFiles takes one role, or the CLI role and the Junos role: %q", roleNames)
+	if len(roleNames) != 1 && len(roleNames) != len(exampleGrants) {
+		return fmt.Errorf("workloadE2EFiles takes one role, or the example's: %q", roleNames)
 	}
 	b := files["port49-broker.yaml"]
 	m := clientCALine.FindStringSubmatchIndex(b)
@@ -142,15 +156,15 @@ func workloadE2EFiles(files map[string]string, roleBlock string, roleNames ...st
 	anchor := b[m[2]:m[3]]
 	files["port49-broker.yaml"] = b[:i] + "  identity:\n    humans:\n      - {type: certificate, client_ca_file: " + anchor + "}\n" +
 		"    workloads:\n      - {type: certificate, client_ca_file: " + oxidizedAnchor + ", spiffe_trust_domains: [port49.lab]}\n" + b[j:]
-	// One role goes to every device. Two go as examples/oxidized/policy.yaml grants them: the CLI role to the
-	// platforms that ask for commands, the Junos role, at readonly, to Junos, which is sent its rules at login.
+	// One role goes to every device. The example's go as examples/oxidized/policy.yaml grants them, one for each platform.
 	grants := fmt.Sprintf("  - {subject: svc_oxidized, scope: all_devices, roles: [%s], max_privilege: admin}\n", roleNames[0])
 	scopes := ""
-	if len(roleNames) == 2 {
-		scopes = "  - {name: oxidized_cli, match: {platform: {re: \"^(arista|cisco|nokia)_\"}}, on_missing: exclude}\n" +
-			"  - {name: oxidized_junos, match: {platform: {re: \"^juniper_\"}}, on_missing: exclude}\n"
-		grants = fmt.Sprintf("  - {subject: svc_oxidized, scope: oxidized_cli, roles: [%s], max_privilege: admin}\n", roleNames[0]) +
-			fmt.Sprintf("  - {subject: svc_oxidized, scope: oxidized_junos, roles: [%s], max_privilege: readonly}\n", roleNames[1])
+	if len(roleNames) > 1 {
+		grants = ""
+		for i, g := range exampleGrants {
+			scopes += fmt.Sprintf("  - {name: %s, match: {platform: {re: %q}}, on_missing: exclude}\n", g.scope, g.platform)
+			grants += fmt.Sprintf("  - {subject: svc_oxidized, scope: %s, roles: [%s], max_privilege: %s}\n", g.scope, roleNames[i], g.max)
+		}
 	}
 	for _, add := range []struct{ key, entries string }{
 		{"scopes:\n", scopes},

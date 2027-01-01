@@ -357,6 +357,45 @@ func TestEveryActionIsPinnedBySHA(t *testing.T) {
 	}
 }
 
+// The image job's builder and SBOM scanner are images that Docker's tools would take by a tag. Both are named by digest, and the
+// Dockerfile names no frontend image and no base image without one.
+func TestTheImageBuildIsPinnedByDigest(t *testing.T) {
+	f, _ := release(t)
+	pinned := regexp.MustCompile(`^(image|generator)=[a-z/-]+:v?[0-9.]+@sha256:[0-9a-f]{64}$`)
+	found := 0
+	for _, s := range f.Jobs["image"].Steps {
+		for action, input := range map[string]string{"docker/setup-buildx-action@": "driver-opts", "docker/build-push-action@": "sbom"} {
+			if !strings.HasPrefix(s.Uses, action) {
+				continue
+			}
+			found++
+			if v, _ := s.With[input].(string); !pinned.MatchString(v) {
+				t.Errorf("%s: %s is %v, want an image with a version and a digest", s.Uses, input, s.With[input])
+			}
+		}
+	}
+	if found != 2 {
+		t.Errorf("the image job has %d of the builder and the build steps, want 2", found)
+	}
+	stages := map[string]bool{"scratch": true}
+	for i, l := range strings.Split(readRepo(t, "Dockerfile"), "\n") {
+		if strings.HasPrefix(l, "# syntax=") {
+			t.Errorf("Dockerfile:%d names a frontend image: the one in BuildKit is enough", i+1)
+		}
+		w := strings.Fields(l)
+		if len(w) < 2 || w[0] != "FROM" {
+			continue
+		}
+		if strings.HasPrefix(w[1], "--") {
+			w = w[1:]
+		}
+		if !stages[w[1]] && !regexp.MustCompile(`@sha256:[0-9a-f]{64}$`).MatchString(w[1]) {
+			t.Errorf("Dockerfile:%d: %s has no digest", i+1, w[1])
+		}
+		stages[w[len(w)-1]] = true
+	}
+}
+
 func TestNoWorkflowTracesShell(t *testing.T) {
 	for name, text := range allWorkflows(t) {
 		for _, bad := range []string{"set -x", "ACTIONS_STEP_DEBUG", "ACTIONS_RUNNER_DEBUG"} {

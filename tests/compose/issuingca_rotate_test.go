@@ -42,7 +42,7 @@ func issuingCARotationsAfterTheLoss(t *testing.T, s stack, r restoreRun, signIn 
 		s.ready("127.0.0.1:9050")
 	}
 	inState := func(args string) string { // a look into the volume from a throwaway container: names and hashes, never the key
-		out, _ := r.sh("docker run --rm -v " + project + "_broker-state:/a alpine:3.22 sh -c '" + args + "' 2>&1")
+		out, _ := r.sh("docker run --rm -v " + project + "_broker-state:/a port49-setup:dev -c '" + args + "' 2>&1")
 		return strings.TrimSpace(out)
 	}
 	logsHave := func(text string) bool { return strings.Contains(s.run("logs", "--no-color", "port49-broker"), text) }

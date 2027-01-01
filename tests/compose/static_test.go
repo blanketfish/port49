@@ -393,11 +393,11 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 // hostFile is a file or directory of the host that a command of the docs writes: the target of a redirect, of install from
 // stdin, or of a directory that a container gets writable.
 // A placeholder is <word> standing alone (after a space, a quote or the line's start, and before a space, a quote or the line's
-// end) or inside a path (after a letter, a digit or a slash, as in local/<name>.tar). Anything else stays a redirect:
+// end) or inside a path or an image's name (after a letter, a digit, a slash or a colon, as in local/<name>.tar). Anything else stays a redirect:
 // sort <in>out.txt, sort <in>./out.txt and cat <<EOF>./key write files.
 var (
 	placeholderAlone  = regexp.MustCompile(`(^|[\s"'])<[A-Za-z][\w-]*>([\s"']|$)`)
-	placeholderInPath = regexp.MustCompile(`([\w/])<[A-Za-z][\w-]*>`)
+	placeholderInPath = regexp.MustCompile(`([\w/:])<[A-Za-z][\w-]*>`)
 )
 
 // unplaceholder replaces each placeholder with X. It runs the standalone rule twice, since one match takes the space that a

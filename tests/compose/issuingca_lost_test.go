@@ -152,7 +152,7 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 
 	// The loss: the CA's files are gone from the volume, and the broker is started again.
 	r.must("stopping the broker", "docker compose stop port49-broker")
-	r.must("losing the CA", "docker run --rm -v "+project+"_broker-state:/a alpine:3.22 rm -f /a/issuing-ca.pem /a/issuing-ca.key /a/issuing-ca-previous.pem /a/issuing-ca-next.pem /a/issuing-ca-next.key")
+	r.must("losing the CA", "docker run --rm -v "+project+"_broker-state:/a --entrypoint rm port49-setup:dev -f /a/issuing-ca.pem /a/issuing-ca.key /a/issuing-ca-previous.pem /a/issuing-ca-next.pem /a/issuing-ca-next.key")
 	r.must("starting the broker", "docker compose start port49-broker")
 	s.ready("127.0.0.1:9050")
 	if status, _, _ := shapetest.TrySignIn(t, idp, brokerDir, "127.0.0.1:8443", "alice@example.com"); status == 200 {

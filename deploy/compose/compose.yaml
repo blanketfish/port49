@@ -17,6 +17,12 @@ x-etcd: &etcd
   image: gcr.io/etcd-development/etcd:v3.6.15@sha256:5ed4e32061aa061f970d6500629213e8579ef17571dcf9789074966acb9afad1
   user: "65532:65532"
   restart: unless-stopped
+  # as port49's own services below: etcd writes only to its data volume. As user 65532 it can't use the capability:
+  # it is for a restore, which runs etcdutl here as root and writes into that volume
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  cap_add: [DAC_OVERRIDE]
+  read_only: true
   networks: [port49]
   depends_on:
     setup: {condition: service_completed_successfully}
@@ -53,6 +59,11 @@ services:
     build: {context: ../.., target: setup}
     command: [/usr/local/bin/setup.sh]
     network_mode: none
+    # root here only gives each file its owner and mode, and reads files of other owners
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    read_only: true
     # the staged copy of both components' etcd keys lives in memory, never in
     # a layer a killed container would leave behind (setup.sh)
     tmpfs: [/etc/port49]
@@ -98,6 +109,11 @@ services:
     # one tag, and `never` keeps `up` from trying to pull it
     pull_policy: never
     command: [/usr/local/bin/etcd-init.sh]
+    # root here reads root's key, and keys of other owners that an operator mounts
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    read_only: true
     networks: [port49]
     volumes: [etcd-root:/etcd-root:ro]
     depends_on:

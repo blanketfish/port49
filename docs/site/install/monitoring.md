@@ -32,7 +32,9 @@ port49d serves its metrics on port 9049, the broker on 9050 and port49-inventory
 
 === "Helm"
 
-    1. Admit only Prometheus and the kubelet to the ports, with a NetworkPolicy of your own. The chart has none.
+    1. Admit only Prometheus and the kubelet to the ports, with a NetworkPolicy of your own. The chart has none. Start from
+       [`network-policy.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/network-policy.yaml): put your own networks in,
+       and apply it. We haven't tested it on a cluster.
     2. If you run the Prometheus Operator, set `prometheusRule.enabled: true` in `values.yaml` and run step 6's command of the
        [Helm guide](helm.md#6-start-port49) with `helm upgrade`. This adds the scrapes and the alert rules, so go on to the check.
     3. Without the operator, add the jobs below to Prometheus.

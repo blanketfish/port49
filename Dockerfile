@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-#
 # port49's container image (plan 7f, Task 1): one peer shape beside systemd
 # and Kubernetes; nothing in port49 requires it (roadmap, "Deployment
 # shapes").
@@ -56,7 +54,8 @@ COPY --from=build /out/port49d /out/port49-broker /out/port49 /out/port49-invent
 # every one after; no fsGroup-like step is needed. Each COPY names the
 # parent and so carries the directory itself with its mode: copying a
 # directory's contents into a new one gives it 0755 on the classic builder.
-# (This file needs BuildKit anyway: the syntax line above, and COPY --chmod.)
+# (This file needs BuildKit anyway: COPY --chmod. It names no # syntax= image,
+# so the build runs the frontend that BuildKit itself has, and fetches none.)
 # Root-owned, so the broker's file check passes (see tests/image).
 COPY --from=build /out/tree/usr/share/port49/ /usr/share/port49/
 COPY --from=build --chown=65532:65532 /out/tree/var/lib/ /var/lib/

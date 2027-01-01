@@ -127,12 +127,13 @@ jobs:
       - name: Install port49
         env:
           PORT49_VERSION: "0.1.0"   # raise it when you upgrade
+          GH_TOKEN: ${{ github.token }}
         run: |
           base="https://github.com/blanketfish/port49/releases/download/v${PORT49_VERSION}"
           cd "$RUNNER_TEMP"
           curl -fsSLO "${base}/port49_${PORT49_VERSION}_linux_amd64.tar.gz"
-          curl -fsSLO "${base}/SHA256SUMS"
-          sha256sum --ignore-missing -c SHA256SUMS
+          gh attestation verify "port49_${PORT49_VERSION}_linux_amd64.tar.gz" --repo blanketfish/port49 \
+            --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref "refs/tags/v${PORT49_VERSION}"
           tar -xzf "port49_${PORT49_VERSION}_linux_amd64.tar.gz" port49
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/port49" --version

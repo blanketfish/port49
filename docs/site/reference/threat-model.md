@@ -217,12 +217,13 @@ What to do about each one is in the last column of [Keys and certificates](../op
 - **Check new host keys.** The first time `port49 ssh` connects to a device, it accepts and saves the device's SSH key. After that, it refuses a changed one.
   To refuse unknown keys too, set `StrictHostKeyChecking yes` in your SSH config and hand out the keys yourself.
 - **Guard write access to etcd like admin access:** it is [close to it](#etcd). Let only your port49 admins read the broker's certificate key for etcd and the
-  key of etcd's `root`.
+  key of etcd's `root`. After a [restore](../operate/servers/restore.md) or a leaked etcd key, reset again the second factors you had reset.
 - **Close etcd's ports.** Let only port49d, the brokers and your backup job reach port 2379, and open port 2380 only between the members. With an etcd of your
   own, also [name the members](../operate/servers/etcd.md#members-port): etcd's user rights don't apply on 2380.
 - **Give etcd a CA of its own.** etcd and the inventory service know port49d, the broker and `root` by the common name in their certificate. Whoever can
   get such a name from that CA has their rights. The [install guide](../install/index.md) makes a CA for this alone.
-- **Close the metrics ports.** They have no login and no TLS. Admit [only Prometheus](../install/monitoring.md).
+- **Close the metrics ports.** They have no login and no TLS. Admit [only Prometheus](../install/monitoring.md), and with Helm the kubelet, whose checks use
+  them too. Start from the chart's `examples/network-policy.yaml`.
 - **Protect the local accounts on the devices.** They work without port49 when it can't answer
   ([where to keep the passwords](../install/device/index.md#break-glass-password)).
 - **Store the logs on another server.** They hold names, devices, addresses and commands. port49 blanks what looks like a password in a command, but
@@ -253,7 +254,8 @@ port49 uses the cryptography of Go's standard library.
   file with GitHub's CLI:
 
     ```sh title="On your computer"
-    gh attestation verify <file> --repo blanketfish/port49
+    gh attestation verify <file> --repo blanketfish/port49 \
+      --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version>
     ```
 
 ## How port49 was tested {#testing}

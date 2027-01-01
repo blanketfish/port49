@@ -791,6 +791,9 @@ func TestEveryShippedPolicyLoads(t *testing.T) {
 				}
 				return nil
 			}
+			if d.Name() == "network-policy.yaml" {
+				return nil // Kubernetes' NetworkPolicy, held by tests/helm
+			}
 			if n := d.Name(); n == "policy.yaml" || strings.HasSuffix(n, "-policy.yaml") ||
 				strings.HasSuffix(filepath.ToSlash(path), "quarantine-sync/fixed.yaml") {
 				files = append(files, path)

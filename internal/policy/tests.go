@@ -150,9 +150,13 @@ func Caveats(platformName string, dialect platform.Dialect, o engine.Outcome) []
 			sessionOnlyLimit(platformName, dialect)))
 	}
 	if len(o.Pipeline) > 0 && !dialect.PipeAuthorized {
-		out = append(out, fmt.Sprintf("%s applies output modifiers itself after port49 authorizes the bare "+
-			"command (pipe_authorized: false; tests/lab/results/L2-*.md), so the device never sends this "+
-			"pipeline and no pipe rule protects it; the control is on the device", platformName))
+		note := fmt.Sprintf("%s never sends port49 a command with its | (pipe_authorized: false). The rules cover the command "+
+			"before the |, and the role's pipe list has no effect. The role's privilege and the device decide what may follow", platformName)
+		if platformName == "arista_eos" {
+			note += ". EOS asks about a filter that runs a program or writes a file, such as grep or redirect, on its own, and " +
+				"port49 refuses it for every role; use | include"
+		}
+		out = append(out, note)
 	}
 	return out
 }

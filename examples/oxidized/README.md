@@ -21,7 +21,7 @@ The backup server must have no other users. Oxidized's web interface listens on 
 
 ## 1. Allow it in the policy
 
-On **your computer**, add the parts of `policy.yaml` to your own policy, and put the name from your certificate in `principal`. The role `config_backup` is for Arista and Cisco, and `config_backup_junos` for Junos. They allow only what a backup needs. Then
+On **your computer**, add the parts of `policy.yaml` to your own policy, and put the name from your certificate in `principal`. It has one role for each platform, with only what a backup needs. On Cisco IOS XE the job can also [write files](https://blanketfish.github.io/port49/latest/operate/policy/roles-scopes-grants/#what-readonly-allows) on the device. Then
 [put the policy in place](https://blanketfish.github.io/port49/latest/operate/policy/put-in-place/).
 
 `port49 policy test` prints `fallback_exposure` for this account. It means that if port49 can't answer, a device may let an open session run more than these commands.

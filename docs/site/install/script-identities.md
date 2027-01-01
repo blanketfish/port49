@@ -116,8 +116,7 @@ subjects:
 ```
 
 Add a grant with a role that only reads ([How to write a policy](../operate/policy/roles-scopes-grants.md)). For a backup job,
-copy [both example roles](../operate/policy/examples.md#a-backup-account-that-can-only-read): `config_backup` for Arista and Cisco, `config_backup_junos` for
-Junos. Then [put the policy in place](../operate/policy/put-in-place.md).
+copy the [example role for each platform](../operate/policy/examples.md#a-backup-account-that-can-only-read). Then [put the policy in place](../operate/policy/put-in-place.md).
 
 ## 4. Check it
 

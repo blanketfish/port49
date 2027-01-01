@@ -119,10 +119,10 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 	// "Rotate it" and "After a leak": the three blocks the rotation test runs, and the table's command for the staged files.
 	rot, _, ok := containerBlocks(t, issuingCAPage, "## Rotate it {#rotate-issuing-ca}")
 	if !ok || len(rot) != 3 || !strings.Contains(rot[0], "rotate-issuing-ca") || !strings.Contains(rot[0], "restart port49-broker") ||
-		!strings.Contains(rot[1], "rotate-issuing-ca") || !strings.Contains(rot[2], "rm /a/issuing-ca-previous.pem") || !strings.Contains(rot[2], "port49_broker-state") {
+		!strings.Contains(rot[1], "rotate-issuing-ca") || !strings.Contains(rot[2], "port49-setup:dev /a/issuing-ca-previous.pem") || !strings.Contains(rot[2], "port49_broker-state") {
 		t.Errorf("the Containers tab of \"Rotate it\" no longer has the three blocks (stage, switch, remove the old CA), found %d:\n%s", len(rot), strings.Join(rot, "\n--\n"))
 	}
-	if !strings.Contains(readText(t, issuingCAPage), "| Containers | On the broker server: `docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |") {
+	if !strings.Contains(readText(t, issuingCAPage), "| Containers | On the broker server: `docker run --rm -v port49_broker-state:/a --entrypoint rm port49-setup:dev -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |") {
 		t.Error("the leak steps' table has no Containers row with the command that removes both staged files")
 	}
 	// The broker certificate page: "With the same CA" has one Containers block, and the openssl command is the page's.

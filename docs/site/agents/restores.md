@@ -30,6 +30,8 @@ re-issued before any broker starts, and port49d starts after the first broker.
 | A revocation of one device session, `--mine`, an OIDC session or a provider's logout | gone. It leaves no mark, so the session is live again until its idle limit | Revoke it again. |
 | An undone revocation | in force again | `port49 revoke --undo` again. |
 | `port49 directory forget` | the old link to the directory entry is back | Run it again. |
+| A reset of a second factor | the old second factor works again | Reset the person again once one broker runs, before port49d starts. |
+| An enrollment | gone, so the person has no second factor, and can enroll one if enrolling is open to them | They enroll again at once. |
 | The issuing CA record | as it was at the snapshot. After a rotation since then, a broker refuses to start and names two fingerprints | [`forget-issuing-ca`](../operate/servers/restore.md#issuing-ca-changed), once every broker holds the CA you want. Put back nothing of a CA that leaked. |
 | A redeemed token | unspent again | The delete in step 3, and the three defences below. |
 

@@ -154,7 +154,7 @@ roles:
 | <a id="roles-reason"></a>`roles.[].reason` | string |  | Why the role exists, for whoever reviews the policy. |
 | <a id="roles-permit"></a>`roles.[].permit` | list of string |  | The commands the role allows, as words: `**` for any number of words, `/regex/`, `@class`. |
 | <a id="roles-deny"></a>`roles.[].deny` | list of string |  | The commands the role refuses. A permit that also matches wins only if it is more specific than every deny. |
-| <a id="roles-pipe-permit"></a>`roles.[].pipe.permit` | list of string |  | What the role allows after a pipe. An empty list allows no pipe. |
+| <a id="roles-pipe-permit"></a>`roles.[].pipe.permit` | list of string |  | What the role allows after a pipe, where the device sends port49 that part. No platform port49 ships does: [use `privilege`](../../operate/policy/roles-scopes-grants.md#what-readonly-allows). |
 | <a id="roles-attributes"></a>`roles.[].attributes` | map of list of string |  | Attributes to add to the reply, for each platform or `all`. |
 | <a id="roles-max_session_age"></a>`roles.[].max_session_age` | string |  | How long a session may last, at least `1m`, or `never`. |
 | <a id="roles-per_login_mfa-accept"></a>`roles.[].per_login_mfa.accept` | list of string |  | Which second factors count at each login with this role, as in [the defaults](#defaults-per_login_mfa-accept). |

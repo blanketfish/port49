@@ -66,6 +66,7 @@ A backup can say `Completed` and still miss a volume. This lists the volumes tha
 Read [the restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md#restore) now. Their order matters:
 
 - A restore brings back access that you revoked since the backup. The steps revoke it again before port49 starts.
+- Second factors that you reset since the backup work again. The steps say when to reset them again.
 - Never restore while port49 is scaled to 0 replicas. The restore never finishes.
 
 We tested one backup and restore on a small, idle test cluster

@@ -93,7 +93,7 @@ If a key changed, check the new one on the device's console first: another machi
 old one:
 
 ```sh title="On your computer"
-ssh-keygen -R leaf1
+ssh-keygen -R leaf1 -f ~/.ssh/known_hosts
 ```
 
 The other refusals are on [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/client/#host-keys).

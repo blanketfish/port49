@@ -242,8 +242,8 @@ Go on only when all three are true:
 
     ```sh title="On the port49d server, in the Compose folder"
     rm local/secrets/encryption.key local/secrets/broker-encryption.key
-    docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b alpine:3.22 \
-      rm /e/secrets/encryption.key /b/secrets/broker-encryption.key
+    docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b --entrypoint rm port49-setup:dev \
+      /e/secrets/encryption.key /b/secrets/broker-encryption.key
     ```
 
 === "Helm"

@@ -1,0 +1,60 @@
+# A pod with a shell and an etcdctl that has root's rights, for the example etcd. The page "etcd is down, full or slow" says
+# when you need it:
+#
+#   kubectl apply -f etcd-root-shell.yaml
+#   kubectl -n port49-etcd wait --for=condition=Ready pod/etcd-root-shell --timeout=2m
+#   kubectl -n port49-etcd exec -it etcd-root-shell -- sh
+#
+# Delete it when you are done: it can change everything in etcd. It ends by itself after an hour.
+#
+# etcd's own image has no shell, so this one gets etcdctl from etcd's release and checks its SHA-256. It needs access to
+# storage.googleapis.com. The sums are those of the release's SHA256SUMS. Not tested on a cluster.
+apiVersion: v1
+kind: Pod
+metadata: {name: etcd-root-shell, namespace: port49-etcd}
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  securityContext: {runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532}
+  containers:
+    - name: shell
+      image: alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f
+      command:
+        - sh
+        - -c
+        - |
+          set -eu
+          v=v3.6.15
+          case "$(uname -m)" in
+            x86_64) a=amd64 sum=b51d86e6bff2168de5ba8cd631c0fe6c785c7a1b32b083079f5677d6b7e2772c ;;
+            aarch64) a=arm64 sum=567d9b8fa9e75b349600d2b64ef9bf6bc6d512cea75a2ce1c39b1b3046131244 ;;
+            *) echo "etcd-root-shell: no etcdctl for $(uname -m)" >&2; exit 1 ;;
+          esac
+          cd /tools
+          wget -q -O etcd.tar.gz "https://storage.googleapis.com/etcd/$v/etcd-$v-linux-$a.tar.gz"
+          echo "$sum  etcd.tar.gz" | sha256sum -c -
+          tar -xzf etcd.tar.gz --strip-components=1 "etcd-$v-linux-$a/etcdctl"
+          rm etcd.tar.gz
+          touch ready
+          exec sleep 3600
+      readinessProbe: {exec: {command: [test, -e, /tools/ready]}, periodSeconds: 2}
+      env:
+        - {name: PATH, value: "/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
+        - {name: ETCDCTL_ENDPOINTS, value: "https://etcd-0.etcd.port49-etcd.svc:2379,https://etcd-1.etcd.port49-etcd.svc:2379,https://etcd-2.etcd.port49-etcd.svc:2379"}
+        - {name: ETCDCTL_CACERT, value: /etcd-root/ca.crt}
+        - {name: ETCDCTL_CERT, value: /etcd-root/tls.crt}
+        - {name: ETCDCTL_KEY, value: /etcd-root/tls.key}
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+        seccompProfile: {type: RuntimeDefault}
+      volumeMounts:
+        - {name: etcd-root, mountPath: /etcd-root, readOnly: true}
+        - {name: tools, mountPath: /tools}
+  volumes:
+    - name: etcd-root
+      secret: {secretName: port49-etcd-root, defaultMode: 0440}
+    - name: tools
+      emptyDir: {}

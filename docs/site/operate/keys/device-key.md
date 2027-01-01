@@ -171,7 +171,7 @@ Keep version 1: 1 device still uses it.
 
         ```sh title="On the port49d server, in the Compose folder"
         rm -f local/keys/tacacs_v1
-        docker run --rm -v port49_port49d-keys:/k alpine:3.22 rm /k/tacacs_v1
+        docker run --rm -v port49_port49d-keys:/k --entrypoint rm port49-setup:dev /k/tacacs_v1
         ```
 
     === "Helm"

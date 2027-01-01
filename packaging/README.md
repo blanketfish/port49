@@ -4,16 +4,14 @@
 `make packages` builds them into `dist/` from a sha256-pinned GoReleaser; it publishes nothing.
 `make packages-check` then runs `tests/packages`, which fails (never skips) when `dist/` is empty.
 
-Status: `make packages` has built the snapshot and `make packages-check` passes on the debs and rpms
-(2026-10-30). The release workflow itself, signing and publishing have not run.
+## After a release
 
-## The first tag
+Check the chart, the image (`oci://ghcr.io/blanketfish/port49:<version>`) and a package as a user does:
 
-Before the first tag (the release workflow has never run) do these once. They need the PyPI trusted publisher
-and the `release` environment set up. After the first tag publishes:
-
-- Pull the chart and the image by digest and check their attestations: `gh attestation verify
-  oci://ghcr.io/blanketfish/charts/port49:<version> --repo blanketfish/port49`.
+```sh title="On your computer"
+gh attestation verify oci://ghcr.io/blanketfish/charts/port49:<version> --repo blanketfish/port49 \
+  --signer-workflow blanketfish/port49/.github/workflows/release.yml --source-ref refs/tags/v<version>
+```
 
 ## The Ansible collection on Galaxy
 

@@ -18,8 +18,8 @@ host. Three files fit together:
   out so that its schedule tries as few nodes as possible with an expired token. A try with a
   spent token cost one authentication, refused `token_spent`, on each of the five platforms ([L49](lab-register.md#l49),
   phase B); how often Oxidized's own schedule still tries is not measured.
-- `policy.yaml` is the port49 policy: a `config_backup` role for Arista and Cisco and a
-  `config_backup_junos` role for Junos. Both confine the Oxidized host to `show` commands; on Junos
+- `policy.yaml` is the port49 policy: a role each for Arista EOS, Cisco IOS XE, Cisco NX-OS
+  and Junos. They confine the Oxidized host to `show` commands; on Junos
   they reach the device at login (see [5a](#5a-what-port49-policy-test-says-about-this-snippet)). A device on another platform gets no grant until
   you add its platform to a scope.
 
@@ -115,16 +115,14 @@ The anchor is the CA that issues the workload certificates (on step-ca, its inte
 Merged as shipped, `port49 policy test` prints the reports below for this user. None fails the run,
 and all are true.
 
-- **`fallback_exposure` on `arista_eos` and `cisco_nxos`.** `config_backup` is at `admin`, which
-  those platforms render as `network-admin`. port49's rules confine the session to the permits in
-  `policy.yaml`. But if port49 stops answering while a session is open, and the device's command
+- **`fallback_exposure` on `arista_eos`.** `config_backup_eos` is at `admin`, which EOS gets as `network-admin`. port49's rules
+  confine the session to the permits in `policy.yaml`. But if port49 stops answering while a session is open, and the device's command
   method list falls back to `local`, the device authorizes that session by its role alone. [L22](lab-register.md#l22)
-  measured that such a session could change the configuration on vEOS and the N9Kv
-  (`tests/lab/results/L22-arista_eos.md`, `L22-cisco_nxos.md`). `admin` is the level spec §2
-  gives a backup account so `show running-config` is reachable. Whether a lower level serves
-  each Oxidized model is unmeasured: [L49](lab-register.md#l49) ran at `admin`. Until it is, the exposure belongs to
-  whoever holds a session opened with this run's tokens. Keep `router.db` and the workload key the Oxidized
-  user's alone, and keep `PORT49_TTL` to one sweep.
+  measured that such a session could change the configuration on vEOS (`tests/lab/results/L22-arista_eos.md`). Keep `router.db` and
+  the workload key the Oxidized user's alone, and keep `PORT49_TTL` to one sweep.
+- **Why each role has its privilege.** EOS and IOS XE refuse `show running-config` at `readonly`, so their roles are at `admin`. The others are at
+  `readonly` ([what it allows](../operate/policy/roles-scopes-grants.md#what-readonly-allows)). [L49](lab-register.md#l49)
+  ran Oxidized itself at `admin` on the three platforms that ask about each command.
 - **`projection` and `projection_netconf_closed` on `juniper_junos`**. port49 sends Junos the rules of `config_backup_junos` at
   login: every `show` command, and nothing else. The reply is 94 bytes, well under the 255 that
   [may lock a user out on Junos hardware](../install/device/juniper-junos.md#junos-reply-size).

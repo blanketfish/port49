@@ -299,12 +299,14 @@ func bringUp(t *testing.T) stack {
 
 	// The directories port49's and etcd's files go in are tmpfiles.d's (the package's postinstall and
 	// tmpfiles-etcd.conf): the smoke makes none of them, and fails if one is not there as shipped.
-	for _, d := range []string{"/etc/port49/etcd", "/etc/port49/broker", "/etc/etcd", "/etc/etcd/pki"} {
-		st, err := sdtest.ParseStat(b.sh("stat -c '%U:%G %a %n' " + d))
+	for _, d := range []struct{ path, mode string }{
+		{"/etc/port49/etcd", "711"}, {"/etc/port49/broker", "711"}, {"/etc/port49/secrets", "711"}, {"/etc/etcd", "755"}, {"/etc/etcd/pki", "755"},
+	} {
+		st, err := sdtest.ParseStat(b.sh("stat -c '%U:%G %a %n' " + d.path))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st[0].Want("root:root", "755"); err != nil {
+		if err := st[0].Want("root:root", d.mode); err != nil {
 			t.Fatalf("tmpfiles.d should have made it: %v", err)
 		}
 	}

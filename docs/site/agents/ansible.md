@@ -136,11 +136,11 @@ inventory name `l66a` minting `lookup('port49.client.token', p49_name)` for `srx
 ### A re-keyed device has two entries
 
 The name (`port49 ssh`, Python, `ansible.builtin.ssh` with the alias) and the address (`network_cli`). Remove
-both with `ssh-keygen -R`:
+both, in the known_hosts file that the error names:
 
 ```sh title="On your computer"
-ssh-keygen -R leaf1
-ssh-keygen -R 10.0.0.11
+ssh-keygen -R leaf1 -f ~/.ssh/known_hosts
+ssh-keygen -R 10.0.0.11 -f ~/.ssh/known_hosts
 ```
 
 ??? info "How we tested this"

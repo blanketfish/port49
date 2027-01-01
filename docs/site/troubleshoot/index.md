@@ -60,6 +60,9 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
     sudo journalctl -u port49-inventory -b -n 100 --no-pager
     ```
 
+    journald's rate limit is set so high for port49d and the broker that it drops no record. journald deletes the oldest lines when it reaches its
+    size limit, `SystemMaxUse` in `/etc/systemd/journald.conf`. To keep them longer, send them to a log server.
+
 === "Containers"
 
     In **the Compose folder**:
