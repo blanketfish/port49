@@ -338,15 +338,17 @@ func (p *Policy) projectOnce(c composition, b engine.Blob, dialect platform.Dial
 		Normalize: b.Normalize, Facts: projection.FactsFor(dialect.CommandProjection),
 		Keywords: setKeywords(p.set, p.WirePlatform(b.Platform))}
 	// The reply is logged whole, in the authorize_session record and the
-	// blob event, so a rule redaction would hide is never sent (spec §5.8).
-	patterns := append(platform.Redactions(p.WirePlatform(b.Platform)), dialect.Redact...)
+	// blob event, so a rule the redaction would hide is never sent (spec §5.8).
+	// "Would hide" is the v0.1.0 list and a site's own plain words: the words
+	// added to the log table since never withhold a rule (spec §8).
+	patterns := append(platform.RuleRedactions(p.WirePlatform(b.Platform)), platform.RuleSite(dialect.Redact)...)
 	in.Redactions = patterns
 	in.Secret = func(rule string) bool {
 		_, hidden := platform.RedactRule(patterns, strings.Fields(rule))
 		return hidden
 	}
 	in.SecretKeyword = func(rule string) string {
-		return platform.HidingKeyword(p.WirePlatform(b.Platform), strings.Fields(rule))
+		return platform.HidingKeyword(p.WirePlatform(b.Platform), strings.Fields(rule), platform.RuleSite(dialect.Redact)...)
 	}
 	// What a refusal or a why quotes of a rule prints each value any rule
 	// hides redacted (spec §5.8; task 12b review I1).

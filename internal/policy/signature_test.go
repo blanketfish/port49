@@ -92,7 +92,7 @@ func bySignature(p *Policy) func(admission.Device) string {
 // the signature. It shares nothing with projectionGroupsBy but
 // deviceFindings, one subject's resolve on one device.
 func perDevice(p *Policy, now time.Time) ([]*projectionGroup, map[string]map[string]bool) {
-	patterns, secrets := p.Redactions(), p.HiddenValues()
+	view := reading{decide: p.ruleRedactions(), show: p.Redactions(), ruleSecrets: p.ruleHiddenValues(), secrets: p.HiddenValues()}
 	var groups []*projectionGroup
 	index := map[string]*projectionGroup{}
 	for _, name := range sortedKeys(p.subs) {
@@ -101,7 +101,7 @@ func perDevice(p *Policy, now time.Time) ([]*projectionGroup, map[string]map[str
 			if !p.dialect(d.Platform).Projected() {
 				continue
 			}
-			for _, f := range p.deviceFindings(name, d, instants, lapsing, patterns, secrets) {
+			for _, f := range p.deviceFindings(name, d, instants, lapsing, view) {
 				g := index[f.key]
 				if g == nil {
 					g = &projectionGroup{kind: f.kind, msg: f.msg, subject: name, platform: d.Platform,

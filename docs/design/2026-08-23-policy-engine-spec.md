@@ -3165,6 +3165,21 @@ Redaction therefore errs toward hiding: some non-secret arguments — `aaa authe
 keyword (`authentication-key`, `area-password`, `domain-password`) counts as its
 abbreviation. The record still carries the command word, so an auditor sees that an `aaa
 authentication` change happened and can read the rest from the device.
+An `after` that begins with `*` is read the other way: by its ending, and whole, with no
+abbreviation taken for it. `after: '*-password'` is every word that ends in `-password`, and
+`after: '*server-key'` is `server-key` and any word that ends in it, so `server` in `ntp server
+10.0.0.1` and `default` in `aaa authorization exec default group port49 local` hide nothing.
+At least three characters follow the `*`. A built-in entry with `*` alone, `*e` or a `*` anywhere else in `after`
+is refused. A policy's `platforms.<name>.redact` may use the form too, and a site's own `*` word hides in the log only: it decides nothing about what a device is sent, as in v0.1.0, where such a word hid nothing. A site's `*` or `a*`, which v0.1.0 loaded, still loads and hides nothing; check-config and port49d's start say so once, by the entry's place in the file.
+**Two lists.** The built-in table has the patterns v0.1.0 shipped, and a `log_only` block with every
+word added since, among them `secret-key`, `key-octet-string`, the endings `*-password`, `*-passphrase`,
+`*-secret`, `*server-key`, `*pem` and `*pkcs12`, and on Junos `privacy-key`, `*community-name`,
+`*trap-group`, `*cak` and the bracketed `[snmp community` of a committed change. The log, the records and
+every message that quotes a rule read both. What decides whether a Junos rule holds a secret and is
+withheld from the device (§8), and what `policy test`, `policy diff` and the projection judge by, is the
+v0.1.0 list and a site's own patterns, so an upgrade of port49 alone changes no one's access: only the
+printed text differs, and a `policy diff` line that prints a rule with a value hidden adds the rule's place
+in its role (`extra, permit 2`). A site's plain words count for both.
 **Three Junos commands are kept whole** (§13, decision 72). `cli` begins `client-secret`, so
 everything after `set cli` and `show cli` is hidden. On `juniper_junos` alone the built-in patterns
 read three commands by whole words, so no abbreviation hides anything in them: `set cli
@@ -4464,7 +4479,9 @@ told apart as its witness:
 - **The narrow shape's bits are the smallest set that reaches its allows**, preferring bits
   that do not enter configuration mode, so a narrow admin grant is not refused for `all`.
 - **A rule whose text carries a value redaction hides is never projected**: the reply is written
-  whole to the `authorize_session` record and the blob event (§5.7, §5.8).
+  whole to the `authorize_session` record and the blob event (§5.7, §5.8). Redaction here means the v0.1.0
+  patterns and the site's own plain `platforms.<name>.redact` words; the `log_only` words (§5.8) hide values in the
+  log and never withhold a rule.
 
 **Junos matches keywords only** (decision 27; `tests/lab/results/L12-juniper_*.md`,
 `L9-juniper_*.md`, both images). A `deny-commands` or `allow-commands` regex is matched against

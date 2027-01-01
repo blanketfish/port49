@@ -91,8 +91,8 @@ defaults.per_login_mfa.applies_to_workloads:
   short: "Which commands hold a secret to hide in the log, as words: `*` for one word, `**` for any number."
   full: "Words that select the command this pattern applies to, `*` for one word and `**` for any number, at most two `**`. No regex or class."
 "platforms.<name>.redact.[].after":
-  short: "Hide everything after this word. Set this or `from`."
-  full: "Remove every word after the first word equal to this one. One word. Give `after` or `from`, not both."
+  short: "Hide everything after this word. `*-password` means every word that ends in `-password`. Set this or `from`."
+  full: "Remove every word after the first word equal to this one. One word. A word that starts with `*` counts only whole and by its ending: `*-password` is every word that ends in `-password`. Give `after` or `from`, not both."
 "platforms.<name>.redact.[].from":
   short: "Hide everything from this position on, counted from `1`. Set this or `after`."
   full: "Remove every word from this position on; the first argument is `1`, and `0` is refused. Give `from` or `after`, not both."
@@ -236,8 +236,8 @@ defaults.per_login_mfa.applies_to_workloads:
   short: "The username the device sees, for a `principal` with no directory. Lowercase, and used by nobody else."
   full: "The username the device sends, for a `principal` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user."
 "subjects.[].enable":
-  short: "What `enable` on a device asks for: `none` (enable is refused), `auto` or `token`."
-  full: "What the enable command on a device takes to give the subject more privilege: `none` (default), `auto` or `token`."
+  short: "What `enable` on a device asks for. `none`: enable is refused. `auto`: a signed-in person can enable with any password. `token`: they need a second token. Set `max_privilege` on the grant too: if no grant sets it, enable reaches level 15."
+  full: "What the enable command on a device takes to give the subject more privilege: `none` (default), `auto` or `token`. `none`: enable is refused. `auto`: a signed-in person can enable with any password. `token`: they need a second token. Set `max_privilege` on the grant too. If no grant sets it, enable reaches level 15."
 "subjects.[].token_ttl":
   short: "How long a token can be used to log in, `30s` to `900s`. Needed on a subject that has a grant."
   full: "How long a device token lives, `30s` to `900s`. Required on a subject a grant names."
@@ -282,8 +282,8 @@ defaults.per_login_mfa.applies_to_workloads:
   short: "Which roles, at least one."
   full: "The roles granted, at least one, each declared and listed once. Two grants with the same subject, scope and roles are refused: merge them."
 "grants.[].max_privilege":
-  short: "The highest privilege level a token from this grant may have. If the roles reach higher, port49 issues no token there."
-  full: "The highest privilege level a token from this grant may have. If several grants apply on a device, the highest limit among them counts. It does not lower a role: if the roles reach above the limit, port49 issues no token there, and usually quarantines the device. At least one platform must give the level a number, with a `priv-lvl` or in `ceiling_levels`."
+  short: "The highest privilege level a token from this grant may have. If the roles reach higher, port49 issues no token there. If no grant sets it, there is no limit."
+  full: "The highest privilege level a token from this grant may have. If no grant sets it, there is no limit. If several grants apply on a device, the highest limit among them counts. It does not lower a role: if the roles reach above the limit, port49 issues no token there, and usually quarantines the device. At least one platform must give the level a number, with a `priv-lvl` or in `ceiling_levels`."
 "grants.[].expires":
   short: "When the grant ends: `2026-12-01` (the start of that day, UTC) or an RFC 3339 time."
   full: "When the grant stops matching: a date (`2026-12-01`, the start of that day, UTC) or an RFC 3339 time."

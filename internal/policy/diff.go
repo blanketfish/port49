@@ -102,19 +102,30 @@ type ProjectionChange struct {
 // port49, moved.
 func projectionChange(was, is *projection.Result, patterns []platform.Redaction, secrets []string) (ProjectionChange,
 	bool) {
+	pc, ok, _ := projectionChangeBy(was, is, patterns, patterns, secrets, secrets)
+	return pc, ok
+}
+
+// projectionChangeBy is projectionChange where the change is judged by the
+// v0.1.0 patterns and the values they hide (decide, ruleSecrets) and printed by
+// the log's (show, secrets), so that a word added to the log table changes no
+// result. The third result is the judged text of the change, for a key.
+func projectionChangeBy(was, is *projection.Result, decide, show []platform.Redaction, ruleSecrets,
+	secrets []string) (ProjectionChange, bool, string) {
 	var pc ProjectionChange
-	var oldNarrower, oldUnreached []string
+	var oldNarrower, oldUnreached, narrower, unreached []string
 	if was != nil {
 		pc.OldShape, pc.OldBits, pc.OldTemplate = was.Shape, was.Bits, was.Template
-		oldNarrower, oldUnreached = shortfall(*was, patterns, secrets)
+		oldNarrower, oldUnreached = shortfall(*was, decide, ruleSecrets)
 	}
 	if is != nil {
 		pc.NewShape, pc.NewBits, pc.NewTemplate = is.Shape, is.Bits, is.Template
-		pc.Narrower, pc.Unreached = shortfall(*is, patterns, secrets)
+		narrower, unreached = shortfall(*is, decide, ruleSecrets)
+		pc.Narrower, pc.Unreached = shortfall(*is, show, secrets)
 	}
-	return pc, pc.OldShape != pc.NewShape || !slices.Equal(pc.OldBits, pc.NewBits) ||
-		pc.OldTemplate != pc.NewTemplate || !slices.Equal(oldNarrower, pc.Narrower) ||
-		!slices.Equal(oldUnreached, pc.Unreached)
+	changed := pc.OldShape != pc.NewShape || !slices.Equal(pc.OldBits, pc.NewBits) ||
+		pc.OldTemplate != pc.NewTemplate || !slices.Equal(oldNarrower, narrower) || !slices.Equal(oldUnreached, unreached)
+	return pc, changed, strings.Join(narrower, "\n") + "\x00" + strings.Join(unreached, "\n")
 }
 
 // AdapterChange is one key of one platform's adapter that the two versions
@@ -516,7 +527,9 @@ func compareWith(before, after *Policy, now time.Time, src sideSource) Diff {
 	slices.SortFunc(instants, func(a, b time.Time) int { return a.Compare(b) })
 	c := comparison{before: before, after: after, sides: src, acks: after.expansionAcks(before, instants), seen: map[string]bool{},
 		usedAcks: map[Acknowledgment]bool{}, secrets: append(before.HiddenValues(), after.HiddenValues()...),
-		patterns: slices.Concat(before.Redactions(), after.Redactions())}
+		ruleSecrets: append(before.ruleHiddenValues(), after.ruleHiddenValues()...),
+		patterns:    slices.Concat(before.Redactions(), after.Redactions()),
+		decide:      slices.Concat(before.ruleRedactions(), after.ruleRedactions())}
 	for k := range after.sessionAcks(before, instants) {
 		c.acks[k] = true
 	}
@@ -667,9 +680,11 @@ type comparison struct {
 	secrets []string
 	src     map[string][]string
 	// patterns are both versions' redactions, which a projection change's
-	// rules print through.
-	patterns []platform.Redaction
-	d        Diff
+	// rules print through; decide and ruleSecrets are the v0.1.0 patterns
+	// and the values they hide, which settle whether it changed.
+	patterns, decide []platform.Redaction
+	ruleSecrets      []string
+	d                Diff
 }
 
 func (c *comparison) once(parts ...string) bool {
@@ -844,9 +859,9 @@ func (c *comparison) group(subject string, devices []string, was, is side, at ti
 	if was.age != is.age {
 		c.ceiling(subject, devices, at, was.age, is.age)
 	}
-	if pc, ok := projectionChange(wr.Projection, ir.Projection, c.patterns, c.secrets); ok && c.once("projection",
-		subject, on, pc.OldShape, pc.NewShape, strings.Join(pc.OldBits, " "), strings.Join(pc.NewBits, " "),
-		pc.OldTemplate, pc.NewTemplate, strings.Join(pc.Narrower, "\n"), strings.Join(pc.Unreached, "\n")) {
+	if pc, ok, judged := projectionChangeBy(wr.Projection, ir.Projection, c.decide, c.patterns, c.ruleSecrets,
+		c.secrets); ok && c.once("projection", subject, on, pc.OldShape, pc.NewShape, strings.Join(pc.OldBits, " "),
+		strings.Join(pc.NewBits, " "), pc.OldTemplate, pc.NewTemplate, judged) {
 		pc.Subject, pc.Devices, pc.At = subject, devices, at
 		c.d.Projections = append(c.d.Projections, pc)
 	}

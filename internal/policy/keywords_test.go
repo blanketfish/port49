@@ -271,7 +271,7 @@ func TestAnArgumentAllowWarningNeverPrintsASecret(t *testing.T) {
 	}
 
 	// The message redacts the rule it quotes itself, whatever reached it.
-	msg := unsentMessage(projection.Unsent{Rule: engine.Rule{Verdict: engine.Permit, Rule: secret, Role: "r"},
+	msg := p.unsentMessage(projection.Unsent{Rule: engine.Rule{Verdict: engine.Permit, Rule: secret, Role: "r"},
 		Why: "w"}, p.Redactions(), nil)
 	if strings.Contains(msg, "HUNTER2") || !strings.Contains(msg, platform.Redacted) {
 		t.Errorf("%s", msg)

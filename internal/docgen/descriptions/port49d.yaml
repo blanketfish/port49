@@ -767,7 +767,7 @@ stores.directory.etcd.health.open_after:
   short: "After this many good checks in a row port49d opens them again, `1` to `60`. Only in `port49d.yaml`."
   full: &st_h_open "port49d.yaml only: consecutive passing checks after which the listeners open again. Default `3`; `1` to `60`."
 stores.directory.etcd.context_cache.ttl:
-  short: "How long port49d may answer from its own copy of a session, `100ms` to `1m`. A revocation can take this much longer to reach the session. Without the block, port49d asks the store every time. Only in `port49d.yaml`."
+  short: "How long port49d may answer from its own copy of a session, `100ms` to `1m`. A revocation can take this much longer to reach the session. While the store doesn't answer, port49d uses older copies until it closes its listeners. Without the block, port49d asks the store every time. Only in `port49d.yaml`."
   full: &st_cc_ttl "port49d.yaml only (refused in `port49-broker.yaml`): how long port49d may answer from its own copy of a login context before it reads the store again. A revocation can take this much longer to reach a session. While the store does not answer, port49d also uses older copies, until it closes its listeners. Required when the block is present; `100ms` to `1m`. Leave the block out and port49d reads the store every time."
 stores.directory.etcd.context_cache.max_entries:
   short: "The most sessions in that copy, `1` to `1048576`. Only in `port49d.yaml`."

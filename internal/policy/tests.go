@@ -62,11 +62,22 @@ func (p *Policy) splitNotes(line, platformName string) []string {
 		return nil
 	}
 	words := strings.Fields(line)
-	secrets := append(platform.HiddenValues(p.Redactions(), words), p.HiddenValues()...)
+	ruleSecrets := append(platform.HiddenValues(p.ruleRedactions(), words), p.ruleHiddenValues()...)
+	logSecrets := append(platform.HiddenValues(p.Redactions(), words), p.HiddenValues()...)
+	withheld := false
 	for _, w := range words {
-		if _, _, ok := engine.SplitName(w); ok && hidden(secrets, w) {
-			return nil
+		if _, _, ok := engine.SplitName(w); ok {
+			if hidden(ruleSecrets, w) {
+				return nil
+			}
+			withheld = withheld || hidden(logSecrets, w)
 		}
+	}
+	if withheld {
+		// Only the log's list hides the word: the note stays, without the words.
+		return []string{fmt.Sprintf("%s splits an interface name from its index, so this was evaluated as IOS-XE sends "+
+			"an interface name (tests/lab/results/L21-cisco_iosxe.md); a word here that is not an interface name "+
+			"reaches the device whole, and may be decided otherwise", platformName)}
 	}
 	return []string{fmt.Sprintf("%s splits an interface name from its index, so this was evaluated as IOS-XE sends "+
 		"an interface name (tests/lab/results/L21-cisco_iosxe.md): %s; a word here that is not an interface name "+

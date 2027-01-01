@@ -19,19 +19,19 @@ func TestBuiltInRedactionsLoad(t *testing.T) {
 	if _, err := LoadRedactions(platforms.Redact); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(Redactions("arista_eos"), Redactions("meinberg_lantime")) || len(Redactions("")) == 0 {
+	if !reflect.DeepEqual(RuleRedactions("cisco_iosxe"), RuleRedactions("meinberg_lantime")) || len(RuleRedactions("")) == 0 {
 		t.Fatal("a platform with no list of its own takes the default")
 	}
-	junos, all := Redactions("juniper_junos"), Redactions("arista_eos")
+	junos, all := RuleRedactions("juniper_junos"), RuleRedactions("cisco_iosxe")
 	same := func(a, b Redaction) bool {
 		return slices.Equal(a.Match, b.Match) && a.After == b.After && a.From == b.From
 	}
 	if len(junos) <= len(all) || !slices.EqualFunc(junos[:len(all)], all, same) {
 		t.Fatalf("junos has the default list and its own after it: %+v", junos)
 	}
-	list := Redactions("arista_eos")
+	list := Redactions("cisco_iosxe")
 	list[0].After = "changed"
-	if Redactions("arista_eos")[0].After == "changed" {
+	if Redactions("cisco_iosxe")[0].After == "changed" {
 		t.Fatal("Redactions must return a copy")
 	}
 }

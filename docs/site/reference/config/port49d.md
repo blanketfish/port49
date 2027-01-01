@@ -523,7 +523,7 @@ stores:
 | <a id="stores-directory-etcd-health-interval"></a>`stores.directory.etcd.health.interval` | duration | `1s` | How often port49d checks the store, `200ms` to `10s`. Only in `port49d.yaml`. |
 | <a id="stores-directory-etcd-health-close_after"></a>`stores.directory.etcd.health.close_after` | integer | `5` | After this many failed checks in a row port49d closes its listeners, so devices use their local login, `2` to `60`. Only in `port49d.yaml`. |
 | <a id="stores-directory-etcd-health-open_after"></a>`stores.directory.etcd.health.open_after` | integer | `3` | After this many good checks in a row port49d opens them again, `1` to `60`. Only in `port49d.yaml`. |
-| <a id="stores-directory-etcd-context_cache-ttl"></a>`stores.directory.etcd.context_cache.ttl` | duration |  | How long port49d may answer from its own copy of a session, `100ms` to `1m`. A revocation can take this much longer to reach the session. Without the block, port49d asks the store every time. Only in `port49d.yaml`. |
+| <a id="stores-directory-etcd-context_cache-ttl"></a>`stores.directory.etcd.context_cache.ttl` | duration |  | How long port49d may answer from its own copy of a session, `100ms` to `1m`. A revocation can take this much longer to reach the session. While the store doesn't answer, port49d uses older copies until it closes its listeners. Without the block, port49d asks the store every time. Only in `port49d.yaml`. |
 | <a id="stores-directory-etcd-context_cache-max_entries"></a>`stores.directory.etcd.context_cache.max_entries` | integer | `65536` | The most sessions in that copy, `1` to `1048576`. Only in `port49d.yaml`. |
 
 ## `stores.session`

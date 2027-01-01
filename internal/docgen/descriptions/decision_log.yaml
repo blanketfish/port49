@@ -136,7 +136,7 @@ session.priv_lvl:
   full: "On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at."
 session.held_priv_lvl: "The privilege level the session had when the request arrived. On `authorize_session` and `authorize_command` records where port49 found the session, denials included. Compare it with `session.priv_lvl`, the level the device asked at."
 request.service: "The `service` attribute of the request. Recorded on every `authorize_session` and `authorize_command` record, denials included. port49 only checks that the platform uses this service."
-request.raw: "The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` first, and `request.redacted` says so."
+request.raw: "The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` first, and `request.redacted` says so. A site can add its own words with [`platforms.<name>.redact`](config/policy.md#platforms-name-redact-match)."
 request.vector:
   short: "The command, as a list of words."
   full: "The request's command as a list of words."

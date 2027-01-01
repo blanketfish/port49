@@ -77,7 +77,8 @@ func enumKeys() []enumKey {
 			loads: func(t *testing.T, v string) bool {
 				return policyBody(t, "scopes:\n  - {name: s, match: {site: x}, on_missing: "+v+"}\n")
 			}},
-		{file: "policy.yaml", key: "subjects.[].enable", accept: []string{"none", "auto", "token"}, loads: enable},
+		{file: "policy.yaml", key: "subjects.[].enable", accept: []string{"none", "auto", "token"}, loads: enable,
+			others: []string{"max_privilege"}},
 		{file: "policy.yaml", key: "tests.[].expect", accept: []string{"permit", "deny"},
 			loads: func(t *testing.T, v string) bool {
 				return policyBody(t, "subjects:\n  - {name: a, group: g}\ntests:\n  - {subject: a, device: d, command: show version, expect: "+v+"}\n")

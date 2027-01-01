@@ -375,6 +375,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "     note: %s\n", c)
 		}
 	}
+	enableLimitNotes(stdout, p, now)
 	fmt.Fprintf(stdout, "%d tests, %d failed; %d shadowed denies, %d unacknowledged; %d quarantined, %d "+
 		"projection refusals\n", len(results), failed, len(shadows), unacknowledged, quarantined, refused)
 	if admissionFails+keyFaults > 0 {
@@ -743,11 +744,11 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		if !c.New.Permit {
 			narrow++
 			fmt.Fprintf(stdout, "narrows: %s: %s was permitted by %s (%s), now %s\n", on, out.command(c),
-				out.quote(c.Old.Decided.Rule), c.Old.Decided.Role, c.New.Reason)
+				out.quote(c.Old.Decided.Rule), roleAt(before, out, "permit", c.Old.Decided), c.New.Reason)
 			continue
 		}
 		widen++
-		permitted := fmt.Sprintf("now permitted by %s (%s)", out.quote(c.New.Decided.Rule), c.New.Decided.Role)
+		permitted := fmt.Sprintf("now permitted by %s (%s)", out.quote(c.New.Decided.Rule), roleAt(after, out, "permit", c.New.Decided))
 		if !c.Gated {
 			fmt.Fprintf(stdout, "widens: %s: %s was %s, %s\n", on, out.command(c), c.Old.Reason, permitted)
 			continue
@@ -766,7 +767,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			was = fmt.Sprintf("refused at pipeline stage %d (pipe_stage_denied)", c.Old.Stage)
 			permitted = "now permitted by the role's pipe entry " + out.quote(c.PipeEntry)
 		default:
-			was = fmt.Sprintf("denied by %s (%s)", out.quote(c.Old.Deny.Rule), c.Old.Deny.Role)
+			was = fmt.Sprintf("denied by %s (%s)", out.quote(c.Old.Deny.Rule), roleAt(before, out, "deny", c.Old.Deny))
 		}
 		fmt.Fprintf(stdout, "%s: %s: %s was %s, %s\n", label, on, out.command(c), was, permitted)
 	}

@@ -102,7 +102,7 @@ type Input struct {
 	// redaction hides: the reply is logged whole, so such a rule is never
 	// sent (spec §5.8).
 	Secret func(rule string) bool
-	// SecretKeyword is the word of port49's own list that makes Secret hold for
+	// SecretKeyword is the word, from the v0.1.0 list or a site's own, that makes Secret hold for
 	// a rule, or "" where no one word does. It never comes from the rule, so a
 	// message may print it.
 	SecretKeyword func(rule string) string
@@ -1485,6 +1485,10 @@ func (g generator) attributes(res *Result) error {
 	return nil
 }
 
+// fallbackRedactions are the patterns a projection judges by where its input
+// names none: the v0.1.0 list, as the rule's own judgement is (spec §8).
+func fallbackRedactions(name string) []platform.Redaction { return platform.RuleRedactions(name) }
+
 // rendered registers the command attributes as the printer shows them (issue
 // 17, platform.Rendered): a deny-commands or allow-commands this projection
 // wrote, whose every word the printer would hide is a deny word it proved.
@@ -1493,7 +1497,7 @@ func (g generator) attributes(res *Result) error {
 func (g generator) rendered(res *Result, attrs ...string) {
 	rules := g.in.Redactions
 	if rules == nil {
-		rules = platform.Redactions(g.in.Platform)
+		rules = fallbackRedactions(g.in.Platform)
 	}
 	var proven []string
 	for _, d := range res.Denies {

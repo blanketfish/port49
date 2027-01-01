@@ -110,12 +110,12 @@ func TestAVariantIsRedactedAsItsBase(t *testing.T) {
 	// log (spec §5.8).
 	const hash = "$6$Vq9rT2xK$Zm8pL0wQyS3cN5vB7aHjE1uO4iR6tY"
 	for _, line := range []string{
-		"set system root-authentication encrypted-password " + hash,
-		"SET SYSTEM ROOT-AUTHENTICATION ENCRYPTED-PASSWORD " + hash,
 		"set system root-authentication encrypted-pass " + hash,
+		"SET SYSTEM ROOT-AUTHENTICATION ENCRYPTED-PASS " + hash,
 		"set system root-authentication plain-text-password-value " + hash,
-		"set snmp v3 usm local-engine user u authentication-sha256 authentication-password " + hash,
-		"set snmp v3 usm local-engine user u privacy-aes128 privacy-password " + hash,
+		"SET SYSTEM ROOT-AUTHENTICATION PLAIN-TEXT-PASSWORD-VALUE " + hash,
+		"set system root-authentication plain-text-pass " + hash,
+		"set snmp v3 usm local-engine user u privacy-aes128 privacy-key " + hash,
 	} {
 		raw := []string{"task_id=1", "service=shell", "cmd=" + line}
 		if _, hidden := platform.Redact(platform.Redactions("srx_variant"), []string{line}); hidden {
