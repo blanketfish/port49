@@ -147,6 +147,9 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "unchanged: the same inventory, respelled; bundle %s stays in force\n", old.Bundle)
 			return 0
 		}
+		if note := invcompare.Notes(old, new, now); note != "" {
+			fmt.Fprintln(stdout, note)
+		}
 		fmt.Fprintf(stdout, "ok: port49d would take the new inventory (inventory.max_removed_percent %d%%)\n", bound)
 		return 0
 	}

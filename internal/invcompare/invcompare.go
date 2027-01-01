@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -16,13 +17,14 @@ import (
 )
 
 // Check is what port49d's reload of the inventory alone refuses: too many devices taken out of
-// service (bundle.Check), and more changed keys, transports or addresses than the limit allows,
-// unless inventory.approve_changes names exactly this change. nil means port49d would take new.
+// service (bundle.Check), and more changed keys, transports or addresses that stop logins than the limit allows,
+// unless inventory.approve_changes names exactly this change. A device that loses an address, or gets another first one, and keeps
+// an address, goes on working: Notes says it. nil means port49d would take new.
 func Check(old, new *policy.Policy, l config.InventoryLimits, now time.Time) error {
 	if err := bundle.Check(old, new, l.MaxRemovedPercent, now); err != nil {
 		return err
 	}
-	changes := bundle.ConnectionChanges(old, new, now)
+	changes, _ := bundle.Stopping(bundle.ConnectionChanges(old, new, now))
 	id := bundle.ChangeID(changes)
 	if len(changes) <= l.MaxConnectionChanges || id == l.ApproveChanges {
 		return nil
@@ -30,6 +32,25 @@ func Check(old, new *policy.Policy, l config.InventoryLimits, now time.Time) err
 	return fmt.Errorf("%s; those devices can't log in until each one is changed too; if that is planned, set "+
 		"inventory.approve_changes: %s in port49d.yaml and send SIGHUP, and port49d takes exactly this change",
 		bundle.TooManyConnectionChanges(changes, l.MaxConnectionChanges), id)
+}
+
+// Notes is the line for the devices of new that lose an address, or get another first one, and keep an address: their logins go on, and
+// the person who edited the file checks them. "" if there are none.
+func Notes(old, new *policy.Policy, now time.Time) string {
+	_, others := bundle.Stopping(bundle.ConnectionChanges(old, new, now))
+	if len(others) == 0 {
+		return ""
+	}
+	names := make([]string, 0, 3)
+	for _, c := range others[:min(len(others), 3)] {
+		names = append(names, c.Device)
+	}
+	more := ""
+	if len(others) > len(names) {
+		more = fmt.Sprintf(" and %d more", len(others)-len(names))
+	}
+	return fmt.Sprintf("check: %s with a lost address or another first one: %s%s. Each keeps an address, so its logins go on; "+
+		"`port49 ssh` connects to the first one", bundle.DeviceCount(len(others)), strings.Join(names, ", "), more)
 }
 
 // Service is the part of the inventory client that Fetch asks.

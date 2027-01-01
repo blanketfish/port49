@@ -329,7 +329,7 @@ port49_inventory_sync_refused:
   do: "[Find the reason and its fix](../troubleshoot/sync-fails.md). Most often you correct the data in your source of truth."
 port49_inventory_changes_held:
   family: inventory
-  short: "Devices wait for approval: many were removed at once, or would get another TACACS+ key, address or transport. port49 keeps them as they were, also a stolen one."
+  short: "Devices wait for approval after a change in NetBox or Nautobot that was over a limit. port49 keeps them as they were, also a stolen one."
   do: "List them with `port49-inventory sync --dry-run` on its host. [Approve them or undo the edit](../operate/devices/held-changes.md#held-changes)."
 port49_inventory_held_address_claimed:
   family: inventory

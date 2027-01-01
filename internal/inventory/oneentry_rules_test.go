@@ -76,7 +76,7 @@ func TestADeviceFromAnotherSourcePassesOnlyWithTheSameAddressList(t *testing.T) 
 			if got := len(res.HeldRemovals) == 1 && res.HeldRemovals[0].Device == "spine-01"; got != c.waits {
 				t.Fatalf("waits %v, want %v: %+v\n%s", got, c.waits, res.HeldRemovals, rig.out)
 			}
-			if !c.waits && !slices.Equal(devicesByName(rig.s.Current().Inv)["spine-01"].Addresses, moved.Addresses) {
+			if !c.waits && bundle.AddressList(devicesByName(rig.s.Current().Inv)["spine-01"].Addresses) != bundle.AddressList(moved.Addresses) {
 				t.Errorf("it passed, so its record is in force: %+v", devicesByName(rig.s.Current().Inv)["spine-01"])
 			}
 		})
@@ -248,7 +248,7 @@ func TestEightThousandDevicesThatLoseAnAttributeAreJudgedQuickly(t *testing.T) {
 		prevInv.Devices = append(prevInv.Devices, d)
 		d.Attributes = map[string]string{}
 		nextInv.Devices = append(nextInv.Devices, d)
-		fresh = append(fresh, deviceAttrs{d.Name, d.Attributes})
+		fresh = append(fresh, deviceAttrs{d.Name, d.Attributes, d.Platform})
 		names[i] = d.Name
 	}
 	prevPol, err := bundle.Parse([]byte(siteSyncPolicy), prevInv, policy.Env{})

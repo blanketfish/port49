@@ -838,6 +838,9 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 			Duplicates: duplicateLines(dups), refusedBy: sourcesOf(dups)})
 	}
 	for _, k := range kept {
+		// The signed list has each device's addresses sorted, so that is the order port49d and the broker get, whatever a source
+		// writes: the first address is the lowest one.
+		k.d.Addresses = slices.SortedFunc(slices.Values(k.d.Addresses), netip.Addr.Compare)
 		owner[k.d.Name] = k.src
 		all = append(all, k.d)
 		if k.out {
@@ -859,6 +862,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return held(Result{Outcome: OutcomeFailed, Reason: "policy_file " + s.PolicyFile + ": " + oneLine(err)})
 	}
 	var prevPol *policy.Policy
+	s.loadChanges(s.Now())
 	if prev != nil {
 		// The bundle published, judged under the policy the service holds
 		// now: what the sources changed, not what the policy did.
@@ -867,6 +871,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				s.PolicyFile + ": " + oneLine(err)})
 		}
 	}
+
 	// Judged on what the sources say, before anything is held back: a list that names no device, or that the policy admits none of,
 	// is never published, and no approval changes that.
 	if err := refuseOutright(next, s.PolicyFile); err != nil {
@@ -874,9 +879,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	}
 	fresh := make([]deviceAttrs, len(inv.Devices)) // as the sources gave it, before devices are held
 	for i, d := range inv.Devices {
-		fresh[i] = deviceAttrs{d.Name, d.Attributes}
+		fresh[i] = deviceAttrs{d.Name, d.Attributes, d.Platform}
 	}
-	s.loadChanges(s.Now())
 	present := map[string]bool{}
 	for name := range owner {
 		present[name] = true

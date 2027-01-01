@@ -964,7 +964,7 @@ port49_inventory_sync_refused == 1
 
 ### port49_inventory_changes_held {#port49_inventory_changes_held}
 
-**ticket**, after 10m. Devices wait for approval: many were removed at once, or would get another TACACS+ key, address or transport. port49 keeps them as they were, also a stolen one.
+**ticket**, after 10m. Devices wait for approval after a change in NetBox or Nautobot that was over a limit. port49 keeps them as they were, also a stolen one.
 
 **Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve them or undo the edit](../operate/devices/held-changes.md#held-changes).
 

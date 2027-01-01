@@ -5,8 +5,7 @@ description: "What your policy can use from NetBox or Nautobot, which devices po
 
 # What the sync reads
 
-Most networks need no setting here. Add one when your policy needs something port49 doesn't read, when a platform has another name, or when
-you log in to virtual routers and firewalls.
+Most networks need no setting here. Add one when your policy needs something port49 doesn't read, a platform has another name, or you log in to virtual routers and firewalls.
 
 ## What your policy can use {#custom-fields}
 
@@ -28,6 +27,8 @@ port49 also reads the primary IP, the address the device connects from. If a dev
 [`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). For a device behind NAT, see
 [every case](../../agents/inventory.md#nat). Moving devices to TLS has [a field of its own](../../operate/devices/move-to-tls.md#synced-transport). TACACS+ keys are never read:
 set them in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-name).
+
+[Another first address is a change.](../../operate/devices/held-changes.md)
 
 ## Where the settings are {#where}
 

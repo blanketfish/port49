@@ -45,11 +45,11 @@ func TestInventorySyncShowsAndApprovesHeldChanges(t *testing.T) {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	if code, out := sync("--approve", res.HeldID, "--device", "leaf-02"); code != 0 || !strings.Contains(out, "Approved: 1 device") ||
-		!strings.Contains(out, "changed  leaf-02: tls") || !strings.Contains(out, "port49 holds back every such change") {
+		!strings.Contains(out, "changed  leaf-02\n") || !strings.Contains(out, "port49 holds back every such change") {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	// The same list again: leaf-02 is done, leaf-01 is still as it was shown.
-	if code, out := sync("--approve", res.HeldID); code != 0 || !strings.Contains(out, "changed  leaf-01: tls") {
+	if code, out := sync("--approve", res.HeldID); code != 0 || !strings.Contains(out, "changed  leaf-01\n") {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	if code, out := sync("--approve", res.HeldID); code != 0 || out != "nothing on this list waits any more\n" {
@@ -85,5 +85,5 @@ func TestInventorySyncNamesWhoHasAHeldAddress(t *testing.T) {
 	if out := sync(1, []string{"--approve", id, "--device", "leaf-01"}, "leaf-01 stays held", "Approve it together with leaf-02"); strings.Contains(out, "nothing on this list") {
 		t.Errorf("%s", out)
 	}
-	sync(0, []string{"--approve", id}, "Approved: 2 devices", "changed  leaf-01: address 10.0.0.1 → 10.0.0.2")
+	sync(0, []string{"--approve", id}, "Approved: 2 devices", "changed  leaf-01", "can't log in after you approve")
 }

@@ -124,7 +124,7 @@ If many devices disappear from your source of truth, or would get another TACACS
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--approve` | `ID` | The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. After a change, change the device right away, because its logins fail until it matches. |
+| `--approve` | `ID` | The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. A device that sends from an address it loses, or has another key or transport, can't log in until you change it. |
 | `--config` | `FILE` | The service's config file. Only state_dir is read from it. Default: /etc/port49-inventory/port49-inventory.yaml. |
 | `--device` | `NAME` | With --approve: approve only this device. Give the flag again for each further device. A stolen device goes out at once this way. |
 | `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. It reads port49-inventory.yaml again: if you edited it, or a secret it names, since the service started, it shows what the edited file would do after a restart, and says so. |

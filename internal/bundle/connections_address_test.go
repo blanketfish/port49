@@ -20,16 +20,28 @@ func addrs(list string) []netip.Addr {
 
 func TestMovedAddress(t *testing.T) {
 	for name, c := range map[string]struct{ old, new, from, to string }{
-		"the same in another order": {"10.0.0.1 10.0.0.2", "10.0.0.2 10.0.0.1", "", ""},
-		"one more":                  {"10.0.0.1", "10.0.0.1 10.0.0.2", "", ""},
-		"one of two":                {"10.0.0.1 10.0.0.2", "10.0.0.2", "", ""},
-		"another":                   {"10.0.0.1", "10.0.0.2", "10.0.0.1", "10.0.0.2"},
-		"two others, sorted":        {"10.0.0.10 10.0.0.9", "10.1.0.10 10.1.0.9", "10.0.0.9, 10.0.0.10", "10.1.0.9, 10.1.0.10"},
-		"IPv4 only":                 {"10.0.0.1 fd00::1", "10.0.0.2 fd00::1", "10.0.0.1", "10.0.0.2"},
-		"IPv6 gone":                 {"10.0.0.1 fd00::1", "10.0.0.1", "fd00::1", ""},
-		"a family more":             {"10.0.0.1", "10.0.0.1 fd00::1", "", ""},
-		"a first address":           {"", "10.0.0.1", "", ""},
-		"none left":                 {"10.0.0.1", "", "", ""}, // max_removed_percent counts it
+		"the same in another order":    {"10.0.0.1 10.0.0.2", "10.0.0.2 10.0.0.1", "", ""},
+		"another order, one added":     {"10.0.0.1 10.0.0.2", "10.0.0.2 10.0.0.1 10.0.0.3", "", ""},
+		"a higher one written first":   {"10.0.0.7", "10.9.0.7 10.0.0.7", "", ""},
+		"the same first, others moved": {"10.0.0.1 10.0.0.2 10.0.0.3", "10.0.0.1 10.0.0.3 10.0.0.2", "", ""},
+		"one more":                     {"10.0.0.1", "10.0.0.1 10.0.0.2", "", ""},
+		"one of two":                   {"10.0.0.1 10.0.0.2", "10.0.0.2", "10.0.0.1, 10.0.0.2", "10.0.0.2"},
+		"the second of two":            {"10.0.0.1 10.0.0.2", "10.0.0.1", "10.0.0.1, 10.0.0.2", "10.0.0.1"},
+		"a lower one added":            {"10.50.0.7", "10.0.9.7 10.50.0.7", "10.50.0.7", "10.0.9.7, 10.50.0.7"},
+		"a higher one added":           {"10.0.0.7", "10.0.0.7 10.99.0.7", "", ""},
+		"another loopback":             {"10.0.0.7 10.60.0.7", "10.0.0.7 10.60.1.7", "10.0.0.7, 10.60.0.7", "10.0.0.7, 10.60.1.7"},
+		"IPv4 added to IPv6 alone":     {"fd00::7", "10.0.0.7 fd00::7", "", "10.0.0.7"},
+		"IPv6 added to IPv4":           {"10.0.0.7", "10.0.0.7 fd00::7", "", ""},
+		"IPv4 replaced by IPv6":        {"10.0.0.7 fd00::7", "fd00::7", "10.0.0.7, fd00::7", "fd00::7"},
+		"a link less":                  {"10.0.0.7 10.1.0.1 10.1.0.3", "10.0.0.7 10.1.0.1", "10.0.0.7, 10.1.0.1, 10.1.0.3", "10.0.0.7, 10.1.0.1"},
+		"a link more, sorting last":    {"10.0.0.7 10.1.0.1", "10.0.0.7 10.1.0.1 10.1.0.3", "", ""},
+		"another":                      {"10.0.0.1", "10.0.0.2", "10.0.0.1", "10.0.0.2"},
+		"two others":                   {"10.0.0.10 10.0.0.9", "10.1.0.10 10.1.0.9", "10.0.0.9, 10.0.0.10", "10.1.0.9, 10.1.0.10"},
+		"IPv4 only":                    {"10.0.0.1 fd00::1", "10.0.0.2 fd00::1", "10.0.0.1", "10.0.0.2"},
+		"IPv6 gone":                    {"10.0.0.1 fd00::1", "10.0.0.1", "fd00::1", ""},
+		"a family more":                {"10.0.0.1", "10.0.0.1 fd00::1", "", ""},
+		"a first address":              {"", "10.0.0.1", "", ""},
+		"none left":                    {"10.0.0.1", "", "", ""}, // max_removed_percent counts it
 	} {
 		if from, to := movedAddress(addrs(c.old), addrs(c.new)); from != c.from || to != c.to {
 			t.Errorf("%s: %q → %q, want %q → %q", name, from, to, c.from, c.to)
@@ -92,5 +104,30 @@ func TestTheAddressIsAlwaysTheInventorys(t *testing.T) {
 	joined := JoinConnectionChanges(append(byPolicy, byInventory...))
 	if all := ConnectionChanges(old, new, now); len(joined) != 1 || joined[0] != all[0] {
 		t.Errorf("joined %+v, want %+v", joined, all)
+	}
+}
+
+// Strands is whether a change leaves a device with none of the addresses it had in some family, or changes its key or transport.
+func TestStrands(t *testing.T) {
+	for name, c := range map[string]struct {
+		old, new string
+		want     bool
+	}{
+		"another address":        {"10.0.0.1", "10.0.0.2", true},
+		"IPv4 replaced":          {"10.0.0.1 fd00::1", "10.0.0.2 fd00::1", true},
+		"one of two lost":        {"10.0.0.1 10.0.0.2", "10.0.0.2", false},
+		"a lower one added":      {"10.0.0.7", "10.0.0.1 10.0.0.7", false},
+		"another loopback":       {"10.0.0.7 10.60.0.7", "10.0.0.7 10.60.1.7", false},
+		"IPv6 gone":              {"10.0.0.1 fd00::1", "10.0.0.1", true},
+		"IPv4 added to IPv6 one": {"fd00::7", "10.0.0.7 fd00::7", false},
+	} {
+		from, to := movedAddress(addrs(c.old), addrs(c.new))
+		ch := ConnectionChange{Device: "a", From: "key k", To: "key k", FromAddress: from, ToAddress: to}
+		if got := ch.Strands(); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	if !(ConnectionChange{Device: "a", From: "tls", To: "key k"}).Stops() || (ConnectionChange{Device: "a", From: "key k", To: "key k"}).Stops() {
+		t.Error("Stops: a key change stops logins, an unchanged one does not")
 	}
 }

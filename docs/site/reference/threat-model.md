@@ -155,10 +155,12 @@ The agent, a small program on the person's computer, holds the session. Only pro
 
 - **They can** change what port49 believes about a device: its address, site and role. The site and role can decide who gets in. If devices share a
   TACACS+ key, another box can pass for one of them. `port49 ssh` connects to the address in the list, but refuses a device whose host key changed.
-- **Someone who only edits NetBox or Nautobot** can't make large changes at once: those [wait for approval](../operate/devices/held-changes.md) and a
-  touch. A few devices at a time go through.
+- **Someone who only edits NetBox or Nautobot** can change who gets into a device: a new site or role applies at the next sync, on any number of devices, and you get a
+  ticket. Many removed devices, other platforms, lost fields, lost addresses or new first addresses, and keys [wait for approval](../operate/devices/held-changes.md) and a
+  touch. The limit of 3 devices an hour counts devices that stay in the list and lose an address or get another first one. A device that is removed and added again counts under the limit of 10% of a source an hour, with other platforms and lost fields. So give edit rights there only to people you would trust with those devices.
 - **Someone who has the inventory service itself** gets past that limit, because port49d and the broker trust the lists it signs.
-- **Neither can** get a token from it, or give a device a TACACS+ key that your policy doesn't have: port49 refuses such a list.
+- **Neither can** give a device a TACACS+ key that your policy doesn't have: port49 refuses such a list. Up to 3 devices an hour that stay in the list can get a new first address, and `port49 ssh`
+  sends a token to the address in the list the first time a person connects there, as any SSH client trusts a host key the first time.
 - **You notice** [`port49_inventory_privilege_changes`](alerts.md#port49_inventory_privilege_changes) and
   [`port49_inventory_address_moved`](alerts.md#port49_inventory_address_moved).
 - **Do:** undo the edit in the source. If the service itself was broken into, [replace its keys](../troubleshoot/inventory-key.md).

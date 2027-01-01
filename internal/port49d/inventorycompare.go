@@ -632,6 +632,9 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 	}
 	moved := map[string]bool{}
 	for _, cc := range bundle.ConnectionChanges(old, next, now) {
+		if !cc.Stops() { // an address lost or added in front: said below, and the device goes on working
+			continue
+		}
 		moved[cc.Device] = true
 		stop(cc.Device, stopConnection, inventory.Printable(tacacsWords(cc.Text())))
 	}

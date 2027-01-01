@@ -6145,10 +6145,12 @@ published. A device is taken out of service when it is removed, kept and newly r
 address in the bundle in force and none now (port49d admits by source address, so under an attribute key group such a device stays
 "admitted" and is unreachable), or kept with no scope that a grant uses selecting it any more though one selected its record in the
 bundle in force (both records read under the service's policy, decision 75). A device that lost an attribute that a scope or a key group
-names is held the same way, under the service's own word `attribute_lost`, when the source is over its limit. One limit holds for every
+names is held the same way, under the service's own word `attribute_lost`, when the source is over its limit. A device that goes from a platform that port49 knows to any other name, known or not, is held the same way, under `platform_changed`, and counts with the
+devices that lost an attribute (2026-12-31, the owner approved it); one that goes from a platform that port49 does not know to another does not count, and neither do a new
+site or role. With a device's other changes that wait, such a device is on the same list, which one approval lets through. One limit holds for every
 source, and for one that left the configuration. The share is of the source's devices in the bundle in force, held ones included, and the
 sync allows no free device: it runs unattended against the bundle it last published, so one device per sync would drain a fleet. A
-device that waited once keeps waiting until it is approved or undone, whatever the share is later. A removal that nobody was shown waits
+device that waited once keeps waiting until it is approved or undone, whatever the share is later. A device that waits for another reason and is then removed in the source is a removal like any other: the limit decides, and it leaves the list. A removal that nobody was shown waits
 during an approval, however small. An empty result, and one the service's policy admits none of, are refused whatever the limit, and a
 source that suddenly gives no device while the bundle in force has some from it is a failed read. A partially-available source of truth or
 a mistyped filter would otherwise silently deauthorize the fleet. Each port49d bounds the document again by its own
@@ -6168,8 +6170,8 @@ may change so in one hour.
   effective transport or another `key_ref`. Another `key_ref` is not counted if every version that the old set admits
   (`current`, and `accept` before its `retire_after`) is admitted by the new set under the same `secret_ref`. A device
   counts once an hour. One that an operator allowed does not count.
-- **Another address counts per family:** a device that had IPv4 addresses and keeps none of them, or the same for IPv6. An address
-  added, or one of two removed, does not count, though a device may have connected from that one: the service can't know. A device left with no
+- **Another address counts (decision 66, ruling 2):** a device that loses an address it had, or whose first address, the one the broker
+  sends with a token, is another. An address added after the first one does not count. A device left with no
   address at all is in `max_removed_percent`.
 - **Over the limit, every such change of the sync is held.** If the key or the transport changes, the device is published with the
   attributes, the platform and the transport the bundle in force has for it, and if the address changes, with the addresses. So a device held only for its
@@ -13682,8 +13684,12 @@ inventory where the file on disk is exactly one that port49d refused. Otherwise 
 restart, far from the edit.
 
 **66. Another address counts as another key does** (#164, 2026-12-18). port49d knows a device by its address, so a wrong one fails every
-login. Ruling 1: the same limit, hold, ID and way back, and no setting of its own. Ruling 2: each address family counts by itself. In a fleet with both,
-wrong IPv4 addresses would otherwise count for nothing. Ruling 3: a device held only for its address gets its new attributes at once. Its key is the
+login. Ruling 1: the same limit, hold, ID and way back, and no setting of its own. Ruling 2 (2026-12-31, the owner approved it): a device counts when it loses an address it had, or when its first address, the one the broker sends
+with a token, is another. The first address is the lowest one, for every source, because the signed list has each device's addresses sorted. That includes an address added in
+front of the others, and an exchange of addresses between devices. An address added after the first one does not count, and neither does one of another family added after it. The same addresses in another order are no change. The limit is the one above, 3 devices an hour, and several syncs
+within the hour count together. A device left with no address at all is in `max_removed_percent`. In `port49d inventory compare`, `port49 inventory diff` and a
+reload of `inventory_file`, only a change that leaves a device with none of its addresses of a family, or another key or transport, counts toward a refusal: a device that loses one of two addresses, or gets another first one, is said as a change to check.
+Ruling 3: a device held only for its address gets its new attributes at once. Its key is the
 same, so ruling 7 of decision 64 holds, and an edit that takes access away isn't delayed. Ruling 4: while a change is held, the address stays with the
 old device, also when the same edit gives it to another one. Giving it away would be a way around the limit, and lock out many devices at once. The price:
 if both have the same shared key, whoever may log in to the old device gets into the one that has the address now, with the old one's rights, as before the edit. So
@@ -13868,7 +13874,7 @@ brokers take an approved removal and nothing more): the signed list names `appro
 a limit of port49d or a broker excuses a device only when the list names it with the same `how` and an `at` later than the `published_at` of the list in force, and an approved
 device stays in the total. Entries are kept 30 days and at most 20 000, one for a device, and go when the device is in service again. A `held_removals` that a restored list would
 bring back is refused whole, in port49d and in the broker, which after a restore counts changes by the same rule and limit. Ruling 6: `sync[].safety` is gone, and
-`safety.max_removed_percent` is the one limit. Ruling 7: `attribute_lost`, `moved`, `address`, `transport` and `key` are the service's own words, never in the signed list; at an approval the service writes for an entry the first of the reasons that port49d counts
+`safety.max_removed_percent` is the one limit. Ruling 7: `attribute_lost`, `platform_changed`, `moved`, `address`, `transport` and `key` are the service's own words, never in the signed list; at an approval the service writes for an entry the first of the reasons that port49d counts
 (`removed`, `refused`, `no_address`, `no_login`, in that order), or none, and the limits of port49d and the brokers compare the device, the source and that reason.
 
 **82. A changed password, keytab or certificate file is used without a restart, and one that isn't used is said** (the owner, 2026-12-27: someone, or

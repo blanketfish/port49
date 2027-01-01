@@ -84,7 +84,7 @@ func TestThreeRemovalsThatWaitArePrintedWithWhatToDo(t *testing.T) {
 			"  change  leaf-11  ",
 			"2 of 14 devices of netbox would be gone within an hour; 0 are gone already. port49 removes at most 10% without asking.\n",
 			"Until someone approves, these devices stay as they were, and logins on them go on.\n",
-			"Change the devices right after you approve. Until they match, logins on them fail.\n",
+			"A device with another TACACS+ key or transport can't log in after you approve, until you change it.\n",
 			"Right?         " + name + " --approve 3f2a9c01d4e5b678\n",
 			"Only one?      Add --device leaf-1. A stolen device goes out at once that way.\n",
 			"Not planned?   Undo it in netbox. The next sync clears it.\n",
@@ -268,6 +268,30 @@ func TestWaitingDevicesSayWhatPort49WouldDoAndWhy(t *testing.T) {
 	}
 }
 
+func TestAWaitingPlatformChangeShowsOldAndNewAndSaysWhatApprovalDoes(t *testing.T) {
+	why := "12 of 50 devices of source lab would get another platform: 11 to arista_eos, 1 to juniper_junos (leaf-07)"
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"lab": 50},
+		LossHours: map[string]inventory.HourCount{"lab": {Would: 12, Size: 50}},
+		HeldRemovals: []inventory.HeldRemoval{
+			{Device: "leaf-01", Source: "lab", Reasons: []string{inventory.PlatformChanged}, Why: []string{why}, Platform: "cisco_nxos", PlatformNow: "arista_eos", Note: inventory.NoteOver},
+			{Device: "leaf-07", Source: "lab", Reasons: []string{inventory.PlatformChanged}, Why: []string{why}, Platform: "cisco_nxos", PlatformNow: "juniper_junos", Note: inventory.NoteOver}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49 inventory sync", termstyle.Style{})
+	for _, want := range []string{"  platform  leaf-01  cisco_nxos → arista_eos", "  platform  leaf-07  cisco_nxos → juniper_junos", why,
+		"12 of 50 devices of lab would get another platform; 0 did already within the hour. port49 lets at most 10% of them do so without asking.",
+		"After you approve, port49 answers each by its new platform: other privilege levels and commands, and logins may be refused.",
+		"Undo it in lab, or in platform_aliases in port49-inventory.yaml.", "--approve 83a94fbb50416621"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("want %q in:\n%s", want, b.String())
+		}
+	}
+	for _, not := range []string{"A token that lost a permission", "can't log in after you approve"} {
+		if strings.Contains(b.String(), not) {
+			t.Errorf("a list of platforms only does not say %q:\n%s", not, b.String())
+		}
+	}
+}
+
 func TestAWaitingRemovalShowsTheKeyOrAddressThatAnApprovalLetsThrough(t *testing.T) {
 	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"lab": 10},
 		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "lab", Reasons: []string{"no_login"}, Platform: "arista_eos", Change: "address 10.0.0.1 → 10.9.0.1"}}}
@@ -286,7 +310,7 @@ func TestTheLimitLineHasTheHoursNumbersAndEachOtherCauseItsOwn(t *testing.T) {
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	for _, want := range []string{"11 of 100 devices of a would be gone within an hour; 9 are gone already. port49 removes at most 10% without asking.",
-		"what is left of a longer list that waited", "no record of the last hour, so every removal waits for an hour"} {
+		"Some of them waited at an earlier sync", "no record of the last hour, so every removal waits for an hour"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("want %q in:\n%s", want, b.String())
 		}
@@ -307,7 +331,7 @@ func TestADeviceWithSeveralReasonsIsOneRowAndUndoNamesTheRightSource(t *testing.
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	out := b.String()
 	for _, want := range []string{"Waiting for approval: 2 devices", "  move    leaf-01  arista_eos  10.0.0.1  nobody could log in to it any more; lost an attribute that the policy uses; from new, was in old; approving it also gives it address 10.0.0.1 → 10.9.0.1",
-		"  remove  leaf-02  arista_eos  10.0.0.2  no longer in old; left of a longer list that waited", "Not planned?   Undo it in new and old. The next sync clears it."} {
+		"  remove  leaf-02  arista_eos  10.0.0.2  no longer in old; waited at an earlier sync, and still waits", "Not planned?   Undo it in new and old. The next sync clears it."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("want %q in:\n%s", want, out)
 		}
@@ -328,18 +352,18 @@ func TestAnApprovalPrintsEachDeviceOnceAndTheChangeOnlyForWhatWentThrough(t *tes
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	out := b.String()
 	for _, want := range []string{"Approved: 2 devices", "  moved    leaf-01", "  removed  leaf-02",
-		"  changed  leaf-01: address 10.0.0.1 → 10.9.0.1 (change the device now: until it matches, logins on it fail)"} {
+		"  changed  leaf-01\n", "One that sends from an address it loses can't log in after you approve, until you change it.\n"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("want %q in:\n%s", want, out)
 		}
 	}
-	if strings.Count(out, "change the device now") != 1 {
-		t.Errorf("only leaf-01 has a change:\n%s", out)
+	if strings.Count(out, "can't log in after you approve") != 1 || strings.Contains(out, "leaf-02\n  ") && strings.Contains(out, "changed  leaf-02") {
+		t.Errorf("only leaf-01 has a change, and the sentence is said once:\n%s", out)
 	}
 	res.ApprovedRemovals[0].Change = ""
 	b.Reset()
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
-	if strings.Contains(b.String(), "change the device now") {
+	if strings.Contains(b.String(), "can't log in after you approve") {
 		t.Errorf("no change in force, none to make:\n%s", b.String())
 	}
 }
@@ -813,5 +837,33 @@ func TestTheListBeforeTheTouchSaysWhatTheDryRunSays(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func addressHeld(n int) []inventory.HeldChange {
+	var out []inventory.HeldChange
+	for i := 1; i <= n; i++ {
+		out = append(out, inventory.HeldChange{Device: fmt.Sprintf("leaf-%02d", i), From: "key k", To: "key k",
+			FromAddress: fmt.Sprintf("10.50.0.%d", i), ToAddress: fmt.Sprintf("10.0.255.%d, 10.50.0.%d", i, i)})
+	}
+	return out
+}
+
+// Devices that keep an address and get one in front of it are not told that their logins fail: the one sentence about changing devices
+// holds for both kinds, and is said once.
+func TestADeviceThatKeepsItsAddressIsNotToldThatItsLoginsFail(t *testing.T) {
+	const sentence = "A device that sends from an address it keeps goes on working. One that sends from an address it loses can't log in after you approve, until you change it."
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", ChangeLimit: 3, Held: addressHeld(40)}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49 inventory sync", termstyle.Style{})
+	if strings.Count(b.String(), sentence) != 1 || strings.Contains(b.String(), "logins on them fail") {
+		t.Errorf("before the approval:\n%s", b.String())
+	}
+	done := inventory.Result{Outcome: "published", Sequence: 9, Approval: inventory.ApprovalDone, Approving: "83a94fbb50416621", Allowed: addressHeld(40)}
+	b.Reset()
+	PrintResultAs(&b, done, false, "port49 inventory sync", termstyle.Style{})
+	if strings.Count(b.String(), sentence) != 1 || strings.Contains(b.String(), "until it matches") || strings.Count(b.String(), "leaf-0") > 10 ||
+		!strings.Contains(b.String(), "  changed  leaf-01, leaf-02") || len(strings.Fields(b.String())) > 150 {
+		t.Errorf("after the approval, %d words:\n%s", len(strings.Fields(b.String())), b.String())
 	}
 }

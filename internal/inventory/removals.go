@@ -16,15 +16,17 @@ import (
 // The reasons a device waits, in the order an entry lists them. The first four are removals that port49d counts; the signed list
 // names the first of them. The others are the service's own: they are never in the signed list.
 const (
-	AttributeLost   = "attribute_lost" // it kept its place and lost an attribute that a scope or a key group names
-	ReasonMoved     = "moved"          // another source gives it than before
-	ReasonAddress   = "address"        // moved, and its address list is another
-	ReasonTransport = "transport"      // moved, and it speaks another transport
-	ReasonKey       = "key"            // moved, and it has another shared key
+	AttributeLost = "attribute_lost" // it kept its place and lost an attribute that a scope or a key group names
+	// PlatformChanged is a device that went from a platform port49 knows to another name. It is counted with AttributeLost.
+	PlatformChanged = "platform_changed"
+	ReasonMoved     = "moved"     // another source gives it than before
+	ReasonAddress   = "address"   // moved, and its address list is another
+	ReasonTransport = "transport" // moved, and it speaks another transport
+	ReasonKey       = "key"       // moved, and it has another shared key
 )
 
 // reasonOrder is the order of Reasons in an entry.
-var reasonOrder = []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin, AttributeLost, ReasonMoved, ReasonAddress, ReasonTransport, ReasonKey}
+var reasonOrder = []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin, AttributeLost, PlatformChanged, ReasonMoved, ReasonAddress, ReasonTransport, ReasonKey}
 
 // removalReasons are the reasons that port49d counts as removals, in the order the signed list names them.
 var removalReasons = reasonOrder[:4]
@@ -36,11 +38,13 @@ type HeldRemoval struct {
 	Source string `json:"source"`       // the source that had it in the list in force
 	To     string `json:"to,omitempty"` // the source that gives it now; empty if none does
 	// Reasons is why it waits, in the order of reasonOrder.
-	Reasons   []string `json:"reasons"`
-	Platform  string   `json:"platform"`
-	Addresses string   `json:"addresses"`     // as bundle.AddressList writes them
-	Was       string   `json:"was"`           // hash of the record in the list in force
-	Now       string   `json:"now,omitempty"` // hash of the record the sources give; empty for a device that no source gives
+	Reasons  []string `json:"reasons"`
+	Platform string   `json:"platform"`
+	// PlatformNow is the platform that an approval gives the device, for the reason platform_changed.
+	PlatformNow string `json:"platform_now,omitempty"`
+	Addresses   string `json:"addresses"`     // as bundle.AddressList writes them
+	Was         string `json:"was"`           // hash of the record in the list in force
+	Now         string `json:"now,omitempty"` // hash of the record the sources give; empty for a device that no source gives
 	// Change is what an approval gives the device besides: its key, transport and addresses, in the words of a held change.
 	Change string `json:"change,omitempty"`
 	// Why is one text for each reason, with the numbers that made it wait. It is kept with the entry and shown at every later sync.
@@ -66,6 +70,9 @@ const (
 
 // Has is whether reason is one of r's.
 func (r HeldRemoval) Has(reason string) bool { return slices.Contains(r.Reasons, reason) }
+
+// lostSomething is whether r lost an attribute or changed platform: the reasons that have a count of their own, beside the removals.
+func (r HeldRemoval) lostSomething() bool { return r.Has(AttributeLost) || r.Has(PlatformChanged) }
 
 // FirstRemoval is the first of r's reasons that port49d counts as a removal, "" if it has none.
 func (r HeldRemoval) FirstRemoval() string {
@@ -109,8 +116,8 @@ type entryInput struct {
 
 // entries is every device of prev that next takes out of service or changes so that someone may lose access, one entry for each device,
 // whatever the number of its reasons, sorted by device. Each device is under the source that had it. present is the names the sources give now.
-// A device that moved to another source has an entry only if its address list, transport or key is another, or it loses a login or
-// an attribute; a source the configuration no longer names has an entry for all of its devices.
+// A device that moved to another source has an entry only if its address list, transport or key is another, or it loses a login, an
+// attribute or its platform; a source the configuration no longer names has an entry for all of its devices.
 func entries(in entryInput) []HeldRemoval {
 	prev := in.prev
 	if prev == nil {
@@ -143,10 +150,15 @@ func entries(in entryInput) []HeldRemoval {
 	for _, c := range bundle.ConnectionChanges(in.prevPol, in.next, in.at) {
 		changes[c.Device] = append(changes[c.Device], c)
 	}
-	attr := map[string]string{} // device → what it lost
+	attr, plat := map[string]string{}, map[string]string{} // device → what it lost, or how its platform changed
 	for _, loss := range lostAttributes(prev, in.next, in.fresh, in.limit) {
 		for _, name := range loss.Devices {
 			attr[name] = loss.Reason
+		}
+	}
+	for _, loss := range changedPlatforms(prev, in.next, in.fresh, in.limit) {
+		for _, name := range loss.Devices {
+			plat[name] = loss.Reason
 		}
 	}
 	var out []HeldRemoval
@@ -166,6 +178,9 @@ func entries(in entryInput) []HeldRemoval {
 			}
 			if there && attr[name] != "" {
 				why[AttributeLost] = attr[name]
+			}
+			if there && plat[name] != "" {
+				why[PlatformChanged] = plat[name]
 			}
 			to, moved := in.owner[name], false
 			if _, ok := in.owner[name]; ok && to != source && !in.filled[name] && there {
@@ -194,6 +209,9 @@ func entries(in entryInput) []HeldRemoval {
 				}
 			}
 			if there {
+				if why[PlatformChanged] != "" {
+					h.PlatformNow = now[name].Platform
+				}
 				h.Now = recordHash(now[name])
 				h.Change = changeText(changes[name])
 				if moved {

@@ -398,7 +398,8 @@ func TestAKeySetThatAcceptsTheOldKeysDoesNotCount(t *testing.T) {
 	}
 }
 
-// The held record is the old one: with the new platform it would join a scope neither record is in.
+// The held record is the old one: with the new platform it would join a scope neither record is in. A device whose platform changes
+// is on the list as an entry, with its change of key.
 func TestAHeldDeviceKeepsItsPlatformAndScopes(t *testing.T) {
 	rig := newHoldRig(t, 10)
 	inv := at("core", 10)
@@ -407,8 +408,9 @@ func TestAHeldDeviceKeepsItsPlatformAndScopes(t *testing.T) {
 	}
 	rig.src.inv = inv
 	res := rig.sync(t)
-	if len(res.Held) != 10 || rig.device(t, "leaf-01").Platform != "arista_eos" {
-		t.Fatalf("%+v %+v", res.Held, rig.device(t, "leaf-01"))
+	if len(res.HeldRemovals) != 10 || !res.HeldRemovals[0].Has(PlatformChanged) || res.HeldRemovals[0].Change == "" ||
+		rig.device(t, "leaf-01").Platform != "arista_eos" || rig.device(t, "leaf-01").Attributes["site"] != "room" {
+		t.Fatalf("%+v %+v", res.HeldRemovals, rig.device(t, "leaf-01"))
 	}
 	for _, c := range res.Changes {
 		if c.Scope != "" {
