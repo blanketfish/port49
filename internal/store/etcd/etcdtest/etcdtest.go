@@ -464,7 +464,7 @@ func StartCluster(t testing.TB) *Cluster {
 			}
 			return c
 		}
-		if !strings.Contains(err.Error(), "address already in use") || time.Now().After(deadline) {
+		if !lostAPort(err) || time.Now().After(deadline) {
 			t.Fatal(err)
 		}
 		// A pause between attempts, so a loop that keeps losing does not
@@ -472,6 +472,13 @@ func StartCluster(t testing.TB) *Cluster {
 		// (pre-flight M5).
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+// lostAPort is whether a cluster failed over its ports: another process took
+// one, or freePort gave the same one to two members. Which of the two words
+// etcd uses for the second depends on which member looks first.
+func lostAPort(err error) bool {
+	return strings.Contains(err.Error(), "address already in use") || strings.Contains(err.Error(), "has duplicate url")
 }
 
 func startCluster(t testing.TB) (*Cluster, error) {

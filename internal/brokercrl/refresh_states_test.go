@@ -34,6 +34,7 @@ type listRig struct {
 	stop  chan struct{}
 	list  func(num int64, at, next time.Time, revoked bool) []byte
 	other func() []byte
+	procs []*Checker
 }
 
 func newListRig(t *testing.T, paths ...string) *listRig {
@@ -62,7 +63,13 @@ func newListRig(t *testing.T, paths ...string) *listRig {
 		r.hits.Add(1)
 		r.serve.Load().(func(http.ResponseWriter, *http.Request))(w, req)
 	}))
-	t.Cleanup(func() { close(r.stop); srv.Close() })
+	t.Cleanup(func() {
+		close(r.stop)
+		srv.Close()
+		for _, c := range r.procs { // a load in the background still writes to dir, which goes next
+			c.loads.Wait()
+		}
+	})
 	var dps []string
 	for _, p := range paths {
 		dps = append(dps, srv.URL+p)
@@ -105,7 +112,11 @@ func (r *listRig) revokes() {
 	r.serve.Store(func(w http.ResponseWriter, _ *http.Request) { w.Write(r.list(6, r.start, r.week(), true)) })
 }
 
-func (r *listRig) proc(mode Mode) *Checker { return New(r.dir, mode, r.clock.Now, nil) }
+func (r *listRig) proc(mode Mode) *Checker {
+	c := New(r.dir, mode, r.clock.Now, nil)
+	r.procs = append(r.procs, c)
+	return c
+}
 
 func (r *listRig) ask(c *Checker) (err error, fetches int32, took time.Duration) {
 	before, at := r.hits.Load(), time.Now()

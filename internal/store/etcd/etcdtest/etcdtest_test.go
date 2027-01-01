@@ -215,3 +215,35 @@ func TestTheWALSegmentIsSmall(t *testing.T) {
 		t.Fatalf("wal.SegmentSizeBytes = %d", wal.SegmentSizeBytes)
 	}
 }
+
+// Nothing holds a picked port until its member binds it, so the same one can
+// be picked twice. etcd refuses such a cluster in words of its own, and the
+// cluster is tried again.
+func TestAClusterWithOnePortTwiceIsTriedAgain(t *testing.T) {
+	pick, picks, first := freePort, 0, ""
+	freePort = func(t testing.TB) string {
+		picks++
+		switch picks {
+		case 1:
+			first = pick(t)
+			return first
+		case 5: // the third member's peer port: the first member's
+			return first
+		}
+		return pick(t)
+	}
+	defer func() { freePort = pick }()
+	StartCluster(t)
+	if picks < 12 {
+		t.Errorf("%d ports were picked, want a second attempt", picks)
+	}
+	for words, want := range map[string]bool{
+		"initial cluster m0=http://127.0.0.1:43843,m1=http://127.0.0.1:41289,m2=http://127.0.0.1:43843 has duplicate url": true,
+		"listen tcp 127.0.0.1:43843: bind: address already in use":                                                        true,
+		"open data dir: permission denied":                                                                                false,
+	} {
+		if lostAPort(errors.New(words)) != want {
+			t.Errorf("tried again for %q: %v", words, !want)
+		}
+	}
+}
