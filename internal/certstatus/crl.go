@@ -363,8 +363,8 @@ func (c *Checker) install(src CRLSource, l *loadedCRL, persist bool) error {
 				continue // a hold is lifted by the CA: refused while listed, never marked (M13)
 			}
 			if prev != nil {
-				if _, had := prev.revoked[serial]; had {
-					continue
+				if p, had := prev.revoked[serial]; had && !p.hold {
+					continue // passed on with the list before; a hold never was
 				}
 			}
 			onNew(l.list.Issuer.String(), serial, src.Name, bulk)
