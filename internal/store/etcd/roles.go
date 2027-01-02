@@ -51,7 +51,7 @@ var (
 	daemonReports = []string{famKeyUse}
 	daemonReads   = []string{famMark, famLedger}
 	daemonNever   = []string{famIdem, famTokByPrin, famTokByCert, famSuperseded, famMembership, famMembershipK,
-		famOnce, famOIDCOwner, famLogout, famMFAProof, famSecondFactor, famSignInAttempts, famUnlock, famLift}
+		famOnce, famOIDCOwner, famLogout, famMFAProof, famCertRecord, famSecondFactor, famSignInAttempts, famUnlock, famLift}
 	// daemonMetaReads are the keys of meta/ port49d's code reads, each
 	// granted by itself: seal_keys at a start, witness by the
 	// restore floor, judged_bundle by the skew gauge (the bundle's name
@@ -406,6 +406,8 @@ func (s *Store) checkIdentityWith(ctx context.Context, broker bool, scope Scope,
 		{"writing " + s.k.family(famLogout), func() error { return s.probeWrite(ctx, famLogout) }},
 		{"reading " + s.k.family(famMFAProof), func() error { return s.probeRead(ctx, famMFAProof) }},
 		{"writing " + s.k.family(famMFAProof), func() error { return s.probeWrite(ctx, famMFAProof) }},
+		{"reading " + s.k.family(famCertRecord), func() error { return s.probeRead(ctx, famCertRecord) }},
+		{"writing " + s.k.family(famCertRecord), func() error { return s.probeWrite(ctx, famCertRecord) }},
 		{"reading " + s.k.family(famSecondFactor), func() error { return s.probeRead(ctx, famSecondFactor) }},
 		{"writing " + s.k.family(famSecondFactor), func() error { return s.probeWrite(ctx, famSecondFactor) }},
 		{"reading " + s.k.family(famSignInAttempts), func() error { return s.probeRead(ctx, famSignInAttempts) }},

@@ -669,12 +669,24 @@ time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
 
 ### port49_broker_cert_status_unavailable {#port49_broker_cert_status_unavailable}
 
-**ticket**, at once. The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token.
+**ticket**, at once. The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token. It also fires when the broker could not ask the CA's OCSP responder about a certificate with an open session, even at night; that session goes on.
 
 **Do:** [Read the broker's log](../troubleshoot/index.md#read-the-log): it says which check failed. Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired.
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
+### port49_broker_cert_status_recheck_stale {#port49_broker_cert_status_recheck_stale}
+
+**ticket**, after 15m. For over an hour (or three times `broker.certificate_status.refresh_interval`, if that is longer than 20 minutes) the broker's re-check has not asked the CA's OCSP responder about some certificate with an open session. A revocation at the CA does not end that session until it does.
+
+A responder that is down does not fire this: its alert is `port49_broker_cert_status_unavailable`.
+
+**Do:** Check that a port49-broker runs and that the store answers, and [read the broker's log](../troubleshoot/index.md#read-the-log). To end a session now, run `port49 revoke --cert`.
+
+```promql title="expr in port49.rules.yaml"
+(time() - max(last_over_time(port49_cert_status_recheck_oldest_asked_timestamp_seconds[1d])) > clamp_min(3 * max(last_over_time(port49_cert_status_recheck_interval_seconds[1d])) or vector(0), 3600)) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_cert_status_recheck_oldest_asked_timestamp_seconds[1d])) > clamp_min(3 * max(last_over_time(port49_cert_status_recheck_interval_seconds[1d])) or vector(0), 3600))
 ```
 
 ### port49_broker_tls_certificate_expiring {#port49_broker_tls_certificate_expiring}

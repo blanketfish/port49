@@ -396,6 +396,16 @@ type Metrics struct {
 	// port49_cert_status_unavailable_total{component}: checks whose status
 	// could not be established. Its one label is the component.
 	CertStatusUnavailable *prometheus.CounterVec
+	// CertStatusRecheckOldestAsked is port49_cert_status_recheck_oldest_asked_timestamp_seconds:
+	// the oldest Unix time a certificate in use was asked about by the OCSP
+	// re-check (a failed question is an ask), now when none is in use, and
+	// the time the loop started until a pass has run. No labels: no
+	// certificate, person or device.
+	CertStatusRecheckOldestAsked *prometheus.GaugeVec
+	// CertStatusRecheckInterval is port49_cert_status_recheck_interval_seconds:
+	// the interval the runner's pass loop asks at, which the stale alert
+	// measures the age of the last complete pass against. No labels.
+	CertStatusRecheckInterval *prometheus.GaugeVec
 	// WorkloadRenewalLate is port49_workload_certificates_renewal_late_total:
 	// each workload certificate seen with under a quarter of its validity
 	// left, once per 24h per certificate on each broker replica (plan 8;
@@ -1022,6 +1032,12 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "The next-update time, in Unix seconds, of the certificate revocation list (CRL) in use. Past it, the list is out of date."}, []string{"component", "crl"}),
 		CertStatusUnavailable: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_cert_status_unavailable_total",
 			Help: "Checks that could not tell whether a certificate is revoked, by component."}, []string{"component"}),
+		CertStatusRecheckOldestAsked: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_cert_status_recheck_oldest_asked_timestamp_seconds",
+			Help: "The oldest Unix time any certificate in use was asked about at the CA's OCSP responder, whether or not the responder answered. " +
+				"It ages only when the re-check stops asking. Absent where no OCSP responder is configured or this broker does not run the store's upkeep."}, nil),
+		CertStatusRecheckInterval: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_cert_status_recheck_interval_seconds",
+			Help: "How often the runner asks the CA's OCSP responder again about each certificate in use, in seconds: broker.certificate_status.refresh_interval. " +
+				"Absent where no OCSP responder is configured or this broker does not run the store's upkeep."}, nil),
 		WorkloadRenewalLate: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_workload_certificates_renewal_late_total",
 			Help: "Workload certificates used with less than a quarter of their life left, so their renewal is late. " +
 				"This broker counts each certificate once in 24h. Alert on any increase."}),
@@ -1280,7 +1296,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.DevicesQuarantined, m.DevicesAdmissionRefused, m.DevicesGenericPlatform, m.ContextRefreshes, m.ContextsReindexed,
 		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.EndWarnings,
 		m.Revocations, m.RevocationsInForce, m.RevocationsFileFailed, m.CertStatusChecks, m.CRLLoads, m.CRLNextUpdate,
-		m.CertStatusUnavailable, m.DirectoryQueries, m.DirectoryServerUp, m.DirectorySelected, m.DirectorySiteCrossings, m.DirectoryBindHoldoff, m.DirectoryWalksTruncated, m.DirectoryGroupNamesAmbiguous, m.DirectoryLookups, m.DirectoryPrewarmPrincipals, m.DirectoryPrewarmLastSuccess, m.DirectoryRefreshLastComplete, m.DirectoryPinsSealedPrevious, m.DirectoryPinsUnopenable, m.DirectoryPinsResealLastComplete, m.OIDCKeysLastSuccess, m.OIDCKeysFetchFailures, m.OIDCTokens, m.OIDCLogouts, m.PolicyReloads, m.PolicyFileRefused, m.KeySecretFilesChanged, m.PolicyFailClosed, m.PolicyNoAdmin,
+		m.CertStatusUnavailable, m.CertStatusRecheckOldestAsked, m.CertStatusRecheckInterval, m.DirectoryQueries, m.DirectoryServerUp, m.DirectorySelected, m.DirectorySiteCrossings, m.DirectoryBindHoldoff, m.DirectoryWalksTruncated, m.DirectoryGroupNamesAmbiguous, m.DirectoryLookups, m.DirectoryPrewarmPrincipals, m.DirectoryPrewarmLastSuccess, m.DirectoryRefreshLastComplete, m.DirectoryPinsSealedPrevious, m.DirectoryPinsUnopenable, m.DirectoryPinsResealLastComplete, m.OIDCKeysLastSuccess, m.OIDCKeysFetchFailures, m.OIDCTokens, m.OIDCLogouts, m.PolicyReloads, m.PolicyFileRefused, m.KeySecretFilesChanged, m.PolicyFailClosed, m.PolicyNoAdmin,
 		m.PolicyRefreshPending, m.PolicyBundleMatchesRunner, m.BrokerMintGateClosed, m.BrokerLogoutsQueueFull, m.RedemptionRestoreUnjudged, m.RedemptionRestoredRefused, m.TokenMintedAhead, m.StoreRestoreDetected,
 		m.InventoryReloads,
 		m.InventoryFileRefused,

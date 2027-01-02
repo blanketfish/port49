@@ -1191,7 +1191,8 @@ intermediate.
 When a list newly names a certificate something still holds (a held connection, a live context
 indexed under it, an unspent token), the broker revokes it as `port49 revoke --cert` does, its
 origin `crl <name>`. Everything it reaches is reached, and the mark outlives a list that later goes
-stale. An OCSP response answering `revoked` for a leaf at bind, mint or refresh revokes it the same
+stale. An OCSP response answering `revoked` for a leaf at bind, mint or refresh, or when asked again
+(decision 33, amended 2027-01), revokes it the same
 way, its origin `ocsp <responder>`. A `certificateHold` entry, a revoked intermediate, and an entry
 nothing holds write no mark: each is refused at every use. A hold that a later list turns into a
 revocation is newly named by that list. A mark whose origin is `crl …` or
@@ -1214,6 +1215,38 @@ certificate-status metric carries a closed label `component`, `broker` or `tls_l
 `port49_crl_next_update_timestamp_seconds{component, crl}` and
 `port49_cert_status_unavailable_total{component}`. A CRL named alike in both blocks is two series,
 so one checker's fresh list never masks the other's stale one.
+
+*Order and limits of the pass (amended 2027-01-02).* A list in force that covers a certificate answers
+before any responder is asked, and takes no place in a responder's back-off or the 10 questions a second.
+Back-off (one question at a time, then one at each of 30 s to 5 min) is kept per responder and issuer's
+public key (a CA renewed under the same name with a new key is a group of its own). A pass asks first the
+certificates whose last question did not fail, those that have waited longest since they were last asked
+first, and then those that failed, so a certificate whose question always fails never takes another's turn
+(amended 2027-01-02). This is kept in memory: a runner that has just taken over knows nothing of who fails,
+and with many single certificates that fail for good beside good ones of the same key it needs a few rounds
+to learn it (measured: 10, 20 or 40 failing certificates first delay a good one by 20 minutes, 1 h 10 or
+2 h 50 once). What is no longer in use is forgotten at the end of a pass. While another responder that is not
+in back-off has certificates waiting, a responder has at most 4 questions open. A pass ends at the interval
+and the next continues with those that have waited longest, so over 6,000 certificates nothing needs
+setting: each is asked about every round, which takes about 35 minutes for 20,000. A certificate no responder covers is neither kept nor asked about.
+Logs give the reason of a failed answer. There is no limit on how many revocations one pass may queue: a CA
+that revokes everything after a break-in must be obeyed at once, as a CRL that names everything is.
+
+*Amended 2027-01 (0.2.0).* The broker's re-check of certificates in use (decision 33) counts each
+question in `port49_cert_status_checks_total{component="broker"}`, and a question that got no usable
+answer (a responder down, slow, wrong, replayed or saying try later) in
+`port49_cert_status_unavailable_total{component="broker"}`; "unknown" and "unauthorized" are answers and
+are not counted there. One gauge, no labels (no certificate, person or device),
+`port49_cert_status_recheck_oldest_asked_timestamp_seconds`, is the oldest time a certificate in use was
+asked about, a failed question counting as asked, and for a group whose responder is failing the time of its
+last single question (amended 2027-01-02; the first form, the time of the last pass that got an answer for every
+certificate, stayed old for one failing certificate, and for a pass longer than the interval). A responder that
+is down therefore leaves it fresh, as `port49_broker_cert_status_unavailable` is its alert, and it ages only when
+the re-check stops asking. It is now, with nothing in use; it exists only on a broker that runs the upkeep
+with an OCSP responder configured. A second, `port49_cert_status_recheck_interval_seconds`, is the
+`refresh_interval` in seconds. One alert, `port49_broker_cert_status_recheck_stale` (ticket), fires
+when the first is older than the larger of an hour and three intervals (amended 2027-01-02; it was a fixed
+hour, which fired between passes at an interval over an hour). The existing `port49_broker_cert_status_unavailable` now also fires at night.
 
 **Back-channel logout, as built (plan 7h; §13 decision 39).** An identity provider ends a
 session by posting a logout token (OpenID Connect Back-Channel Logout 1.0) to `POST
@@ -2488,8 +2521,8 @@ recognized, and is logged.
 `store_call` and `store_outcome` are on a record refused `store_unavailable` because a call to the store
 failed (issue #193). `store_call` is what the broker was doing: `reserve_idempotency_key`,
 `record_oidc_owner`, `read_revocations`, `read_logouts`, `read_supersede_mark`, `write_policy_blob`,
-`check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token` or
-`confirm_no_revocation`. `store_outcome` is how the call ended, in the words of the `outcome` label of
+`check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token`,
+`confirm_no_revocation` or `record_certificate` (amended 2027-01: the write of the certificate's record for the OCSP re-check, refused when it fails). `store_outcome` is how the call ended, in the words of the `outcome` label of
 `port49_store_calls_total`: `timeout`, `deadline`, `deadline_on_entry`, `unavailable`, `refused`,
 `canceled`, `saturated`, `circuit_open`, `feed_behind` or `error`. Both are fixed words, and the store's
 own error is never logged. A missing `store_outcome` means port49 does not know how the call ended: the
@@ -7805,7 +7838,7 @@ at different keyspaces are refused.
   gauge reads; the runner writes it beside `meta/judged`) and `ping` (the store probe). It has
   no read on `meta/judged`, which holds the policy file, or on `meta/holder`, `meta/bundles/`
   or `meta/refresh_owed`. Nothing on the token indexes (`tp/`, `tc/`), the idempotency records
-  (`id/`), the superseded record (`sp/`) or the lift records (`rl/`, decision 51).
+  (`id/`), the superseded record (`sp/`), the lift records (`rl/`, decision 51) or the certificate records (`cc/`, decision 33, amended 2027-01).
   `CheckIdentity` probes a refused read of `meta/judged`.
   Read-write also on `ku/`, where port49d reports which key version each device used (§10, decision 83):
   in a shared or session keyspace, never in a directory one. `store-roles` prints it, and the start does
@@ -8800,12 +8833,18 @@ spec was silent, each the option that denies more; revised after its pre-flight 
   - **OCSP.** It is taken only from the issuer or an in-validity delegate with the OCSP-signing
     usage, for the right serial, fresh within five minutes' skew, and cached to its next update, at
     most an hour.
+    *Amended 2027-01 (0.2.0).* A certificate with a live session or an unspent token is asked about
+    again every `refresh_interval`, by the region's runner, also while an earlier answer is fresh.
+    Its leaf and issuer are kept for this, sealed, in the session store (key family `cc/`). A kept
+    answer still serves a bind, a mint and a refresh for at most an hour.
   - **Unknown.** A status that cannot be established is refused as unavailable (503, retried, no
     session ended) unless `on_unavailable: allow` (the owner to confirm, plan 7b D-7b-1).
+    *Amended 2027-01.* Asked again about a live session, it ends nothing, whatever `on_unavailable` says.
   - **Revoked.** A revoked certificate is refused before it binds, at mint and at refresh. One a CRL
-    newly names, or an OCSP response answers revoked, is revoked through decision 32's marks
+    newly names, or an OCSP response answers revoked (at a use, or when asked again), is revoked
+    through decision 32's marks
     wherever it is still present, from a bounded queue, a store error deferring rather than
-    marking.
+    marking. *Amended 2027-01.* A hold never does; a hold that becomes a revocation does.
 
 (§5.1.4, §5.6, §5.7, §12; design document §7, §12, §17)
 

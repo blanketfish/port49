@@ -164,7 +164,7 @@ tls_listener.certificate_status.crls.[].issuer_file:
   full: &cs_crl_issuer "Required. The CA certificate that signs the list: the trust anchor, or a certificate the anchor signed."
 tls_listener.certificate_status.ocsp.responder:
   short: "The URL of your OCSP responder. Set this or `use_aia: true`."
-  full: &cs_ocsp_responder "An `http` or `https` URL of a fixed OCSP responder. Set this or `use_aia: true`."
+  full: &cs_ocsp_responder "An `http` or `https` URL of a fixed OCSP responder. Set this or `use_aia: true`. port49 sends no nonce, so someone who sits between port49 and an `http` responder can replay an old \"good\" answer until its `nextUpdate` passes; use `https` to shut them out. With `use_aia: true` the URL comes from the certificate, which your CA signed; if your CA copies extensions from requests, set `responder` instead."
 tls_listener.certificate_status.ocsp.use_aia:
   short: "`true` asks the OCSP responder that each certificate names."
   full: &cs_ocsp_aia "Set `true` to ask each certificate's own OCSP responder, from its Authority Information Access extension. Set this or `responder`."
@@ -497,7 +497,7 @@ broker.certificate_status.ocsp.hash:
   short: "As [`tls_listener.certificate_status.ocsp.hash`](#tls_listener-certificate_status-ocsp-hash)."
   full: *cs_ocsp_hash
 broker.certificate_status.refresh_interval:
-  short: "As [`tls_listener.certificate_status.refresh_interval`](#tls_listener-certificate_status-refresh_interval)."
+  short: "As [`tls_listener.certificate_status.refresh_interval`](#tls_listener-certificate_status-refresh_interval). With OCSP, also how often port49 asks the responder about each certificate with an open session, so a revocation ends it within about this time. It asks at most 10 a second: 20,000 certificates take about 35 minutes."
   full: *cs_refresh
 broker.certificate_status.on_unavailable:
   short: "What to do when the broker can't tell whether a certificate is revoked: `refuse` it, or `allow` it and say so in the log."

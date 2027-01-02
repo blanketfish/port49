@@ -62,6 +62,7 @@ const (
 	snapMarks         = "ds/m/"         // the marks records: every process writes one, port49d reads every one
 	snapBroker        = "ds/b/"         // a broker's logouts and pins: port49-broker's alone
 	snapDaemon        = "ds/m/port49d@" // the marks records port49d may write
+	famCertRecord     = "cc/"           // cc/<cert key>: a certificate in use, sealed, the broker's alone (no lease)
 	famKeyUse         = "ku/"           // ku/d/<key_ref>/<version>/<device>/<addr>/<server> and ku/s/<server>: which key version each device used (no lease)
 	famMeta           = "meta/"
 )
@@ -114,10 +115,11 @@ func (k keys) superseded(t store.TokenKey) string {
 func (k keys) membership(principal string) string { return k.root + famMembership + esc(principal) }
 func (k keys) membershipKey(mapKey string) string { return k.root + famMembershipK + esc(mapKey) }
 
-func (k keys) once(key string) string      { return k.root + famOnce + esc(key) }
-func (k keys) oidcOwner(key string) string { return k.root + famOIDCOwner + esc(key) }
-func (k keys) logout(key string) string    { return k.root + famLogout + esc(key) }
-func (k keys) mfaProof(key string) string  { return k.root + famMFAProof + esc(key) }
+func (k keys) once(key string) string       { return k.root + famOnce + esc(key) }
+func (k keys) oidcOwner(key string) string  { return k.root + famOIDCOwner + esc(key) }
+func (k keys) logout(key string) string     { return k.root + famLogout + esc(key) }
+func (k keys) certRecord(key string) string { return k.root + famCertRecord + esc(key) }
+func (k keys) mfaProof(key string) string   { return k.root + famMFAProof + esc(key) }
 
 func (k keys) secondFactor(principal string) string { return k.root + famSecondFactor + esc(principal) }
 func (k keys) signInAttempts(key string) string     { return k.root + famSignInAttempts + esc(key) }

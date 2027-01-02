@@ -262,7 +262,7 @@ desktop certificate for the same device and username. Alice mints again. port49 
 Each of these marks the live context revoked. Its next authorization is denied `credential_revoked`. The
 `refresh` record before the denial says which one it was.
 
-- a certificate appearing on a CRL, or an OCSP answer that says revoked when the certificate is used at the broker (the last answer is kept for up to an hour, and an open session does not ask again)
+- a certificate appearing on a CRL, or an OCSP answer that says revoked, when the certificate is used at the broker (the last answer is kept for up to an hour) or when the runner asks again, every `certificate_status.refresh_interval`, about each certificate with an open session or an unspent token (its leaf and issuer are kept, sealed, under `cc/`). A hold ends no session, and an answer that is missing, late, wrong or "unknown" ends none
 - an OIDC back-channel logout, by `sid` or `sub`
 - the broker's periodic refresh finding that the principal has no grant on the device any more
 - the same refresh finding that the directory no longer maps the principal: the entry is gone, ambiguous,

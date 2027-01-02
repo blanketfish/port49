@@ -362,6 +362,20 @@ func (c *CA) Ends(chains [][]*x509.Certificate) (issued, mixed bool) {
 	return ours && !other, ours && other
 }
 
+// Signs reports whether name, a certificate's issuer as its subject string,
+// is one of the CAs c trusts.
+func (c *CA) Signs(name string) bool {
+	if c == nil {
+		return false
+	}
+	for _, t := range c.Trusted {
+		if t.Subject.String() == name {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *CA) trusts(cert *x509.Certificate) bool {
 	for _, t := range c.Trusted {
 		if bytes.Equal(t.Raw, cert.Raw) {

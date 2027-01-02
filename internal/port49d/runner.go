@@ -284,7 +284,7 @@ func (r *runner) duties(ctx context.Context) {
 		return
 	}
 	var wg sync.WaitGroup
-	wg.Add(8)
+	wg.Add(9)
 	if r.followed != nil {
 		wg.Add(2)
 		go func() { defer wg.Done(); r.reachFollowed(ctx) }()
@@ -315,7 +315,19 @@ func (r *runner) duties(ctx context.Context) {
 	// at once without one, and its wg.Done runs (pre-flight M-13).
 	go func() { defer wg.Done(); r.scheduledDuty(ctx) }()
 	go func() { defer wg.Done(); r.prewarmDuty(ctx) }()
+	go func() { defer wg.Done(); r.recheckDuty(ctx) }()
 	wg.Wait()
+}
+
+// recheckDuty asks the CA's OCSP responder again about each certificate in
+// use, every certificate_status.refresh_interval (decision 33, amended
+// 2027-01). It returns at once where no OCSP responder is configured.
+func (r *runner) recheckDuty(ctx context.Context) {
+	cs := r.cfg.Broker.CertificateStatus
+	if cs == nil {
+		return
+	}
+	r.brk.RunRecheck(ctx, cs.RefreshInterval)
 }
 
 // scheduledDuty is the scheduled refresh, every broker.refresh_interval,

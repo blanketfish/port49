@@ -418,8 +418,12 @@ port49_broker_crl_next_update_passed:
   do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it says which fetch failed. Check that the CA has published a new list, and that the broker can get it."
 port49_broker_cert_status_unavailable:
   family: broker-certificates
-  short: "The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token."
+  short: "The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token. It also fires when the broker could not ask the CA's OCSP responder about a certificate with an open session, even at night; that session goes on."
   do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it says which check failed. Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired."
+port49_broker_cert_status_recheck_stale:
+  family: broker-certificates
+  short: "For over an hour (or three times `broker.certificate_status.refresh_interval`, if that is longer than 20 minutes) the broker's re-check has not asked the CA's OCSP responder about some certificate with an open session. A revocation at the CA does not end that session until it does. A responder that is down does not fire this: its alert is `port49_broker_cert_status_unavailable`."
+  do: "Check that a port49-broker runs and that the store answers, and [read the broker's log](../troubleshoot/index.md#read-the-log). To end a session now, run `port49 revoke --cert`."
 port49_store_member_cert_expiring:
   family: stores
   short: "The certificate one of etcd's members showed port49 expires within 30 days. After that, port49 refuses that member; with every member refused, logins, tokens and revocations fail."

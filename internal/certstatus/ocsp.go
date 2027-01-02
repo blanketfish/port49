@@ -38,8 +38,9 @@ type ocspEntry struct {
 
 // ocspCall is one question in flight, shared by every caller asking it.
 type ocspCall struct {
-	done chan struct{}
-	res  Result
+	done    chan struct{}
+	res     Result
+	waiters int // requests waiting on it; c.mu guards
 }
 
 // The OCSP answers that are not an outage: no responder applies to the
@@ -103,6 +104,9 @@ func (c *Checker) checkOCSP(ctx context.Context, cert, issuer *x509.Certificate,
 		return e.res
 	}
 	call := c.startLocked(ctx, key, cert, issuer)
+	if wait {
+		call.waiters++
+	}
 	c.mu.Unlock()
 	if !wait {
 		return Result{Verdict: Unknown, Source: "none",
@@ -112,6 +116,15 @@ func (c *Checker) checkOCSP(ctx context.Context, cert, issuer *x509.Certificate,
 	case <-call.done:
 		return call.res
 	case <-ctx.Done():
+		c.mu.Lock()
+		select {
+		case <-call.done: // it ended as the wait did, and its caller is answered
+			c.mu.Unlock()
+			return call.res
+		default:
+		}
+		call.waiters-- // nobody answers first now: the question tells a revocation itself
+		c.mu.Unlock()
 		return Result{Verdict: Unknown, Source: "none", Detail: "OCSP: the question was abandoned"}
 	}
 }
@@ -133,7 +146,6 @@ func (c *Checker) startLocked(ctx context.Context, key string, cert, issuer *x50
 func (c *Checker) ask(ctx context.Context, key string, call *ocspCall, cert, issuer *x509.Certificate) {
 	res, ttl := c.askOCSP(ctx, cert, issuer)
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if ttl > 0 {
 		now := c.now()
 		if len(c.ocsp) >= ocspSweepAt {
@@ -166,6 +178,77 @@ func (c *Checker) ask(ctx context.Context, key string, call *ocspCall, cert, iss
 	call.res = res
 	delete(c.ocspInflight, key)
 	close(call.done)
+	// A request that waits answers first and queues the revocation itself; only
+	// a question nobody waits on is told from here.
+	var tell func()
+	if call.waiters == 0 {
+		tell = c.revokedTeller(cert, res)
+	}
+	c.mu.Unlock()
+	if tell != nil {
+		tell()
+	}
+}
+
+// revokedTeller is the call that hands an answer of revoked, a hold
+// excepted, to OnOCSPRevoked, or nil when there is none to make. c.mu is held
+// when it is built and must not be when it is called.
+func (c *Checker) revokedTeller(cert *x509.Certificate, res Result) func() {
+	if res.Verdict != Revoked || res.Hold || res.Source != "ocsp" || c.onRevoked == nil {
+		return nil
+	}
+	f := c.onRevoked
+	return func() { f(cert, res) }
+}
+
+// CoveredByCRL is the answer of a list in force that covers leaf, and whether
+// there is one. It asks no responder.
+func (c *Checker) CoveredByCRL(leaf, issuer *x509.Certificate) (Result, bool) {
+	res := c.checkCRLs(leaf, issuer, 0)
+	if res.Verdict == Unknown {
+		return Result{}, false
+	}
+	c.m.CertStatusChecks.WithLabelValues(c.component(), res.Source, res.Verdict.String()).Inc()
+	return res, true
+}
+
+// Recheck asks the CRL and then the responder about leaf again, though an
+// answer kept for it is still fresh, for the pass that looks for revocations
+// of certificates in use (decision 33, amended 2027-01). A list in force that
+// covers leaf decides without a question. A good or revoked answer replaces
+// the kept one. Any other answer, or none, leaves the kept answer as it was
+// and is Unknown: it never ends anything. The caller queues what is revoked;
+// Recheck tells nobody. It waits for the responder up to OCSP.Timeout.
+func (c *Checker) Recheck(ctx context.Context, leaf, issuer *x509.Certificate) Result {
+	res := c.checkCRLs(leaf, issuer, 0)
+	if res.Verdict == Unknown && c.cfg.OCSP != nil {
+		o, ttl := c.askOCSP(ctx, leaf, issuer)
+		if ctx.Err() != nil {
+			// The pass ended; what the responder did not get to say is not a failure.
+			return Result{Verdict: Unknown, Source: "none", Detail: "OCSP: the question was cut off"}
+		}
+		if o.Verdict == Unknown {
+			o.Detail = printsafe.Line(o.Detail, 300)
+			o.Failed = !ocspNotApplying(o.Detail)
+		} else {
+			c.mu.Lock()
+			now := c.now()
+			key := ocspKey(leaf, issuer)
+			used := now
+			if old, had := c.ocsp[key]; had {
+				used = old.lastUsed
+			}
+			c.ocsp[key] = ocspEntry{res: o, expires: now.Add(ttl), refresh: now.Add(ttl / 2),
+				cert: leaf, issuer: issuer, lastUsed: used, ttl: ttl}
+			c.mu.Unlock()
+		}
+		res = o
+	}
+	c.m.CertStatusChecks.WithLabelValues(c.component(), res.Source, res.Verdict.String()).Inc()
+	if res.Failed { // a responder that does not know the certificate is an answer
+		c.m.CertStatusUnavailable.WithLabelValues(c.component()).Inc()
+	}
+	return res
 }
 
 // refreshOCSP asks again, in the background, about every answer past its
@@ -241,8 +324,13 @@ func (c *Checker) askOCSP(ctx context.Context, cert, issuer *x509.Certificate) (
 	// issuer, it would refuse an intermediate that embeds its own
 	// certificate, which its parent signed, not itself (re-check R8).
 	r, err := ocsp.ParseResponseForCert(raw, cert, nil)
-	if re := (ocsp.ResponseError{}); errors.As(err, &re) && re.Status == ocsp.Unauthorized {
-		return unknown(ocspUnauthorized)
+	if re := (ocsp.ResponseError{}); errors.As(err, &re) {
+		switch re.Status {
+		case ocsp.Unauthorized:
+			return unknown(ocspUnauthorized)
+		case ocsp.TryLater:
+			return unknown("answered try later")
+		}
 	}
 	if err != nil {
 		return unknown("its answer does not parse, or is for another certificate")

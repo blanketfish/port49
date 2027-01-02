@@ -43,7 +43,7 @@ func TestTheStoreCallsAreAClosedSet(t *testing.T) {
 		}
 		seen[c] = true
 	}
-	if len(StoreCalls) != 11 {
+	if len(StoreCalls) != 12 {
 		t.Errorf("%d store calls", len(StoreCalls))
 	}
 }

@@ -203,6 +203,16 @@ func (b *Broker) refresh(w http.ResponseWriter, r *http.Request) {
 		b.answerRefusal(w, r, ref)
 		return
 	}
+	// The certificate is kept for the runner's pass, as a mint keeps it; a
+	// session from before the upgrade gets its record here.
+	kctx, kcancel := context.WithTimeout(r.Context(), holdTimeout)
+	kerr := b.keepCert(kctx, r.TLS, cred)
+	kcancel()
+	if kerr != nil {
+		b.refreshStoreError(w, now, principal, cred, via, viaDir, refreshEvery,
+			"the broker could not record your certificate, so it extended nothing; try again")
+		return
+	}
 	// Group membership is read again here, as a mint reads it, before the
 	// policy is held (Ruling 10): a refusal extends nothing, and a refresh
 	// is a fresh authentication only as far as the directory verified it.

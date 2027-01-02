@@ -1391,6 +1391,10 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			checker = certstatus.New(ccfg, time.Now, m,
 				func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) })
 			checker.OnNewEntry(brk.OnCRLEntry)
+			checker.OnOCSPRevoked(brk.OnOCSPRevoked)
+			if recs, ok := sts.keyUse.(store.CertRecords); ok && checker.HasOCSP() {
+				brk.CertRecs = sealedCertRecords(recs, keys, m, "port49d")
+			}
 			for _, err := range checker.LoadPersisted() {
 				fmt.Fprintf(stderr, "port49d: broker: certificate status: %s\n", briefLine(err, 300))
 			}
@@ -1709,9 +1713,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		unavailable := map[string]string{"refuse": "refused (503, retried)", "allow": "allowed, alarmed"}
 		fmt.Fprintf(stderr, "port49d: broker: certificate status from %s; a status that cannot be established is %s\n",
 			checker.Describe(), unavailable[cfg.Broker.CertificateStatus.OnUnavailable])
-		statusDone.Add(3)
+		statusDone.Add(4)
 		go func() { defer statusDone.Done(); brk.RunRevocationQueue(ctx) }()
 		go func() { defer statusDone.Done(); checker.Run(ctx) }() // the first fetch happens now
+		// Certificates in use are asked about again every refresh_interval, in this process beside the rest.
+		go func() { defer statusDone.Done(); brk.RunRecheck(ctx, cfg.Broker.CertificateStatus.RefreshInterval) }()
 		// Pending CRL revocations, retried each interval (pre-flight I9).
 		go func() {
 			defer statusDone.Done()

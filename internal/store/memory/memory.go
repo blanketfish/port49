@@ -73,7 +73,10 @@ type Store struct {
 	// keyUses and keyReporters are which key version each device used and
 	// which port49d servers report it (store.KeyUses). The sweep never
 	// touches them: only PruneKeyUses does.
-	keyUses      map[keyUseKey]store.KeyUse
+	keyUses map[keyUseKey]store.KeyUse
+	// certs are the certificates in use (store.CertRecords); the sweep never touches them.
+	certs        map[string]certEntry
+	certSeq      int64
 	keyReporters map[string]store.KeyReporter
 
 	// superseded is, by key, when its unspent tokens were last superseded,
@@ -195,6 +198,7 @@ func New(now func() time.Time) *Store {
 		tokensByCert:        make(map[string]map[store.TokenKey]time.Time),
 		revocations:         make(map[[2]string]store.Revocation),
 		keyUses:             make(map[keyUseKey]store.KeyUse),
+		certs:               make(map[string]certEntry),
 		keyReporters:        make(map[string]store.KeyReporter),
 	}
 }

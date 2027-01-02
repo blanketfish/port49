@@ -839,6 +839,14 @@ func runBroker(parent context.Context, cfgPath string) error {
 		checker = certstatus.New(ccfg, time.Now, m,
 			func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) })
 		checker.OnNewEntry(brk.OnCRLEntry)
+		checker.OnOCSPRevoked(brk.OnOCSPRevoked)
+		if checker.HasOCSP() {
+			// The certificates in use are kept, sealed, in this region's session store, and asked about again by its runner.
+			brk.CertRecs = sealedCertRecords(bs.raw, keys, m, "port49-broker")
+			brk.ScanContexts = func(ctx context.Context, fn func(store.ContextKey, store.Context)) error {
+				return crypt.ScanOpened(ctx, bs.raw, keys, fn)
+			}
+		}
 		for _, err := range checker.LoadPersisted() {
 			brokerSay("broker: certificate status: %s", briefLine(err, 300))
 		}

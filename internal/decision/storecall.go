@@ -14,9 +14,11 @@ const (
 	StoreCallCountUnusedTokens     = "count_unused_tokens"
 	StoreCallWriteToken            = "write_token"
 	StoreCallConfirmNoRevocation   = "confirm_no_revocation"
+	StoreCallRecordCertificate     = "record_certificate"
 )
 
 // StoreCalls is every value of store_call, in the order above.
 var StoreCalls = []string{StoreCallReserveIdempotencyKey, StoreCallRecordOIDCOwner, StoreCallReadRevocations,
 	StoreCallReadLogouts, StoreCallReadSupersedeMark, StoreCallWritePolicyBlob, StoreCallCheckSecondFactor,
-	StoreCallHoldIdempotencyKey, StoreCallCountUnusedTokens, StoreCallWriteToken, StoreCallConfirmNoRevocation}
+	StoreCallHoldIdempotencyKey, StoreCallCountUnusedTokens, StoreCallWriteToken, StoreCallConfirmNoRevocation,
+	StoreCallRecordCertificate}

@@ -75,8 +75,8 @@ person: they can sign in and log in again. You need the `undo_revocations` right
 
 1. Make sure that the old laptop can't sign in. A certificate that is still valid on it would work again too.
 
-    - **They sign in with a certificate:** revoke the old one [here](#one-certificate) and at your CA. With OCSP, the CA alone may leave the laptop
-      in for an hour.
+    - **They sign in with a certificate:** revoke the old one [here](#one-certificate) and at your CA. The CA alone ends its open sessions within about 10 minutes, unless it
+      only holds the certificate.
     - **They sign in with OIDC or a directory password:** end their sessions at the provider and change the password. The laptop also has a certificate
       from port49 that is valid for up to 12 hours ([`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime)). Wait until
       it has ended, or [revoke it](#one-certificate): its issuer and serial are in the `issue` record in the broker's [log](../../troubleshoot/index.md#read-the-log).

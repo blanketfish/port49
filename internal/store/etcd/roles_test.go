@@ -678,3 +678,45 @@ func TestTheDaemonRoleReadsNoPurgeRecord(t *testing.T) {
 		t.Fatalf("the daemon role cannot read meta/witness: %v", err)
 	}
 }
+
+// The certificate records (cc/) are the broker's alone. The grants that an
+// existing installation's roles carry, those Roles gives and which are
+// pinned by TestTheRolesAreTheGoldenCeiling as v0.1.1 created them, already
+// allow the broker to write, read and delete them: nobody changes a role at
+// the upgrade. The daemon can reach none of it.
+func TestTheBrokerAloneReachesTheCertRecordsUnderTheRolesOfV011(t *testing.T) {
+	const prefix = "/port49/"
+	srv := provisioned(t, prefix)
+	ctx := context.Background()
+	d, b := openAs(t, srv, "port49-daemon", prefix), openAs(t, srv, "port49-broker", prefix)
+	if err := b.PutCertRecord(ctx, store.CertRecord{Key: "CN=ca|64", Sealed: []byte("x"), WrittenAt: t0}); err != nil {
+		t.Fatalf("the broker writes a record: %v", err)
+	}
+	recs, err := b.ListCertRecords(ctx)
+	if err != nil || len(recs) != 1 {
+		t.Fatalf("the broker reads them: %v %v", recs, err)
+	}
+	if err := b.SwapCertRecord(ctx, recs[0]); err != nil {
+		t.Fatalf("the broker swaps one: %v", err)
+	}
+	for name, err := range map[string]error{
+		"write one":  d.PutCertRecord(ctx, store.CertRecord{Key: "CN=ca|65", Sealed: []byte("x")}),
+		"delete one": d.DeleteCertRecord(ctx, "CN=ca|64", recs[0].Version),
+		"list them":  func() error { _, err := d.ListCertRecords(ctx); return err }(),
+	} {
+		if !errors.Is(err, ErrRefused) {
+			t.Errorf("the daemon could %s: %v", name, err)
+		}
+	}
+	recs, err = b.ListCertRecords(ctx)
+	if err != nil || len(recs) != 1 {
+		t.Fatalf("after the daemon's attempts: %v %v", recs, err)
+	}
+	if err := b.DeleteCertRecord(ctx, "CN=ca|64", recs[0].Version); err != nil {
+		t.Fatalf("the broker deletes it: %v", err)
+	}
+	// The start's own probes accept the family under the same roles.
+	if err := b.ProbeWrites(ctx, ScopeShared); err != nil {
+		t.Fatalf("the write probe: %v", err)
+	}
+}
