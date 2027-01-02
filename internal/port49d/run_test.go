@@ -66,7 +66,37 @@ func lastSaid() string {
 		return "(not kept by this test)"
 	}
 	s := b.String()
-	return s[max(0, len(s)-4000):]
+	s = s[max(0, len(s)-4000):]
+	// The decision log says why a connection was reset: a key miss, a
+	// withdrawn admission and a strike are recorded there and nowhere else.
+	if d, ok := stdout.(*syncBuffer); ok {
+		s += "\ndecision log, the last records:\n" + recordsInShort(d.String(), 20)
+	}
+	return s
+}
+
+// recordsInShort is the last n records of a decision log, by their fixed
+// fields alone: CI's logs are public, and nothing else of a record goes there.
+func recordsInShort(log string, n int) string {
+	lines := strings.Split(strings.TrimSpace(log), "\n")
+	var out strings.Builder
+	for _, l := range lines[max(0, len(lines)-n):] {
+		var r struct{ TS, Event, Verdict, Reason string }
+		if json.Unmarshal([]byte(l), &r) == nil {
+			fmt.Fprintf(&out, "%s %s %s %s\n", r.TS, r.Event, r.Verdict, r.Reason)
+		}
+	}
+	return out.String()
+}
+
+func TestRecordsInShortHoldsOnlyTheFixedFields(t *testing.T) {
+	log := `{"ts":"t1","event":"login","verdict":"deny","reason":"token_not_found","principal":"user:alice@example.com"}
+{"ts":"t2","event":"author","verdict":"permit","reason":"grants_matched","command":"show version"}
+not a record
+`
+	if got, want := recordsInShort(log, 20), "t1 login deny token_not_found\nt2 author permit grants_matched\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
 }
 
 func (c tacacsClient) login(user, password string) uint8 {
