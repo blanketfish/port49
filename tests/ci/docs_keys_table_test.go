@@ -24,8 +24,9 @@ var (
 
 // notInKeysTable is each alert with such a word in its name that the page leaves out, and why.
 var notInKeysTable = map[string]string{
-	"port49_tls_cert_status_unavailable":    "port49d can't tell whether a certificate was revoked; no certificate ends",
-	"port49_broker_cert_status_unavailable": "the broker can't tell whether a certificate was revoked; no certificate ends",
+	"port49_tls_cert_status_unavailable":      "port49d can't tell whether a certificate was revoked; no certificate ends",
+	"port49_broker_cert_status_unavailable":   "the broker can't tell whether a certificate was revoked; no certificate ends",
+	"port49_broker_cert_status_recheck_stale": "the broker's pass over the certificates in use got no answer; no certificate ends",
 }
 
 // keysTableFindings is what is wrong with the page text, given each alert's expression.

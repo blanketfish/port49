@@ -316,9 +316,14 @@ port49_accounting_spool_disk_slow:
   do: "Run `df -h /var/spool/port49d` to see which disk it is. Find out what else uses it, or move [`accounting.spool_path`](config/port49d.md#accounting-spool_path) to a faster one."
 port49_decision_log_write_failures:
   family: accounting-and-the-decision-log
-  short: "port49 couldn't write to its decision log. Some logins and commands may have no record, and that can't be repaired later."
-  do: "Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs, too."
+  short: "port49 couldn't write a record to its decision log, or dropped one because its queue was full. Some logins and commands may have no record, and that can't be repaired later."
+  do: "Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The server's own log says `write failed` with the reason, or how many records were dropped."
   dont: "Leave it for later."
+port49_decision_log_stalled:
+  family: accounting-and-the-decision-log
+  short: "Whatever reads the decision log is stuck or slow: its oldest record has waited over a minute. port49 still answers and keeps the records in order, but a crash or a power cut now loses them, and a full queue drops some."
+  do: "Run `df -h` on that server, and check that whatever collects standard output runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The metric `port49_decision_log_oldest_unwritten_seconds` is how long the oldest record has waited. The records are written when the reader answers. If the server's own log goes to the same reader, you may not be able to read it until the reader is back."
+  dont: "Restart port49d to clear it: a stop gives the queue 20 seconds, then loses what is left."
 port49_accounting_foreign:
   family: accounting-and-the-decision-log
   short: "A device reported a session that port49 never saw start, under the name of someone who has one there. It can be a local account or a console login."
@@ -413,8 +418,12 @@ port49_broker_crl_next_update_passed:
   do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it says which fetch failed. Check that the CA has published a new list, and that the broker can get it."
 port49_broker_cert_status_unavailable:
   family: broker-certificates
-  short: "The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token."
+  short: "The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token. It also fires when the broker could not ask the CA's OCSP responder about a certificate with an open session, even at night; that session goes on."
   do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it says which check failed. Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired."
+port49_broker_cert_status_recheck_stale:
+  family: broker-certificates
+  short: "For over an hour (or three times `broker.certificate_status.refresh_interval`, if that is longer than 20 minutes) the broker's re-check has not asked the CA's OCSP responder about some certificate with an open session. A revocation at the CA does not end that session until it does. A responder that is down does not fire this: its alert is `port49_broker_cert_status_unavailable`."
+  do: "Check that a port49-broker runs and that the store answers, and [read the broker's log](../troubleshoot/index.md#read-the-log). To end a session now, run `port49 revoke --cert`."
 port49_store_member_cert_expiring:
   family: stores
   short: "The certificate one of etcd's members showed port49 expires within 30 days. After that, port49 refuses that member; with every member refused, logins, tokens and revocations fail."

@@ -45,8 +45,8 @@ log in there. [End their access there by hand](../../agents/problems.md#end-acce
 
 You don't always have to revoke. port49 also refuses a person's next command when:
 
-- your CA lists their certificate as revoked, if port49 reads the CA's list (a CRL). With OCSP, port49 notices only when they use the
-  certificate at the broker again, and up to an hour late, and open sessions go on. Revoke them too.
+- your CA lists their certificate as revoked, in a list (a CRL) or at an OCSP responder. port49 ends their open sessions within about 10 minutes
+  of the CA's answer. A certificate on hold ends nothing: to stop someone whose lost card is only on hold, run `port49 revoke`.
 - they sign out at an identity provider that tells port49, such as Keycloak
 - the policy or the directory no longer gives them access. The broker checks every 5 minutes
   ([`broker.refresh_interval`](../../reference/config/port49d.md#broker-refresh_interval)).

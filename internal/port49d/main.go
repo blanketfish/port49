@@ -114,7 +114,7 @@ func subcommandNames(table map[string]func(args []string) int) []string {
 
 // Main runs port49d with args (os.Args[1:]) and returns its exit code.
 func Main(args []string) int {
-	logToStderr()
+	defer logToStderr()()
 	// The subcommands, before the daemon's flags: each starts nothing, and most
 	// read port49d.yaml (spec §12; §13 decisions 32, amended, and 35).
 	if len(args) > 0 {
@@ -808,6 +808,13 @@ func watchQuarantine(live *policy.Live, m *metrics.Metrics,
 // over 30s. Binding them once here would hold a metrics address across a
 // config change, so it is said instead.
 func run(parent context.Context, cfgPath string) error {
+	flushSpent.Store(0)
+	stopNoted := noteStop(parent)
+	defer stopNoted()
+	// One decision log for the process: a run that ends because the store is gone does not drain it or drop a
+	// record, and the process drains it once, when it ends.
+	plog := newProcessLog(stdout)
+	defer plog.drain()
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
@@ -835,7 +842,7 @@ func run(parent context.Context, cfgPath string) error {
 	// store was gone still holds what it saw (decision 83).
 	tracker := newKeyTracker(time.Now)
 	return runLoop(parent, func(again bool) error {
-		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs, ws, tracker)
+		return runOnce(parent, cfgPath, hup, again, plog, ledger, alarm, authMarks, dc, restored, hs, ws, tracker)
 	}, startAgainEvery)
 }
 
@@ -890,7 +897,7 @@ func runLoop(parent context.Context, once func(again bool) error, every time.Dur
 // own — or the store is gone, and then shuts down in the order the
 // package comment gives. again says a store gone ended the run before.
 // authMarks and restored are the process's (run).
-func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again bool, ledger *crypt.Ledger,
+func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again bool, plog *processLog, ledger *crypt.Ledger,
 	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState, ws *writeState, tracker *keyuse.Tracker) (err error) {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
@@ -1088,7 +1095,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		m.StartTookRefusedFile.Set(1)
 	}
 
-	log := namesHidden{decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)}
+	log := plog.attach(m, procOf(cfg))
+	defer plog.detach()
 	lim := limits.New(cfg.Limits, time.Now)
 
 	// Everything this start reads that is not the store, before the store is waited for: the policy, the
@@ -1383,6 +1391,10 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			checker = certstatus.New(ccfg, time.Now, m,
 				func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) })
 			checker.OnNewEntry(brk.OnCRLEntry)
+			checker.OnOCSPRevoked(brk.OnOCSPRevoked)
+			if recs, ok := sts.keyUse.(store.CertRecords); ok && checker.HasOCSP() {
+				brk.CertRecs = sealedCertRecords(recs, keys, m, "port49d")
+			}
 			for _, err := range checker.LoadPersisted() {
 				fmt.Fprintf(stderr, "port49d: broker: certificate status: %s\n", briefLine(err, 300))
 			}
@@ -1701,9 +1713,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		unavailable := map[string]string{"refuse": "refused (503, retried)", "allow": "allowed, alarmed"}
 		fmt.Fprintf(stderr, "port49d: broker: certificate status from %s; a status that cannot be established is %s\n",
 			checker.Describe(), unavailable[cfg.Broker.CertificateStatus.OnUnavailable])
-		statusDone.Add(3)
+		statusDone.Add(4)
 		go func() { defer statusDone.Done(); brk.RunRevocationQueue(ctx) }()
 		go func() { defer statusDone.Done(); checker.Run(ctx) }() // the first fetch happens now
+		// Certificates in use are asked about again every refresh_interval, in this process beside the rest.
+		go func() { defer statusDone.Done(); brk.RunRecheck(ctx, cfg.Broker.CertificateStatus.RefreshInterval) }()
 		// Pending CRL revocations, retried each interval (pre-flight I9).
 		go func() {
 			defer statusDone.Done()
@@ -1886,7 +1900,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// is it true that whatever the spool drains is all of it.
 	stopSpool()
 	<-spoolDone
-	fmt.Fprintln(stderr, "port49d: accounting spool drained, exiting")
+	fmt.Fprintln(stderr, spoolLine(spool.Remaining()))
 	closeMetrics()
 	return runErr
 }

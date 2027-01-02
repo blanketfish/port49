@@ -669,12 +669,24 @@ time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
 
 ### port49_broker_cert_status_unavailable {#port49_broker_cert_status_unavailable}
 
-**ticket**, at once. The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token.
+**ticket**, at once. The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token. It also fires when the broker could not ask the CA's OCSP responder about a certificate with an open session, even at night; that session goes on.
 
 **Do:** [Read the broker's log](../troubleshoot/index.md#read-the-log): it says which check failed. Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired.
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
+### port49_broker_cert_status_recheck_stale {#port49_broker_cert_status_recheck_stale}
+
+**ticket**, after 15m. For over an hour (or three times `broker.certificate_status.refresh_interval`, if that is longer than 20 minutes) the broker's re-check has not asked the CA's OCSP responder about some certificate with an open session. A revocation at the CA does not end that session until it does.
+
+A responder that is down does not fire this: its alert is `port49_broker_cert_status_unavailable`.
+
+**Do:** Check that a port49-broker runs and that the store answers, and [read the broker's log](../troubleshoot/index.md#read-the-log). To end a session now, run `port49 revoke --cert`.
+
+```promql title="expr in port49.rules.yaml"
+(time() - max(last_over_time(port49_cert_status_recheck_oldest_asked_timestamp_seconds[1d])) > clamp_min(3 * max(last_over_time(port49_cert_status_recheck_interval_seconds[1d])) or vector(0), 3600)) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_cert_status_recheck_oldest_asked_timestamp_seconds[1d])) > clamp_min(3 * max(last_over_time(port49_cert_status_recheck_interval_seconds[1d])) or vector(0), 3600))
 ```
 
 ### port49_broker_tls_certificate_expiring {#port49_broker_tls_certificate_expiring}
@@ -930,14 +942,28 @@ histogram_quantile(0.99, rate(port49_accounting_spool_sync_seconds_bucket[5m])) 
 
 ### port49_decision_log_write_failures {#port49_decision_log_write_failures}
 
-**page**, at once. port49 couldn't write to its decision log. Some logins and commands may have no record, and that can't be repaired later.
+**page**, at once. port49 couldn't write a record to its decision log, or dropped one because its queue was full. Some logins and commands may have no record, and that can't be repaired later.
 
-**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs, too.
+**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The server's own log says `write failed` with the reason, or how many records were dropped.
 
 **Don't:** leave it for later.
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_decision_log_write_failures_total[10m]) > 0
+```
+
+### port49_decision_log_stalled {#port49_decision_log_stalled}
+
+**page**, after 2m. Whatever reads the decision log is stuck or slow: its oldest record has waited over a minute. port49 still answers and keeps the records in order, but a crash or a power cut now loses them, and a full queue drops some.
+
+**Do:** Run `df -h` on that server, and check that whatever collects standard output runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The metric `port49_decision_log_oldest_unwritten_seconds` is how long the oldest record has waited. The records are written when the reader answers.
+
+If the server's own log goes to the same reader, you may not be able to read it until the reader is back.
+
+**Don't:** restart port49d to clear it: a stop gives the queue 20 seconds, then loses what is left.
+
+```promql title="expr in port49.rules.yaml"
+port49_decision_log_oldest_unwritten_seconds > 60
 ```
 
 ### port49_accounting_foreign {#port49_accounting_foreign}

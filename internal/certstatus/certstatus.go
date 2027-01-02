@@ -46,6 +46,11 @@ type Result struct {
 	RevokedAt time.Time
 	Hold      bool
 	Detail    string
+	// Failed is an Unknown from a source that should have answered and did
+	// not, or answered in a way port49 cannot use: a responder down, slow or
+	// wrong, as against one that does not know the certificate or does not
+	// apply to it. Recheck sets it.
+	Failed bool
 }
 
 type CRLSource struct {
@@ -102,6 +107,9 @@ type Checker struct {
 	mu    sync.Mutex
 	crls  map[string]*loadedCRL
 	onNew func(issuer, serial, source string, bulk bool)
+	// onRevoked is told of each OCSP answer of "revoked" (not a hold) that a
+	// question asked for any reason brings back.
+	onRevoked func(cert *x509.Certificate, res Result)
 	// failing is, by source, whether its last load failed: the next good
 	// one is said (loaded).
 	failing      map[string]bool
@@ -166,6 +174,35 @@ func (c *Checker) OnNewEntry(f func(issuer, serial, source string, bulk bool)) {
 	c.mu.Lock()
 	c.onNew = f
 	c.mu.Unlock()
+}
+
+// OnOCSPRevoked sets f to be told of each certificate an OCSP answer names
+// revoked, a hold excepted, whichever question brought it: one a caller waited
+// on, a background refresh, or Recheck. f must not block.
+func (c *Checker) OnOCSPRevoked(f func(cert *x509.Certificate, res Result)) {
+	c.mu.Lock()
+	c.onRevoked = f
+	c.mu.Unlock()
+}
+
+// HasOCSP says whether an OCSP responder is configured, by address or by
+// use_aia.
+func (c *Checker) HasOCSP() bool { return c.cfg.OCSP != nil }
+
+// ResponderOf is the responder that would be asked about cert, with any
+// credential in its address left out, or "" when none applies.
+func (c *Checker) ResponderOf(cert *x509.Certificate) string {
+	if c.cfg.OCSP == nil {
+		return ""
+	}
+	url := c.cfg.OCSP.Responder
+	if url == "" && c.cfg.OCSP.UseAIA && len(cert.OCSPServer) > 0 {
+		url = cert.OCSPServer[0]
+	}
+	if url == "" {
+		return ""
+	}
+	return printsafe.Line(redactURL(url), 120)
 }
 
 // Check is the chain's status (pre-flight I2). chain is a verified chain,

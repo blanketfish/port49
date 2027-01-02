@@ -139,9 +139,20 @@ type Broker struct {
 	// is so with a session store of its own for each region; KeyUseInMemory says the records
 	// are in port49d's memory and a restart empties them.
 	KeyUseOneRegion, KeyUseInMemory bool
-	Log                             decision.Emitter
-	Metrics                         *metrics.Metrics
-	Now                             func() time.Time
+	// CertRecs keeps, sealed, the certificate of each session that relies on
+	// one, for the runner to ask its CA's OCSP responder about again
+	// (decision 33, amended 2027-01). Nil: no pass, and nothing is kept.
+	CertRecs store.CertRecords
+	// ScanContexts reads every live context of the session store with its
+	// credential, for the upgrade's count of sessions with no record. Nil: no count.
+	ScanContexts func(ctx context.Context, fn func(store.ContextKey, store.Context)) error
+	certKept     map[string]time.Time // when this process last wrote each record; guarded by mu
+	recheck      recheckState
+	// recheckSleep is how the pass waits; a test's moves its clock. Nil sleeps.
+	recheckSleep func(context.Context, time.Duration) error
+	Log          decision.Emitter
+	Metrics      *metrics.Metrics
+	Now          func() time.Time
 	// PinBudget bounds the scheduled pass's re-seal of directory pins so it
 	// cannot hold off the next stamping refresh: port49d sets it to half
 	// broker.refresh_interval. Zero is no bound.
@@ -528,6 +539,22 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 				decision.StoreCallRecordOIDCOwner, err))
 			writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 				"the broker could not record your session for a logout to find, so it minted nothing; try again")
+			return
+		}
+	}
+
+	// No token exists whose certificate the runner cannot ask its CA about
+	// again (decision 33, amended 2027-01).
+	if c.cred.Method == certMethod {
+		kctx, kcancel := context.WithTimeout(r.Context(), holdTimeout)
+		err := b.keepCert(kctx, r.TLS, c.cred)
+		kcancel()
+		if err != nil {
+			b.emit(withStoreCause(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
+				Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose},
+				decision.StoreCallRecordCertificate, err))
+			writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
+				"the broker could not record your certificate, so it minted nothing; try again")
 			return
 		}
 	}

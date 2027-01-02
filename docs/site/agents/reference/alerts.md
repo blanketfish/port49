@@ -1389,16 +1389,38 @@ histogram_quantile(0.99, rate(port49_accounting_spool_sync_seconds_bucket[5m])) 
 
 **Severity:** page. **For:** none. **Family:** [Accounting and the decision log](#accounting-and-the-decision-log).
 
-port49 could not write to its decision log, so some logins and commands may have no record. A lost record cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full.
+port49 could not write a record to its decision log, or dropped one (the queue behind a stuck reader was full). That login or command has no record, and a lost record cannot be recovered.
 
-**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs, too.
+The decision log goes to the process's standard output: check that whatever collects it is running and is not stuck (a full pipe, a log driver whose target is down, journald on a hung disk) and that its disk is not full. Accounting records are kept and tried again.
+
+**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The server's own log says `write failed` with the reason, or how many records were dropped.
 
 **Don't:** leave it for later.
 
-**Why this threshold:** The log must be complete, so one failed write is too many.
+**Why this threshold:** The log must be complete, so one failed write is too many. A record that only waits for a slow reader is not counted here; `port49_decision_log_stalled` covers that.
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_decision_log_write_failures_total[10m]) > 0
+```
+
+### port49_decision_log_stalled {#port49_decision_log_stalled}
+
+**Severity:** page. **For:** 2m. **Family:** [Accounting and the decision log](#accounting-and-the-decision-log).
+
+The oldest record of port49's decision log has waited over a minute to be written, so whatever reads the log is stuck or too slow. Devices and people are still answered, and port49 keeps the records in order for when it answers; but a crash, a power cut or a full queue now loses records.
+
+Check that whatever collects standard output runs and is not stuck (a full pipe, a log driver whose target is down, journald on a hung disk).
+
+**Do:** Run `df -h` on that server, and check that whatever collects standard output runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The metric `port49_decision_log_oldest_unwritten_seconds` is how long the oldest record has waited. The records are written when the reader answers.
+
+If the server's own log goes to the same reader, you may not be able to read it until the reader is back.
+
+**Don't:** restart port49d to clear it: a stop gives the queue 20 seconds, then loses what is left.
+
+**Why this threshold:** Devices and people are still answered and the records wait in a queue that is bounded, in order. A crash or a power cut loses what is queued, and a full queue drops records. A pause of a few seconds never reaches 60.
+
+```promql title="expr in port49.rules.yaml"
+port49_decision_log_oldest_unwritten_seconds > 60
 ```
 
 ### port49_accounting_foreign {#port49_accounting_foreign}
@@ -1763,16 +1785,48 @@ time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
 
 **Severity:** ticket. **For:** none. **Family:** [Broker certificates](#broker-certificates).
 
-The broker could not check whether a certificate it was shown has been revoked. By default (`broker.certificate_status.on_unavailable: refuse`) it refuses that certificate, so the person or workload gets no token. With `allow` it lets the certificate in unchecked. Check that the broker can reach the CRL or OCSP server named in `broker.certificate_status`, and that its lists are not expired.
+The broker could not check whether a certificate has been revoked: one it was shown, or one with an open session that it asks the CA's OCSP responder about every `broker.certificate_status.refresh_interval`.
 
-Its log says which check failed.
+For a certificate it was shown, it refuses it by default (`broker.certificate_status.on_unavailable: refuse`), so the person or workload gets no token, and with `allow` it lets the certificate in unchecked.
+
+An open session is never ended by a check that failed, whatever `on_unavailable` says; the alert can therefore fire at night, when nobody is signing in, and then means that a revocation of a certificate with an open session would not be found until the responder answers.
+
+Check that the broker can reach the CRL or OCSP server named in `broker.certificate_status`, and that its lists are not expired. Its log says which check failed.
 
 **Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it says which check failed. Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired.
 
 **Why this threshold:** One is enough: with the default `refuse` it is someone who was turned away, and with `allow` it is a certificate let in unchecked.
 
+It also counts each question to the CA's OCSP responder about a certificate with an open session that the responder did not answer (down, slow, wrong or stale), so it can fire at night. That session is not ended. A responder that answers "unknown" is an answer, and is not counted.
+
 ```promql title="expr in port49.rules.yaml"
 increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
+### port49_broker_cert_status_recheck_stale {#port49_broker_cert_status_recheck_stale}
+
+**Severity:** ticket. **For:** 15m. **Family:** [Broker certificates](#broker-certificates).
+
+For over an hour (or three times `broker.certificate_status.refresh_interval`, when that is longer than 20 minutes), some certificate with an open session has gone unasked at the CA's OCSP responder. A revocation at the CA does not end such a session; it ends when its owner next asks for a token or runs `port49 refresh`, or at its end.
+
+Check that a port49-broker is running and that the store answers. A responder that is down is the business of `port49_broker_cert_status_unavailable`, not this alert. To end a session now: `port49 revoke --cert`.
+
+**Do:** Check that a port49-broker runs and that the store answers, and [read the broker's log](../../troubleshoot/index.md#read-the-log). To end a session now, run `port49 revoke --cert`.
+
+**Why this threshold:** The runner's pass asks every `broker.certificate_status.refresh_interval` (10 minutes by default) and the gauge is the oldest time any certificate in use was asked about, whether or not the responder answered.
+
+A responder that is down keeps the gauge fresh, because it is still asked once in a while; `port49_broker_cert_status_unavailable` is its alert, and this one means the re-check itself has stopped.
+
+A pass ends at the interval, and the next continues with the certificates that have waited longest; port49 asks at most 10 a second, so with 20,000 certificates in use each is asked about every 35 minutes or so, and no setting has to change.
+
+The counter above cannot show a pass that never runs: it stays at 0 and looks healthy. `port49_cert_status_recheck_interval_seconds` carries `refresh_interval`, so a longer interval (up to 24 hours) does not make the alert fire between passes. The gauge starts at the loop's start, so it ages when no pass runs.
+
+The rule reads the newest value of any broker, and not a process that started under that long ago, as `port49_directory_refresh_stale` does. With several regions in one Prometheus the newest value of any region counts, so a healthy region hides one that has stopped; the series have no region label.
+
+Keep one Prometheus, or a rule with your own label, per region that you want told apart. Absent where no OCSP responder is configured. While it fires, a revocation at the CA ends a session only when its owner next asks for a token or runs `port49 refresh`, or at its end: run `port49 revoke --cert` for one that matters.
+
+```promql title="expr in port49.rules.yaml"
+(time() - max(last_over_time(port49_cert_status_recheck_oldest_asked_timestamp_seconds[1d])) > clamp_min(3 * max(last_over_time(port49_cert_status_recheck_interval_seconds[1d])) or vector(0), 3600)) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_cert_status_recheck_oldest_asked_timestamp_seconds[1d])) > clamp_min(3 * max(last_over_time(port49_cert_status_recheck_interval_seconds[1d])) or vector(0), 3600))
 ```
 
 ### port49_store_member_cert_expiring {#port49_store_member_cert_expiring}

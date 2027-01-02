@@ -34,7 +34,9 @@ func (b *Buffer) Len() int {
 }
 
 // Flush writes every record it holds to to, in the order given, and tells
-// landed of each with its write's error: Write's when to is a Sink, nil
+// landed of each with its write's error: WriteQueued's when to has it (a
+// record queued behind a stalled log has landed, as a record that nothing
+// offers again has no other way to), Write's when to is a Sink, nil
 // otherwise, since a plain Emitter cannot refuse. It leaves the buffer
 // empty. landed may be nil.
 func (b *Buffer) Flush(to Emitter, landed func(r Record, err error)) {
@@ -43,9 +45,12 @@ func (b *Buffer) Flush(to Emitter, landed func(r Record, err error)) {
 	b.recs = nil
 	b.mu.Unlock()
 	sink, isSink := to.(Sink)
+	queuer, isQueuer := to.(interface{ WriteQueued(Record) error })
 	for _, r := range recs {
 		var err error
-		if isSink {
+		if isQueuer {
+			err = queuer.WriteQueued(r)
+		} else if isSink {
 			err = sink.Write(r)
 		} else {
 			to.Emit(r)

@@ -578,10 +578,12 @@ func TestIssuingCAConfiguredReachesTheRegistryAtZero(t *testing.T) {
 func TestEtcdOnlyGaugesHaveNoSeriesUntilSet(t *testing.T) {
 	m := New(prometheus.NewRegistry())
 	for name, c := range map[string]prometheus.Collector{
-		"port49_store_directory_reachable":                         m.StoreDirectoryReachable,
-		"port49_store_directory_confirmed_timestamp_seconds":       m.StoreDirectoryConfirmed,
-		"port49_store_upkeep_held":                                 m.StoreKeyspaceHeld,
-		"port49_directory_refresh_last_complete_timestamp_seconds": m.DirectoryRefreshLastComplete,
+		"port49_store_directory_reachable":                          m.StoreDirectoryReachable,
+		"port49_store_directory_confirmed_timestamp_seconds":        m.StoreDirectoryConfirmed,
+		"port49_store_upkeep_held":                                  m.StoreKeyspaceHeld,
+		"port49_directory_refresh_last_complete_timestamp_seconds":  m.DirectoryRefreshLastComplete,
+		"port49_cert_status_recheck_oldest_asked_timestamp_seconds": m.CertStatusRecheckOldestAsked,
+		"port49_cert_status_recheck_interval_seconds":               m.CertStatusRecheckInterval,
 	} {
 		if n := testutil.CollectAndCount(c); n != 0 {
 			t.Errorf("%s has %d series at construction, want none", name, n)

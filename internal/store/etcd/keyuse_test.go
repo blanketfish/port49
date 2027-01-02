@@ -338,3 +338,49 @@ func TestAPutOfMoreThanOneBatchIsAcceptedByEtcd(t *testing.T) {
 		t.Fatalf("%d of %d stored: %v", len(got), len(us), err)
 	}
 }
+
+func TestTheEtcdStoreHoldsEveryCertRecordProperty(t *testing.T) {
+	t.Parallel()
+	storetest.RunCertRecords(t, func(t *testing.T) store.CertRecords {
+		return onShared(t, func() time.Time { return t0 })
+	})
+}
+
+// A record under cc/ that is not what this version writes (a newer or an
+// older form, a store writer's junk) is seen by its key and version alone:
+// never an error for the listing, and the rest of the store goes on.
+func TestAJunkCertRecordIsSeenAndNeverAnError(t *testing.T) {
+	t.Parallel()
+	cli := etcdtest.Client(t)
+	s := newStore(cli, cli, Config{Prefix: etcdtest.Prefix(), Now: func() time.Time { return t0 }})
+	ctx := context.Background()
+	if err := s.PutCertRecord(ctx, store.CertRecord{Key: "CN=ca|64", Sealed: []byte("x"), WrittenAt: t0}); err != nil {
+		t.Fatal(err)
+	}
+	for i, v := range []string{"not json", `{"written_at":"yesterday"}`, `{"sealed":5}`, "", `{"a":{"b":[1,2,3]}}`} {
+		if _, err := cli.Put(ctx, s.k.certRecord(fmt.Sprintf("CN=junk|%d", i)), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := cli.Put(ctx, s.k.family(famCertRecord)+"a key/of another form", "x"); err != nil { // not listed
+		t.Fatal(err)
+	}
+	recs, err := s.ListCertRecords(ctx)
+	if err != nil || len(recs) != 6 {
+		t.Fatalf("%d records, %v; want the good one and the five junk ones", len(recs), err)
+	}
+	if _, err := s.ListRevocations(ctx); err != nil {
+		t.Fatalf("a junk record under cc/ broke another family: %v", err)
+	}
+	if _, err := s.PurgeOnceRecords(ctx); err != nil {
+		t.Fatalf("%v", err)
+	}
+	for _, r := range recs {
+		if err := s.DeleteCertRecord(ctx, r.Key, r.Version); err != nil {
+			t.Fatalf("deleting %q: %v", r.Key, err)
+		}
+	}
+	if recs, _ = s.ListCertRecords(ctx); len(recs) != 0 {
+		t.Fatalf("%d left", len(recs))
+	}
+}

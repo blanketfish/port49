@@ -332,3 +332,7 @@ func TestKeyUses(t *testing.T) {
 		return New(func() time.Time { return time.Now() })
 	})
 }
+
+func TestCertRecords(t *testing.T) {
+	storetest.RunCertRecords(t, func(t *testing.T) store.CertRecords { return New(time.Now) })
+}

@@ -369,7 +369,7 @@ Whether a client certificate has been revoked. The settings are those of `tls_li
 | <a id="broker-certificate_status-ocsp-use_aia"></a>`broker.certificate_status.ocsp.use_aia` | boolean |  | As [`tls_listener.certificate_status.ocsp.use_aia`](#tls_listener-certificate_status-ocsp-use_aia). |
 | <a id="broker-certificate_status-ocsp-timeout"></a>`broker.certificate_status.ocsp.timeout` | duration | `2s` | As [`tls_listener.certificate_status.ocsp.timeout`](#tls_listener-certificate_status-ocsp-timeout). |
 | <a id="broker-certificate_status-ocsp-hash"></a>`broker.certificate_status.ocsp.hash` | string | `sha256` | As [`tls_listener.certificate_status.ocsp.hash`](#tls_listener-certificate_status-ocsp-hash). |
-| <a id="broker-certificate_status-refresh_interval"></a>`broker.certificate_status.refresh_interval` | duration | `10m` | As [`tls_listener.certificate_status.refresh_interval`](#tls_listener-certificate_status-refresh_interval). |
+| <a id="broker-certificate_status-refresh_interval"></a>`broker.certificate_status.refresh_interval` | duration | `10m` | As [`tls_listener.certificate_status.refresh_interval`](#tls_listener-certificate_status-refresh_interval). With OCSP, also how often port49 asks the responder about each certificate with an open session, so a revocation ends it within about this time. It asks at most 10 a second: 20,000 certificates take about 35 minutes. |
 | <a id="broker-certificate_status-on_unavailable"></a>`broker.certificate_status.on_unavailable` | string | `refuse` | What to do when the broker can't tell whether a certificate is revoked: `refuse` it, or `allow` it and say so in the log. |
 
 ## `broker.directory`

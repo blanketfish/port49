@@ -25,8 +25,8 @@ port49d.preStopSeconds:
   short: "How long a stopping pod keeps serving, so that traffic moves away first. On Kubernetes before 1.30 set `0`. `service.anycast` needs at least `15`."
   full: "How long a stopping pod keeps serving before port49d closes its listeners, so that the route to the pod is withdrawn first. `0` turns it off. It needs Kubernetes 1.30 or later: on an older cluster set `0`. `service.anycast` needs at least `15`."
 port49d.terminationGracePeriodSeconds:
-  short: "How long Kubernetes waits for a stopping pod. At least `preStopSeconds` plus 30."
-  full: "How long Kubernetes waits for a stopping port49d pod before it kills it. It must be at least `preStopSeconds` plus 30, because port49d's own drain takes up to 25 seconds. The chart refuses a smaller number."
+  short: "How long Kubernetes waits for a stopping pod. The chart refuses less than `preStopSeconds` plus 30; use at least plus 55."
+  full: "How long Kubernetes waits for a stopping port49d pod before it kills it. The chart refuses less than `preStopSeconds` plus 30. port49d's stop is meant to end within 55 seconds of the signal (listeners 5, the accounting spool at most 15, the logs at most 20 more), so use at least `preStopSeconds` plus 55 where the reader of your log can be slow, or records it has not written by then are lost. The default, 75, does for `preStopSeconds` 15; the notes at install say when yours is short."
 port49d.spool.size:
   short: "The size of each pod's volume for accounting records that wait to be sent."
   full: "The size of the volume that holds port49d's accounting spool, the records waiting to be sent. Each pod has its own. Scaling down keeps the volume, so unsent records are there when you scale up."

@@ -21,6 +21,8 @@ services:
     pull_policy: never
     entrypoint: [/usr/local/bin/port49-inventory]
     restart: unless-stopped
+    # a stop goes on writing its log while the reader moves, up to 20 s after its requests; compose's 10 s would kill it first
+    stop_grace_period: 60s
     # as in compose.yaml: at most ten files of 100 MB
     logging:
       driver: json-file

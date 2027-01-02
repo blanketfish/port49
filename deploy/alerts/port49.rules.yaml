@@ -493,8 +493,15 @@ groups:
         expr: "increase(port49_decision_log_write_failures_total[10m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "port49 could not write to its decision log, so some logins and commands may have no record. A lost record cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full."
+          summary: "port49 could not write a record to its decision log, or dropped one (the queue behind a stuck reader was full). That login or command has no record, and a lost record cannot be recovered. The decision log goes to the process's standard output: check that whatever collects it is running and is not stuck (a full pipe, a log driver whose target is down, journald on a hung disk) and that its disk is not full. Accounting records are kept and tried again."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_decision_log_write_failures"
+      - alert: port49_decision_log_stalled
+        expr: "port49_decision_log_oldest_unwritten_seconds > 60"
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "The oldest record of port49's decision log has waited over a minute to be written, so whatever reads the log is stuck or too slow. Devices and people are still answered, and port49 keeps the records in order for when it answers; but a crash, a power cut or a full queue now loses records. Check that whatever collects standard output runs and is not stuck (a full pipe, a log driver whose target is down, journald on a hung disk)."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_decision_log_stalled"
       - alert: port49_accounting_foreign
         expr: "increase(port49_accounting_attributions_total{attribution=\"foreign\"}[10m]) > 0"
         labels: {severity: page}
@@ -648,8 +655,15 @@ groups:
         expr: "increase(port49_cert_status_unavailable_total{component=\"broker\"}[10m]) > 0"
         labels: {severity: ticket}
         annotations:
-          summary: "The broker could not check whether a certificate it was shown has been revoked. By default (`broker.certificate_status.on_unavailable: refuse`) it refuses that certificate, so the person or workload gets no token. With `allow` it lets the certificate in unchecked. Check that the broker can reach the CRL or OCSP server named in `broker.certificate_status`, and that its lists are not expired. Its log says which check failed."
+          summary: "The broker could not check whether a certificate has been revoked: one it was shown, or one with an open session that it asks the CA's OCSP responder about every `broker.certificate_status.refresh_interval`. For a certificate it was shown, it refuses it by default (`broker.certificate_status.on_unavailable: refuse`), so the person or workload gets no token, and with `allow` it lets the certificate in unchecked. An open session is never ended by a check that failed, whatever `on_unavailable` says; the alert can therefore fire at night, when nobody is signing in, and then means that a revocation of a certificate with an open session would not be found until the responder answers. Check that the broker can reach the CRL or OCSP server named in `broker.certificate_status`, and that its lists are not expired. Its log says which check failed."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_cert_status_unavailable"
+      - alert: port49_broker_cert_status_recheck_stale
+        expr: "(time() - max(last_over_time(port49_cert_status_recheck_oldest_asked_timestamp_seconds[1d])) > clamp_min(3 * max(last_over_time(port49_cert_status_recheck_interval_seconds[1d])) or vector(0), 3600)) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_cert_status_recheck_oldest_asked_timestamp_seconds[1d])) > clamp_min(3 * max(last_over_time(port49_cert_status_recheck_interval_seconds[1d])) or vector(0), 3600))"
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: "For over an hour (or three times `broker.certificate_status.refresh_interval`, when that is longer than 20 minutes), some certificate with an open session has gone unasked at the CA's OCSP responder. A revocation at the CA does not end such a session; it ends when its owner next asks for a token or runs `port49 refresh`, or at its end. Check that a port49-broker is running and that the store answers. A responder that is down is the business of `port49_broker_cert_status_unavailable`, not this alert. To end a session now: `port49 revoke --cert`."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_cert_status_recheck_stale"
       - alert: port49_store_member_cert_expiring
         expr: "port49_store_member_cert_expiry_timestamp_seconds - time() < 30 * 86400"
         labels: {severity: ticket}

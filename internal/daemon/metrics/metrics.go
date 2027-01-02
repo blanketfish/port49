@@ -137,6 +137,9 @@ type Metrics struct {
 	StoreCallSeconds         *prometheus.HistogramVec
 	StoreCircuitOpen         *prometheus.GaugeVec
 	DecisionLogWriteFailures prometheus.Counter // port49_decision_log_write_failures_total
+	// DecisionLogOldestUnwritten is port49_decision_log_oldest_unwritten_seconds: how long the oldest record not yet
+	// written has waited, 0 when none. WatchDecisionLog gives it its source.
+	DecisionLogOldestUnwritten prometheus.GaugeFunc
 	// port49_crypt_open_failures_total{record}. A record that will not open is a
 	// key problem, not a missing record, and it is the one failure mode of the
 	// rotation window that has no other symptom. Labels are the record kind only —
@@ -393,6 +396,16 @@ type Metrics struct {
 	// port49_cert_status_unavailable_total{component}: checks whose status
 	// could not be established. Its one label is the component.
 	CertStatusUnavailable *prometheus.CounterVec
+	// CertStatusRecheckOldestAsked is port49_cert_status_recheck_oldest_asked_timestamp_seconds:
+	// the oldest Unix time a certificate in use was asked about by the OCSP
+	// re-check (a failed question is an ask), now when none is in use, and
+	// the time the loop started until a pass has run. No labels: no
+	// certificate, person or device.
+	CertStatusRecheckOldestAsked *prometheus.GaugeVec
+	// CertStatusRecheckInterval is port49_cert_status_recheck_interval_seconds:
+	// the interval the runner's pass loop asks at, which the stale alert
+	// measures the age of the last complete pass against. No labels.
+	CertStatusRecheckInterval *prometheus.GaugeVec
 	// WorkloadRenewalLate is port49_workload_certificates_renewal_late_total:
 	// each workload certificate seen with under a quarter of its validity
 	// left, once per 24h per certificate on each broker replica (plan 8;
@@ -670,6 +683,7 @@ type Metrics struct {
 	// "failed" (the service did not answer).
 	InventoryFetches *prometheus.CounterVec
 	inventoryAge     atomic.Pointer[func() float64]
+	logAge           atomic.Pointer[func() float64]
 	keys             atomic.Pointer[keyWatch]
 	singleDevice     atomic.Pointer[map[string]bool]
 	// keyMu holds a key validation's label choice and its increment together
@@ -817,6 +831,10 @@ func (m *Metrics) SetPolicyAdmins(state int, none bool) (before int) {
 // WatchInventoryAge sets what port49_inventory_snapshot_age_seconds reports.
 func (m *Metrics) WatchInventoryAge(age func() float64) { m.inventoryAge.Store(&age) }
 
+// WatchDecisionLog gives port49_decision_log_oldest_unwritten_seconds its source: the age in seconds of the oldest
+// record the decision log has not yet written.
+func (m *Metrics) WatchDecisionLog(age func() float64) { m.logAge.Store(&age) }
+
 // CountQuarantined sets what port49_devices_quarantined reports at each scrape.
 func (m *Metrics) CountQuarantined(count func() int) { m.quarantined.Store(&count) }
 
@@ -903,7 +921,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		// a climb with spool depth steady or rising is records held, not
 		// records lost (acct.sinkRetryInterval).
 		DecisionLogWriteFailures: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_decision_log_write_failures_total",
-			Help: "Failed writes to the decision log. An accounting record is written again until it succeeds, and each failed try counts."}),
+			Help: "Writes to the decision log that returned an error, and records that were dropped because the queue was full. A record that is only waiting for a slow reader is not counted: see port49_decision_log_oldest_unwritten_seconds. An accounting record is written again until it succeeds, and each failed try counts."}),
 		CryptOpenFailures: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_crypt_open_failures_total",
 			Help: "Stored records that would not decrypt, by record kind."}, []string{"record"}),
 		IndexRecordsUndecodable: prometheus.NewCounter(prometheus.CounterOpts{
@@ -1014,6 +1032,12 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "The next-update time, in Unix seconds, of the certificate revocation list (CRL) in use. Past it, the list is out of date."}, []string{"component", "crl"}),
 		CertStatusUnavailable: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_cert_status_unavailable_total",
 			Help: "Checks that could not tell whether a certificate is revoked, by component."}, []string{"component"}),
+		CertStatusRecheckOldestAsked: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_cert_status_recheck_oldest_asked_timestamp_seconds",
+			Help: "The oldest Unix time any certificate in use was asked about at the CA's OCSP responder, whether or not the responder answered. " +
+				"It ages only when the re-check stops asking. Absent where no OCSP responder is configured or this broker does not run the store's upkeep."}, nil),
+		CertStatusRecheckInterval: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_cert_status_recheck_interval_seconds",
+			Help: "How often the runner asks the CA's OCSP responder again about each certificate in use, in seconds: broker.certificate_status.refresh_interval. " +
+				"Absent where no OCSP responder is configured or this broker does not run the store's upkeep."}, nil),
 		WorkloadRenewalLate: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_workload_certificates_renewal_late_total",
 			Help: "Workload certificates used with less than a quarter of their life left, so their renewal is late. " +
 				"This broker counts each certificate once in 24h. Alert on any increase."}),
@@ -1165,6 +1189,14 @@ func New(reg prometheus.Registerer) *Metrics {
 				"failed (no answer)."},
 			[]string{"outcome"}),
 	}
+	m.DecisionLogOldestUnwritten = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_decision_log_oldest_unwritten_seconds",
+		Help: "Seconds the oldest record of the decision log has waited to be written. 0 when none waits. It climbs while " +
+			"whatever reads the log is stuck or slower than port49 writes."}, func() float64 {
+		if age := m.logAge.Load(); age != nil {
+			return (*age)()
+		}
+		return 0
+	})
 	m.InventorySnapshotAge = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_inventory_snapshot_age_seconds",
 		Help: "Seconds since port49d last loaded its inventory or confirmed it is current. NaN while it has none, " +
 			"so alert on port49_inventory_snapshot_age_seconds > N or " +
@@ -1264,7 +1296,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.DevicesQuarantined, m.DevicesAdmissionRefused, m.DevicesGenericPlatform, m.ContextRefreshes, m.ContextsReindexed,
 		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.EndWarnings,
 		m.Revocations, m.RevocationsInForce, m.RevocationsFileFailed, m.CertStatusChecks, m.CRLLoads, m.CRLNextUpdate,
-		m.CertStatusUnavailable, m.DirectoryQueries, m.DirectoryServerUp, m.DirectorySelected, m.DirectorySiteCrossings, m.DirectoryBindHoldoff, m.DirectoryWalksTruncated, m.DirectoryGroupNamesAmbiguous, m.DirectoryLookups, m.DirectoryPrewarmPrincipals, m.DirectoryPrewarmLastSuccess, m.DirectoryRefreshLastComplete, m.DirectoryPinsSealedPrevious, m.DirectoryPinsUnopenable, m.DirectoryPinsResealLastComplete, m.OIDCKeysLastSuccess, m.OIDCKeysFetchFailures, m.OIDCTokens, m.OIDCLogouts, m.PolicyReloads, m.PolicyFileRefused, m.KeySecretFilesChanged, m.PolicyFailClosed, m.PolicyNoAdmin,
+		m.CertStatusUnavailable, m.CertStatusRecheckOldestAsked, m.CertStatusRecheckInterval, m.DirectoryQueries, m.DirectoryServerUp, m.DirectorySelected, m.DirectorySiteCrossings, m.DirectoryBindHoldoff, m.DirectoryWalksTruncated, m.DirectoryGroupNamesAmbiguous, m.DirectoryLookups, m.DirectoryPrewarmPrincipals, m.DirectoryPrewarmLastSuccess, m.DirectoryRefreshLastComplete, m.DirectoryPinsSealedPrevious, m.DirectoryPinsUnopenable, m.DirectoryPinsResealLastComplete, m.OIDCKeysLastSuccess, m.OIDCKeysFetchFailures, m.OIDCTokens, m.OIDCLogouts, m.PolicyReloads, m.PolicyFileRefused, m.KeySecretFilesChanged, m.PolicyFailClosed, m.PolicyNoAdmin,
 		m.PolicyRefreshPending, m.PolicyBundleMatchesRunner, m.BrokerMintGateClosed, m.BrokerLogoutsQueueFull, m.RedemptionRestoreUnjudged, m.RedemptionRestoredRefused, m.TokenMintedAhead, m.StoreRestoreDetected,
 		m.InventoryReloads,
 		m.InventoryFileRefused,
@@ -1273,6 +1305,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.StartTookRefusedFile,
 		m.StartTookUncheckedInventory,
 		m.InventorySnapshotAge,
+		m.DecisionLogOldestUnwritten,
 		m.InventoryChanges, m.InventoryBundleSequence, m.InventoryPersistFailed, m.InventoryBundleRefused,
 		m.InventoryPolicyMismatch, m.InventoryMirrorUnreadable, m.InventoryFetches, m.WorkloadRenewalLate,
 		m.CertificatesIssued, m.SignIns, m.DirectoryEnrollmentStoreOK, m.PerLoginMFA, m.AdminTouch, m.IssueTouch, m.IssuingCANotAfter, m.IssuingCAConfigured, m.DirectoryPasswordConfigured)

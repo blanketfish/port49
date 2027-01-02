@@ -20,9 +20,12 @@ port49d:
   # How long a terminating pod keeps serving before port49d closes its listeners (a preStop sleep), so
   # the route to it is withdrawn first (L85 measured 6.6 s for MetalLB BGP; kube-proxy and cloud load
   # balancers take about as long). Needs Kubernetes 1.30 or later; 0 turns it off. The grace period
-  # must be at least this plus 30, the longest drain.
+  # must be at least this plus 30 (the chart refuses less), and this plus 55 if the reader of your log
+  # can be slow: port49d's stop is meant to end within 55 s of the signal (listeners 5 s, the accounting
+  # spool at most 15 s, the decision log and standard error at most 20 s more, the rest is slack), and
+  # a record it has not written by then is lost. The default, 75, is the sleep (15) plus 55 plus 5.
   preStopSeconds: 15
-  terminationGracePeriodSeconds: 60
+  terminationGracePeriodSeconds: 75
   # The accounting spool: one PVC per replica. A scale-down retains it (README).
   spool: {size: 1Gi, storageClassName: ""}
 

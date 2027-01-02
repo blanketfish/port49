@@ -313,6 +313,7 @@ Read `store_outcome` first. It is the same word as the `outcome` label of [port4
 | `record_oidc_owner` | Recording the person's session, so that a logout from the identity provider can find the token. |
 | `check_second_factor` | Checking, or asking for, a second factor. |
 | `confirm_no_revocation` | Checking, after it minted, that no revocation landed meanwhile. The tokens were not returned. |
+| `record_certificate` | Keeping the person's certificate in the store, so that port49 can ask its CA again whether it was revoked. Nothing was minted. |
 
 ### When a line has no `store_call`, or no `store_outcome`
 

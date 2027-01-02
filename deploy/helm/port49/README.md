@@ -565,7 +565,7 @@ still has the new version: delete it, and Kubernetes makes it again with the old
 ## 6. Keep a login from dropping during a rollout
 
 A port49d pod that stops goes on serving for 15 seconds, so that your load balancer or router can stop sending logins to it. If yours takes longer, raise
-`port49d.preStopSeconds`, and keep `port49d.terminationGracePeriodSeconds` at least 30 above it. The wait needs Kubernetes 1.30. On an older one, set
+`port49d.preStopSeconds`, and keep `port49d.terminationGracePeriodSeconds` at least 55 above it. The wait needs Kubernetes 1.30. On an older one, set
 `port49d.preStopSeconds: 0`.
 
 ## 7. Two groups of servers

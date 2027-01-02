@@ -9,6 +9,8 @@ description: "The fields of the decision log, one line per decision, and how to 
 
 port49 writes a record for every decision: who asked, for which device, what port49 decided and why. Each record is one line of JSON in the process's log. A field with no value is left out.
 
+If whatever reads the log stops, port49 goes on answering and queues the records; a crash or a power cut then loses what is queued.
+
 All fields, with every value they can have, are in the [complete entries](../agents/reference/decision-log.md).
 
 ## Find a record

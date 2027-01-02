@@ -24,6 +24,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/logqueue"
 	"github.com/blanketfish/port49/internal/platform"
 )
 
@@ -59,6 +60,7 @@ const maxLineBytes = 1 << 20 // 1 MiB
 const (
 	sinkRetryInterval = time.Second
 	sinkRetryMax      = time.Minute
+	queuedRetry       = 100 * time.Millisecond // between passes while the next record waits in the log's queue
 )
 
 // sinkBackoff is how long Run waits after the nth refusal in a row.
@@ -134,8 +136,12 @@ type Spool struct {
 	metrics  *metrics.Metrics
 	capacity int
 
-	mu    sync.Mutex
-	depth int // records durably written but not yet forwarded; shared with Offer, so mutex-protected
+	mu         sync.Mutex
+	builtGaps  []builtGap      // gap records built and not yet written; only the drain goroutine reads it
+	sinkQueued bool            // the sink holds the record in its queue: not a refusal, so no backoff
+	runCtx     context.Context // Run's, read by the drain goroutine only
+	stopBy     time.Time       // while Run is ending: when to give up
+	depth      int             // records durably written but not yet forwarded; shared with Offer, so mutex-protected
 
 	// gaps counts, by stage, records dropped and not yet reported to the sink
 	// as an account_gap record, and gapSince the earliest arrival among them
@@ -206,6 +212,7 @@ func NewSpool(capacity int, overflowPath string, sink decision.Sink, m *metrics.
 	if err := probeWritable(overflowPath); err != nil {
 		return nil, err
 	}
+	_ = os.Remove(overflowPath + ".draining.new") // a crash left it half made
 	s := &Spool{path: overflowPath, sink: sink, metrics: m, capacity: capacity, signal: make(chan struct{}, 1)}
 	s.needNewline = endsMidRecord(overflowPath)
 	if n, err := countLines(overflowPath); err == nil {
@@ -553,6 +560,7 @@ func syncDir(dir string) error {
 // in-flight .draining file) is empty, or the shutdown drain gives up after
 // repeated failures (see the package doc).
 func (s *Spool) Run(ctx context.Context) {
+	s.runCtx = ctx
 	defer s.logHeldGaps()
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
@@ -562,12 +570,16 @@ func (s *Spool) Run(ctx context.Context) {
 			// Neither the tick nor an Offer can help a sink that just
 			// refused, so wait out the backoff; a pending signal stays
 			// buffered for the pass after.
-			s.refusedInARow++
+			wait := queuedRetry
+			if !s.sinkQueued {
+				s.refusedInARow++
+				wait = sinkBackoff(s.refusedInARow)
+			}
 			select {
 			case <-ctx.Done():
 				s.drainUntilEmptyOrGiveUp()
 				return
-			case <-time.After(sinkBackoff(s.refusedInARow)):
+			case <-time.After(wait):
 			}
 			continue
 		}
@@ -582,32 +594,123 @@ func (s *Spool) Run(ctx context.Context) {
 	}
 }
 
+// Limits of Run's shutdown path. The spool goes on while records go through, but not for ever: a stop has a limit (the
+// chart's grace period is sized by it), and what is not written stays on disk for the next start.
+var (
+	stopLimit = 15 * time.Second // all of the drain; a variable for the tests
+	stopIdle  = 3 * time.Second  // with nothing forwarded and the decision log writing nothing
+)
+
 // drainUntilEmptyOrGiveUp is Run's shutdown path. It keeps calling drainOnce
 // until there is nothing left to forward. A pass that fails, or that
-// succeeds but forwards nothing while work remains (so it made no
-// progress), sleeps briefly and counts toward a 3-strike give-up, which
-// logs why records are left on disk. Giving up never deletes anything:
-// at-least-once delivery holds across the next start.
+// succeeds but forwards nothing while work remains, sleeps briefly and
+// counts as a strike. It gives up after three strikes and stopIdle without
+// progress, where progress is a record forwarded or the decision log writing
+// anything (a slow reader that moves is not a reason to give up: v0.1.1
+// waited for it), or after stopLimit in all. It logs why records are left on
+// disk. Giving up never deletes anything: at-least-once delivery holds across
+// the next start, and a record still queued in the decision log is taken back
+// out of it, so that it is not written twice.
 func (s *Spool) drainUntilEmptyOrGiveUp() {
+	start := time.Now()
+	if s.stopBy.IsZero() { // a pass that was running when the stop came set it then
+		s.stopBy = start.Add(stopLimit)
+	}
+	defer func() { s.stopBy = time.Time{} }()
 	failures := 0
+	progress := start
 	for {
 		ok, forwarded := s.drainOnce()
 		if ok && forwarded > 0 {
 			failures = 0
+			progress = time.Now()
 		} else {
 			failures++
+			if lw, has := s.sink.(interface{ LastWrite() time.Time }); has && lw.LastWrite().After(progress) {
+				progress = lw.LastWrite()
+			}
 		}
 		if ok && !s.hasWork() {
 			return
 		}
-		if failures >= 3 {
-			log.Printf("acct: spool giving up draining on shutdown after %d consecutive non-progressing passes; records remain on disk for the next start", failures)
+		_, moves := s.sink.(interface{ LastWrite() time.Time })
+		if failures >= 3 && (!moves || time.Since(progress) >= stopIdle) || !time.Now().Before(s.stopBy) {
+			s.giveUp(failures)
 			return
 		}
 		if !ok || forwarded == 0 {
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
+}
+
+// giveUp ends the shutdown drain with records left on disk.
+func (s *Spool) giveUp(failures int) {
+	if f, ok := s.sink.(interface{ Forget() int }); ok {
+		f.Forget()
+	}
+	s.keepRest()
+	log.Printf("acct: spool giving up draining on shutdown after %d consecutive non-progressing passes or %s; %d record(s) "+
+		"remain on disk for the next start", failures, stopLimit, s.Remaining())
+}
+
+// keepRest writes what of .draining has not been forwarded to a new file and puts it in the file's place, so that the next
+// start does not send again what this stop wrote. The steps are: write and sync <path>.draining.new, rename it over
+// .draining, sync the folder. A crash before the rename leaves the old file (every record again, as after any crash); after
+// it, the new one. Nothing is ever removed before its replacement is on disk. If the new file cannot be written, the old one stays.
+func (s *Spool) keepRest() {
+	if s.drainOffset == 0 || s.stuck {
+		return
+	}
+	draining, tmp := s.path+".draining", s.path+".draining.new"
+	fail := func(step string, err error) {
+		_ = os.Remove(tmp)
+		log.Printf("acct: could not keep only the records not yet written (%s: %v); the records already written to the decision log will be sent again at the next start", step, err)
+	}
+	src, err := os.Open(draining)
+	if err != nil {
+		fail("open", err)
+		return
+	}
+	defer src.Close()
+	if _, err := src.Seek(s.drainOffset, io.SeekStart); err != nil {
+		fail("seek", err)
+		return
+	}
+	dst, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		fail("create", err)
+		return
+	}
+	if _, err := io.Copy(dst, src); err != nil {
+		dst.Close()
+		fail("write", err)
+		return
+	}
+	if err := dst.Sync(); err != nil {
+		dst.Close()
+		fail("sync", err)
+		return
+	}
+	if err := dst.Close(); err != nil {
+		fail("close", err)
+		return
+	}
+	if err := os.Rename(tmp, draining); err != nil {
+		fail("rename", err)
+		return
+	}
+	if err := syncDir(filepath.Dir(s.path)); err != nil {
+		log.Printf("acct: could not sync the folder of %s after keeping only the records not yet written: %v", draining, err)
+	}
+	s.drainOffset = 0
+}
+
+// Remaining is how many records are in the spool, durably written and not yet written to the decision log.
+func (s *Spool) Remaining() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.depth
 }
 
 func (s *Spool) hasWork() bool {
@@ -653,6 +756,7 @@ func (s *Spool) drainOnce() (ok bool, forwarded int) {
 	// A drop during the pass, a record unparseable or set aside, is written
 	// when the pass ends, after the records it sat among; its `since` says
 	// when the earliest record it counts arrived (drop; spec §5.7, §9).
+	s.sinkRefused, s.sinkQueued = false, false
 	if !s.flushGaps() {
 		s.sinkRefused = true
 		return false, 0
@@ -728,6 +832,13 @@ func (s *Spool) drainOnce() (ok bool, forwarded int) {
 	br := bufio.NewReader(r)
 	pos := offset
 	for {
+		if s.stopBy.IsZero() && s.runCtx != nil && s.runCtx.Err() != nil {
+			s.stopBy = time.Now().Add(stopLimit) // the stop came during this pass: its limit starts now
+		}
+		if !s.stopBy.IsZero() && !time.Now().Before(s.stopBy) {
+			s.applyForwarded(forwarded, pos) // the stop's limit: the rest stays in the file for the next start
+			return false, forwarded
+		}
 		line, n, oversized, rerr := readBoundedLine(br)
 		if n > 0 {
 			switch {
@@ -754,6 +865,12 @@ func (s *Spool) drainOnce() (ok bool, forwarded int) {
 					// is counted by the sink's own failure hook.
 					s.applyForwarded(forwarded, pos)
 					s.sinkRefused = true
+					if errors.Is(err, logqueue.ErrStalled) {
+						// Not a refusal: the record is queued in the log, in its place, and the next pass waits for
+						// that same record. Asking again soon costs nothing and keeps accounting at the queue's pace.
+						s.sinkQueued = true
+						return false, forwarded
+					}
 					s.sinkRefusals++
 					if time.Since(s.lastSinkLog) >= time.Minute {
 						log.Printf("acct: the decision log sink refused an accounting record (%d refusals since "+
@@ -1012,19 +1129,37 @@ func (s *Spool) flushGaps() bool {
 		stages = append(stages, stage)
 	}
 	sort.Strings(stages)
-	for i, stage := range stages {
-		rec := decision.Record{TS: time.Now(), Event: decision.EventAccountGap,
-			Gap: &decision.Gap{Stage: stage, Records: gaps[stage], Since: decision.FormatTime(since[stage])}}
-		if err := s.sink.Write(rec); err != nil {
-			s.gapMu.Lock()
-			for _, stage := range stages[i:] {
-				s.holdGaps(stage, gaps[stage], since[stage])
+	// A record built and not yet written keeps its time: offered again, it is the same record, so that a log that
+	// took it slowly does not take it twice.
+	for _, stage := range stages {
+		s.builtGaps = append(s.builtGaps, builtGap{since: since[stage], rec: decision.Record{TS: time.Now(),
+			Event: decision.EventAccountGap,
+			Gap:   &decision.Gap{Stage: stage, Records: gaps[stage], Since: decision.FormatTime(since[stage])}}})
+	}
+	for len(s.builtGaps) > 0 {
+		if err := s.sink.Write(s.builtGaps[0].rec); err != nil {
+			if errors.Is(err, logqueue.ErrStalled) {
+				s.sinkQueued = true // waiting in the log's queue: no refusal, and the pace of a record that waits
+				return false        // the same record is offered again, and waits for that write
+			}
+			s.gapMu.Lock() // refused: not written anywhere, so what it counts joins what is dropped meanwhile
+			for _, g := range s.builtGaps {
+				s.holdGaps(g.rec.Gap.Stage, g.rec.Gap.Records, g.since)
 			}
 			s.gapMu.Unlock()
+			s.builtGaps = nil
 			return false
 		}
+		s.builtGaps = s.builtGaps[1:]
 	}
+	s.builtGaps = nil
 	return true
+}
+
+// builtGap is an account_gap record built and not yet written, with the time of the earliest drop it counts.
+type builtGap struct {
+	rec   decision.Record
+	since time.Time
 }
 
 // logHeldGaps says, at shutdown, how many dropped records by stage were never
@@ -1038,6 +1173,9 @@ func (s *Spool) logHeldGaps() {
 		held = append(held, fmt.Sprintf("%s=%d", stage, n))
 	}
 	s.gapMu.Unlock()
+	for _, g := range s.builtGaps {
+		held = append(held, fmt.Sprintf("%s=%d", g.rec.Gap.Stage, g.rec.Gap.Records))
+	}
 	if len(held) == 0 {
 		return
 	}

@@ -162,6 +162,7 @@ type causeCase struct {
 	from   int    // the call of it the failure starts at; 0 is "the last one a good mint makes"
 	key    string // an Idempotency-Key, for the calls that need one
 	bearer bool   // the request carries an OIDC token, not a certificate
+	certs  bool   // the failing call is the write of the certificate's record, not a call of the store
 }
 
 var causeCases = []causeCase{
@@ -175,7 +176,16 @@ var causeCases = []causeCase{
 	{call: "write_token", method: "PutToken", from: 1},
 	{call: "record_oidc_owner", method: "PutOIDCOwner", from: 1, bearer: true},
 	{call: "read_logouts", method: "GetLogout", from: 1, bearer: true},
+	{call: "record_certificate", method: "PutCertRecord", from: 1, certs: true},
 }
+
+// certsDown is the certificate records failing as a guarded store fails.
+type certsDown struct {
+	store.CertRecords
+	err error
+}
+
+func (c certsDown) PutCertRecord(context.Context, store.CertRecord) error { return c.err }
 
 // A mint refused because a store call failed says in its record which call, and how that call ended, and nothing of
 // the store's own error: the test fails each store call the mint makes in turn, with an error whose text holds a
@@ -208,7 +218,12 @@ func TestAMintRefusedForAStoreCallSaysWhichCallAndHowItEnded(t *testing.T) {
 					f.b.Store = f.st
 				}
 				cs, sentinel := newCauseStore(f.st, outcome, map[string]int{tc.method: from})
-				useStore(f, cs)
+				if tc.certs {
+					withOCSP(t, f, "refuse", nil)
+					f.b.CertRecs = certsDown{f.b.CertRecs, cs.err}
+				} else {
+					useStore(f, cs)
+				}
 				run()
 				recs, raw := refusedRecords(t, f)
 				var minted []map[string]any

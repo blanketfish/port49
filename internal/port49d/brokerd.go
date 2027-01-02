@@ -28,7 +28,6 @@ import (
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/connlimit"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
-	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/listenfault"
@@ -83,7 +82,7 @@ func BrokerSubcommands() []string { return subcommandNames(brokerSubcommands) }
 // --config and nothing else, or the subcommands `revoke --offline`
 // (offlineRevoke; Ruling 13) and init-enrollments and export-enrollments.
 func BrokerMain(args []string) int {
-	logToStderr()
+	defer logToStderr()()
 	if len(args) > 0 {
 		if cmd, ok := brokerSubcommands[args[0]]; ok {
 			// Most read a secret or open the store with its key.
@@ -468,6 +467,9 @@ func announceBroker(w io.Writer, cfg *config.Config) {
 // it drains: the runner lets go of the hold, and every goroutine is joined
 // before the store closes. SIGHUP reloads the policy, as port49d's does.
 func runBroker(parent context.Context, cfgPath string) error {
+	flushSpent.Store(0)
+	stopNoted := noteStop(parent)
+	defer stopNoted()
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
@@ -593,7 +595,8 @@ func runBroker(parent context.Context, cfgPath string) error {
 		m.InventoryBundleSequence.Set(float64(startDoc.Doc.Sequence))
 	}
 
-	log := namesHidden{decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)}
+	log, stopLog := newDecisionLog(stdout, m, procOf(cfg))
+	defer stopLog()
 	// The policy and the broker's files, before the store is waited for, as port49d's start does: a fault
 	// ends the start at once rather than after start_timeout on etcd that does not answer.
 	in, ferrs := preflight(cfg, inventoryFrom, false, m)
@@ -836,6 +839,14 @@ func runBroker(parent context.Context, cfgPath string) error {
 		checker = certstatus.New(ccfg, time.Now, m,
 			func(format string, args ...any) { fmt.Fprintf(stderr, procOf(cfg)+": "+format+"\n", args...) })
 		checker.OnNewEntry(brk.OnCRLEntry)
+		checker.OnOCSPRevoked(brk.OnOCSPRevoked)
+		if checker.HasOCSP() {
+			// The certificates in use are kept, sealed, in this region's session store, and asked about again by its runner.
+			brk.CertRecs = sealedCertRecords(bs.raw, keys, m, "port49-broker")
+			brk.ScanContexts = func(ctx context.Context, fn func(store.ContextKey, store.Context)) error {
+				return crypt.ScanOpened(ctx, bs.raw, keys, fn)
+			}
+		}
 		for _, err := range checker.LoadPersisted() {
 			brokerSay("broker: certificate status: %s", briefLine(err, 300))
 		}

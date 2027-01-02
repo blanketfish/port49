@@ -1191,7 +1191,8 @@ intermediate.
 When a list newly names a certificate something still holds (a held connection, a live context
 indexed under it, an unspent token), the broker revokes it as `port49 revoke --cert` does, its
 origin `crl <name>`. Everything it reaches is reached, and the mark outlives a list that later goes
-stale. An OCSP response answering `revoked` for a leaf at bind, mint or refresh revokes it the same
+stale. An OCSP response answering `revoked` for a leaf at bind, mint or refresh, or when asked again
+(decision 33, amended 2027-01), revokes it the same
 way, its origin `ocsp <responder>`. A `certificateHold` entry, a revoked intermediate, and an entry
 nothing holds write no mark: each is refused at every use. A hold that a later list turns into a
 revocation is newly named by that list. A mark whose origin is `crl …` or
@@ -1214,6 +1215,38 @@ certificate-status metric carries a closed label `component`, `broker` or `tls_l
 `port49_crl_next_update_timestamp_seconds{component, crl}` and
 `port49_cert_status_unavailable_total{component}`. A CRL named alike in both blocks is two series,
 so one checker's fresh list never masks the other's stale one.
+
+*Order and limits of the pass (amended 2027-01-02).* A list in force that covers a certificate answers
+before any responder is asked, and takes no place in a responder's back-off or the 10 questions a second.
+Back-off (one question at a time, then one at each of 30 s to 5 min) is kept per responder and issuer's
+public key (a CA renewed under the same name with a new key is a group of its own). A pass asks first the
+certificates whose last question did not fail, those that have waited longest since they were last asked
+first, and then those that failed, so a certificate whose question always fails never takes another's turn
+(amended 2027-01-02). This is kept in memory: a runner that has just taken over knows nothing of who fails,
+and with many single certificates that fail for good beside good ones of the same key it needs a few rounds
+to learn it (measured: 10, 20 or 40 failing certificates first delay a good one by 20 minutes, 1 h 10 or
+2 h 50 once). What is no longer in use is forgotten at the end of a pass. While another responder that is not
+in back-off has certificates waiting, a responder has at most 4 questions open. A pass ends at the interval
+and the next continues with those that have waited longest, so over 6,000 certificates nothing needs
+setting: each is asked about every round, which takes about 35 minutes for 20,000. A certificate no responder covers is neither kept nor asked about.
+Logs give the reason of a failed answer. There is no limit on how many revocations one pass may queue: a CA
+that revokes everything after a break-in must be obeyed at once, as a CRL that names everything is.
+
+*Amended 2027-01 (0.2.0).* The broker's re-check of certificates in use (decision 33) counts each
+question in `port49_cert_status_checks_total{component="broker"}`, and a question that got no usable
+answer (a responder down, slow, wrong, replayed or saying try later) in
+`port49_cert_status_unavailable_total{component="broker"}`; "unknown" and "unauthorized" are answers and
+are not counted there. One gauge, no labels (no certificate, person or device),
+`port49_cert_status_recheck_oldest_asked_timestamp_seconds`, is the oldest time a certificate in use was
+asked about, a failed question counting as asked, and for a group whose responder is failing the time of its
+last single question (amended 2027-01-02; the first form, the time of the last pass that got an answer for every
+certificate, stayed old for one failing certificate, and for a pass longer than the interval). A responder that
+is down therefore leaves it fresh, as `port49_broker_cert_status_unavailable` is its alert, and it ages only when
+the re-check stops asking. It is now, with nothing in use; it exists only on a broker that runs the upkeep
+with an OCSP responder configured. A second, `port49_cert_status_recheck_interval_seconds`, is the
+`refresh_interval` in seconds. One alert, `port49_broker_cert_status_recheck_stale` (ticket), fires
+when the first is older than the larger of an hour and three intervals (amended 2027-01-02; it was a fixed
+hour, which fired between passes at an interval over an hour). The existing `port49_broker_cert_status_unavailable` now also fires at night.
 
 **Back-channel logout, as built (plan 7h; §13 decision 39).** An identity provider ends a
 session by posting a logout token (OpenID Connect Back-Channel Logout 1.0) to `POST
@@ -2488,8 +2521,8 @@ recognized, and is logged.
 `store_call` and `store_outcome` are on a record refused `store_unavailable` because a call to the store
 failed (issue #193). `store_call` is what the broker was doing: `reserve_idempotency_key`,
 `record_oidc_owner`, `read_revocations`, `read_logouts`, `read_supersede_mark`, `write_policy_blob`,
-`check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token` or
-`confirm_no_revocation`. `store_outcome` is how the call ended, in the words of the `outcome` label of
+`check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token`,
+`confirm_no_revocation` or `record_certificate` (amended 2027-01: the write of the certificate's record for the OCSP re-check, refused when it fails). `store_outcome` is how the call ended, in the words of the `outcome` label of
 `port49_store_calls_total`: `timeout`, `deadline`, `deadline_on_entry`, `unavailable`, `refused`,
 `canceled`, `saturated`, `circuit_open`, `feed_behind` or `error`. Both are fixed words, and the store's
 own error is never logged. A missing `store_outcome` means port49 does not know how the call ended: the
@@ -3057,6 +3090,40 @@ and reported; they never delete state (§5.6) and never grant anything.
 The two streams are joined constantly — reconciliation, audit, incident review — and
 splitting them means every consumer reassembles them. Default sink is JSON lines on stdout,
 so a deployment's existing log pipeline handles retention, indexing, and shipping.
+
+**A log that takes no write holds nothing up (2027-01-01; second version 2027-01-02).** port49d and port49-broker write the log
+from one goroutine, out of one queue for the whole process, bounded by records (8192) and bytes (8 MiB). A caller waits at most
+one second for each of its records (a request that writes twenty records can wait twenty). With a working log nothing changes: each record is written
+before its answer, in the same order. A log that takes each write within that second is slow, not stalled. When one write has
+taken longer, the log is stalled: the answer goes out without waiting and `/readyz` stays 200. The first version of 2027-01-01
+counted each such record in `port49_decision_log_write_failures_total`, so a pause of 1.3 s paged though nothing was lost, and
+gave the stop 2 s, so a slow reader lost what 2 s could not write (6 of 30 records at 5 lines a second). Now:
+
+- `port49_decision_log_write_failures_total` counts a write that returned an error and a record that was dropped because the
+  queue was full. A record that is queued is not a failure. (A stop that gives up counts what it did not write too, but port49d's
+  metrics port is closed by then: only the stop's line on stderr tells it.)
+- `port49_decision_log_oldest_unwritten_seconds` is the age of the oldest record not yet written, 0 when there is none. The alert
+  `port49_decision_log_stalled` pages when it has been above 60 for 2 minutes; the write-failure alert keeps its rule.
+- Every decision, mint, refresh and blob record stays queued and is written in order when the reader returns.
+- **An accounting record keeps its place in the queue** when its caller gives up after a second. The spool's retry waits for that same
+  record, so it is written once, in its turn, and leaves the spool only when it is written. While the reader moves, accounting reaches the
+  log as it did in v0.1.1, running and at a stop. An `account_gap` record is built once and kept, with its time, until it is written.
+- **One queue for the process.** A run of port49d that ends because the store is gone, and the run that follows, use the same queue:
+  nothing is drained or dropped between them, and the next run's metrics show the gauge and the counter. The queue is drained once,
+  when the process ends.
+- **The stop** goes on writing while the queue moves: it gives up on the decision log when no write has finished for 3 s, or after 20 s in
+  all (stderr has its own 3 s and the same total), and on the accounting spool after 15 s (3 s with nothing forwarded and the log writing nothing),
+  and the whole stop is meant to end within 55 s of the signal. What the spool leaves stays on disk, and the stop rewrites the file to hold only those (a new file, synced, renamed over the old one, then the folder synced; if that fails the old file stays and the stop says the next start will send records again), so the next start does not send again what the stop wrote; the stop
+  takes those records back out of the queue, so they are not written twice (one edge: the record the reader holds at that moment may be written and also stay), and says how many stay ("N accounting record(s) stay in the
+  spool for the next start"; "accounting spool drained" only when it is empty). The decision records a stop gives up on are lost; its line on
+  stderr says how many, and how many were dropped earlier when the queue was full. The wait comes after the listeners are closed, so it keeps no
+  device waiting. The grace period must cover the pre-stop sleep and the 55 s: the chart's default is 75 s with a 15 s sleep, systemd's
+  default 90 s does, and compose needs `stop_grace_period: 60s` (its default 10 s kills a stop that is still writing).
+- A full queue drops the records of unvalidated requests (every one from an address the inventory does not list) and of token
+  requests that named no one before any other, and says in one line, once the log works again, how many of each kind were lost.
+- Under lasting overload (callers that never pause on a reader that cannot keep up) accounting falls behind the decisions, because it waits its turn in the one queue; the records wait in the spool, and `port49_decision_log_stalled` says so. An accounting record that finds the queue full is kept by the spool and is not counted as lost. Accepted: a crash or a power cut during a stall loses what is queued (a kill, too), except the accounting records, which are also in
+  the spool. A failed write says its cause, at most once a minute. The process log on standard error is written the same way, and no
+  line is printed from a device's path. The two lines about a stalled log are said at most once a minute each.
 
 Accounting MUST NOT be written to the token store. The store is the only shared state and the
 only single point of failure (design document §6), and accounting is the highest-volume
@@ -7771,7 +7838,7 @@ at different keyspaces are refused.
   gauge reads; the runner writes it beside `meta/judged`) and `ping` (the store probe). It has
   no read on `meta/judged`, which holds the policy file, or on `meta/holder`, `meta/bundles/`
   or `meta/refresh_owed`. Nothing on the token indexes (`tp/`, `tc/`), the idempotency records
-  (`id/`), the superseded record (`sp/`) or the lift records (`rl/`, decision 51).
+  (`id/`), the superseded record (`sp/`), the lift records (`rl/`, decision 51) or the certificate records (`cc/`, decision 33, amended 2027-01).
   `CheckIdentity` probes a refused read of `meta/judged`.
   Read-write also on `ku/`, where port49d reports which key version each device used (§10, decision 83):
   in a shared or session keyspace, never in a directory one. `store-roles` prints it, and the start does
@@ -8766,12 +8833,18 @@ spec was silent, each the option that denies more; revised after its pre-flight 
   - **OCSP.** It is taken only from the issuer or an in-validity delegate with the OCSP-signing
     usage, for the right serial, fresh within five minutes' skew, and cached to its next update, at
     most an hour.
+    *Amended 2027-01 (0.2.0).* A certificate with a live session or an unspent token is asked about
+    again every `refresh_interval`, by the region's runner, also while an earlier answer is fresh.
+    Its leaf and issuer are kept for this, sealed, in the session store (key family `cc/`). A kept
+    answer still serves a bind, a mint and a refresh for at most an hour.
   - **Unknown.** A status that cannot be established is refused as unavailable (503, retried, no
     session ended) unless `on_unavailable: allow` (the owner to confirm, plan 7b D-7b-1).
+    *Amended 2027-01.* Asked again about a live session, it ends nothing, whatever `on_unavailable` says.
   - **Revoked.** A revoked certificate is refused before it binds, at mint and at refresh. One a CRL
-    newly names, or an OCSP response answers revoked, is revoked through decision 32's marks
+    newly names, or an OCSP response answers revoked (at a use, or when asked again), is revoked
+    through decision 32's marks
     wherever it is still present, from a bounded queue, a store error deferring rather than
-    marking.
+    marking. *Amended 2027-01.* A hold never does; a hold that becomes a revocation does.
 
 (§5.1.4, §5.6, §5.7, §12; design document §7, §12, §17)
 

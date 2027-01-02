@@ -11,7 +11,10 @@ import (
 	"io"
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/blanketfish/port49/internal/logqueue"
 )
 
 type Record struct {
@@ -618,7 +621,74 @@ type jsonLines struct {
 	mu        sync.Mutex
 	w         io.Writer
 	onFailure func()
+	q         *logqueue.Queue // nil: written by the caller
+	said      atomic.Int64    // when a failed write was last said, for the queue's writer (unix nanoseconds)
 }
+
+// Bounded is a Sink that writes from one goroutine, out of a bounded queue (package logqueue). A caller waits at most
+// a second for each of its records; while the log's reader is stalled, Emit answers at once, and the record stays
+// queued, in order, for when the reader returns. A record that is only waiting is not counted as a failed write: the
+// age of the oldest one is port49_decision_log_oldest_unwritten_seconds. Write keeps its record in its place in the
+// queue too, and returns an error until it is written; the same record offered again waits for that write, so it is
+// written once. Forget takes back what a caller that stops keeps elsewhere.
+type Bounded struct{ *jsonLines }
+
+// NewBoundedJSONLines is NewJSONLinesWithFailureHook with that queue. Records of unvalidated requests, which an
+// address nobody listed can send in any number, are dropped first when the queue is full.
+func NewBoundedJSONLines(w io.Writer, onFailure func(), o logqueue.Options) *Bounded {
+	j := &jsonLines{w: w, onFailure: onFailure}
+	o.WriteFailed = j.writeFailed
+	j.q = logqueue.New(w, o)
+	return &Bounded{j}
+}
+
+// writeFailed is a write the log refused, seen by the queue's writer whether or not its caller still waits: counted,
+// and said with its cause as an unqueued write says it, at most once a minute.
+func (j *jsonLines) writeFailed(err error) {
+	j.failed()
+	now := time.Now().UnixNano()
+	if last := j.said.Load(); now-last >= int64(time.Minute) && j.said.CompareAndSwap(last, now) {
+		log.Printf("decision: write failed: %v", err)
+	}
+}
+
+// WriteQueued is Write for a record that no caller offers again (a mint's, a refresh's, a blob's): it returns nil
+// once the record is queued, even if the log is stalled, and an error only if it was dropped.
+func (b *Bounded) WriteQueued(r Record) error {
+	err := b.write(r, true)
+	if errors.Is(err, logqueue.ErrStalled) {
+		return nil
+	}
+	return err
+}
+
+// Close writes what is queued for at most d and ends the writer. It reports whether all of it was written. A
+// record emitted after a Close that wrote everything is written by its caller, as before the queue.
+func (b *Bounded) Close(d time.Duration) bool { return b.Drain(d, d) == 0 }
+
+// Drain is Close for a stop: it writes what is queued for as long as writes keep finishing, and gives up when none has
+// for idle or after total in all. It returns how many records were not written; each is counted as a failed write.
+func (b *Bounded) Drain(idle, total time.Duration) int {
+	lost := b.q.Drain(idle, total)
+	for range lost {
+		b.failed()
+	}
+	return lost
+}
+
+// Forget takes the records offered with Write and not yet written out of the queue, for a caller that keeps them
+// elsewhere and will not offer them again (the accounting spool at a stop). It returns how many.
+func (b *Bounded) Forget() int { return b.q.Forget() }
+
+// LastWrite is when the log last took a write, zero if never.
+func (b *Bounded) LastWrite() time.Time { return b.q.LastWrite() }
+
+// Dropped is how many records the full queue has dropped and the stop's line has not yet said: of unvalidated requests,
+// and of the rest.
+func (b *Bounded) Dropped() (shed, kept int) { return b.q.Dropped() }
+
+// OldestAge is how long the oldest record not yet written has waited, 0 when none.
+func (b *Bounded) OldestAge() time.Duration { return b.q.OldestAge() }
 
 func NewJSONLines(w io.Writer) Sink { return &jsonLines{w: w} }
 
@@ -642,12 +712,15 @@ func (j *jsonLines) failed() {
 	}
 }
 
-func (j *jsonLines) Emit(r Record) { _ = j.Write(r) }
+func (j *jsonLines) Emit(r Record) { _ = j.write(r, true) }
 
 // Write is Emit that returns the refusal. Either way the refused write is
 // logged and counted, here, once per call: a caller that retries a record
 // counts once per refused write, and should pace its retries.
-func (j *jsonLines) Write(r Record) error {
+func (j *jsonLines) Write(r Record) error { return j.write(r, false) }
+
+// write is Emit (keep true: a record the log did not take in time stays queued) and Write (keep false).
+func (j *jsonLines) write(r Record, keep bool) error {
 	r.TS = r.TS.UTC()
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -657,6 +730,16 @@ func (j *jsonLines) Write(r Record) error {
 		j.failed()
 		return fmt.Errorf("%w: %v", ErrUnencodable, err)
 	}
+	if j.q != nil {
+		err = j.q.Put(append(b, '\n'), classOf(r), keep)
+		// A write error was counted and said by writeFailed; a dropped record is counted here. A record that is only
+		// queued (ErrStalled) is no failure: the gauge of the oldest unwritten record says it is waiting.
+		// An accounting record (keep false) that is refused stays in the spool: no record is lost.
+		if keep && (errors.Is(err, logqueue.ErrFull) || errors.Is(err, logqueue.ErrClosed)) {
+			j.failed()
+		}
+		return err
+	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	_, err = j.w.Write(append(b, '\n'))
@@ -665,6 +748,15 @@ func (j *jsonLines) Write(r Record) error {
 		j.failed()
 	}
 	return err
+}
+
+// classOf is how much a record matters when the queue is full. Records of requests no key validated, and of
+// token requests that named no one, can be sent in any number by someone who is not a device: they go first.
+func classOf(r Record) logqueue.Class {
+	if r.Unvalidated != nil || (r.Event == EventMint && r.Verdict == VerdictDeny && r.Principal == "") {
+		return logqueue.Shed
+	}
+	return logqueue.Keep
 }
 
 // CredentialHash identifies a presented credential in the log without revealing it.
