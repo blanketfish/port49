@@ -65,9 +65,22 @@ type watched struct {
 	handled chan struct{}
 	out     *syncBuffer
 	stop    context.CancelFunc
+	ctx     context.Context
 }
 
 func watchWrites(t *testing.T, steps ...error) *watched {
+	t.Helper()
+	x := watchWritesStopped(t, steps...)
+	x.start()
+	return x
+}
+
+func (x *watched) start() {
+	go x.w.watch(x.ctx, func(e error) { x.gone <- e })
+}
+
+// watchWritesStopped is a watch not yet started, so a test may set a field first.
+func watchWritesStopped(t *testing.T, steps ...error) *watched {
 	t.Helper()
 	s := newProbeScript(steps...)
 	out := &syncBuffer{}
@@ -79,10 +92,9 @@ func watchWrites(t *testing.T, steps ...error) *watched {
 	w.now = func() time.Time { return time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC) }
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	x := &watched{t: t, w: w, s: s, ticks: ticks, gone: make(chan error, 1), out: out, stop: cancel,
+	x := &watched{t: t, w: w, s: s, ticks: ticks, gone: make(chan error, 1), out: out, stop: cancel, ctx: ctx,
 		handled: make(chan struct{}, 1000)}
 	w.handled = func() { x.handled <- struct{}{} }
-	go w.watch(ctx, func(e error) { x.gone <- e })
 	return x
 }
 
@@ -434,4 +446,112 @@ func TestTheWaitToOpenTellsReadyzANewCause(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("/readyz was told nothing")
 	}
+}
+
+// A start is kept closed by what its probes met. slowStart is a state a start
+// left closed after the given failed probes, none of them run-closed.
+func slowStart(causes ...writeCause) *writeState {
+	st := &writeState{}
+	st.bind(metrics.New(prometheus.NewRegistry()))
+	for _, c := range causes {
+		st.keepClosed(c, 500*time.Millisecond)
+	}
+	return st
+}
+
+// A cold start whose probes only timed out opens at the first accepted one.
+func TestAStartThatOnlyTimedOutOpensAtTheFirstAcceptedProbe(t *testing.T) {
+	for _, causes := range [][]writeCause{{causeHanging}, {causeHanging, causeHanging}} {
+		if st := slowStart(causes...); !st.opensAtOnce(false) {
+			t.Fatalf("after %v: the start does not open at the first accepted probe", causes)
+		}
+	}
+}
+
+// Every other cause at a start keeps the five accepted probes, whether it came
+// first, last or between timeouts; each is a mutation of the rule above.
+func TestAStartThatMetAnythingButATimeoutKeepsTheFiveProbes(t *testing.T) {
+	for _, other := range []writeCause{causeFull, causeCorrupt, causeRole} {
+		for _, causes := range [][]writeCause{{other}, {causeHanging, other}, {other, causeHanging}, {causeHanging, other, causeHanging}} {
+			if st := slowStart(causes...); st.opensAtOnce(false) {
+				t.Fatalf("after %v the start opens at the first accepted probe", causes)
+			}
+		}
+	}
+}
+
+// A run after a store gone, whether the write watch or the health checks made
+// it, keeps the five probes even when its start probe only timed out.
+func TestARunAfterAStoreGoneKeepsTheFiveProbes(t *testing.T) {
+	if slowStart(causeHanging).opensAtOnce(true) {
+		t.Fatal("a run after a store gone (health close) opens at the first accepted probe")
+	}
+	st := slowStart()
+	st.close(causeHanging, time.Second)
+	st.keepClosed(causeHanging, time.Second)
+	if st.opensAtOnce(true) {
+		t.Fatal("a run after a close for writes opens at the first accepted probe")
+	}
+}
+
+// What a start met is forgotten when the listeners open: a later slow start
+// is judged by its own probes.
+func TestWhatAStartMetIsForgottenWhenItOpens(t *testing.T) {
+	st := slowStart(causeFull)
+	st.ok()
+	st.keepClosed(causeHanging, time.Second)
+	if !st.opensAtOnce(false) {
+		t.Fatal("a full store at an earlier start still keeps the five")
+	}
+}
+
+// After the open the next probe comes within firstIn, not after a full
+// interval, and then the schedule is the ordinary one: five scheduled probes
+// in a row that fail close, counting the soon one.
+func TestTheProbeAfterASlowStartComesSoon(t *testing.T) {
+	x := watchWritesSoon(t, 20*time.Millisecond, errHang)
+	select {
+	case <-x.s.done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("no probe was made within 3s of the open, with the ticker still")
+	}
+	select {
+	case <-x.handled:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the soon probe was not handled")
+	}
+	if !strings.Contains(x.out.String(), "will close its listeners") {
+		t.Fatalf("a soon probe that failed was not said as a first failure:\n%s", x.out.String())
+	}
+	x.mustStayOpen("one failed probe after the open")
+	// four more failed scheduled probes close it, as for a running port49d.
+	x.s.mu.Lock()
+	x.s.steps = []error{errHang}
+	x.s.mu.Unlock()
+	for i := 0; i < 3; i++ {
+		x.tick()
+		x.mustStayOpen("a failed probe before the fifth")
+	}
+	x.tick()
+	x.mustClose("the fifth failed scheduled probe in a row", "does not finish")
+}
+
+// Without firstIn, nothing probes before a tick: the running port49d's
+// schedule is unchanged.
+func TestARunningWatchHasNoSoonProbe(t *testing.T) {
+	x := watchWrites(t, nil)
+	select {
+	case <-x.s.done:
+		t.Fatal("a watch with no firstIn made a probe before its first tick")
+	case <-time.After(150 * time.Millisecond):
+	}
+}
+
+// watchWritesSoon is watchWrites with firstIn set before the watch starts.
+func watchWritesSoon(t *testing.T, firstIn time.Duration, steps ...error) *watched {
+	t.Helper()
+	x := watchWritesStopped(t, steps...)
+	x.w.firstIn = firstIn
+	x.start()
+	return x
 }

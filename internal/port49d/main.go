@@ -1548,11 +1548,15 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		}
 		fmt.Fprintf(stderr, "port49d: store: %d consecutive health checks passed\n", sts.health.openAfter)
 	}
-	// After a close for writes, or a start that found etcd taking none,
-	// TACACS+ binds only once write probes were accepted in a row: an alarm
-	// disarmed without room made comes back at the next write, and port49d
-	// must not open and close with it (decision 35; issue #227).
-	if sts.writes != nil && ws.isClosed() {
+	// After a close (writes or health), or a cold start that found etcd full,
+	// corrupt or refusing its role, TACACS+ binds only once five write probes
+	// were accepted in a row: an alarm disarmed without room made comes back
+	// at the next write, and port49d must not open and close with it. A cold
+	// start that only met timeouts opens at the first accepted probe
+	// (decision 35; issue #227).
+	if sts.writes != nil && ws.opensAtOnce(again) {
+		sts.writes.openAtOnce() // decision 35, a start that only timed out
+	} else if sts.writes != nil && ws.isClosed() {
 		rd.set(ws.readyLine())
 		sts.writes.said = rd.set                         // another cause found while it waits
 		if err := sts.writes.accepted(ctx); err != nil { // it says the wait and its end itself

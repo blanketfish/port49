@@ -20,6 +20,16 @@ import (
 // a test of the whole process need not wait minutes.
 var writeProbeEvery = 10 * time.Second
 
+// probeWrites is the write probe, a variable so that a test of the whole
+// process can make one time out or be refused.
+var probeWrites = func(ctx context.Context, s *etcdstore.Store, scope etcdstore.Scope) error {
+	return s.ProbeWrites(ctx, scope)
+}
+
+// writeSoonEvery is when the probe after a start that only timed out comes. It
+// is a variable only so that a test of the whole process need not wait.
+var writeSoonEvery = time.Second
+
 const (
 	// writeCloseAfter scheduled probes failed in a row close every listener,
 	// when the failure is not one that closes at once.
@@ -140,6 +150,9 @@ type writeState struct {
 	// missing is how many reads port49d's role is refused that close nothing
 	// (grantCheck). Run-owned like cause, so it survives a store gone.
 	missing int
+	// other: a failed probe of the start was full, corrupt or refused, not a
+	// timeout (decision 35, a start that only timed out).
+	other bool
 }
 
 // roleWords is a refusal by the roles said as the key it names.
@@ -211,7 +224,7 @@ func (s *writeState) bind(m *metrics.Metrics) {
 	defer s.mu.Unlock()
 	s.m = m
 	if !s.closed {
-		s.cause = ""
+		s.cause, s.other = "", false
 	}
 	s.gauge()
 }
@@ -248,6 +261,9 @@ func (s *writeState) keepClosed(c writeCause, timeout time.Duration) {
 func (s *writeState) shut(c writeCause, timeout time.Duration, how string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if how != writesClosed && c != causeHanging {
+		s.other = true
+	}
 	s.cause, s.closed = c, true
 	what, steps := s.words(c, timeout)
 	s.line = what + " " + how + " " + steps
@@ -260,7 +276,16 @@ func (s *writeState) ok() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cause, s.closed, s.line, s.role = "", false, "", nil
+	s.other = false
 	s.gauge()
+}
+
+// opensAtOnce says that a start, not a run after a store gone, is closed for
+// writes only by timeouts: the first accepted probe then opens the listeners.
+func (s *writeState) opensAtOnce(again bool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !again && s.closed && !s.other
 }
 
 // isClosed says whether the listeners are closed for writes.
@@ -291,9 +316,13 @@ type writeWatch struct {
 	// after each accepted scheduled probe.
 	grants *grantCheck
 	kicks  chan struct{} // a login's write was refused: probe at once
-	state  *writeState
-	out    io.Writer
-	now    func() time.Time
+	// firstIn, when set, is when the first scheduled probe comes, instead of
+	// every: after a start that only timed out, so that a store that hangs
+	// again is seen within a second.
+	firstIn time.Duration
+	state   *writeState
+	out     io.Writer
+	now     func() time.Time
 	// ticker is the schedule; a test's is one it moves by hand.
 	ticker func(time.Duration) (<-chan time.Time, func())
 	// readsFailing, when set, says that the store health checks are failing
@@ -379,6 +408,12 @@ func (w *writeWatch) watch(ctx context.Context, gone func(error)) {
 	ticks, stop := w.ticker(w.every)
 	defer stop()
 	fails := 0
+	var soon <-chan time.Time
+	if w.firstIn > 0 {
+		t := time.NewTimer(w.firstIn)
+		defer t.Stop()
+		soon = t.C
+	}
 	for {
 		scheduled := false
 		select {
@@ -386,6 +421,8 @@ func (w *writeWatch) watch(ctx context.Context, gone func(error)) {
 			return
 		case <-ticks:
 			scheduled = true
+		case <-soon:
+			scheduled, soon = true, nil
 		case <-w.kicks:
 		}
 		done := w.step(ctx, scheduled, &fails, gone)
@@ -448,6 +485,16 @@ func (w *writeWatch) step(ctx context.Context, scheduled bool, fails *int, gone 
 			"and open sessions end then. %s (%v)\n", what, w.closeAfter-1, at.UTC().Format(time.RFC3339), steps, err)
 	}
 	return false
+}
+
+// openAtOnce is the open after a start that only timed out: the probe that
+// was accepted is the first, and it opens the listeners. The next probe is
+// made soon, and a running port49d's rules follow.
+func (w *writeWatch) openAtOnce() {
+	fmt.Fprintf(w.out, "port49d: store: etcd takes a write again after a slow answer; the listeners open now and "+
+		"the next write probe is in %v\n", writeSoonEvery)
+	w.state.ok()
+	w.firstIn = writeSoonEvery
 }
 
 // accepted probes every w.every until openAfter probes in a row were

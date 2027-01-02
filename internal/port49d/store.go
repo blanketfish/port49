@@ -672,7 +672,7 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// The session store's handle alone: a full directory store returns the
 	// same refusal and closes nothing here.
 	scope := sessionRef(cfg).scope
-	ww := newWriteWatch(func(ctx context.Context) error { return d.ProbeWrites(ctx, scope) }, e.CallTimeout, ws, out)
+	ww := newWriteWatch(func(ctx context.Context) error { return probeWrites(ctx, d, scope) }, e.CallTimeout, ws, out)
 	nameRefusedGrants(ww, d, scope, cfg.Stores.Session.Etcd.Roles)
 	ww.grants = newGrantCheck(d.NamedGrants, ws, out)
 	ww.follow(d)
@@ -998,7 +998,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	var roleRefusal error
 	if err == nil && floor && name == "port49d" && !ref.dir {
 		wctx, cancel := context.WithTimeout(ctx, 4*e.CallTimeout)
-		perr := s.ProbeWrites(wctx, ref.scope)
+		perr := probeWrites(wctx, s, ref.scope)
 		cancel()
 		switch cause := writeCauseOf(perr); {
 		case perr == nil:

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -116,13 +117,23 @@ func firstBundle(ctx context.Context, raw startRecorder, who, bundle string, ttl
 		func(ctx context.Context) error { return raw.PutBundle(ctx, who, bundle, ttl) })
 }
 
+// landSleep is untilLanded's wait, swapped in tests.
+var landSleep = sleepCtx
+
+// landFirst is the wait after a first miss: one slow write costs a second.
+// Each miss after it doubles the wait, up to untilLanded's wait, so many
+// replicas do not ask a store that is down every second.
+const landFirst = time.Second
+
 // untilLanded runs f, each try bounded by call, until it lands or ctx
 // ends: one the store did not answer, or that is one of also, is tried
-// again every wait, each distinct error said once as what. Any other
-// error ends it.
+// again after landFirst, then after twice as long, up to wait (each 20% either way,
+// so replicas that missed together do not ask together), each
+// distinct error said once as what. Any other error ends it.
 func untilLanded(ctx context.Context, what string, call, wait time.Duration, out io.Writer,
 	f func(ctx context.Context) error, also ...error) error {
 	said := ""
+	delay := min(landFirst, wait)
 	for {
 		pctx, cancel := context.WithTimeout(ctx, call)
 		err := f(pctx)
@@ -141,13 +152,14 @@ func untilLanded(ctx context.Context, what string, call, wait time.Duration, out
 			return fmt.Errorf("%s: %w", what, err)
 		}
 		if line := fmt.Sprintf("port49-broker: policy: %s: %v; nothing that mints is served until it lands, "+
-			"trying again every %s", what, err, wait); line != said {
+			"trying again, at most %s apart", what, err, wait); line != said {
 			fmt.Fprintln(out, line)
 			said = line
 		}
-		if !sleepCtx(ctx, wait) {
+		if !landSleep(ctx, jittered(delay, rand.Float64())) {
 			return ctx.Err()
 		}
+		delay = min(delay*2, wait)
 	}
 }
 
