@@ -2,7 +2,8 @@ _description: "The fields of the decision log, one line per decision, and how to
 _intro:
   short: |
     port49 writes a record for every decision: who asked, for which device, what port49 decided and why. Each record is one line
-    of JSON in the process's log. A field with no value is left out.
+    of JSON in the process's log. A field with no value is left out. If whatever reads the log stops, port49 goes on
+    answering and queues the records; a crash or a power cut then loses what is queued.
   full: |
     port49 writes one JSON record for every decision it makes, and each record is one line of the log. The log is
     port49's own record of what it decided, for whom and against which rule. It is separate from the accounting

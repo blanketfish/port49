@@ -370,8 +370,10 @@ func checkSeparation(t *testing.T, r renderer) {
 		if _, ok := at(sts, "spec").(map[string]any)["persistentVolumeClaimRetentionPolicy"]; ok {
 			t.Errorf("%s sets persistentVolumeClaimRetentionPolicy: the default retains the PVC", c)
 		}
-		if str(at(p, "terminationGracePeriodSeconds")) != "60" {
-			t.Errorf("%s terminationGracePeriodSeconds is %v, want 60", c, at(p, "terminationGracePeriodSeconds"))
+		// port49d's stop is the preStop sleep, 5 s of listeners, 20 s of spool and up to 20 s for the log queue.
+		want := map[string]string{"port49d": "75", "broker": "60"}[c]
+		if str(at(p, "terminationGracePeriodSeconds")) != want {
+			t.Errorf("%s terminationGracePeriodSeconds is %v, want %s", c, at(p, "terminationGracePeriodSeconds"), want)
 		}
 	}
 }
@@ -883,8 +885,8 @@ func checkPreStop(t *testing.T, r renderer) {
 		if got := str(at(p, "containers", 0, "lifecycle", "preStop", "sleep", "seconds")); got != "15" {
 			t.Errorf("%s: preStop sleep seconds %q, want 15", name, got)
 		}
-		if got := str(at(p, "terminationGracePeriodSeconds")); got != "60" {
-			t.Errorf("%s: terminationGracePeriodSeconds %q, want 60", name, got)
+		if got := str(at(p, "terminationGracePeriodSeconds")); got != "75" {
+			t.Errorf("%s: terminationGracePeriodSeconds %q, want 75", name, got)
 		}
 		if exec := at(p, "containers", 0, "lifecycle", "preStop", "exec"); exec != nil {
 			t.Errorf("%s: the preStop hook execs a command in an image with no shell: %v", name, exec)

@@ -101,7 +101,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | <a id="value-port49d-replicas"></a>`port49d.replicas` | `2` | How many port49d pods run. Ignored while `autoscaling.enabled` is `true`: the autoscaler decides. |
 | <a id="value-port49d-resources"></a>`port49d.resources` | `{}` | CPU and memory requests and limits of the port49d container, written as in any Kubernetes pod. Empty sets none. |
 | <a id="value-port49d-preStopSeconds"></a>`port49d.preStopSeconds` | `15` | How long a stopping pod keeps serving, so that traffic moves away first. On Kubernetes before 1.30 set `0`. `service.anycast` needs at least `15`. |
-| <a id="value-port49d-terminationGracePeriodSeconds"></a>`port49d.terminationGracePeriodSeconds` | `60` | How long Kubernetes waits for a stopping pod. At least `preStopSeconds` plus 30. |
+| <a id="value-port49d-terminationGracePeriodSeconds"></a>`port49d.terminationGracePeriodSeconds` | `75` | How long Kubernetes waits for a stopping pod. The chart refuses less than `preStopSeconds` plus 30; use at least plus 55. |
 | <a id="value-port49d-spool-size"></a>`port49d.spool.size` | `"1Gi"` | The size of each pod's volume for accounting records that wait to be sent. |
 | <a id="value-port49d-spool-storageClassName"></a>`port49d.spool.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |
 

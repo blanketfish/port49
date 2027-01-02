@@ -930,14 +930,28 @@ histogram_quantile(0.99, rate(port49_accounting_spool_sync_seconds_bucket[5m])) 
 
 ### port49_decision_log_write_failures {#port49_decision_log_write_failures}
 
-**page**, at once. port49 couldn't write to its decision log. Some logins and commands may have no record, and that can't be repaired later.
+**page**, at once. port49 couldn't write a record to its decision log, or dropped one because its queue was full. Some logins and commands may have no record, and that can't be repaired later.
 
-**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs, too.
+**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The server's own log says `write failed` with the reason, or how many records were dropped.
 
 **Don't:** leave it for later.
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_decision_log_write_failures_total[10m]) > 0
+```
+
+### port49_decision_log_stalled {#port49_decision_log_stalled}
+
+**page**, after 2m. Whatever reads the decision log is stuck or slow: its oldest record has waited over a minute. port49 still answers and keeps the records in order, but a crash or a power cut now loses them, and a full queue drops some.
+
+**Do:** Run `df -h` on that server, and check that whatever collects standard output runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The metric `port49_decision_log_oldest_unwritten_seconds` is how long the oldest record has waited. The records are written when the reader answers.
+
+If the server's own log goes to the same reader, you may not be able to read it until the reader is back.
+
+**Don't:** restart port49d to clear it: a stop gives the queue 20 seconds, then loses what is left.
+
+```promql title="expr in port49.rules.yaml"
+port49_decision_log_oldest_unwritten_seconds > 60
 ```
 
 ### port49_accounting_foreign {#port49_accounting_foreign}

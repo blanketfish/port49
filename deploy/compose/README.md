@@ -457,6 +457,9 @@ docker compose exec port49d port49d --version
 
 You should see `healthy` for both, and the new version.
 
+If you keep your own Compose file, add `stop_grace_period: 60s` to port49d, port49-broker and port49-inventory. A stop goes on
+writing the decision log while whatever reads it moves, and Compose kills a container after 10 seconds unless told otherwise.
+
 If you run port49-inventory, the same `up -d` restarts it. [Check](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config) its config before, and its version
 after. Logins go on meanwhile:
 

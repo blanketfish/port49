@@ -316,9 +316,14 @@ port49_accounting_spool_disk_slow:
   do: "Run `df -h /var/spool/port49d` to see which disk it is. Find out what else uses it, or move [`accounting.spool_path`](config/port49d.md#accounting-spool_path) to a faster one."
 port49_decision_log_write_failures:
   family: accounting-and-the-decision-log
-  short: "port49 couldn't write to its decision log. Some logins and commands may have no record, and that can't be repaired later."
-  do: "Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs, too."
+  short: "port49 couldn't write a record to its decision log, or dropped one because its queue was full. Some logins and commands may have no record, and that can't be repaired later."
+  do: "Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The server's own log says `write failed` with the reason, or how many records were dropped."
   dont: "Leave it for later."
+port49_decision_log_stalled:
+  family: accounting-and-the-decision-log
+  short: "Whatever reads the decision log is stuck or slow: its oldest record has waited over a minute. port49 still answers and keeps the records in order, but a crash or a power cut now loses them, and a full queue drops some."
+  do: "Run `df -h` on that server, and check that whatever collects standard output runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The metric `port49_decision_log_oldest_unwritten_seconds` is how long the oldest record has waited. The records are written when the reader answers. If the server's own log goes to the same reader, you may not be able to read it until the reader is back."
+  dont: "Restart port49d to clear it: a stop gives the queue 20 seconds, then loses what is left."
 port49_accounting_foreign:
   family: accounting-and-the-decision-log
   short: "A device reported a session that port49 never saw start, under the name of someone who has one there. It can be a local account or a console login."

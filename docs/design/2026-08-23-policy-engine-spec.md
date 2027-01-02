@@ -3058,6 +3058,40 @@ The two streams are joined constantly — reconciliation, audit, incident review
 splitting them means every consumer reassembles them. Default sink is JSON lines on stdout,
 so a deployment's existing log pipeline handles retention, indexing, and shipping.
 
+**A log that takes no write holds nothing up (2027-01-01; second version 2027-01-02).** port49d and port49-broker write the log
+from one goroutine, out of one queue for the whole process, bounded by records (8192) and bytes (8 MiB). A caller waits at most
+one second for each of its records (a request that writes twenty records can wait twenty). With a working log nothing changes: each record is written
+before its answer, in the same order. A log that takes each write within that second is slow, not stalled. When one write has
+taken longer, the log is stalled: the answer goes out without waiting and `/readyz` stays 200. The first version of 2027-01-01
+counted each such record in `port49_decision_log_write_failures_total`, so a pause of 1.3 s paged though nothing was lost, and
+gave the stop 2 s, so a slow reader lost what 2 s could not write (6 of 30 records at 5 lines a second). Now:
+
+- `port49_decision_log_write_failures_total` counts a write that returned an error and a record that was dropped because the
+  queue was full. A record that is queued is not a failure. (A stop that gives up counts what it did not write too, but port49d's
+  metrics port is closed by then: only the stop's line on stderr tells it.)
+- `port49_decision_log_oldest_unwritten_seconds` is the age of the oldest record not yet written, 0 when there is none. The alert
+  `port49_decision_log_stalled` pages when it has been above 60 for 2 minutes; the write-failure alert keeps its rule.
+- Every decision, mint, refresh and blob record stays queued and is written in order when the reader returns.
+- **An accounting record keeps its place in the queue** when its caller gives up after a second. The spool's retry waits for that same
+  record, so it is written once, in its turn, and leaves the spool only when it is written. While the reader moves, accounting reaches the
+  log as it did in v0.1.1, running and at a stop. An `account_gap` record is built once and kept, with its time, until it is written.
+- **One queue for the process.** A run of port49d that ends because the store is gone, and the run that follows, use the same queue:
+  nothing is drained or dropped between them, and the next run's metrics show the gauge and the counter. The queue is drained once,
+  when the process ends.
+- **The stop** goes on writing while the queue moves: it gives up on the decision log when no write has finished for 3 s, or after 20 s in
+  all (stderr has its own 3 s and the same total), and on the accounting spool after 15 s (3 s with nothing forwarded and the log writing nothing),
+  and the whole stop is meant to end within 55 s of the signal. What the spool leaves stays on disk, and the stop rewrites the file to hold only those (a new file, synced, renamed over the old one, then the folder synced; if that fails the old file stays and the stop says the next start will send records again), so the next start does not send again what the stop wrote; the stop
+  takes those records back out of the queue, so they are not written twice (one edge: the record the reader holds at that moment may be written and also stay), and says how many stay ("N accounting record(s) stay in the
+  spool for the next start"; "accounting spool drained" only when it is empty). The decision records a stop gives up on are lost; its line on
+  stderr says how many, and how many were dropped earlier when the queue was full. The wait comes after the listeners are closed, so it keeps no
+  device waiting. The grace period must cover the pre-stop sleep and the 55 s: the chart's default is 75 s with a 15 s sleep, systemd's
+  default 90 s does, and compose needs `stop_grace_period: 60s` (its default 10 s kills a stop that is still writing).
+- A full queue drops the records of unvalidated requests (every one from an address the inventory does not list) and of token
+  requests that named no one before any other, and says in one line, once the log works again, how many of each kind were lost.
+- Under lasting overload (callers that never pause on a reader that cannot keep up) accounting falls behind the decisions, because it waits its turn in the one queue; the records wait in the spool, and `port49_decision_log_stalled` says so. An accounting record that finds the queue full is kept by the spool and is not counted as lost. Accepted: a crash or a power cut during a stall loses what is queued (a kill, too), except the accounting records, which are also in
+  the spool. A failed write says its cause, at most once a minute. The process log on standard error is written the same way, and no
+  line is printed from a device's path. The two lines about a stalled log are said at most once a minute each.
+
 Accounting MUST NOT be written to the token store. The store is the only shared state and the
 only single point of failure (design document §6), and accounting is the highest-volume
 traffic port49 handles.

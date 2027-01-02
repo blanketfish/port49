@@ -1389,16 +1389,38 @@ histogram_quantile(0.99, rate(port49_accounting_spool_sync_seconds_bucket[5m])) 
 
 **Severity:** page. **For:** none. **Family:** [Accounting and the decision log](#accounting-and-the-decision-log).
 
-port49 could not write to its decision log, so some logins and commands may have no record. A lost record cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full.
+port49 could not write a record to its decision log, or dropped one (the queue behind a stuck reader was full). That login or command has no record, and a lost record cannot be recovered.
 
-**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs, too.
+The decision log goes to the process's standard output: check that whatever collects it is running and is not stuck (a full pipe, a log driver whose target is down, journald on a hung disk) and that its disk is not full. Accounting records are kept and tried again.
+
+**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The server's own log says `write failed` with the reason, or how many records were dropped.
 
 **Don't:** leave it for later.
 
-**Why this threshold:** The log must be complete, so one failed write is too many.
+**Why this threshold:** The log must be complete, so one failed write is too many. A record that only waits for a slow reader is not counted here; `port49_decision_log_stalled` covers that.
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_decision_log_write_failures_total[10m]) > 0
+```
+
+### port49_decision_log_stalled {#port49_decision_log_stalled}
+
+**Severity:** page. **For:** 2m. **Family:** [Accounting and the decision log](#accounting-and-the-decision-log).
+
+The oldest record of port49's decision log has waited over a minute to be written, so whatever reads the log is stuck or too slow. Devices and people are still answered, and port49 keeps the records in order for when it answers; but a crash, a power cut or a full queue now loses records.
+
+Check that whatever collects standard output runs and is not stuck (a full pipe, a log driver whose target is down, journald on a hung disk).
+
+**Do:** Run `df -h` on that server, and check that whatever collects standard output runs and isn't stuck (a full pipe, a log driver whose target is down, journald on a hung disk). The metric `port49_decision_log_oldest_unwritten_seconds` is how long the oldest record has waited. The records are written when the reader answers.
+
+If the server's own log goes to the same reader, you may not be able to read it until the reader is back.
+
+**Don't:** restart port49d to clear it: a stop gives the queue 20 seconds, then loses what is left.
+
+**Why this threshold:** Devices and people are still answered and the records wait in a queue that is bounded, in order. A crash or a power cut loses what is queued, and a full queue drops records. A pause of a few seconds never reaches 60.
+
+```promql title="expr in port49.rules.yaml"
+port49_decision_log_oldest_unwritten_seconds > 60
 ```
 
 ### port49_accounting_foreign {#port49_accounting_foreign}

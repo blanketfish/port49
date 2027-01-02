@@ -42,6 +42,7 @@ import (
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/listenfault"
 	"github.com/blanketfish/port49/internal/livecert"
+	"github.com/blanketfish/port49/internal/logqueue"
 	"github.com/blanketfish/port49/internal/synccmd"
 	"github.com/blanketfish/port49/internal/version"
 )
@@ -116,10 +117,53 @@ func main() {
 	defer stop()
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
+	flush := boundStderr()
 	if err := run(ctx, *cfgPath, hup); err != nil {
 		// Restore's errors already name the service; said once either way.
-		fmt.Fprintln(os.Stderr, prefix+strings.TrimPrefix(err.Error(), prefix))
+		fmt.Fprintln(stderr, prefix+strings.TrimPrefix(err.Error(), prefix))
+		flush()
 		os.Exit(1)
+	}
+	flush()
+}
+
+// When it ends, the service goes on writing its last lines for as long as writes keep finishing. It gives up when no
+// write has finished for stderrIdle, or after stderrTotal in all.
+const (
+	stderrIdle  = 3 * time.Second
+	stderrTotal = 20 * time.Second
+)
+
+// boundStderr writes the service's lines from one goroutine, out of a bounded queue, so that a reader of standard
+// error that has stopped (it is often journald's socket or a full pipe) holds up neither a sync nor the stop. The
+// returned flush writes what is queued (see stderrIdle and stderrTotal), and puts stderr back; call it before the process
+// ends, after the last line.
+func boundStderr() (flush func()) {
+	prev := stderr
+	var q *logqueue.Queue
+	q = logqueue.New(prev, logqueue.Options{
+		Stalled: func() {
+			fmt.Fprintln(q, prefix+"standard error has taken no line for a second, so whatever reads it is stuck. Syncs go on "+
+				"without waiting for it, and the lines are kept in order for when it answers. Fix the reader")
+		},
+		Recovered: func(dropped, kept int) {
+			fmt.Fprintf(q, prefix+"standard error is read again; the lines kept were written in order, and %d did not fit and were dropped\n",
+				dropped+kept)
+		}})
+	stderr = q
+	return func() {
+		if lost := q.Drain(stderrIdle, stderrTotal); lost > 0 {
+			done := make(chan struct{})
+			go func() {
+				fmt.Fprintf(prev, prefix+"standard error was stuck or too slow at the stop, so %d line(s) were not written and are lost\n", lost)
+				close(done)
+			}()
+			select {
+			case <-done:
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		stderr = prev
 	}
 }
 
