@@ -63,7 +63,7 @@ func TestARunAfterAStoreGoneNamesAKeyFaultAtOnce(t *testing.T) {
 	hup := make(chan os.Signal, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- runOnce(ctx, daemonCfg, hup, true, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(),
+		done <- runOnce(ctx, daemonCfg, hup, true, newProcessLog(stdout), crypt.NewLedger(), newKeyAlarm(), store.NewMarks(),
 			&directoryCache{fresh: store.NewFreshness(time.Now), fatal: make(chan error, 1)},
 			newRestoreFloor(stderr, time.Now), &healthState{}, &writeState{}, nil)
 	}()

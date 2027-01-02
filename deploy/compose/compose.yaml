@@ -134,6 +134,8 @@ services:
     build: {context: ../.., target: port49}
     entrypoint: [/usr/local/bin/port49-broker]
     restart: unless-stopped
+    # a stop goes on writing the log while its reader moves, up to 55 s; compose's 10 s would kill it first
+    stop_grace_period: 60s
     logging: *logging
     # the chart's hardening (deploy/helm/port49/templates/_helpers.tpl): neither process writes outside its
     # volumes, and port49d binds 49 by the sysctl, so no capability is needed
@@ -168,6 +170,8 @@ services:
     # on the one tag, and `never` keeps `up` from trying to pull it
     pull_policy: never
     restart: unless-stopped
+    # a stop goes on writing the log while its reader moves, up to 55 s; compose's 10 s would kill it first
+    stop_grace_period: 60s
     logging: *logging
     # port49 names this server by its host name: a fixed one, so a container made again is the same server.
     # A second port49d on the same etcd needs a name of its own.

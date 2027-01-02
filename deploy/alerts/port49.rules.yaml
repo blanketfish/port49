@@ -493,8 +493,15 @@ groups:
         expr: "increase(port49_decision_log_write_failures_total[10m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "port49 could not write to its decision log, so some logins and commands may have no record. A lost record cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full."
+          summary: "port49 could not write a record to its decision log, or dropped one (the queue behind a stuck reader was full). That login or command has no record, and a lost record cannot be recovered. The decision log goes to the process's standard output: check that whatever collects it is running and is not stuck (a full pipe, a log driver whose target is down, journald on a hung disk) and that its disk is not full. Accounting records are kept and tried again."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_decision_log_write_failures"
+      - alert: port49_decision_log_stalled
+        expr: "port49_decision_log_oldest_unwritten_seconds > 60"
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "The oldest record of port49's decision log has waited over a minute to be written, so whatever reads the log is stuck or too slow. Devices and people are still answered, and port49 keeps the records in order for when it answers; but a crash, a power cut or a full queue now loses records. Check that whatever collects standard output runs and is not stuck (a full pipe, a log driver whose target is down, journald on a hung disk)."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_decision_log_stalled"
       - alert: port49_accounting_foreign
         expr: "increase(port49_accounting_attributions_total{attribution=\"foreign\"}[10m]) > 0"
         labels: {severity: page}

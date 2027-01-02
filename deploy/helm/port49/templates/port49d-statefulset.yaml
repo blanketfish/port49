@@ -27,8 +27,10 @@ spec:
     spec:
       serviceAccountName: {{ .Release.Name }}-port49d
       automountServiceAccountToken: false
-      # The preStop sleep runs first, then port49d's own drain (up to 25 s: 5 s of listener
-      # shutdown and 20 s for the accounting spool), all inside this period.
+      # The preStop sleep runs first, then port49d's own stop, all inside this period. The stop ends within
+      # 55 s of the signal: 5 s of listener shutdown, at most 15 s for the accounting spool, at most 20 s
+      # for the logs, with slack. The rule below is the old drain's (25 s) and stays, so that no values file
+      # that rendered before stops rendering; NOTES.txt says when the period is short for a slow log.
       {{- $pre := int .Values.port49d.preStopSeconds }}
       {{- $grace := int .Values.port49d.terminationGracePeriodSeconds }}
       {{- if lt $grace (add $pre 30) }}

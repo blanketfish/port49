@@ -137,6 +137,9 @@ type Metrics struct {
 	StoreCallSeconds         *prometheus.HistogramVec
 	StoreCircuitOpen         *prometheus.GaugeVec
 	DecisionLogWriteFailures prometheus.Counter // port49_decision_log_write_failures_total
+	// DecisionLogOldestUnwritten is port49_decision_log_oldest_unwritten_seconds: how long the oldest record not yet
+	// written has waited, 0 when none. WatchDecisionLog gives it its source.
+	DecisionLogOldestUnwritten prometheus.GaugeFunc
 	// port49_crypt_open_failures_total{record}. A record that will not open is a
 	// key problem, not a missing record, and it is the one failure mode of the
 	// rotation window that has no other symptom. Labels are the record kind only —
@@ -670,6 +673,7 @@ type Metrics struct {
 	// "failed" (the service did not answer).
 	InventoryFetches *prometheus.CounterVec
 	inventoryAge     atomic.Pointer[func() float64]
+	logAge           atomic.Pointer[func() float64]
 	keys             atomic.Pointer[keyWatch]
 	singleDevice     atomic.Pointer[map[string]bool]
 	// keyMu holds a key validation's label choice and its increment together
@@ -817,6 +821,10 @@ func (m *Metrics) SetPolicyAdmins(state int, none bool) (before int) {
 // WatchInventoryAge sets what port49_inventory_snapshot_age_seconds reports.
 func (m *Metrics) WatchInventoryAge(age func() float64) { m.inventoryAge.Store(&age) }
 
+// WatchDecisionLog gives port49_decision_log_oldest_unwritten_seconds its source: the age in seconds of the oldest
+// record the decision log has not yet written.
+func (m *Metrics) WatchDecisionLog(age func() float64) { m.logAge.Store(&age) }
+
 // CountQuarantined sets what port49_devices_quarantined reports at each scrape.
 func (m *Metrics) CountQuarantined(count func() int) { m.quarantined.Store(&count) }
 
@@ -903,7 +911,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		// a climb with spool depth steady or rising is records held, not
 		// records lost (acct.sinkRetryInterval).
 		DecisionLogWriteFailures: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_decision_log_write_failures_total",
-			Help: "Failed writes to the decision log. An accounting record is written again until it succeeds, and each failed try counts."}),
+			Help: "Writes to the decision log that returned an error, and records that were dropped because the queue was full. A record that is only waiting for a slow reader is not counted: see port49_decision_log_oldest_unwritten_seconds. An accounting record is written again until it succeeds, and each failed try counts."}),
 		CryptOpenFailures: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_crypt_open_failures_total",
 			Help: "Stored records that would not decrypt, by record kind."}, []string{"record"}),
 		IndexRecordsUndecodable: prometheus.NewCounter(prometheus.CounterOpts{
@@ -1165,6 +1173,14 @@ func New(reg prometheus.Registerer) *Metrics {
 				"failed (no answer)."},
 			[]string{"outcome"}),
 	}
+	m.DecisionLogOldestUnwritten = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_decision_log_oldest_unwritten_seconds",
+		Help: "Seconds the oldest record of the decision log has waited to be written. 0 when none waits. It climbs while " +
+			"whatever reads the log is stuck or slower than port49 writes."}, func() float64 {
+		if age := m.logAge.Load(); age != nil {
+			return (*age)()
+		}
+		return 0
+	})
 	m.InventorySnapshotAge = prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "port49_inventory_snapshot_age_seconds",
 		Help: "Seconds since port49d last loaded its inventory or confirmed it is current. NaN while it has none, " +
 			"so alert on port49_inventory_snapshot_age_seconds > N or " +
@@ -1273,6 +1289,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.StartTookRefusedFile,
 		m.StartTookUncheckedInventory,
 		m.InventorySnapshotAge,
+		m.DecisionLogOldestUnwritten,
 		m.InventoryChanges, m.InventoryBundleSequence, m.InventoryPersistFailed, m.InventoryBundleRefused,
 		m.InventoryPolicyMismatch, m.InventoryMirrorUnreadable, m.InventoryFetches, m.WorkloadRenewalLate,
 		m.CertificatesIssued, m.SignIns, m.DirectoryEnrollmentStoreOK, m.PerLoginMFA, m.AdminTouch, m.IssueTouch, m.IssuingCANotAfter, m.IssuingCAConfigured, m.DirectoryPasswordConfigured)

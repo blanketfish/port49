@@ -207,8 +207,9 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | <a id="port49_accounting_spool_drops_total"></a>`port49_accounting_spool_drops_total` | counter | `stage` | Accounting records that did not reach the decision log, by stage. offer_refused: the device was told so and may send the record again. drain_unparseable: the record is lost. drain_set_aside: the decision log could not encode the record. | [port49_accounting_spool_drops](alerts.md#port49_accounting_spool_drops) |
 | <a id="port49_accounting_spool_quarantines_total"></a>`port49_accounting_spool_quarantines_total` | counter |  | Accounting spool files port49d could not read and renamed, so that you can look at them. |  |
 | <a id="port49_accounting_spool_sync_seconds"></a>`port49_accounting_spool_sync_seconds` | histogram |  | Seconds it took to flush one batch of accounting records to disk. | [port49_accounting_spool_disk_slow](alerts.md#port49_accounting_spool_disk_slow) |
+| <a id="port49_decision_log_oldest_unwritten_seconds"></a>`port49_decision_log_oldest_unwritten_seconds` | gauge |  | Seconds the oldest record of the decision log has waited to be written. 0 when none waits. | [port49_decision_log_stalled](alerts.md#port49_decision_log_stalled) |
 | <a id="port49_decision_log_unknown_usernames_shown"></a>`port49_decision_log_unknown_usernames_shown` | gauge |  | 1 while port49d writes usernames it doesn't know to the log (decision_log.show_unknown_usernames_until). A password typed as a username is then readable there. |  |
-| <a id="port49_decision_log_write_failures_total"></a>`port49_decision_log_write_failures_total` | counter |  | Failed writes to the decision log. | [port49_decision_log_write_failures](alerts.md#port49_decision_log_write_failures) |
+| <a id="port49_decision_log_write_failures_total"></a>`port49_decision_log_write_failures_total` | counter |  | Writes to the decision log that returned an error, and records that were dropped because the queue was full. | [port49_decision_log_write_failures](alerts.md#port49_decision_log_write_failures) |
 
 ## Process
 
