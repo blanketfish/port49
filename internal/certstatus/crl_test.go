@@ -639,6 +639,17 @@ func TestCRL(t *testing.T) {
 		if r := check(t, c, leaf(t, ca, 0x3a), ca.Cert); r.Verdict != Revoked || r.Hold {
 			t.Errorf("the revoked leaf: %+v, want revoked, not a hold", r)
 		}
+		// The CA turns the hold into a revocation: new, as the hold was never passed on. Once.
+		for i, want := range [][]string{{issuer + "|44|issuing"}, nil} {
+			srv.serve(signCRL(t, ca, crlSpec{number: int64(3 + i), revoked: []x509.RevocationListEntry{
+				revoked(0x11, t0), revoked(0x22, t0), revoked(0x3a, t0), revoked(0x44, t0)}}), 200)
+			if errs := c.LoadAll(ctx); len(errs) != 0 {
+				t.Fatal(errs)
+			}
+			if got := seen.take(); !equal(got, want) {
+				t.Errorf("list %d, the hold now a revocation: %v, want %v", 3+i, got, want)
+			}
+		}
 	})
 
 	// A list coming into force from none, from a stale one, or after a
