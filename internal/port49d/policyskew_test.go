@@ -3,6 +3,7 @@ package port49d
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -360,4 +361,106 @@ func policyWithBundle(t *testing.T, bundle string) *policy.Policy {
 	}
 	pol.Bundle = bundle
 	return pol
+}
+
+// landDelays runs f, which misses n times and then lands, under wait, and
+// returns the waits untilLanded asked for between the tries.
+func landDelays(t *testing.T, n int, wait time.Duration) []time.Duration {
+	t.Helper()
+	var got []time.Duration
+	old := landSleep
+	landSleep = func(_ context.Context, d time.Duration) bool { got = append(got, d); return true }
+	t.Cleanup(func() { landSleep = old })
+	tries := 0
+	err := untilLanded(context.Background(), "recording", time.Second, wait, io.Discard, func(context.Context) error {
+		if tries++; tries <= n {
+			return store.ErrUnavailable
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// near is d within the 20% the retries are spread by.
+func near(d, want time.Duration) bool {
+	return d >= want*8/10 && d <= want*12/10
+}
+
+// One missed write costs a second, not five: a replica that missed its
+// record once mints again after a second.
+func TestAMissedRecordIsTriedAgainAfterASecond(t *testing.T) {
+	if got := landDelays(t, 1, 5*time.Second); len(got) != 1 || !near(got[0], time.Second) {
+		t.Fatalf("one miss waited %v, want about 1s", got)
+	}
+}
+
+// A store that stays down is not asked every second by every replica: the
+// wait doubles to the 5 s it was, and stays there.
+func TestAMissedRecordBacksOffToTheOldWait(t *testing.T) {
+	want := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second}
+	got := landDelays(t, 6, 5*time.Second)
+	for i := range want {
+		if len(got) != len(want) || !near(got[i], want[i]) {
+			t.Fatalf("six misses waited %v, want about %v", got, want)
+		}
+	}
+	// A wait below a second (the tests') is never raised to one.
+	if got := landDelays(t, 3, 10*time.Millisecond); !near(got[0], 10*time.Millisecond) || !near(got[2], 10*time.Millisecond) {
+		t.Fatalf("a 10ms wait became %v", got)
+	}
+}
+
+// A retry after a second lets nothing through sooner: the gate stays shut
+// through every miss and opens only when the mark has landed.
+func TestTheGateStaysShutThroughTheQuickerRetries(t *testing.T) {
+	var out syncBuffer
+	gate := &skewGate{closed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_broker_minting_paused"})}
+	gate.flag("b1")
+	b2 := policyWithBundle(t, "b2")
+	st := &fakeBundles{judged: "b1", markFail: 3, failErr: store.ErrUnavailable}
+	old := landSleep
+	t.Cleanup(func() { landSleep = old })
+	landSleep = func(context.Context, time.Duration) bool {
+		if gate.allow(b2) == nil {
+			t.Error("the gate opened to bundle b2 before its mark landed")
+		}
+		return true
+	}
+	flagSwap(context.Background(), st, gate, "replica-b", "b2", time.Minute, time.Second, 5*time.Second, &out)
+	if gate.allow(b2) != nil || !st.inDoubt {
+		t.Fatalf("the mark landed but the gate is shut (in doubt %v)", st.inDoubt)
+	}
+}
+
+// A store that stays down for ten minutes is asked no more often than it was:
+// every try of every replica, on a clock the test moves, counted by the minute
+// for a try that fails at once (a refused connection) and one that waits its
+// whole call (a hung store). Before, the wait was 5 s from the first miss.
+func TestAMissedRecordAsksADownStoreNoMoreOftenThanBefore(t *testing.T) {
+	for _, call := range []time.Duration{0, 8 * time.Second} {
+		var now time.Duration
+		perMinute := make([]int, 10)
+		old := landSleep
+		landSleep = func(_ context.Context, d time.Duration) bool { now += d; return now < 10*time.Minute }
+		_ = untilLanded(context.Background(), "recording", 8*time.Second, 5*time.Second, io.Discard,
+			func(context.Context) error {
+				perMinute[int(now/time.Minute)]++
+				now += call
+				return store.ErrUnavailable
+			})
+		landSleep = old
+		// Before: one try per (call + 5 s). The three quick waits at the start
+		// cost a few more tries in all; the wait is spread 20% either way.
+		before, total := int(10*time.Minute/(call+5*time.Second)), 0
+		for _, n := range perMinute {
+			total += n
+		}
+		if total > before+6 {
+			t.Errorf("call %v: %d tries in ten minutes, before it was %d", call, total, before)
+		}
+		t.Logf("call %v: tries per minute %v, %d in ten minutes (before: %d)", call, perMinute, total, before)
+	}
 }

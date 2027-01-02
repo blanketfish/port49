@@ -158,7 +158,8 @@ What to expect:
   For a role that may not write, or for writes that hang, closing takes about a minute. If break-glass is
   still refused after a minute, stop every port49d the device uses.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
-  accepted, about a minute after etcd takes writes again. You do not restart it.
+  accepted, about a minute after etcd takes writes again. You do not restart it. One exception: a port49d that
+  is starting, and whose only failed questions got no answer in time, opens at the first accepted question.
 - **Disarming is not enough.** `etcdctl alarm disarm` without [making room](../troubleshoot/etcd.md#etcd-make-room) leaves
   etcd over its quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only
   a few kilobytes under its quota, it can take small writes for a while: port49d then opens after about a

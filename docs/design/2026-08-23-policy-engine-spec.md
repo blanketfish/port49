@@ -9061,6 +9061,23 @@ review (the owner may override them).*
     - **Reopening.** A run after such a close waits as after any store gone, and then binds only
       after five probes in a row were accepted, one every 10 s. An `etcdctl alarm disarm` that
       made no room leaves etcd over its quota, so the next probe is refused again.
+    - **A start that only timed out (2027-01-02).** Before, a start whose first probe was not
+      accepted, for any cause, bound only after five probes in a row were accepted, about 52 s
+      after a single slow write. The five were chosen with the close (commit 8395483a6, issue #227)
+      so that port49d does not open and close with an alarm disarmed without room made, which is
+      the case of a full or damaged store, or a role that is refused. One slow write shows none of
+      those. So now, at a cold start whose every failed probe was none of full, corrupt or refused,
+      the first accepted probe opens the listeners, and the next probe is made 1 s later instead
+      of 10 s. Then the rules of a running port49d hold: five scheduled probes in a row that fail
+      close it. A start that met a refusal for space, corruption or the roles, at any probe before
+      the accepted one, keeps the five. A run after a store gone keeps the five, whoever closed
+      it, the write probe or the health checks. What counts as "a timeout" is every probe error
+      that is not full, corrupt or refused: no answer in time, and also the answers that are not
+      a write being accepted (no leader, leader changed, too many requests, and the like). This
+      is safe because nothing opens without an accepted write probe: each of those either passes
+      at the next probe or goes on failing, and what is skipped is only the wait. On a disk that stalls on and off at a cold start, port49d opens once and stays
+      open, so devices that take a `FAIL` or an `ERROR` as final refuse their local account
+      while it does, as they already do when the first probe is accepted.
     - **A start.** port49d probes once before it first binds, under enforced and unenforced roles
       alike. A store that refuses for space or corruption, or does not finish the write, keeps the
       listeners closed and is said as that, not as etcd not answering, and a cold start ends at
@@ -9324,6 +9341,11 @@ sealed write sequence every process follows, and a ledger record the daemon cann
   replica serves the API before its runner tries for the hold, and from its start until it has
   seen a takeover done for the bundle it serves (its own runner's, or one `meta/judged` names,
   not in doubt) its mint gate refuses every mint `store_unavailable` (§5.7), ready meanwhile.
+  A replica's record of the bundle it serves, or its mark on `meta/judged`, that the store did
+  not take is tried again after 1 s, then after 2 s and 4 s, and then every 5 s (2027-01-02;
+  before: every 5 s from the first miss). The mint gate stays shut through each miss, as before;
+  the quicker first retry means one slow write costs a second, and the wait grows so that many
+  replicas do not ask a store that is down more often than they did.
 - **The purge at a takeover.** The runner records in `meta/judged` the bundle in force, with its
   policy, when a pass leaves `port49_policy_refresh_pending` at 0 and every broker process
   serves that bundle, and at a takeover whose carry leaves nothing owed. A runner taking the
